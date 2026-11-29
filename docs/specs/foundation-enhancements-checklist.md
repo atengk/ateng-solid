@@ -3,7 +3,7 @@
 本文档基于对同级目录 `ateng-boot`、`ateng-cloud`、`ateng-ui` 源码、Git 提交记录及 GitHub Issues 状态核查整理，受 [底层零补丁与跨仓联调规范](../agents/foundation-first-gate.md) 约束：**上层严禁编写临时降级/绕过补丁；经本地 `-SNAPSHOT` / `yalc` 调通且底座改动已提交至底座 `dev` 后，上层可在 `dev` 正常提交并关闭对应业务/缺陷 Issue，合入 `main` 与发版前须待底座发布递进正式版并锁回正式版本号**。
 
 > **最新修订（2026-11-29 · 同步 `ADR-0004` 双阶门禁、`Spec 1~5` `dev` 完结态与统一封版约定）**：
-> `Spec 1 ~ Spec 4` 单体前后端与 `Spec 5` 微服务双态并存（`ateng-solid-cloud/*` + `ateng-solid-security`）均已在 `dev` 分支完成编码与全链路验收；按阶段策略，**`dev` 阶段允许携带 `ateng-boot:1.2.1-SNAPSHOT`、`ateng-cloud:1.1.1-SNAPSHOT` 与 `file:.yalc` 本地联调形态提交与关单**，待统一排期按 `boot ➔ cloud / ui ➔ solid` 顺序对底座与各仓正式发版锁回正式版本号后，再合并 `main` 并关闭 [`#37`](https://github.com/atengk/ateng-solid/issues/37)。另：后端已增量推进至 **`B28`** 与 **`C10`**、前端增量推进至 **`U20`**。
+> `Spec 1 ~ Spec 4` 单体前后端与 `Spec 5` 微服务双态并存（`ateng-solid-cloud/*` + `ateng-solid-security`）均已在 `dev` 分支完成编码与全链路验收；按阶段策略，**`dev` 阶段允许携带 `ateng-boot:1.2.1-SNAPSHOT`、`ateng-cloud:1.1.1-SNAPSHOT` 与 `file:.yalc` 本地联调形态提交与关单**，待统一排期按 `boot ➔ cloud / ui ➔ solid` 顺序对底座与各仓正式发版锁回正式版本号后，再合并 `main` 并关闭 [`#37`](https://github.com/atengk/ateng-solid/issues/37)。另：后端已增量推进至 **`B28`** 与 **`C10`**（并已补充登记非阻塞后继防线 **`C11`** [`#211`](https://github.com/atengk/ateng-cloud/issues/211) 待排期）、前端增量推进至 **`U20`**。
 > - **首轮基础底座锁版（`Spec 0` ✅ 解封）**：`ateng-boot:1.2.0`、`ateng-cloud:1.1.0`、`ateng-ui:1.1.0`（`@atengk/{core,vue,element-plus}`）已完成双轴验收并锁版；
 > - **一阶段全部增量增强（`B14~B18` & `U5~U12` · 🟢 上游 `dev` 均已修复 · 🔵 本地联调包已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
 >   - `ateng-boot`：`#1171` (`8e7bef82`)、`#1172` (`0c172a12`)、`#1173` (`11457a6d`)、`#1174` (`e701cc34`)、`#1175` (`900bd9c9`) 均已在上游 `dev` 修复并重新安装本地 `1.2.1-SNAPSHOT`；
@@ -22,7 +22,7 @@
 >   - `ateng-boot`：**`B24`**（[`#1185`](https://github.com/atengk/ateng-boot/issues/1185) 已关闭，提交 `e8ad545f`，`dev` `Java CI` Run `46083186239` 全绿，修复 `AtengHealthAutoConfiguration` 与 `AtengStorageAutoConfiguration` 同名 `storageHealthIndicator` 自动装配顺序竞态）；**`B25`**（[`#1186`](https://github.com/atengk/ateng-boot/issues/1186) 已关闭，提交 `dbb4b194`，`dev` `Java CI` Run `46091977598` 全绿，新增 `AtengManagementContextSecurityConfiguration` 支持独立管理端口子上下文自动挂载 `ActuatorEndpointSecurityFilter` 及 `base-path=/` 兼容）；**`B26`**（[`#1187`](https://github.com/atengk/ateng-boot/issues/1187) 已关闭，提交 `7b2b45cb`，`dev` `Java CI` Run `46098642859` 全绿，为 `PreStopEndpoint` 注册默认 `PathMapper` 映射至 `/actuator/pre-stop` 并兼容 `TraceFilter` 双向控制面豁免）。
 > - **Spec 5 微服务双底座前置增强（2026-11-29 · `B27`/`B28` 与 `C9`/`C10` 上游 `dev` 均已闭环关单 · 🔵 本地双 `-SNAPSHOT` 已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
 >   - `ateng-boot`：**`B27`**（[`#1188`](https://github.com/atengk/ateng-boot/issues/1188) 已关闭，提交 `34c72c5a`，`ateng-boot-satoken` 新增全局 HTTP `Same-Token` 零信任入站开关 `global-check` 与防绕过豁免匹配）、**`B28`**（[`#1189`](https://github.com/atengk/ateng-boot/issues/1189) 已关闭，提交 `1ba45356`，`ateng-boot-observability` 抽出容器无关评估核并新增 WebFlux `ReactiveActuatorEndpointSecurityFilter` 实现单双 Netty 端口对称防护），均通过 `dev` `Java CI` Run `46205060781` Java 17/21 全绿门禁并刷新至本地 `ateng-boot:1.2.1-SNAPSHOT`；
->   - `ateng-cloud`：**`C7`**（[`#207`](https://github.com/atengk/ateng-cloud/issues/207) 已关闭，`97232a6`）、**`C8`**（[`#208`](https://github.com/atengk/ateng-cloud/issues/208) 已关闭，`d44b578`）、**`C9`**（[`#209`](https://github.com/atengk/ateng-cloud/issues/209) 已关闭，提交 `500c123`，网关零自定义前缀分布式 `SaTokenDao` Redis 自动装配）与 **`C10`**（[`#210`](https://github.com/atengk/ateng-cloud/issues/210) 已关闭，提交 `500c123`，`GatewayPanoramaEndpoint` 收敛至 `AtengGatewayActuatorAutoConfiguration` 并移除主业务端口旁路路由），已基于 `ateng-boot:1.2.1-SNAPSHOT` 本地 481 项全绿验收并刷新至本地 `ateng-cloud:1.1.1-SNAPSHOT`（远端 `dev` `Java CI` Run `46205098115` 仅余既有 `#207`/`#208` 依赖未发布 `ateng-boot:1.2.1` 编译暂红，`#209`/`#210` 零报错）。
+>   - `ateng-cloud`：**`C7`**（[`#207`](https://github.com/atengk/ateng-cloud/issues/207) 已关闭，`97232a6`）、**`C8`**（[`#208`](https://github.com/atengk/ateng-cloud/issues/208) 已关闭，`d44b578`）、**`C9`**（[`#209`](https://github.com/atengk/ateng-cloud/issues/209) 已关闭，提交 `500c123`，网关零自定义前缀分布式 `SaTokenDao` Redis 自动装配）与 **`C10`**（[`#210`](https://github.com/atengk/ateng-cloud/issues/210) 已关闭，提交 `500c123`，`GatewayPanoramaEndpoint` 收敛至 `AtengGatewayActuatorAutoConfiguration` 并移除主业务端口旁路路由），已基于 `ateng-boot:1.2.1-SNAPSHOT` 本地 481 项全绿验收并刷新至本地 `ateng-cloud:1.1.1-SNAPSHOT`（远端 `dev` `Java CI` Run `46205098115` 仅余既有 `#207`/`#208` 依赖未发布 `ateng-boot:1.2.1` 编译暂红，`#209`/`#210` 零报错）；另 **`C11`**（[`#211`](https://github.com/atengk/ateng-cloud/issues/211)，`OPEN`，负载均衡自动过滤 Nacos 同名服务下非 HTTP 的 Dubbo 应用级实例并补齐注册模式协同防线）已建单登记待后续底座排期改造（当前上层 `Spec 5` 通过显式配置 `register-mode: interface` 与 `dubbo.application.protocol: tri` 正常运行，不阻塞交付）。
 
 ---
 
@@ -364,6 +364,19 @@
   3. 当 `hyphenated-path=true` 且用户未显式覆盖 `management.endpoints.web.path-mapping.atengGateway` 时，经 Actuator 原生 `PathMapper` 受控重映射至 `/actuator/ateng-gateway`，完全受 `management.server.port` 与 `exposure.include` 管辖。
 - **准入纪律**：**网关只读诊断端点严禁通过业务 `RouterFunction` 旁路暴露**。
 - **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#210`](https://github.com/atengk/ateng-cloud/issues/210)，`dev` 提交 `500c123`；对齐 `ateng-boot:1.2.1-SNAPSHOT` 本地 `481` 项全绿；远端 `dev` `Java CI` Run `46205098115` 本项零报错、仅既有 `#207`/`#208` 暂红），已安装至本地 `ateng-cloud:1.1.1-SNAPSHOT`；待 `ateng-boot:1.2.1` 发布后锁版转绿并正式发版勾选
+
+### [C11] 中优先级（🟡 上游 Issue 已登记 · OPEN · 待后续排期改造，不阻塞当前 Spec 5 交付）：`ateng-cloud-nacos` / `gateway` 负载均衡自动过滤 Nacos 同名服务下非 HTTP 的 Dubbo 应用级实例并补齐注册模式协同防线
+
+- **现状与源码锚点**：
+  - `ateng-cloud-dubbo` 中 `AtengDubboApplicationProperties`（L16）默认 `registerMode = "instance"` 并由 `AtengDubboAutoConfiguration.AtengDubboConfigBeanCustomizer#customize`（L138–L148）注入 `ApplicationConfig`；当同进程同时启用 Spring Cloud Nacos Discovery（元数据含 `preserved.register.source=SPRING_CLOUD`）与 Dubbo Triple（端口 `50051`）且共用同名服务名时，Nacos 同名实例池会混入携带 `dubbo.endpoints` / `dubbo.metadata-service.url-params` / `dubbo.metadata.revision` 等元数据的纯 Dubbo 实例；
+  - `ateng-cloud-nacos` `ZonePreferenceServiceInstanceListSupplier#filterRoutableInstances`（L119–L146）与 `ateng-cloud-gateway` `GrayLoadBalancerClientConfiguration`（L70–L86，链路 `DiscoveryClient ➔ Caching ➔ Gray ➔ ZonePreference`）仅按 `nacos.weight <= 0.0` 与 `nacos.healthy == false` 过滤，未剔除纯 Dubbo 实例，导致 `lb://<service>` HTTP 流量在未显式改用 `interface` 注册模式时可能命中 Triple `:50051` 端口，且全灰度场景下 `GrayServiceInstanceListSupplier#filterBaselineInstances` 可能将未带标签的 Dubbo 实例误判为基线节点；
+  - `AtengDubboConfigBeanCustomizer` 仅设置 `ApplicationConfig#setRegisterMode`，未协同对齐 `RegistryConfig#setRegisterMode` 与 `ApplicationConfig#setProtocol`，也缺乏同名共存诊断告警。
+- **目标通用改造（100% 向后兼容）**：
+  1. **`ateng-cloud-nacos`**：在 `AtengNacosProperties.LoadBalancerProperties` 新增 `excludeNonHttpDubboInstances`（默认 `true`，支持显式关闭），抽取无状态判定工具识别纯 Dubbo 应用级实例（含 Dubbo 元数据特征键且 `preserved.register.source` 非 `SPRING_CLOUD`，不误杀未带该标识的第三方 HTTP 实例），并在 `ZonePreferenceServiceInstanceListSupplier#filterRoutableInstances` 执行过滤；
+  2. **`ateng-cloud-gateway`**：在 `GrayLoadBalancerClientConfiguration#serviceInstanceListSupplier` 中于 `Caching` 与 `GrayServiceInstanceListSupplier` 之间前置挂载非 HTTP Dubbo 实例过滤（保持对可选 Nacos 依赖的安全隔离降级），防止全染色流量下的基线误判；
+  3. **`ateng-cloud-dubbo`**：支持 `AtengDubboConfigBeanCustomizer` 协同对齐注册模式与协议配置（不覆写显式声明），并在检测到同名共存且禁用负载均衡过滤时输出 `WARN` 诊断提示；同步补齐 3 模块正反单测与 `README.md`。
+- **上层现状与准入纪律**：当前 `ateng-solid-server` `Spec 5` 已在 `cloud-auth` / `cloud-system` 及 `deploy/nacos/*.yaml` 通过标准显式配置 `dubbo.{application,registry}.register-mode: interface` 与 `dubbo.application.protocol: tri` 完成多协议隔离并通过 8 场景实测，**不阻塞当前交付**；严禁在上层自写定制 `ServiceInstanceListSupplier` 覆盖底座负载均衡链。
+- **核实状态**：- [ ] 已于 `2026-11-29` 在 [`atengk/ateng-cloud#211`](https://github.com/atengk/ateng-cloud/issues/211)（`OPEN`）登记通用需求，待后续在 `ateng-cloud` 底座排期改造、通过双轴验收并发布正式版锁版后勾选
 
 ---
 
