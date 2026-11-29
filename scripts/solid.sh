@@ -3,7 +3,7 @@
 # ateng-solid 全栈聚合工作区运行时管理脚本
 #
 # 统一编排本地开发联调与产物构建生命周期：
-#   - server    复用 ateng-solid-server/scripts/server.sh（Java 21 + Fat JAR）
+#   - server    支持单体 (monolith -> server.sh) 与微服务 (cloud -> cloud.sh) 双模式
 #   - admin-web 统筹管理 ateng-solid-admin-web（Vite dev / preview / build）
 #
 # 支持子命令：
@@ -27,6 +27,7 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 SERVER_DIR="$ROOT_DIR/ateng-solid-server"
 SERVER_SCRIPT="$SERVER_DIR/scripts/server.sh"
+CLOUD_SCRIPT="$SERVER_DIR/scripts/cloud.sh"
 ADMIN_WEB_DIR="$ROOT_DIR/ateng-solid-admin-web"
 
 LOG_DIR="${SOLID_LOG_DIR:-$ROOT_DIR/logs}"
@@ -35,12 +36,16 @@ PID_DIR="${SOLID_PID_DIR:-$ROOT_DIR/tmp/run}"
 ACTION=""
 TARGET=""
 
+OPT_MODE="${SOLID_SERVER_MODE:-monolith}"
 OPT_PROFILE="${SPRING_PROFILES_ACTIVE:-dev}"
 OPT_SERVER_PORT=""
+OPT_SERVER_PORT_SET=false
 OPT_WEB_PORT=""
 OPT_SINGLE_PORT=""
+OPT_SINGLE_PORT_SET=false
 OPT_ENV_FILE=""
 OPT_JAR="${APP_JAR:-}"
+OPT_JAR_SET=false
 OPT_JVM_OPTS="${JAVA_OPTS:-}"
 OPT_JVM_OPTS_SET=false
 OPT_SERVER_ARGS="${SOLID_APP_ARGS:-}"
@@ -49,6 +54,8 @@ OPT_WEB_ARGS="${SOLID_WEB_ARGS:-}"
 OPT_WEB_ARGS_SET=false
 TRAILING_ARGS=()
 RESOLVED_WEB_ARGS_ARR=()
+LOG_STREAM_PIDS=()
+LOG_STREAM_WINPIDS=()
 OPT_BUILD=false
 OPT_CLEAN=false
 OPT_WITH_TESTS=false
@@ -105,12 +112,13 @@ show_help() {
   admin-web         ateng-solid-admin-web 前端管理后台（兼容别名: web, admin）
 
 常用选项（所有带值选项均同时支持 --opt val 与 --opt=val 写法）:
+  -m, --mode <monolith|cloud> 后端运行模式（默认: monolith 单体；cloud 为微服务三壳，兼容 SOLID_SERVER_MODE）
   -p, --profile <dev|prod>    后端激活 Profile（默认: dev）
-      --server-port <port>    指定后端端口（默认: 8080）
+      --server-port <port>    指定单体后端端口（默认: 8080；cloud 模式请通过各壳环境变量规划）
       --web-port <port>       指定前端端口（默认读取 .env.local/.env.development 中 VITE_PORT 或 5173）
-      --port <port>           单服务模式下直接指定端口（目标为 all 时请用 --server-port / --web-port）
+      --port <port>           单服务模式下直接指定端口（目标为 all 或 cloud 后端请改用对应配置）
       --env-file <path>       透传环境变量文件至后端脚本
-      --jar <path>            透传可运行 Fat JAR 路径至后端脚本
+      --jar <path>            透传可运行 Fat JAR 路径至单体后端脚本
       --jvm-opts "<opts>"     透传自定义 JVM 参数至后端脚本（覆盖 JAVA_OPTS）
       --server-args "<args>"  自定义后端 Spring Boot 应用参数（覆盖 SOLID_APP_ARGS，仅 start/restart）
       --web-args "<args>"     自定义前端 Vite 启动参数（覆盖 SOLID_WEB_ARGS，仅 start/restart）
@@ -118,7 +126,7 @@ show_help() {
       --clean                 后端构建时执行 clean package
       --with-tests            构建时执行测试/门禁（后端 mvn test；前端 typecheck+lint+test+build）
       --preview               前端改用 pnpm preview 验证生产 dist 构建产物
-      --fg                    单服务前台调试模式（不可与 all 混用）
+      --fg                    单服务前台调试模式（不可与 all 或 cloud 后端混用）
       --force                 stop/restart 时强制清理未纳管的端口占用进程
       --skip-env-check        透传至后端跳过 prod 必填 SOLID_* 变量校验
       --timeout <sec>         启动就绪等待超时秒数
@@ -234,6 +242,30 @@ split_cli_args() {
 }
 
 validate_runtime_args() {
+  if [[ "$OPT_MODE" != "monolith" && "$OPT_MODE" != "cloud" ]]; then
+    log_err "不支持的后端模式: $OPT_MODE（仅支持 monolith 或 cloud）"
+    exit 1
+  fi
+
+  if [[ "$OPT_MODE" == "cloud" && ( "$TARGET" == "all" || "$TARGET" == "server" ) ]]; then
+    if [[ "$OPT_SERVER_PORT_SET" == "true" ]]; then
+      log_err "cloud 模式下多壳端口由环境变量 (SOLID_GATEWAY_PORT / SOLID_AUTH_PORT / SOLID_SYSTEM_PORT) 或默认规划管理，不支持 --server-port；如需调整单壳端口请直接调用 ateng-solid-server/scripts/cloud.sh"
+      exit 1
+    fi
+    if [[ "$TARGET" == "server" && "$OPT_SINGLE_PORT_SET" == "true" ]]; then
+      log_err "cloud 模式下后端多壳不支持统一 --port，请使用默认规划或直接调用 ateng-solid-server/scripts/cloud.sh --port"
+      exit 1
+    fi
+    if [[ "$OPT_JAR_SET" == "true" ]]; then
+      log_err "cloud 模式下后端多壳不支持统一 --jar，请使用默认 target 产物或直接调用 ateng-solid-server/scripts/cloud.sh --jar"
+      exit 1
+    fi
+    if [[ "$OPT_FG" == "true" && "$TARGET" == "server" ]]; then
+      log_err "cloud 模式下多壳编排不支持 --fg 前台调试，如需单壳前台调试请直接调用 ateng-solid-server/scripts/cloud.sh start <system|auth|gateway> --fg"
+      exit 1
+    fi
+  fi
+
   if [[ "$OPT_SERVER_ARGS_SET" == "true" || "$OPT_WEB_ARGS_SET" == "true" || "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
     if [[ "$ACTION" != "start" && "$ACTION" != "restart" ]]; then
       log_err "仅 start / restart 支持通过 --server-args / --web-args 或 -- 传入运行参数（当前子命令: $ACTION）"
@@ -243,6 +275,11 @@ validate_runtime_args() {
 
   if [[ "${#TRAILING_ARGS[@]}" -gt 0 && "$TARGET" == "all" ]]; then
     log_err "目标为 all 时不支持末尾 -- 透传（前后端参数不互通）；请显式指定单端目标（server / admin-web），或改用 --server-args / --web-args 分别传入"
+    exit 1
+  fi
+
+  if [[ "${#TRAILING_ARGS[@]}" -gt 0 && "$OPT_MODE" == "cloud" && "$TARGET" == "server" ]]; then
+    log_err "cloud 模式下多壳编排不支持末尾 -- 透传参数；请直接调用 ateng-solid-server/scripts/cloud.sh start <system|auth|gateway> -- ...，或改用 --server-args"
     exit 1
   fi
 
@@ -515,12 +552,22 @@ stop_process_tree() {
 }
 
 resolve_server_port() {
-  if [[ -n "$OPT_SERVER_PORT" ]]; then
+  if [[ "$OPT_MODE" == "cloud" ]]; then
+    printf '%s' "${SOLID_GATEWAY_PORT:-8080}"
+  elif [[ -n "$OPT_SERVER_PORT" ]]; then
     printf '%s' "$OPT_SERVER_PORT"
   elif [[ "$TARGET" == "server" && -n "$OPT_SINGLE_PORT" ]]; then
     printf '%s' "$OPT_SINGLE_PORT"
   else
     printf '%s' "${SERVER_PORT:-8080}"
+  fi
+}
+
+active_server_script() {
+  if [[ "$OPT_MODE" == "cloud" ]]; then
+    printf '%s' "$CLOUD_SCRIPT"
+  else
+    printf '%s' "$SERVER_SCRIPT"
   fi
 }
 
@@ -551,8 +598,10 @@ resolve_web_proxy_target() {
 }
 
 ensure_server_repo() {
-  if [[ ! -f "$SERVER_SCRIPT" ]]; then
-    log_err "未找到后端管理脚本: $SERVER_SCRIPT（若未检出子仓，请先运行 bash scripts/workspace.sh sync）"
+  local script_path
+  script_path="$(active_server_script)"
+  if [[ ! -f "$script_path" ]]; then
+    log_err "未找到后端管理脚本: $script_path（若未检出子仓，请先运行 bash scripts/workspace.sh sync）"
     exit 1
   fi
 }
@@ -569,21 +618,27 @@ invoke_server() {
   shift
   ensure_server_repo
 
-  local srv_port
-  srv_port="$(resolve_server_port)"
-  local args=("$subcmd" "--log-dir" "$LOG_DIR" "--pid-dir" "$PID_DIR")
+  local script_path args
+  script_path="$(active_server_script)"
 
-  case "$subcmd" in
-    start|restart|check|status|stop)
-      args+=("--port" "$srv_port")
-      ;;
-  esac
+  if [[ "$OPT_MODE" == "cloud" ]]; then
+    args=("$subcmd" "all" "--log-dir" "$LOG_DIR" "--pid-dir" "$PID_DIR")
+  else
+    local srv_port
+    srv_port="$(resolve_server_port)"
+    args=("$subcmd" "--log-dir" "$LOG_DIR" "--pid-dir" "$PID_DIR")
+    case "$subcmd" in
+      start|restart|check|status|stop)
+        args+=("--port" "$srv_port")
+        ;;
+    esac
+  fi
 
   case "$subcmd" in
     start|restart|check)
       args+=("--profile" "$OPT_PROFILE")
       [[ -n "$OPT_ENV_FILE" ]] && args+=("--env-file" "$OPT_ENV_FILE")
-      [[ -n "$OPT_JAR" ]] && args+=("--jar" "$OPT_JAR")
+      [[ "$OPT_MODE" != "cloud" && -n "$OPT_JAR" ]] && args+=("--jar" "$OPT_JAR")
       [[ "$OPT_JVM_OPTS_SET" == "true" ]] && args+=("--jvm-opts" "$OPT_JVM_OPTS")
       [[ "$OPT_SKIP_ENV_CHECK" == "true" ]] && args+=("--skip-env-check")
       ;;
@@ -601,7 +656,7 @@ invoke_server() {
 
   case "$subcmd" in
     start)
-      [[ "$OPT_FG" == "true" ]] && args+=("--fg")
+      [[ "$OPT_MODE" != "cloud" && "$OPT_FG" == "true" ]] && args+=("--fg")
       ;;
     stop|restart)
       args+=("--stop-timeout" "$OPT_STOP_TIMEOUT")
@@ -618,10 +673,10 @@ invoke_server() {
       ;;
   esac
 
-  if [[ "$subcmd" == "start" || "$subcmd" == "restart" ]] && [[ "$TARGET" == "server" ]] && [[ "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
-    bash "$SERVER_SCRIPT" "${args[@]}" "$@" "--" "${TRAILING_ARGS[@]}"
+  if [[ "$OPT_MODE" != "cloud" ]] && [[ "$subcmd" == "start" || "$subcmd" == "restart" ]] && [[ "$TARGET" == "server" ]] && [[ "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    bash "$script_path" "${args[@]}" "$@" "--" "${TRAILING_ARGS[@]}"
   else
-    bash "$SERVER_SCRIPT" "${args[@]}" "$@"
+    bash "$script_path" "${args[@]}" "$@"
   fi
 }
 
@@ -919,7 +974,10 @@ is_managed_port_alive() {
 
 web_stop() {
   read_web_state
-  local target_port="${WEB_STATE_PORT:-$(resolve_web_port)}"
+  local target_port="${WEB_STATE_PORT:-}"
+  if [[ -z "$target_port" ]]; then
+    target_port="$(resolve_web_port)"
+  fi
 
   if [[ -n "$WEB_STATE_PID" ]] && { is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID" || is_managed_port_alive "$target_port" "$WEB_STATE_PORT_PID"; }; then
     log_info "正在停止 ateng-solid-admin-web (PID: $WEB_STATE_PID | Port: $target_port)..."
@@ -987,7 +1045,10 @@ web_stop() {
 
 web_status() {
   read_web_state
-  local target_port="${WEB_STATE_PORT:-$(resolve_web_port)}"
+  local target_port="${WEB_STATE_PORT:-}"
+  if [[ -z "$target_port" ]]; then
+    target_port="$(resolve_web_port)"
+  fi
   local port_pids
   port_pids="$(get_port_pids "$target_port" || true)"
 
@@ -1042,21 +1103,41 @@ tail_stream_with_tag() {
 }
 
 cmd_logs_all() {
-  local srv_log="$LOG_DIR/server.log"
-  if [[ "$OPT_ERROR_LOG" == "true" && -f "$LOG_DIR/ateng-solid-server-error.log" ]]; then
-    srv_log="$LOG_DIR/ateng-solid-server-error.log"
-  fi
-  local web_log="$LOG_DIR/admin-web.log"
-
   local available_tags=()
   local available_files=()
   local available_colors=()
 
-  if [[ -f "$srv_log" ]]; then
-    available_tags+=("server")
-    available_files+=("$srv_log")
-    available_colors+=("${C_CYAN}")
+  if [[ "$OPT_MODE" == "cloud" ]]; then
+    local shell srv_log shell_color_val
+    for shell in system auth gateway; do
+      srv_log="$LOG_DIR/cloud-${shell}.log"
+      if [[ "$OPT_ERROR_LOG" == "true" && -f "$LOG_DIR/ateng-solid-cloud-${shell}-error.log" ]]; then
+        srv_log="$LOG_DIR/ateng-solid-cloud-${shell}-error.log"
+      fi
+      if [[ -f "$srv_log" ]]; then
+        case "$shell" in
+          system) shell_color_val="${C_CYAN}" ;;
+          auth) shell_color_val="${C_YELLOW}" ;;
+          gateway) shell_color_val="${C_CYAN}" ;;
+        esac
+        available_tags+=("cloud-${shell}")
+        available_files+=("$srv_log")
+        available_colors+=("$shell_color_val")
+      fi
+    done
+  else
+    local srv_log="$LOG_DIR/server.log"
+    if [[ "$OPT_ERROR_LOG" == "true" && -f "$LOG_DIR/ateng-solid-server-error.log" ]]; then
+      srv_log="$LOG_DIR/ateng-solid-server-error.log"
+    fi
+    if [[ -f "$srv_log" ]]; then
+      available_tags+=("server")
+      available_files+=("$srv_log")
+      available_colors+=("${C_CYAN}")
+    fi
   fi
+
+  local web_log="$LOG_DIR/admin-web.log"
   if [[ -f "$web_log" ]]; then
     available_tags+=("admin-web")
     available_files+=("$web_log")
@@ -1064,7 +1145,11 @@ cmd_logs_all() {
   fi
 
   if [[ "${#available_files[@]}" -eq 0 ]]; then
-    log_warn "暂未找到任何日志文件（期望路径: $LOG_DIR/{server,admin-web}.log）"
+    if [[ "$OPT_MODE" == "cloud" ]]; then
+      log_warn "暂未找到任何微服务全栈日志文件（期望路径: $LOG_DIR/{cloud-{system,auth,gateway},admin-web}.log）"
+    else
+      log_warn "暂未找到任何日志文件（期望路径: $LOG_DIR/{server,admin-web}.log）"
+    fi
     exit 1
   fi
 
@@ -1079,23 +1164,25 @@ cmd_logs_all() {
   fi
 
   log_info "正在聚合追踪全部运行日志 (Ctrl+C 退出)..."
-  local stream_pids=()
-  local stream_winpids=()
+  LOG_STREAM_PIDS=()
+  LOG_STREAM_WINPIDS=()
   cleanup_log_streams() {
     local p wp
-    if [[ "${#stream_winpids[@]}" -gt 0 ]]; then
-      for wp in "${stream_winpids[@]}"; do
+    if [[ "${#LOG_STREAM_WINPIDS[@]}" -gt 0 ]]; then
+      for wp in "${LOG_STREAM_WINPIDS[@]}"; do
         [[ -n "$wp" ]] && kill_windows_pid_tree "$wp" true
       done
     fi
-    if [[ "${#stream_pids[@]}" -gt 0 ]]; then
-      for p in "${stream_pids[@]}"; do
+    if [[ "${#LOG_STREAM_PIDS[@]}" -gt 0 ]]; then
+      for p in "${LOG_STREAM_PIDS[@]}"; do
         if ! is_windows && command -v pkill >/dev/null 2>&1; then
           pkill -TERM -P "$p" 2>/dev/null || true
         fi
         kill "$p" 2>/dev/null || true
       done
     fi
+    LOG_STREAM_PIDS=()
+    LOG_STREAM_WINPIDS=()
   }
   trap cleanup_log_streams INT TERM EXIT
 
@@ -1103,10 +1190,10 @@ cmd_logs_all() {
   for ((i = 0; i < ${#available_files[@]}; i++)); do
     tail_stream_with_tag "${available_tags[$i]}" "${available_colors[$i]}" "${available_files[$i]}" &
     child_pid="$!"
-    stream_pids+=("$child_pid")
+    LOG_STREAM_PIDS+=("$child_pid")
     if is_windows; then
       child_wp="$(ps -W -p "$child_pid" 2>/dev/null | awk 'NR==2 {print $4}' || true)"
-      [[ "$child_wp" =~ ^[0-9]+$ ]] && stream_winpids+=("$child_wp")
+      [[ "$child_wp" =~ ^[0-9]+$ ]] && LOG_STREAM_WINPIDS+=("$child_wp")
     fi
   done
   wait
@@ -1140,8 +1227,13 @@ cmd_start() {
       web_start
       printf "\n%b全栈联调环境已就绪！%b\n" "${C_BOLD}" "${C_RESET}"
       printf "  - 管理后台入口: http://localhost:%s\n" "$(resolve_web_port)"
-      printf "  - 后端服务地址: http://127.0.0.1:%s\n" "$(resolve_server_port)"
-      printf "  - 聚合状态/日志: bash scripts/solid.sh status | bash scripts/solid.sh logs -f\n"
+      if [[ "$OPT_MODE" == "cloud" ]]; then
+        printf "  - 微服务网关入口: http://127.0.0.1:%s\n" "$(resolve_server_port)"
+        printf "  - 聚合状态/日志: bash scripts/solid.sh --mode cloud status | bash scripts/solid.sh --mode cloud logs -f\n"
+      else
+        printf "  - 后端服务地址: http://127.0.0.1:%s\n" "$(resolve_server_port)"
+        printf "  - 聚合状态/日志: bash scripts/solid.sh status | bash scripts/solid.sh logs -f\n"
+      fi
       ;;
     server)
       invoke_server start
@@ -1158,7 +1250,7 @@ cmd_stop() {
       if [[ -d "$ADMIN_WEB_DIR" ]]; then
         web_stop
       fi
-      if [[ -f "$SERVER_SCRIPT" ]]; then
+      if [[ -f "$(active_server_script)" ]]; then
         invoke_server stop
       fi
       ;;
@@ -1184,10 +1276,10 @@ cmd_restart() {
 cmd_status() {
   case "$TARGET" in
     all)
-      if [[ -f "$SERVER_SCRIPT" ]]; then
+      if [[ -f "$(active_server_script)" ]]; then
         invoke_server status
       else
-        log_warn "ateng-solid-server 尚未检出"
+        log_warn "ateng-solid-server 尚未检出或缺失对应模式管理脚本"
       fi
       if [[ -d "$ADMIN_WEB_DIR" ]]; then
         web_status
@@ -1238,10 +1330,10 @@ cmd_check() {
     all)
       local srv_ok=true
       local web_ok=true
-      if [[ -f "$SERVER_SCRIPT" ]]; then
+      if [[ -f "$(active_server_script)" ]]; then
         invoke_server check || srv_ok=false
       else
-        log_warn "ateng-solid-server 尚未检出"
+        log_warn "ateng-solid-server 尚未检出或缺失对应模式管理脚本"
       fi
       if [[ -d "$ADMIN_WEB_DIR" ]]; then
         web_check || web_ok=false
@@ -1285,7 +1377,7 @@ parse_args() {
         normalized_args+=("--")
         shift
         ;;
-      -p=*|--profile=*|--server-port=*|--web-port=*|--port=*|--env-file=*|--jar=*|--jvm-opts=*|--server-args=*|--web-args=*|--timeout=*|--stop-timeout=*|-n=*|--lines=*)
+      -m=*|--mode=*|-p=*|--profile=*|--server-port=*|--web-port=*|--port=*|--env-file=*|--jar=*|--jvm-opts=*|--server-args=*|--web-args=*|--timeout=*|--stop-timeout=*|-n=*|--lines=*)
         normalized_args+=("${1%%=*}" "${1#*=}")
         shift
         ;;
@@ -1330,6 +1422,12 @@ parse_args() {
           exit 1
         fi
         ;;
+      -m|--mode)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_MODE="$2"
+        [[ -n "$OPT_MODE" ]] || { log_err "--mode 缺少参数"; exit 1; }
+        shift 2
+        ;;
       -p|--profile)
         [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
         OPT_PROFILE="$2"
@@ -1340,6 +1438,7 @@ parse_args() {
         [[ "$#" -ge 2 ]] || { log_err "--server-port 缺少参数"; exit 1; }
         OPT_SERVER_PORT="$2"
         is_positive_int "$OPT_SERVER_PORT" || { log_err "--server-port 必须为正整数: $OPT_SERVER_PORT"; exit 1; }
+        OPT_SERVER_PORT_SET=true
         shift 2
         ;;
       --web-port)
@@ -1352,6 +1451,7 @@ parse_args() {
         [[ "$#" -ge 2 ]] || { log_err "--port 缺少参数"; exit 1; }
         OPT_SINGLE_PORT="$2"
         is_positive_int "$OPT_SINGLE_PORT" || { log_err "--port 必须为正整数: $OPT_SINGLE_PORT"; exit 1; }
+        OPT_SINGLE_PORT_SET=true
         shift 2
         ;;
       --env-file)
@@ -1364,6 +1464,7 @@ parse_args() {
         [[ "$#" -ge 2 ]] || { log_err "--jar 缺少路径参数"; exit 1; }
         OPT_JAR="$2"
         [[ -n "$OPT_JAR" ]] || { log_err "--jar 缺少路径参数"; exit 1; }
+        OPT_JAR_SET=true
         shift 2
         ;;
       --jvm-opts)
