@@ -22,6 +22,7 @@
   - [04 · 静态枚举、动态字典、系统参数与审计日志 PRD](./prd/04-enum-dict-config-audit.md)
 - **底座一手调研基线与交互原型套件**：
   - [`ateng-boot:1.2.0` 一手源码调研与约束报告](./prd/_research/boot-1.2.0-constraints.md) · [`ateng-boot:1.2.1-dev` 工程化约束专项调研](./_research/boot-1.2.1-engineering-constraints.md)
+  - [`ateng-cloud:1.1.0/dev` 与 `ateng-boot:1.2.1-SNAPSHOT` 兼容矩阵与微服务接缝调研](./_research/cloud-1.1.1-and-boot-1.2.1-compatibility-matrix.md)
   - [`@atengk/{core,vue,element-plus}@1.1.0` 组件能力调研报告](./prd/_research/ui-1.1.0-capabilities.md) · [`@atengk/element-plus` 布局覆写与 TS 严格模式调研](./_research/ui-1.1.1-layout-and-ts-constraints.md)
   - [第一阶段高保真可交互 HTML 原型套件索引](../prototypes/phase1/README.md)（主总装入口：[`index.html`](../prototypes/phase1/index.html)）
 

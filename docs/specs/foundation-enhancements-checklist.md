@@ -20,6 +20,9 @@
 >   - `ateng-ui`：**`U20`**（[`#390`](https://github.com/atengk/ateng-ui/issues/390) 已关闭，提交 `603d884`，`AtengTable` 插槽模式支持强类型 `defaultHiddenColumns` 默认隐藏列契约，经 `pnpm pack + yalc` 更新本地 `@atengk/element-plus` 并落地 [`atengk/ateng-solid#70`](https://github.com/atengk/ateng-solid/issues/70)）。
 > - **Actuator 可观测接入与双端口治理后继增强（2026-11-28 · `B24`/`B25`/`B26` 上游 `dev` 均已闭环关单 · 🔵 本地 `1.2.1-SNAPSHOT` 已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
 >   - `ateng-boot`：**`B24`**（[`#1185`](https://github.com/atengk/ateng-boot/issues/1185) 已关闭，提交 `e8ad545f`，`dev` `Java CI` Run `46083186239` 全绿，修复 `AtengHealthAutoConfiguration` 与 `AtengStorageAutoConfiguration` 同名 `storageHealthIndicator` 自动装配顺序竞态）；**`B25`**（[`#1186`](https://github.com/atengk/ateng-boot/issues/1186) 已关闭，提交 `dbb4b194`，`dev` `Java CI` Run `46091977598` 全绿，新增 `AtengManagementContextSecurityConfiguration` 支持独立管理端口子上下文自动挂载 `ActuatorEndpointSecurityFilter` 及 `base-path=/` 兼容）；**`B26`**（[`#1187`](https://github.com/atengk/ateng-boot/issues/1187) 已关闭，提交 `7b2b45cb`，`dev` `Java CI` Run `46098642859` 全绿，为 `PreStopEndpoint` 注册默认 `PathMapper` 映射至 `/actuator/pre-stop` 并兼容 `TraceFilter` 双向控制面豁免）。
+> - **Spec 5 微服务双底座前置增强（2026-11-29 · `B27`/`B28` 与 `C9`/`C10` 上游 `dev` 均已闭环关单 · 🔵 本地双 `-SNAPSHOT` 已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
+>   - `ateng-boot`：**`B27`**（[`#1188`](https://github.com/atengk/ateng-boot/issues/1188) 已关闭，提交 `34c72c5a`，`ateng-boot-satoken` 新增全局 HTTP `Same-Token` 零信任入站开关 `global-check` 与防绕过豁免匹配）、**`B28`**（[`#1189`](https://github.com/atengk/ateng-boot/issues/1189) 已关闭，提交 `1ba45356`，`ateng-boot-observability` 抽出容器无关评估核并新增 WebFlux `ReactiveActuatorEndpointSecurityFilter` 实现单双 Netty 端口对称防护），均通过 `dev` `Java CI` Run `46205060781` Java 17/21 全绿门禁并刷新至本地 `ateng-boot:1.2.1-SNAPSHOT`；
+>   - `ateng-cloud`：**`C7`**（[`#207`](https://github.com/atengk/ateng-cloud/issues/207) 已关闭，`97232a6`）、**`C8`**（[`#208`](https://github.com/atengk/ateng-cloud/issues/208) 已关闭，`d44b578`）、**`C9`**（[`#209`](https://github.com/atengk/ateng-cloud/issues/209) 已关闭，提交 `500c123`，网关零自定义前缀分布式 `SaTokenDao` Redis 自动装配）与 **`C10`**（[`#210`](https://github.com/atengk/ateng-cloud/issues/210) 已关闭，提交 `500c123`，`GatewayPanoramaEndpoint` 收敛至 `AtengGatewayActuatorAutoConfiguration` 并移除主业务端口旁路路由），已基于 `ateng-boot:1.2.1-SNAPSHOT` 本地 481 项全绿验收并刷新至本地 `ateng-cloud:1.1.1-SNAPSHOT`（远端 `dev` `Java CI` Run `46205098115` 仅余既有 `#207`/`#208` 依赖未发布 `ateng-boot:1.2.1` 编译暂红，`#209`/`#210` 零报错）。
 
 ---
 
@@ -32,7 +35,7 @@
 | **Spec 2**（认证会话/动态路由/方案 A 壳） | **B1** (`#1076`)、**B2** (`#1077`)、**B4** (`#1079`)、**B5** (`flyway`/`#1094`)、**B9** (`#1163`)、**B10** (`#1164`)、**B12** (`#1166`)、**U0** (`#362~#364`)、**U1** (`#365`)；**增量**：**U5** (`#369`)、**U12** (`#376`) | 🟢 **`dev` 已完结** / ⏳ **随 `Spec 5` 统一封版** | 认证中心、验证码、防爆破 `101004`、不透明句柄、超管引导器、租户运行时拦截、动态路由与方案 A `AdminLayout`（本地通过 `yalc` 接入 `#369`/`#376`） | `Spec 5` 完成后随 `ateng-ui` 递进正式版统一锁版合 `main` |
 | **Spec 3**（RBAC/数据权限/可开关多租户/导入） | **B2** (`#1077`)、**B3** (`#1078`)、**B7** (`#1093`)、**B8** (`#1134`)、**B9** (`#1163`)、**B10** (`#1164`)、**B13** (`#1167`)、**U0** (`#362~#364`)；**增量**：**B14** (`#1171`)、**B16** (`#1173`)、**B17** (`#1174`)、**U6~U8** (`#370~#372`)、**U11** (`#375`) | 🟢 **`dev` 已完结** / ⏳ **随 `Spec 5` 统一封版** | 5 级 `@DataScope`、组织与 RBAC、可开关多租户与套餐裁剪、500 行三段式 Fesod 并发导入与批注回写（本地通过 `1.2.1-SNAPSHOT` 与 `yalc` 联调验证） | `Spec 5` 完成后随 `ateng-boot` / `ateng-ui` 递进正式版统一锁版合 `main` |
 | **Spec 4**（枚举/字典/参数/头像/审计/观测） | **B5** (`#1094`)、**B8** (`#1134`)、**B9** (`#1163`)、**B11** (`#1165`)、**U0** (`#362`)、**U4** (`#367`)；**增量**：**B15** (`#1172`)、**B18~B26**、**U11~U20** | 🟢 **`dev` 已完结** / ⏳ **随 `Spec 5` 统一封版** | 7 项静态枚举接管、字典/参数多租户缓存、操作/登录只读审计、S3/RustFS（含 `local` `#1172` 回退）预签名 `inline` 头像直链、独立管理面端口与 `TwoLevel` 自适应降级 | `Spec 5` 完成后随 `ateng-boot` / `ateng-ui` 递进正式版统一锁版合 `main` |
-| **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**C1~C8** (`#198~#208`) | 🚀 **即将开启（`dev` 协同联调）** | 双装配桥接、`cloud-auth` 3 个运行时 SPI、`ADR-0007` 网关与健康探针多壳适配及目录挂壳 | `ateng-cloud:1.1.0` 已发布；若微服改造联动增强 `ateng-boot`/`ateng-cloud`，完成后一并正式锁版合 `main` |
+| **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C10** (`#198~#210`) | 🟢 **前置底座 `dev` 均已闭环** / 🚀 **可启动 Blueprint ➔ Spec 5** | 双装配桥接、`cloud-auth` 3 个运行时 SPI、`ADR-0007` 网关与健康探针多壳适配及目录挂壳 | 本地已刷新 `ateng-boot:1.2.1-SNAPSHOT` + `ateng-cloud:1.1.1-SNAPSHOT`；最终封版按 `boot 1.2.1 -> cloud 1.1.1 -> solid-server` 顺序锁版合 `main` |
 
 ---
 
@@ -294,9 +297,30 @@
 - **准入纪律**：**严禁在 `ateng-solid-server` YAML 中硬编码 `path-mapping` 补丁绕过底座端点路径失配缺陷**。
 - **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1187`](https://github.com/atengk/ateng-boot/issues/1187)，`dev` 提交 `7b2b45cb`，远端 `Java CI` Run `46098642859` Java 17/21 全通过），本地阶梯二 21 模块回归（0 失败 / 0 错误）与隔离副本刷新 `ateng-boot-web:1.2.1-SNAPSHOT` 已验证并打通 `ObservabilityDualPortIntegrationTest`；待底座合入正式版、上层锁版后勾选
 
+### [B27] P0（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已验证 · ⏳ 合入 `main` 前待发版锁版）：`ateng-boot-satoken` 新增全局 HTTP `Same-Token` 入站零信任开关（对应 `G2`）
+
+- **现状与源码锚点**：`ateng-boot-satoken` 此前仅提供 `@CheckSameToken` 方法/类级 AOP 切面（`SaCheckSameTokenAspect`），微服务拆壳在关闭边缘重复登录校验但仅保留网关转发同源信任链路时，共享业务 Controller 默认未全贴 `@CheckSameToken`。
+- **实际落地通用改造（100% 向后兼容）**：
+  1. 在 `SaTokenProperties.SameTokenProperties` 新增 `globalCheck`（默认 `false` 保持向后兼容）与 `excludes`（默认 `["/actuator/**", "/error", "/favicon.ico"]`）；
+  2. 抽出共享校验支撑 `SameTokenCheckSupport`（兼容 `SA-SAME-TOKEN` 主头及 `Same-Token`/`SAME_TOKEN` 别名头，支持动态 `SaSameUtil` 与静态 `tokenValue` 恒定时间比对）；
+  3. 新增 Servlet `SameTokenGlobalFilter`（`ORDER = HIGHEST_PRECEDENCE + 50` 位于 `TraceFilter` 与 `ActuatorEndpointSecurityFilter` 之后），执行连续斜杠归并并拦截 `..`、`;`、`\` 及大小写 `%2e`/`%2f`/`%5c` 路径绕过变体，失败返回统一 HTTP 200 + `Result(403)`；
+  4. 在 `AtengSaTokenAutoConfiguration` 注册条件装配并在 `SameTokenGlobalFilterTest`、`SaTokenPropertiesTest` 与 `SampleSaTokenGlobalSameTokenIntegrationTest` 实测通过。
+- **准入纪律**：**严禁在上层共享业务 `Controller` 硬贴 `@CheckSameToken` 或自行手写全局 Same-Token Filter 补丁**。
+- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1188`](https://github.com/atengk/ateng-boot/issues/1188)，`dev` 提交 `34c72c5a`，远端 `Java CI` Run `46205060781` Java 17/21 全通过），`ateng-boot-satoken`（209 项）/ `ateng-boot-sample-satoken`（61 通过 / 1 既有条件跳过）验收并通过隔离副本刷新 `ateng-boot:1.2.1-SNAPSHOT`；待底座合入正式版、上层锁版后勾选
+
+### [B28] P1（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已验证 · ⏳ 合入 `main` 前待发版锁版）：`ateng-boot-observability` 补齐 WebFlux 响应式 Actuator 安全守卫与双端口原生覆盖（对应 `G3`）
+
+- **现状与源码锚点**：`AtengSecurityAutoConfiguration` 与 `AtengManagementContextSecurityConfiguration` 此前仅在 `@ConditionalOnWebApplication(SERVLET)` 下激活，WebFlux 响应式网关无法享受 `lockdown-enabled`、`stealth-mode`（404 隐身）、`allowed-ip-ranges` CIDR 白名单、Proxy 防伪造与 `X-Actuator-Token` / Basic Auth 防护。
+- **实际落地通用改造（100% 向后兼容）**：
+  1. 提取容器无关的 `ActuatorSecurityEvaluator` 评估核，让 `ActuatorEndpointSecurityFilter`（Servlet）与新增 WebFlux `ReactiveActuatorEndpointSecurityFilter`（`WebFilter`，`ORDER = HIGHEST_PRECEDENCE + 20`）对称复用；
+  2. `ateng-boot-observability/pom.xml` 以 `<optional>true</optional>` 引入 `spring-boot-starter-webflux` 严格隔离依赖；新增 `AtengReactiveSecurityAutoConfiguration` 在 `REACTIVE` 下自动装配；
+  3. 验证 Spring Boot WebFlux `ReactiveManagementChildContextConfiguration` 借助 `WebHttpHandlerBuilder.applicationContext` 原生按序继承父上下文 `WebFilter` 实现独立管理端口单次保护（零重复过滤），保留 `AtengManagementContextSecurityConfiguration` 专用于 Servlet 子容器；
+  4. 新增 `ReactiveActuatorEndpointSecurityFilterTest`、`AtengReactiveSecurityAutoConfigurationTest` 及真实双 Netty 容器集成测试 `AtengReactiveDualPortSecurityIntegrationTest` 全绿通过。
+- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1189`](https://github.com/atengk/ateng-boot/issues/1189)，`dev` 提交 `1ba45356`，远端 `Java CI` Run `46205060781` Java 17/21 全通过），`ateng-boot-observability`（168 项）/ `ateng-boot-sample-observability`（14 项）全部零失败通过并刷新至 `ateng-boot:1.2.1-SNAPSHOT`；待底座合入正式版、上层锁版后勾选
+
 ---
 
-## 2. `ateng-cloud`（已锁定正式版 **`1.1.0`** / 对齐 `ateng-boot:1.2.0`）
+## 2. `ateng-cloud`（正式基线 `1.1.0` · 🔵 本地联调 `1.1.1-SNAPSHOT` 对齐 `ateng-boot:1.2.1-SNAPSHOT`）
 
 > 经核查，`ateng-cloud` 已于 `2026-11-23` 正式发布 **`v1.1.0`**（提交 `a8b9fe4`）至 Maven Central，锁定 `<ateng-boot.version>1.2.0</ateng-boot.version>`，以下全部 8 个关联 Issue 均已闭环发版：
 
@@ -309,17 +333,37 @@
 - **[C5] `AtengDubboExceptionFilter` 剥离非白名单 `cause` 开关**：- [x] `v1.1.0` 已发布（[`atengk/ateng-cloud#204`](https://github.com/atengk/ateng-cloud/issues/204)）
 - **[C6] `AtengSentinelEnvironmentPostProcessor` 尊重总开关及限流口径对齐**：- [x] `v1.1.0` 已发布（[`atengk/ateng-cloud#205`](https://github.com/atengk/ateng-cloud/issues/205)）
 
-### [C7] 中优先级（待排期 · 服务微服务演进期）：`ateng-cloud-gateway` 新增响应式边缘 API 加解密过滤器（`GatewayCryptoFilter`）
+### [C7] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`ateng-cloud-gateway` 新增响应式边缘 API 加解密过滤器（`GatewayCryptoFilter`）
 
 - **现状与源码锚点**：`ateng-cloud-gateway` 尚无响应式 HTTP 请求体解密与响应体加密全局过滤器；公网网关边缘统一加解密可避免在微服务东西向重复加解密。
 - **目标通用改造（默认关闭 Opt-in，100% 向后兼容）**：新增 `AtengGatewayCryptoProperties`（`ateng.cloud.gateway.crypto.*`，默认 `enabled: false`）、`GatewayCryptoFilter`（定义在 `ORDER_SIGN_GUARD` 之后、`ORDER_SA_TOKEN` 之前的 **Encrypt-then-Sign** 协同顺序，释放 Netty 堆外 `PooledDataBuffer` 并跳过 `multipart/*` / `text/event-stream`）及可插拔 `GatewayCryptoKeyProvider` SPI，协议与 `ateng-boot-web` 混合加密契约一致。
-- **核实状态**：- [ ] 待底座实施并合入发版（[`atengk/ateng-cloud#207`](https://github.com/atengk/ateng-cloud/issues/207)）
+- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#207`](https://github.com/atengk/ateng-cloud/issues/207)，`dev` 提交 `97232a6`），已纳入本地 `ateng-cloud:1.1.1-SNAPSHOT`；待底座正式发版锁 `ateng-boot:1.2.1` 后勾选
 
-### [C8] 中/高优先级（待排期 · 服务微服务演进期）：`GatewaySignGuardFilter` 升级对齐统一规范签协议、多算法与响应式 Redis Nonce
+### [C8] 中/高优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`GatewaySignGuardFilter` 升级对齐统一规范签协议、多算法与响应式 Redis Nonce
 
 - **现状与源码锚点**：`GatewaySignGuardFilter#buildCanonicalString` 当前待签串缺失 HTTP Method 与 URI（存在跨接口重放风险）、与 `ateng-boot-web` `SignCanonicalUtil` 规范不兼容、仅硬编码 `HmacSHA256` 无响应加签，且 `GatewayNonceValidator` 为同步接口并缺开箱非阻塞 Redis 实现。
 - **目标通用改造（向后兼容旧模式）**：支持对齐 `Method\nURI\nTimestamp\nNonce\nSortedQueryString\nBodySha256` 的 `STANDARD` 规范模式与旧版兼容模式、抽象 `HMAC_SHA256`/`RSA`/`SM2` 验签与可选响应加签、新增 `ReactiveGatewayNonceValidator` 及基于 `ReactiveStringRedisTemplate` 的条件装配实现。
-- **核实状态**：- [ ] 待底座实施并合入发版（[`atengk/ateng-cloud#208`](https://github.com/atengk/ateng-cloud/issues/208)）
+- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#208`](https://github.com/atengk/ateng-cloud/issues/208)，`dev` 提交 `d44b578`），已纳入本地 `ateng-cloud:1.1.1-SNAPSHOT`；待底座正式发版锁 `ateng-boot:1.2.1` 后勾选
+
+### [C9] P0（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`ateng-cloud-gateway` 补齐分布式 `SaTokenDao` Redis 自动装配（对应 `G1`）
+
+- **现状与源码锚点**：`ateng-cloud-gateway` 仅依赖 `sa-token-reactor-spring-boot3-starter`，未引入或装配分布式 Redis 版 `SaTokenDao`，运行期退化为单机内存 `SaTokenDaoDefaultImpl`，与下游 `ateng-boot-satoken` 的 `SaTokenRedisDao` 会话及 `SaSameUtil` 令牌无法跨进程互通。
+- **实际落地通用改造（100% 向后兼容）**：
+  1. 在 `AtengGatewaySecurityProperties` 新增 `saTokenRedisDaoEnabled`（默认 `true`）与 `saTokenRedisTimeout`（默认 `3s`）；
+  2. 新增 `GatewaySaTokenRedisDao`（同步 `StringRedisTemplate`）与 `ReactiveGatewaySaTokenRedisDao`（纯 `ReactiveStringRedisTemplate` 回退实现，内置有界超时并精确映射 `getExpire` 的 `Duration.ZERO` ➔ `NEVER_EXPIRE`），严格对齐“零自定义 Key 前缀 + 纯净 JSON 协议”；
+  3. 新增 `AtengGatewaySaTokenRedisAutoConfiguration` 按 `用户自定义 SaTokenDao > GatewaySaTokenRedisDao（不存在自定义 SaTokenDao 且存在 StringRedisTemplate） > ReactiveGatewaySaTokenRedisDao（不存在 SaTokenDao 与 StringRedisTemplate）` 条件装配，不增删强制依赖。
+- **准入纪律**：**严禁在 `ateng-solid` 网关壳自写自定义 `SaTokenDao` 绕过补丁**。
+- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#209`](https://github.com/atengk/ateng-cloud/issues/209)，`dev` 提交 `500c123`；对齐 `ateng-boot:1.2.1-SNAPSHOT` 本地 `481` 项全绿；远端 `dev` `Java CI` Run `46205098115` 仅既有 `#207`/`#208` 依赖未发布 `1.2.1` 编译暂红），已安装至本地 `ateng-cloud:1.1.1-SNAPSHOT`；待 `ateng-boot:1.2.1` 发布后锁版转绿并正式发版勾选
+
+### [C10] P1 安全（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`GatewayPanoramaEndpoint` 收敛至独立 Actuator 装配并移除主端口旁路路由（对应 `G4`）
+
+- **现状与源码锚点**：`AtengGatewayAutoConfiguration` 此前注册 `atengGatewayHyphenatedRouter` 在主业务路由端口直接暴露 `GET /actuator/ateng-gateway`，绕过 `management.server.port` 物理端口隔离与 `management.endpoints.web.exposure.include` 管控，且命中 `/actuator/**` 免登录白名单。
+- **实际落地通用改造**：
+  1. 新增 `AtengGatewayEndpointProperties`（`ateng.cloud.gateway.endpoint.enabled` 默认 `true`，`hyphenated-path` 默认 `false`）；
+  2. 将 `GatewayPanoramaEndpoint` 从主自动配置抽离至独立 `AtengGatewayActuatorAutoConfiguration`，彻底移除主业务端口旁路 `RouterFunction`；
+  3. 当 `hyphenated-path=true` 且用户未显式覆盖 `management.endpoints.web.path-mapping.atengGateway` 时，经 Actuator 原生 `PathMapper` 受控重映射至 `/actuator/ateng-gateway`，完全受 `management.server.port` 与 `exposure.include` 管辖。
+- **准入纪律**：**网关只读诊断端点严禁通过业务 `RouterFunction` 旁路暴露**。
+- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#210`](https://github.com/atengk/ateng-cloud/issues/210)，`dev` 提交 `500c123`；对齐 `ateng-boot:1.2.1-SNAPSHOT` 本地 `481` 项全绿；远端 `dev` `Java CI` Run `46205098115` 本项零报错、仅既有 `#207`/`#208` 暂红），已安装至本地 `ateng-cloud:1.1.1-SNAPSHOT`；待 `ateng-boot:1.2.1` 发布后锁版转绿并正式发版勾选
 
 ---
 
