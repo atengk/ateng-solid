@@ -11,7 +11,9 @@
 - **[Server 后端核心服务](./ateng-solid-server/CONTEXT-MAP.md)**（`atengk/ateng-solid-server`，单体与 `Spec 5` 微服务双态共存已落地）：
   Spring Boot 3.3 + `ateng-boot` / `ateng-cloud` **同源双装配**后端工程（实际基线见 [pom.xml](./ateng-solid-server/pom.xml)）：由 `common`、`system-api`、`security`（`Spec 5` 共享安全护栏）、`system`、`auth` 共享核同时装配 `bootstrap` 单体壳与 `ateng-solid-cloud/{gateway,auth,system}` 微服务启动壳群（`gateway+nacos+dubbo` 极简三件套，锁定 `register-mode: interface` 多协议注册隔离），通过 17 条共享核守卫 + 3 套 Cloud 壳 ArchUnit 守卫保护，对外统一暴露对称 `/admin/**` 契约。
 - **[Admin Web PC 管理后台](./ateng-solid-admin-web/CONTEXT.md)**（`atengk/ateng-solid-admin-web`，首期落地）：
-  Vue 3.5 + Vite + TypeScript Strict + `@atengk/core`/`@atengk/vue`/`@atengk/element-plus` + TailwindCSS（禁用 Preflight）单页后台应用，手写强类型 `src/api/*` 契约层直接对齐后端。
+  Vue 3.5 + Vite + TypeScript Strict + `@atengk/core`/`@atengk/vue`/`@atengk/element-plus` + TailwindCSS（禁用 Preflight）单页后台应用，手写强类型 `src/api/*` 契约层直接对齐后端，承担 `ateng-ui` 底座实战试金石定位。
+- **Admin Web VBen 生态版管理后台**（`atengk/ateng-solid-admin-web-vben`，蓝图阶段，见 [`架构蓝图`](./docs/specs/admin-web-vben-blueprint.md) · [`ADR-0010`](./docs/adr/0010-dual-admin-web-vben-architecture.md)）：
+  与自研 `admin-web` 长期平等并存的平行管理端独立子仓。基于 `Vue Vben Admin v5` + `antdv-next` 精简内部 Monorepo（`apps/web-solid`），彻底脱离 `@atengk/*` 并显式豁免 `ateng-ui` 试金石与 `yalc` 门禁，通过纯前端薄适配层零侵入消费后端 `/admin/**` 契约，两套管理端之间零前端源码共享。
 - **远期多端扩展工程（规划中）**：
   `ateng-solid-mp`（小程序）、`ateng-solid-app`（跨平台 App）、`ateng-solid-desktop`（PC 桌面端）、`ateng-solid-portal-web`（门户官网），各端严格通过各自终端路由前缀（`/app/**`、`/portal/**`、`/open/**`）与独立 `loginType` 接入后端，前端各端之间零代码共享。
 
@@ -33,25 +35,28 @@ flowchart LR
         UI["ateng-ui (1.1.0 基线 · dev yalc)<br/>(@atengk/core, vue, element-plus)"]
     end
 
-    subgraph Repos["首期独立业务仓"]
+    subgraph Repos["独立业务子仓"]
         SERVER["ateng-solid-server<br/>同源双装配（单体 + Cloud 三壳并存）"]
-        ADMIN["ateng-solid-admin-web<br/>Vue 3.5 + TailwindCSS (无Preflight)"]
+        ADMIN["ateng-solid-admin-web<br/>自研 Vue 3.5 + ateng-ui (28000)"]
+        ADMIN_VBEN["ateng-solid-admin-web-vben (蓝图阶段)<br/>VBen v5 + antdv-next (28001)"]
     end
 
     SCRIPT -->|单向同步并校验| SERVER
     SCRIPT -->|单向同步并校验| ADMIN
+    SCRIPT -->|单向同步并校验| ADMIN_VBEN
     BOOT -->|BOM 按需引入| SERVER
     CLOUD -->|Spec 5 微服务三壳按需装配| SERVER
     UI -->|npm 依赖| ADMIN
     ADMIN -->|"/admin/** (satoken-admin, X-Tenant-Id)"| SERVER
+    ADMIN_VBEN -->|"/admin/** (satoken-admin, X-Tenant-Id)"| SERVER
 ```
 
 ### 核心约束律
 1. **单向规约真源律**：`contracts.md`、`foundation-first-gate.md`、`coding-standards.md` 与 `documentation-specification.md` 只允许在根仓库修订，由 `workspace.sh sync-rules` 单向分发，根仓 CI 与 `workspace.sh check-rules` 负责阻止子仓漂移。
-2. **底层零补丁与双阶门禁律（`dev` 协同 · `main` 锁版）**：发现 `ateng-boot`、`ateng-cloud`、`ateng-ui` 缺失能力或缺陷时，严禁在上层编写临时补丁，严禁在底座写死本项目约定；默认先向底座提通用 Issue 并登记增强清单，**未经用户明确确认严禁直接修改外部底座仓库源码**（仅获确认后方可在底座本地改造联调）。本地刷新 `-SNAPSHOT` / `yalc` 后可在 `dev` 继续编码、测试、提交并关闭功能/缺陷 Issue，合入 `main` 与发版前必须完成底座正式发布与四项双轴验收并锁回正式版本。
+2. **底层零补丁与双阶门禁律（`dev` 协同 · `main` 锁版）**：发现 `ateng-boot`、`ateng-cloud`、`ateng-ui` 缺失能力或缺陷时，严禁在上层编写临时补丁，严禁在底座写死本项目约定；默认先向底座提通用 Issue 并登记增强清单，**未经用户明确确认严禁直接修改外部底座仓库源码**（仅获确认后方可在底座本地改造联调）。本地刷新 `-SNAPSHOT` / `yalc` 后可在 `dev` 继续编码、测试、提交并关闭功能/缺陷 Issue，合入 `main` 与发版前必须完成底座正式发布与四项双轴验收并锁回正式版本。**平行豁免界限（[`ADR-0010`](./docs/adr/0010-dual-admin-web-vben-architecture.md)）**：`ateng-solid-admin-web-vben` 作为纯 VBen 生态平行管理端不引入 `@atengk/*`，显式豁免 `ateng-ui` 试金石与 `yalc` 门禁，但仍严格受后端 `/admin/**` 契约与本仓编码/文档规范约束。
 3. **三层二开扩展界限律**：纯技术基础设施沉底座；通用管理域内核留 `ateng-solid`；具体行业二开业务（`biz-*`）按独立域扩展挂载，不篡改或侵入框架内核（`auth`/`system`）。
-4. **终端物理隔离律**：每个前端仓库只消费对应前缀的后端端点与独立 `loginType` 会话体系（管理端独占 `/admin/**` + `satoken-admin`），后端无论是单体还是经过 `ateng-cloud-gateway`，前端仅需消费同一份 `/admin/**` 契约。
-5. **无共享前端包律**：不同终端仓库之间不抽取私有共享 UI/业务源码包，通用能力一律下沉至 `ateng-ui` 或由各仓消费统一后端 API 契约。
+4. **终端物理隔离律**：每个前端仓库只消费对应前缀的后端端点与独立 `loginType` 会话体系（自研与 VBen 双轨管理端共同对齐独占 `/admin/**` + `satoken-admin` 契约，分别占用 `28000` 与 `28001` 端口支持并行联调），后端无论是单体还是经过 `ateng-cloud-gateway`，前端仅需消费同一份 `/admin/**` 契约。
+5. **无共享前端包律**：不同终端仓库之间（包括 `admin-web` 与 `admin-web-vben` 双轨管理端之间）不抽取私有共享 UI/业务源码包，通用能力一律下沉至 `ateng-ui`（仅服务 `ateng-ui` 路线）或由各仓消费统一后端 API 契约。
 6. **租户软删除逻辑隔离归档边界**：SaaS 多租户删除仅对租户主表（`sys_tenant`）执行逻辑删除，不在线上请求事务内级联软删子表业务/组织记录，以此避免长事务锁表并维持审计流水（`sys_oper_log`、`sys_login_log`）关联溯源；运行时由缓存驱逐、会话强退、租户可用性守卫、`RbacPrivilegeGuard` 及跨表 SQL 联合校验 `sys_tenant.deleted = 0` 与超管 `100002` 自动回退共同封闭访问路径，冷数据回收交由离线 DBA 按 `tenant_id` 分片归档/清理（详见 [`03-tenant-and-package.md`](./docs/specs/prd/03-tenant-and-package.md)）。
 7. **脚手架脱壳边界与 AI 治理双态切换律**：二开定制严格区分静态“项目身份”与运行态“实例品牌”，所有档位下均严守上游底座（`ateng-boot`、`ateng-cloud`、`ateng-ui`）零篡改边界与系统表 `sys_*` 前缀稳定边界；执行一次性脱壳（Detach-first）时同步将全仓 AI 上下文与治理规则从“上游框架维护态”切换为“下游二开业务态”，彻底摘除底座跨仓联调硬门禁与公开上游仓库坐标，防止二开 AI Agent 被上游规则毒化（详见 [`ADR-0008`](./docs/adr/0008-scaffold-customization-and-agent-handoff.md) 与 [`脚手架脱壳定制规格`](./docs/specs/scaffold-customization-spec.md)）。
 

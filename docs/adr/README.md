@@ -15,6 +15,7 @@
 | **0007** | **API 列表动态脱敏与编辑详情真明文边界契约** | 🟢 Accepted | 明确列表/树节点经 `@FieldSensitive` 服务端出界脱敏、Excel 经 `@ExcelSensitive` 脱敏，而编辑详情（`UserDetailVO`/`DeptVO`/`PersonalProfileVO`）保持内存真明文，同步纠偏 `@FieldSensitive` 真名 | 跨端契约、后端、前端 | [查看](./0007-api-list-masking-and-detail-plaintext-contract.md) |
 | **0008** | **脚手架脱壳定制双轨模型与 AI Agent 二开交接治理** | 🟢 Accepted | 拆分“项目身份”与“实例品牌”，确立品牌单一真源 + 零依赖内置脱壳引擎（`full`/`brand` 双档、`polyrepo`/`monorepo`/`single` 三拓扑、Detach-first 稳定边界）及 AI 治理文档上游态➔二开态自动切换 | 全工作区、后端、前端、远期多端 | [查看](./0008-scaffold-customization-and-agent-handoff.md) |
 | **0009** | **全端统一低冲突三层偏移端口段规范 (`28xxx / 29xxx / 30xxx`)** | 🟢 Accepted | 收敛全端至 `10000~31999` 安全号段（前端 `28000`、后端业务 `28100~28102`、`prod` 管理 `+1000`、Dubbo `+2000`），保持单体/网关对称入口、收口 `SOLID_SERVER_PORT` 并规避高频口与 OS 动态池 | 全工作区、后端（含 `ADR-0007/0008` 演进）、前端 | [查看](./0009-unified-low-conflict-port-scheme.md) |
+| **0010** | **双轨平行管理端架构与 VBen 生态版 (`ateng-solid-admin-web-vben`) 演进决策** | 🟢 Accepted | 确立自研与 VBen 双官方管理端长期并存与零前端源码共享；VBen 版采用 `vue-vben-admin@a15f3bcb`（`web-antdv-next` ➔ `apps/web-solid` 精简 Monorepo），显式豁免 `ADR-0004` `ateng-ui` 门禁、零侵入适配 `/admin/**` 并分配 `28001` 端口 | 全工作区、前端双端、工作区脚本 | [查看](./0010-dual-admin-web-vben-architecture.md) |
 
 ---
 

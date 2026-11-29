@@ -3,17 +3,18 @@
 # ateng-solid 全栈聚合工作区运行时管理脚本
 #
 # 统一编排本地开发联调与产物构建生命周期：
-#   - server    支持单体 (monolith -> server.sh) 与微服务 (cloud -> cloud.sh) 双模式
-#   - admin-web 统筹管理 ateng-solid-admin-web（Vite dev / preview / build）
+#   - server         支持单体 (monolith -> server.sh) 与微服务 (cloud -> cloud.sh) 双模式
+#   - admin-web      统筹管理 ateng-solid-admin-web（Vite dev / preview / build）
+#   - admin-web-vben 统筹管理 ateng-solid-admin-web-vben（VBen v5 Monorepo dev / preview / build）
 #
 # 支持子命令：
-#   start   [all|server|admin-web] [选项] [-- <单端运行参数...>]
-#   stop    [all|server|admin-web] [--force]
-#   restart [all|server|admin-web] [选项] [-- <单端运行参数...>]
-#   status  [all|server|admin-web]
-#   logs    [all|server|admin-web] [-f|--follow] [-n|--lines 100] [--error]
-#   build   [all|server|admin-web] [--clean] [--with-tests]
-#   check   [all|server|admin-web] [选项]
+#   start   [all|server|admin-web|admin-web-vben] [选项] [-- <单端运行参数...>]
+#   stop    [all|server|admin-web|admin-web-vben] [--force]
+#   restart [all|server|admin-web|admin-web-vben] [选项] [-- <单端运行参数...>]
+#   status  [all|server|admin-web|admin-web-vben]
+#   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
+#   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
+#   check   [all|server|admin-web|admin-web-vben] [选项]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -29,6 +30,7 @@ SERVER_DIR="$ROOT_DIR/ateng-solid-server"
 SERVER_SCRIPT="$SERVER_DIR/scripts/server.sh"
 CLOUD_SCRIPT="$SERVER_DIR/scripts/cloud.sh"
 ADMIN_WEB_DIR="$ROOT_DIR/ateng-solid-admin-web"
+ADMIN_WEB_VBEN_DIR="$ROOT_DIR/ateng-solid-admin-web-vben"
 
 LOG_DIR="${SOLID_LOG_DIR:-$ROOT_DIR/logs}"
 PID_DIR="${SOLID_PID_DIR:-$ROOT_DIR/tmp/run}"
@@ -37,6 +39,7 @@ ACTION=""
 TARGET=""
 
 OPT_MODE="${SOLID_SERVER_MODE:-monolith}"
+OPT_WEB_VARIANT="${SOLID_WEB_TARGET:-admin-web}"
 OPT_PROFILE="${SPRING_PROFILES_ACTIVE:-dev}"
 OPT_SERVER_PORT=""
 OPT_SERVER_PORT_SET=false
@@ -92,30 +95,32 @@ log_err() { printf "%b[ERROR]%b %s\n" "${C_RED}" "${C_RESET}" "$1" >&2; }
 
 show_help() {
   cat <<'EOF'
-用法: bash scripts/solid.sh [子命令] [目标: all|server|admin-web] [选项] [-- <单端运行参数...>]
+用法: bash scripts/solid.sh [子命令] [目标: all|server|admin-web|admin-web-vben] [选项] [-- <单端运行参数...>]
 
 无子命令时默认显示本帮助说明（查询状态请显式执行 status）。
 
 子命令:
-  start   [目标]    启动全栈或指定服务（默认 all：先启 server 再启 admin-web）
-  stop    [目标]    优雅停止服务（默认 all：先停 admin-web 再停 server）
+  start   [目标]    启动全栈或指定服务（默认 all：先启 server 再启所选管理端）
+  stop    [目标]    优雅停止服务（默认 all：停止已启动的前端与 server）
   restart [目标]    重启服务（先停后启，可组合 --build）
   status  [目标]    查看全栈各端运行状态、PID、端口与日志文件
   logs    [目标]    查看日志（不传目标默认聚合查看全部运行日志）
-  build   [目标]    构建产物（server 打包 Fat JAR；admin-web 执行 pnpm build）
+  build   [目标]    构建产物（server 打包 Fat JAR；前端执行 pnpm build）
   check   [目标]    轻量巡检（工具链、本地配置文件、依赖安装与端口状态）
   help              显示本帮助信息
 
 目标别名:
-  all               全部已落地端（默认）
+  all               全部已落地端（默认启动 server + admin-web，传 --web vben 切换 VBen 版）
   server            ateng-solid-server 后端服务
-  admin-web         ateng-solid-admin-web 前端管理后台（兼容别名: web, admin）
+  admin-web         ateng-solid-admin-web 自研管理后台（兼容别名: web, admin）
+  admin-web-vben    ateng-solid-admin-web-vben VBen 生态版后台（兼容别名: vben, web-vben）
 
 常用选项（所有带值选项均同时支持 --opt val 与 --opt=val 写法）:
   -m, --mode <monolith|cloud> 后端运行模式（默认: monolith 单体；cloud 为微服务三壳，兼容 SOLID_SERVER_MODE）
+      --web <admin-web|vben>  all 目标下的前端路线（默认: admin-web；传 vben 切换至 admin-web-vben）
   -p, --profile <dev|prod>    后端激活 Profile（默认: dev）
       --server-port <port>    指定单体后端端口（默认: 28100；cloud 模式请通过各壳环境变量规划）
-      --web-port <port>       指定前端端口（默认读取 .env.local/.env.development 中 VITE_PORT 或 28000）
+      --web-port <port>       指定前端端口（默认读取对应前端 .env* 中 VITE_PORT 或 28000 / 28001）
       --port <port>           单服务模式下直接指定端口（目标为 all 或 cloud 后端请改用对应配置）
       --env-file <path>       透传环境变量文件至后端脚本
       --jar <path>            透传可运行 Fat JAR 路径至单体后端脚本
@@ -242,6 +247,15 @@ split_cli_args() {
 }
 
 validate_runtime_args() {
+  case "$OPT_WEB_VARIANT" in
+    admin-web|web|admin|frontend) OPT_WEB_VARIANT="admin-web" ;;
+    admin-web-vben|vben|web-vben) OPT_WEB_VARIANT="admin-web-vben" ;;
+    *)
+      log_err "不支持的前端路线: $OPT_WEB_VARIANT（仅支持 admin-web 或 vben/admin-web-vben）"
+      exit 1
+      ;;
+  esac
+
   if [[ "$OPT_MODE" != "monolith" && "$OPT_MODE" != "cloud" ]]; then
     log_err "不支持的后端模式: $OPT_MODE（仅支持 monolith 或 cloud）"
     exit 1
@@ -329,14 +343,14 @@ validate_runtime_args() {
 
   # 2. 解析并校验前端 Vite 参数
   RESOLVED_WEB_ARGS_ARR=()
-  if [[ "$TARGET" == "all" || "$TARGET" == "admin-web" ]]; then
+  if [[ "$TARGET" == "all" || "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" ]]; then
     if [[ -n "$OPT_WEB_ARGS" ]]; then
       split_cli_args "$OPT_WEB_ARGS"
       if [[ "${#SPLIT_ARGS_RESULT[@]}" -gt 0 ]]; then
         RESOLVED_WEB_ARGS_ARR=("${SPLIT_ARGS_RESULT[@]}")
       fi
     fi
-    if [[ "$TARGET" == "admin-web" && "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    if [[ ( "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" ) && "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
       RESOLVED_WEB_ARGS_ARR+=("${TRAILING_ARGS[@]}")
     fi
     if [[ "${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
@@ -571,28 +585,75 @@ active_server_script() {
   fi
 }
 
+web_dir_for() {
+  case "${1:-admin-web}" in
+    admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR" ;;
+    *) printf '%s' "$ADMIN_WEB_DIR" ;;
+  esac
+}
+
+web_repo_name_for() {
+  case "${1:-admin-web}" in
+    admin-web-vben) printf '%s' "ateng-solid-admin-web-vben" ;;
+    *) printf '%s' "ateng-solid-admin-web" ;;
+  esac
+}
+
+web_env_dir_for() {
+  case "${1:-admin-web}" in
+    admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR/apps/web-solid" ;;
+    *) printf '%s' "$ADMIN_WEB_DIR" ;;
+  esac
+}
+
+web_dist_dir_for() {
+  case "${1:-admin-web}" in
+    admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR/apps/web-solid/dist" ;;
+    *) printf '%s' "$ADMIN_WEB_DIR/dist" ;;
+  esac
+}
+
+web_default_port_for() {
+  case "${1:-admin-web}" in
+    admin-web-vben) printf '28001' ;;
+    *) printf '28000' ;;
+  esac
+}
+
+web_state_key_for() {
+  case "${1:-admin-web}" in
+    admin-web-vben) printf 'admin-web-vben' ;;
+    *) printf 'admin-web' ;;
+  esac
+}
+
 resolve_web_port() {
+  local variant="${1:-admin-web}"
   if [[ -n "$OPT_WEB_PORT" ]]; then
     printf '%s' "$OPT_WEB_PORT"
     return 0
   fi
-  if [[ "$TARGET" == "admin-web" && -n "$OPT_SINGLE_PORT" ]]; then
+  if [[ "$TARGET" == "$variant" && -n "$OPT_SINGLE_PORT" ]]; then
     printf '%s' "$OPT_SINGLE_PORT"
     return 0
   fi
-  local p=""
-  p="$(read_env_key_from_file "$ADMIN_WEB_DIR/.env.local" "VITE_PORT")"
+  local env_dir default_port p=""
+  env_dir="$(web_env_dir_for "$variant")"
+  default_port="$(web_default_port_for "$variant")"
+  p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
   if [[ -z "$p" ]]; then
-    p="$(read_env_key_from_file "$ADMIN_WEB_DIR/.env.development" "VITE_PORT")"
+    p="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PORT")"
   fi
-  printf '%s' "${p:-28000}"
+  printf '%s' "${p:-$default_port}"
 }
 
 resolve_web_proxy_target() {
-  local target=""
-  target="$(read_env_key_from_file "$ADMIN_WEB_DIR/.env.local" "VITE_PROXY_TARGET")"
+  local variant="${1:-admin-web}"
+  local env_dir target=""
+  env_dir="$(web_env_dir_for "$variant")"
+  target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
   if [[ -z "$target" ]]; then
-    target="$(read_env_key_from_file "$ADMIN_WEB_DIR/.env.development" "VITE_PROXY_TARGET")"
+    target="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PROXY_TARGET")"
   fi
   printf '%s' "${target:-http://127.0.0.1:28100}"
 }
@@ -607,8 +668,11 @@ ensure_server_repo() {
 }
 
 ensure_web_repo() {
-  if [[ ! -d "$ADMIN_WEB_DIR" || ! -f "$ADMIN_WEB_DIR/package.json" ]]; then
-    log_err "未找到前端工程目录: $ADMIN_WEB_DIR（若未检出子仓，请先运行 bash scripts/workspace.sh sync）"
+  local variant="${1:-admin-web}"
+  local web_dir
+  web_dir="$(web_dir_for "$variant")"
+  if [[ ! -d "$web_dir" || ! -f "$web_dir/package.json" ]]; then
+    log_err "未找到前端工程目录: $web_dir（若未检出子仓，请先运行 bash scripts/workspace.sh sync）"
     exit 1
   fi
 }
@@ -681,14 +745,17 @@ invoke_server() {
 }
 
 read_web_state() {
-  WEB_PID_FILE="$PID_DIR/admin-web.pid"
-  WEB_META_FILE="$PID_DIR/admin-web.meta"
-  WEB_LOG_FILE="$LOG_DIR/admin-web.log"
+  local variant="${1:-admin-web}"
+  local key
+  key="$(web_state_key_for "$variant")"
+  WEB_PID_FILE="$PID_DIR/${key}.pid"
+  WEB_META_FILE="$PID_DIR/${key}.meta"
+  WEB_LOG_FILE="$LOG_DIR/${key}.log"
 
   WEB_STATE_PID=""
   WEB_STATE_WINPID=""
   WEB_STATE_PORT_PID=""
-  WEB_STATE_PORT="$(resolve_web_port)"
+  WEB_STATE_PORT="$(resolve_web_port "$variant")"
   WEB_STATE_MODE="dev"
   WEB_STATE_LOG="$WEB_LOG_FILE"
   WEB_STATE_STARTED_AT=""
@@ -714,27 +781,32 @@ read_web_state() {
 }
 
 clear_web_state() {
-  rm -f "$PID_DIR/admin-web.pid" "$PID_DIR/admin-web.meta"
+  local variant="${1:-admin-web}"
+  local key
+  key="$(web_state_key_for "$variant")"
+  rm -f "$PID_DIR/${key}.pid" "$PID_DIR/${key}.meta"
 }
 
 write_web_state() {
-  local msys_pid="$1"
-  local winpid="$2"
-  local port_pid="$3"
-  local port="$4"
-  local mode="$5"
-  local started_at
+  local variant="$1"
+  local msys_pid="$2"
+  local winpid="$3"
+  local port_pid="$4"
+  local port="$5"
+  local mode="$6"
+  local key started_at
+  key="$(web_state_key_for "$variant")"
   started_at="$(date '+%Y-%m-%d %H:%M:%S')"
 
   mkdir -p "$PID_DIR"
-  printf '%s\n' "$msys_pid" > "$PID_DIR/admin-web.pid"
-  cat > "$PID_DIR/admin-web.meta" <<EOF
+  printf '%s\n' "$msys_pid" > "$PID_DIR/${key}.pid"
+  cat > "$PID_DIR/${key}.meta" <<EOF
 PID=$msys_pid
 WINPID=$winpid
 PORT_PID=$port_pid
 PORT=$port
 MODE=$mode
-LOG_FILE=$LOG_DIR/admin-web.log
+LOG_FILE=$LOG_DIR/${key}.log
 STARTED_AT=$started_at
 EOF
 }
@@ -762,51 +834,62 @@ check_web_toolchain() {
 }
 
 check_web_deps() {
-  if [[ ! -d "$ADMIN_WEB_DIR/node_modules" ]]; then
-    log_err "未检测到 $ADMIN_WEB_DIR/node_modules，请先进入前端目录执行 pnpm install"
+  local variant="${1:-admin-web}"
+  local web_dir
+  web_dir="$(web_dir_for "$variant")"
+  if [[ ! -d "$web_dir/node_modules" ]]; then
+    log_err "未检测到 $web_dir/node_modules，请先进入前端目录执行 pnpm install"
     return 1
   fi
-  log_ok "前端依赖已安装 (node_modules)"
+  log_ok "前端依赖已安装 ($variant node_modules)"
 }
 
 web_build() {
-  ensure_web_repo
+  local variant="${1:-admin-web}"
+  local web_dir dist_dir
+  web_dir="$(web_dir_for "$variant")"
+  dist_dir="$(web_dist_dir_for "$variant")"
+  ensure_web_repo "$variant"
   check_web_toolchain
-  check_web_deps
+  check_web_deps "$variant"
 
-  cd "$ADMIN_WEB_DIR" || exit 1
+  cd "$web_dir" || exit 1
   if [[ "$OPT_WITH_TESTS" == "true" ]]; then
-    log_info "正在执行前端四合一质量门禁与构建 (typecheck + lint + test + build)..."
+    log_info "正在执行 $variant 四合一质量门禁与构建 (typecheck + lint + test + build)..."
     pnpm typecheck && pnpm lint && pnpm test && pnpm build
   else
-    log_info "正在构建前端生产产物 (pnpm build)..."
+    log_info "正在构建 $variant 生产产物 (pnpm build)..."
     pnpm build
   fi
-  log_ok "admin-web 构建完成: $ADMIN_WEB_DIR/dist"
+  log_ok "$variant 构建完成: $dist_dir"
 }
 
 web_check() {
-  ensure_web_repo
-  printf "\n%b=== ateng-solid-admin-web 环境与配置巡检 ===%b\n" "${C_BOLD}" "${C_RESET}"
+  local variant="${1:-admin-web}"
+  local repo_name env_dir
+  repo_name="$(web_repo_name_for "$variant")"
+  env_dir="$(web_env_dir_for "$variant")"
+  ensure_web_repo "$variant"
+  printf "\n%b=== %s 环境与配置巡检 ===%b\n" "${C_BOLD}" "$repo_name" "${C_RESET}"
   local failed=false
 
   check_web_toolchain || failed=true
-  check_web_deps || failed=true
+  check_web_deps "$variant" || failed=true
 
-  if [[ -f "$ADMIN_WEB_DIR/.env.local" ]]; then
+  if [[ -f "$env_dir/.env.local" ]]; then
     log_ok "已检测到本地环境覆写: .env.local"
-  elif [[ -f "$ADMIN_WEB_DIR/.env.development" ]]; then
+  elif [[ -f "$env_dir/.env.development" ]]; then
     log_ok "使用默认开发配置: .env.development（如需自定义代理可复制 .env.example 为 .env.local）"
   else
-    log_warn "未检测到 .env.development 或 .env.local"
+    log_warn "未检测到 .env.development 或 .env.local ($env_dir)"
   fi
 
   local web_port proxy_target
-  web_port="$(resolve_web_port)"
-  proxy_target="$(resolve_web_proxy_target)"
+  web_port="$(resolve_web_port "$variant")"
+  proxy_target="$(resolve_web_proxy_target "$variant")"
   log_info "生效端口: $web_port | 开发代理目标: $proxy_target"
 
-  read_web_state
+  read_web_state "$variant"
   local port_pids
   port_pids="$(get_port_pids "$web_port" || true)"
   if [[ -n "$port_pids" ]]; then
@@ -825,13 +908,20 @@ web_check() {
 }
 
 web_start() {
-  ensure_web_repo
+  local variant="${1:-admin-web}"
+  local web_dir repo_name dist_dir key
+  web_dir="$(web_dir_for "$variant")"
+  repo_name="$(web_repo_name_for "$variant")"
+  dist_dir="$(web_dist_dir_for "$variant")"
+  key="$(web_state_key_for "$variant")"
+
+  ensure_web_repo "$variant"
   check_web_toolchain
-  check_web_deps
-  read_web_state
+  check_web_deps "$variant"
+  read_web_state "$variant"
 
   local web_port
-  web_port="$(resolve_web_port)"
+  web_port="$(resolve_web_port "$variant")"
   local run_mode="dev"
   if [[ "$OPT_PREVIEW" == "true" ]]; then
     run_mode="preview"
@@ -841,13 +931,13 @@ web_start() {
   if [[ -n "$WEB_STATE_PID" ]] && is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID"; then
     local running_port="${WEB_STATE_PORT:-$web_port}"
     if is_port_listening "$running_port"; then
-      log_ok "ateng-solid-admin-web 已在运行中 (PID: $WEB_STATE_PID | Mode: ${WEB_STATE_MODE:-dev} | Port: $running_port)"
+      log_ok "$repo_name 已在运行中 (PID: $WEB_STATE_PID | Mode: ${WEB_STATE_MODE:-dev} | Port: $running_port)"
       return 0
     fi
   fi
 
   if [[ -f "$WEB_PID_FILE" || -f "$WEB_META_FILE" ]]; then
-    clear_web_state
+    clear_web_state "$variant"
   fi
 
   # 2. 端口占用拦截
@@ -860,32 +950,40 @@ web_start() {
 
   # 3. 构建控制
   if [[ "$OPT_BUILD" == "true" ]]; then
-    web_build
-  elif [[ "$run_mode" == "preview" && ! -d "$ADMIN_WEB_DIR/dist" ]]; then
+    web_build "$variant"
+  elif [[ "$run_mode" == "preview" && ! -d "$dist_dir" ]]; then
     log_info "preview 模式未检测到 dist 目录，自动执行前端构建..."
-    web_build
+    web_build "$variant"
   fi
 
   mkdir -p "$LOG_DIR" "$PID_DIR"
-  local log_file="$LOG_DIR/admin-web.log"
+  local log_file="$LOG_DIR/${key}.log"
   local cmd_args=()
-  if [[ "$run_mode" == "preview" ]]; then
-    cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
+  if [[ "$variant" == "admin-web-vben" ]]; then
+    if [[ "$run_mode" == "preview" ]]; then
+      cmd_args=("pnpm" "-F" "@ateng-solid/web-solid" "run" "preview" "--host" "--port" "$web_port")
+    else
+      cmd_args=("pnpm" "-F" "@ateng-solid/web-solid" "run" "dev" "--port" "$web_port")
+    fi
   else
-    cmd_args=("pnpm" "run" "dev" "--port" "$web_port")
-    if [[ -d "$ADMIN_WEB_DIR/.yalc/@atengk" ]]; then
-      local has_force_arg=false
-      local warg
-      if [[ "${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
-        for warg in "${RESOLVED_WEB_ARGS_ARR[@]}"; do
-          if [[ "$warg" == "--force" ]]; then
-            has_force_arg=true
-            break
-          fi
-        done
-      fi
-      if [[ "$has_force_arg" == "false" ]]; then
-        cmd_args+=("--force")
+    if [[ "$run_mode" == "preview" ]]; then
+      cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
+    else
+      cmd_args=("pnpm" "run" "dev" "--port" "$web_port")
+      if [[ -d "$web_dir/.yalc/@atengk" ]]; then
+        local has_force_arg=false
+        local warg
+        if [[ "${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
+          for warg in "${RESOLVED_WEB_ARGS_ARR[@]}"; do
+            if [[ "$warg" == "--force" ]]; then
+              has_force_arg=true
+              break
+            fi
+          done
+        fi
+        if [[ "$has_force_arg" == "false" ]]; then
+          cmd_args+=("--force")
+        fi
       fi
     fi
   fi
@@ -894,33 +992,33 @@ web_start() {
     cmd_args+=("${RESOLVED_WEB_ARGS_ARR[@]}")
   fi
 
-  log_info "正在启动 ateng-solid-admin-web (Mode: $run_mode | Port: $web_port)..."
+  log_info "正在启动 $repo_name (Mode: $run_mode | Port: $web_port)..."
   if [[ "${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
     log_info "前端附加启动参数: ${RESOLVED_WEB_ARGS_ARR[*]}"
   fi
 
   if [[ "$OPT_FG" == "true" ]]; then
     log_info "当前为前台模式，按 Ctrl+C 停止前端服务"
-    cd "$ADMIN_WEB_DIR" || exit 1
+    cd "$web_dir" || exit 1
     exec "${cmd_args[@]}"
   fi
 
   (
-    cd "$ADMIN_WEB_DIR" || exit 1
+    cd "$web_dir" || exit 1
     nohup "${cmd_args[@]}" >> "$log_file" 2>&1 < /dev/null &
-    printf '%s' "$!" > "$PID_DIR/.admin-web.spawn.pid"
+    printf '%s' "$!" > "$PID_DIR/.${key}.spawn.pid"
   )
 
   local spawned_pid
-  spawned_pid="$(cat "$PID_DIR/.admin-web.spawn.pid")"
-  rm -f "$PID_DIR/.admin-web.spawn.pid"
+  spawned_pid="$(cat "$PID_DIR/.${key}.spawn.pid")"
+  rm -f "$PID_DIR/.${key}.spawn.pid"
 
   local winpid=""
   if is_windows; then
     winpid="$(get_winpid_for_msys_pid "$spawned_pid" || true)"
   fi
 
-  write_web_state "$spawned_pid" "$winpid" "" "$web_port" "$run_mode"
+  write_web_state "$variant" "$spawned_pid" "$winpid" "" "$web_port" "$run_mode"
 
   local timeout="${OPT_START_TIMEOUT:-30}"
   local elapsed=0
@@ -934,7 +1032,7 @@ web_start() {
     if ! is_pid_alive "$spawned_pid" "$winpid"; then
       log_err "前端进程启动过程中异常退出，最后 30 行日志 ($log_file)："
       [[ -f "$log_file" ]] && tail -n 30 "$log_file" >&2 || true
-      clear_web_state
+      clear_web_state "$variant"
       exit 1
     fi
     sleep 1
@@ -944,16 +1042,16 @@ web_start() {
   if [[ "$ready" != "true" ]]; then
     log_err "等待前端端口 $web_port 就绪超时 (${timeout}s)，正在清理并回显末尾日志："
     stop_process_tree "$spawned_pid" "$winpid" "" 5
-    clear_web_state
+    clear_web_state "$variant"
     [[ -f "$log_file" ]] && tail -n 30 "$log_file" >&2 || true
     exit 1
   fi
 
   local port_pid
   port_pid="$(get_port_pids "$web_port" | head -n 1 || true)"
-  write_web_state "$spawned_pid" "$winpid" "$port_pid" "$web_port" "$run_mode"
+  write_web_state "$variant" "$spawned_pid" "$winpid" "$port_pid" "$web_port" "$run_mode"
 
-  log_ok "ateng-solid-admin-web 启动成功！"
+  log_ok "$repo_name 启动成功！"
   printf "  - 访问地址: http://localhost:%s\n" "$web_port"
   printf "  - 运行模式: %s\n" "$run_mode"
   printf "  - 进程标识: PID=%s%s\n" "$spawned_pid" "${port_pid:+ (LISTEN_PID=$port_pid)}"
@@ -973,16 +1071,19 @@ is_managed_port_alive() {
 }
 
 web_stop() {
-  read_web_state
+  local variant="${1:-admin-web}"
+  local repo_name
+  repo_name="$(web_repo_name_for "$variant")"
+  read_web_state "$variant"
   local target_port="${WEB_STATE_PORT:-}"
   if [[ -z "$target_port" ]]; then
-    target_port="$(resolve_web_port)"
+    target_port="$(resolve_web_port "$variant")"
   fi
 
   if [[ -n "$WEB_STATE_PID" ]] && { is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID" || is_managed_port_alive "$target_port" "$WEB_STATE_PORT_PID"; }; then
-    log_info "正在停止 ateng-solid-admin-web (PID: $WEB_STATE_PID | Port: $target_port)..."
+    log_info "正在停止 $repo_name (PID: $WEB_STATE_PID | Port: $target_port)..."
     stop_process_tree "$WEB_STATE_PID" "$WEB_STATE_WINPID" "$WEB_STATE_PORT_PID" "$OPT_STOP_TIMEOUT"
-    clear_web_state
+    clear_web_state "$variant"
 
     # 若仍有子进程残留占住该端口且它曾属于本次启动的 PORT_PID，二次收尾
     local leftover_pids p
@@ -999,16 +1100,16 @@ web_stop() {
         fi
       done <<< "$leftover_pids"
     fi
-    log_ok "ateng-solid-admin-web 已停止"
+    log_ok "$repo_name 已停止"
     return 0
   fi
 
-  clear_web_state
+  clear_web_state "$variant"
 
   local external_pids
   external_pids="$(get_port_pids "$target_port" || true)"
   if [[ -z "$external_pids" ]]; then
-    log_info "ateng-solid-admin-web 未运行（端口 $target_port 空闲）"
+    log_info "$repo_name 未运行（端口 $target_port 空闲）"
     return 0
   fi
 
@@ -1044,22 +1145,25 @@ web_stop() {
 }
 
 web_status() {
-  read_web_state
+  local variant="${1:-admin-web}"
+  local repo_name
+  repo_name="$(web_repo_name_for "$variant")"
+  read_web_state "$variant"
   local target_port="${WEB_STATE_PORT:-}"
   if [[ -z "$target_port" ]]; then
-    target_port="$(resolve_web_port)"
+    target_port="$(resolve_web_port "$variant")"
   fi
   local port_pids
   port_pids="$(get_port_pids "$target_port" || true)"
 
-  printf "\n%b=== ateng-solid-admin-web Status ===%b\n" "${C_BOLD}" "${C_RESET}"
+  printf "\n%b=== %s Status ===%b\n" "${C_BOLD}" "$repo_name" "${C_RESET}"
   if [[ -n "$WEB_STATE_PID" ]] && { is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID" || is_managed_port_alive "$target_port" "$WEB_STATE_PORT_PID"; }; then
     local listen_desc="端口监听中"
     if ! is_port_listening "$target_port"; then
       listen_desc="启动中/端口未就绪"
     fi
-    printf "%b[RUNNING]%b ateng-solid-admin-web [mode:%s | port:%s | pid:%s%s | %s]\n" \
-      "${C_GREEN}" "${C_RESET}" "${WEB_STATE_MODE:-dev}" "$target_port" "$WEB_STATE_PID" \
+    printf "%b[RUNNING]%b %s [mode:%s | port:%s | pid:%s%s | %s]\n" \
+      "${C_GREEN}" "${C_RESET}" "$repo_name" "${WEB_STATE_MODE:-dev}" "$target_port" "$WEB_STATE_PID" \
       "${WEB_STATE_PORT_PID:+ | listen_pid:$WEB_STATE_PORT_PID}" "$listen_desc"
     printf "          url: http://localhost:%s\n" "$target_port"
     printf "          log: %s\n" "$WEB_STATE_LOG"
@@ -1075,11 +1179,14 @@ web_status() {
     return 0
   fi
 
-  printf "%b[STOPPED]%b ateng-solid-admin-web 未运行 (默认端口: %s)\n" "${C_CYAN}" "${C_RESET}" "$target_port"
+  printf "%b[STOPPED]%b %s 未运行 (默认端口: %s)\n" "${C_CYAN}" "${C_RESET}" "$repo_name" "$target_port"
 }
 
 web_logs() {
-  local log_file="$LOG_DIR/admin-web.log"
+  local variant="${1:-admin-web}"
+  local key log_file
+  key="$(web_state_key_for "$variant")"
+  log_file="$LOG_DIR/${key}.log"
   if [[ ! -f "$log_file" ]]; then
     log_warn "前端日志文件尚不存在: $log_file"
     exit 1
@@ -1144,6 +1251,13 @@ cmd_logs_all() {
     available_colors+=("${C_GREEN}")
   fi
 
+  local vben_log="$LOG_DIR/admin-web-vben.log"
+  if [[ -f "$vben_log" ]]; then
+    available_tags+=("admin-web-vben")
+    available_files+=("$vben_log")
+    available_colors+=("${C_GREEN}")
+  fi
+
   if [[ "${#available_files[@]}" -eq 0 ]]; then
     if [[ "$OPT_MODE" == "cloud" ]]; then
       log_warn "暂未找到任何微服务全栈日志文件（期望路径: $LOG_DIR/{cloud-{system,auth,gateway},admin-web}.log）"
@@ -1202,31 +1316,33 @@ cmd_logs_all() {
 }
 
 warn_proxy_port_mismatch() {
-  local srv_port proxy_target proxy_port
+  local variant="${1:-admin-web}"
+  local srv_port proxy_target proxy_port env_dir
   srv_port="$(resolve_server_port)"
-  proxy_target="$(resolve_web_proxy_target)"
+  proxy_target="$(resolve_web_proxy_target "$variant")"
+  env_dir="$(web_env_dir_for "$variant")"
   # 提取形如 http://127.0.0.1:28100 的端口
   if [[ "$proxy_target" =~ :([0-9]+)(/.*)?$ ]]; then
     proxy_port="${BASH_REMATCH[1]}"
     if [[ "$proxy_port" != "$srv_port" ]]; then
-      log_warn "当前后端端口 ($srv_port) 与前端代理 VITE_PROXY_TARGET ($proxy_target) 端口不一致，联调时请检查 ateng-solid-admin-web/.env.local"
+      log_warn "当前后端端口 ($srv_port) 与前端代理 VITE_PROXY_TARGET ($proxy_target) 端口不一致，联调时请检查 $env_dir/.env.local"
     fi
   fi
 }
 
 cmd_start() {
   if [[ "$OPT_FG" == "true" && "$TARGET" == "all" ]]; then
-    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server 或 admin-web"
+    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web 或 admin-web-vben"
     exit 1
   fi
 
   case "$TARGET" in
     all)
-      warn_proxy_port_mismatch
+      warn_proxy_port_mismatch "$OPT_WEB_VARIANT"
       invoke_server start
-      web_start
+      web_start "$OPT_WEB_VARIANT"
       printf "\n%b全栈联调环境已就绪！%b\n" "${C_BOLD}" "${C_RESET}"
-      printf "  - 管理后台入口: http://localhost:%s\n" "$(resolve_web_port)"
+      printf "  - 管理后台入口 (%s): http://localhost:%s\n" "$OPT_WEB_VARIANT" "$(resolve_web_port "$OPT_WEB_VARIANT")"
       if [[ "$OPT_MODE" == "cloud" ]]; then
         printf "  - 微服务网关入口: http://127.0.0.1:%s\n" "$(resolve_server_port)"
         printf "  - 聚合状态/日志: bash scripts/solid.sh --mode cloud status | bash scripts/solid.sh --mode cloud logs -f\n"
@@ -1238,8 +1354,8 @@ cmd_start() {
     server)
       invoke_server start
       ;;
-    admin-web)
-      web_start
+    admin-web|admin-web-vben)
+      web_start "$TARGET"
       ;;
   esac
 }
@@ -1248,7 +1364,10 @@ cmd_stop() {
   case "$TARGET" in
     all)
       if [[ -d "$ADMIN_WEB_DIR" ]]; then
-        web_stop
+        web_stop "admin-web"
+      fi
+      if [[ -d "$ADMIN_WEB_VBEN_DIR" ]] || [[ -f "$PID_DIR/admin-web-vben.pid" ]]; then
+        web_stop "admin-web-vben"
       fi
       if [[ -f "$(active_server_script)" ]]; then
         invoke_server stop
@@ -1257,15 +1376,15 @@ cmd_stop() {
     server)
       invoke_server stop
       ;;
-    admin-web)
-      web_stop
+    admin-web|admin-web-vben)
+      web_stop "$TARGET"
       ;;
   esac
 }
 
 cmd_restart() {
   if [[ "$OPT_FG" == "true" && "$TARGET" == "all" ]]; then
-    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server 或 admin-web"
+    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web 或 admin-web-vben"
     exit 1
   fi
 
@@ -1282,16 +1401,19 @@ cmd_status() {
         log_warn "ateng-solid-server 尚未检出或缺失对应模式管理脚本"
       fi
       if [[ -d "$ADMIN_WEB_DIR" ]]; then
-        web_status
+        web_status "admin-web"
       else
         log_warn "ateng-solid-admin-web 尚未检出"
+      fi
+      if [[ -d "$ADMIN_WEB_VBEN_DIR" ]]; then
+        web_status "admin-web-vben"
       fi
       ;;
     server)
       invoke_server status
       ;;
-    admin-web)
-      web_status
+    admin-web|admin-web-vben)
+      web_status "$TARGET"
       ;;
   esac
 }
@@ -1304,8 +1426,8 @@ cmd_logs() {
     server)
       invoke_server logs
       ;;
-    admin-web)
-      web_logs
+    admin-web|admin-web-vben)
+      web_logs "$TARGET"
       ;;
   esac
 }
@@ -1314,13 +1436,13 @@ cmd_build() {
   case "$TARGET" in
     all)
       invoke_server build
-      web_build
+      web_build "$OPT_WEB_VARIANT"
       ;;
     server)
       invoke_server build
       ;;
-    admin-web)
-      web_build
+    admin-web|admin-web-vben)
+      web_build "$TARGET"
       ;;
   esac
 }
@@ -1336,9 +1458,12 @@ cmd_check() {
         log_warn "ateng-solid-server 尚未检出或缺失对应模式管理脚本"
       fi
       if [[ -d "$ADMIN_WEB_DIR" ]]; then
-        web_check || web_ok=false
+        web_check "admin-web" || web_ok=false
       else
         log_warn "ateng-solid-admin-web 尚未检出"
+      fi
+      if [[ -d "$ADMIN_WEB_VBEN_DIR" ]]; then
+        web_check "admin-web-vben" || web_ok=false
       fi
       if [[ "$srv_ok" != "true" || "$web_ok" != "true" ]]; then
         exit 1
@@ -1347,8 +1472,8 @@ cmd_check() {
     server)
       invoke_server check
       ;;
-    admin-web)
-      web_check
+    admin-web|admin-web-vben)
+      web_check "$TARGET"
       ;;
   esac
 }
@@ -1358,6 +1483,7 @@ normalize_target() {
     all) printf 'all' ;;
     server|srv|backend) printf 'server' ;;
     admin-web|web|admin|frontend) printf 'admin-web' ;;
+    admin-web-vben|vben|web-vben) printf 'admin-web-vben' ;;
     *) return 1 ;;
   esac
 }
@@ -1377,7 +1503,7 @@ parse_args() {
         normalized_args+=("--")
         shift
         ;;
-      -m=*|--mode=*|-p=*|--profile=*|--server-port=*|--web-port=*|--port=*|--env-file=*|--jar=*|--jvm-opts=*|--server-args=*|--web-args=*|--timeout=*|--stop-timeout=*|-n=*|--lines=*)
+      -m=*|--mode=*|--web=*|-p=*|--profile=*|--server-port=*|--web-port=*|--port=*|--env-file=*|--jar=*|--jvm-opts=*|--server-args=*|--web-args=*|--timeout=*|--stop-timeout=*|-n=*|--lines=*)
         normalized_args+=("${1%%=*}" "${1#*=}")
         shift
         ;;
@@ -1413,7 +1539,7 @@ parse_args() {
           exit 1
         fi
         ;;
-      all|server|srv|backend|admin-web|web|admin|frontend)
+      all|server|srv|backend|admin-web|web|admin|frontend|admin-web-vben|vben|web-vben)
         if [[ -z "$TARGET" ]]; then
           TARGET="$(normalize_target "$1")"
           shift
@@ -1426,6 +1552,12 @@ parse_args() {
         [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
         OPT_MODE="$2"
         [[ -n "$OPT_MODE" ]] || { log_err "--mode 缺少参数"; exit 1; }
+        shift 2
+        ;;
+      --web)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_WEB_VARIANT="$2"
+        [[ -n "$OPT_WEB_VARIANT" ]] || { log_err "--web 缺少参数"; exit 1; }
         shift 2
         ;;
       -p|--profile)

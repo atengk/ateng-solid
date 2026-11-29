@@ -34,6 +34,7 @@ SHARED_RULES=(
 REPOS=(
   "ateng-solid-server|https://github.com/atengk/ateng-solid-server.git"
   "ateng-solid-admin-web|https://github.com/atengk/ateng-solid-admin-web.git"
+  "ateng-solid-admin-web-vben|https://github.com/atengk/ateng-solid-admin-web-vben.git"
 )
 
 if [ -t 1 ]; then
@@ -269,10 +270,11 @@ sync_tools() {
     fi
     local adapter_rel
     adapter_rel="$(get_repo_adapter_file "$name")"
-    local files_to_sync=("${CUSTOMIZE_COMMON_FILES[@]}")
-    if [[ -n "$adapter_rel" ]]; then
-      files_to_sync+=("$adapter_rel")
+    if [[ -z "$adapter_rel" ]]; then
+      log_info "[$name] 暂未注册白标定制适配器，跳过定制工具同步"
+      continue
     fi
+    local files_to_sync=("${CUSTOMIZE_COMMON_FILES[@]}" "$adapter_rel")
     for rel in "${files_to_sync[@]}"; do
       local src="$ROOT_DIR/$rel"
       local dst="$repo_dir/$rel"
@@ -314,10 +316,11 @@ check_tools() {
     fi
     local adapter_rel
     adapter_rel="$(get_repo_adapter_file "$name")"
-    local files_to_check=("${CUSTOMIZE_COMMON_FILES[@]}")
-    if [[ -n "$adapter_rel" ]]; then
-      files_to_check+=("$adapter_rel")
+    if [[ -z "$adapter_rel" ]]; then
+      log_info "[$name] 暂未注册白标定制适配器，跳过定制工具校验"
+      continue
     fi
+    local files_to_check=("${CUSTOMIZE_COMMON_FILES[@]}" "$adapter_rel")
     for rel in "${files_to_check[@]}"; do
       local src="$ROOT_DIR/$rel"
       local dst="$repo_dir/$rel"
