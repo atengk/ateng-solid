@@ -53,6 +53,7 @@ flowchart LR
 4. **终端物理隔离律**：每个前端仓库只消费对应前缀的后端端点与独立 `loginType` 会话体系（管理端独占 `/admin/**` + `satoken-admin`），后端无论是单体还是经过 `ateng-cloud-gateway`，前端仅需消费同一份 `/admin/**` 契约。
 5. **无共享前端包律**：不同终端仓库之间不抽取私有共享 UI/业务源码包，通用能力一律下沉至 `ateng-ui` 或由各仓消费统一后端 API 契约。
 6. **租户软删除逻辑隔离归档边界**：SaaS 多租户删除仅对租户主表（`sys_tenant`）执行逻辑删除，不在线上请求事务内级联软删子表业务/组织记录，以此避免长事务锁表并维持审计流水（`sys_oper_log`、`sys_login_log`）关联溯源；运行时由缓存驱逐、会话强退、租户可用性守卫、`RbacPrivilegeGuard` 及跨表 SQL 联合校验 `sys_tenant.deleted = 0` 与超管 `100002` 自动回退共同封闭访问路径，冷数据回收交由离线 DBA 按 `tenant_id` 分片归档/清理（详见 [`03-tenant-and-package.md`](./docs/specs/prd/03-tenant-and-package.md)）。
+7. **脚手架脱壳边界与 AI 治理双态切换律**：二开定制严格区分静态“项目身份”与运行态“实例品牌”，所有档位下均严守上游底座（`ateng-boot`、`ateng-cloud`、`ateng-ui`）零篡改边界与系统表 `sys_*` 前缀稳定边界；执行一次性脱壳（Detach-first）时同步将全仓 AI 上下文与治理规则从“上游框架维护态”切换为“下游二开业务态”，彻底摘除底座跨仓联调硬门禁与公开上游仓库坐标，防止二开 AI Agent 被上游规则毒化（详见 [`ADR-0008`](./docs/adr/0008-scaffold-customization-and-agent-handoff.md) 与 [`脚手架脱壳定制规格`](./docs/specs/scaffold-customization-spec.md)）。
 
 ---
 

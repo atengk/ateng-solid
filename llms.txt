@@ -26,7 +26,8 @@
 - [第一阶段编码开工准入检查表](./docs/specs/phase1-coding-readiness-checklist.md): 跨端 1:1 终审结论、第一阶段种子数据核对表与 `Spec 1~4` 准入门禁
 - [第一阶段 PRD 与设计系统](./docs/specs/prd/00-overview-and-ux-standards.md): `Precision Slate & Cobalt` 设计令牌（[design-system.md](./docs/specs/prd/design-system.md)）、品牌图形真源（[ateng-solid-mark.svg](./docs/assets/brand/ateng-solid-mark.svg)）及 01~04 分域产品需求文档
 - [第一阶段高保真交互原型套件](./docs/prototypes/phase1/README.md): 全站 17 路由与品牌选型离线可交互 HTML 原型与 10 维边界覆盖矩阵
-- [工作区 ADR 看板](./docs/adr/README.md): Polyrepo 同步、`tenant_id BIGINT`、多租户开关、底座共进、可插拔扩展、首期栈映射及观测治理（含子仓 `ADR-0007` 演进）
+- [脚手架脱壳定制与 AI Agent 二开交接规格](./docs/specs/scaffold-customization-spec.md): 集中品牌单源、内置零依赖脱壳引擎、AI 治理双态切换与全量验收门禁
+- [工作区 ADR 看板](./docs/adr/README.md): Polyrepo 同步、`tenant_id BIGINT`、多租户开关、底座共进、可插拔扩展、首期栈映射、观测治理、API 脱敏边界及脚手架脱壳与 AI 交接治理（`ADR-0008`）
 
 ## 已启用独立子仓库 (Active Sub-Repos)
 

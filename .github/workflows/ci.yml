@@ -102,6 +102,18 @@ jobs:
           test -s docs/agents/documentation-specification.md
           bash scripts/workspace.sh check-rules --allow-missing
 
+      # === CUSTOMIZE_CI_START ===
+      - name: 配置 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 校验单仓定制工具同步状态与单元测试
+        run: |
+          bash scripts/workspace.sh check-tools --allow-missing
+          node --test scripts/customize/tests/*.test.mjs
+      # === CUSTOMIZE_CI_END ===
+
   lint-workflows:
     name: 工作流规范扫描 (actionlint)
     runs-on: ubuntu-latest

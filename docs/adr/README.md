@@ -13,6 +13,7 @@
 | **0005** | **“最小稳定内核 + 装配期可插拔扩展”框架扩展模型** | 🟢 Accepted | 确立前后端装配期插拔机制（Spring AutoConfiguration + 4 项轻量 SPI + 独立 Flyway；前端 `src/modules/*` 自发现）、内核/扩展边界与 1:1 子表防侵入原则 | 全工作区、后端、前端 | [查看](./0005-kernel-plus-pluggable-extensions.md) |
 | **0006** | **首期最小技术栈裁剪与后端对象映射策略** | 🟢 Accepted | 首期裁剪 `observability`/`@atengk/monitor` 等辅助包保持极简内核（`2026-11-28` 演进注记：后端仅在 `bootstrap` 引入 `ateng-boot-observability`，业务核保持零观测依赖）；对比 `BeanUtil`、`MapStruct` 与 `MapStruct-Plus`，确立首期 `BeanUtil` + 显式映射及二期演进阈值 | 全工作区、后端、前端 | [查看](./0006-stage1-minimal-stack-and-object-mapping.md) |
 | **0007** | **API 列表动态脱敏与编辑详情真明文边界契约** | 🟢 Accepted | 明确列表/树节点经 `@FieldSensitive` 服务端出界脱敏、Excel 经 `@ExcelSensitive` 脱敏，而编辑详情（`UserDetailVO`/`DeptVO`/`PersonalProfileVO`）保持内存真明文，同步纠偏 `@FieldSensitive` 真名 | 跨端契约、后端、前端 | [查看](./0007-api-list-masking-and-detail-plaintext-contract.md) |
+| **0008** | **脚手架脱壳定制双轨模型与 AI Agent 二开交接治理** | 🟢 Accepted | 拆分“项目身份”与“实例品牌”，确立品牌单一真源 + 零依赖内置脱壳引擎（`full`/`brand` 双档、`polyrepo`/`monorepo`/`single` 三拓扑、Detach-first 稳定边界）及 AI 治理文档上游态➔二开态自动切换 | 全工作区、后端、前端、远期多端 | [查看](./0008-scaffold-customization-and-agent-handoff.md) |
 
 ---
 

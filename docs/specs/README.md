@@ -9,6 +9,7 @@
 | [第一阶段编码开工准入检查表](./phase1-coding-readiness-checklist.md) | 跨端 1:1 终审汇总、`V1.0.1` 种子核对表、`Spec 1 ~ Spec 4` 门禁、双模本地联调冒烟规程与编码工单总导航表 | 全端开发、代码评审、AI Agent |
 | [跨端通信协议与数据契约](../agents/contracts.md) | 统一响应信封、6 位分段错误码、雪花 `string` 主键、`tenant_id BIGINT`、`/admin/**` 路由与权限/Excel 协议唯一真源 | 全端开发、代码评审、AI Agent |
 | [编码规范、架构拆解与注释准则](../agents/coding-standards.md) | 公共提取阶梯、大类/大文件拆分线、设计模式选型、事务防 N+1 与文档/逻辑注释规范 | 全端开发、代码评审、AI Agent |
+| [脚手架脱壳定制与 AI Agent 二开交接设计规格](./scaffold-customization-spec.md) | 概念分层、集中式品牌单源、零依赖内置脱壳引擎（`full`/`brand` 双档与三拓扑）、AI 上下文双态切换、防呆门禁与 M1~M5 实施验收矩阵 | 架构师、全端开发、二开用户、AI Agent |
 
 ## 第一阶段产品需求文档 (PRD) 与高保真交互原型
 

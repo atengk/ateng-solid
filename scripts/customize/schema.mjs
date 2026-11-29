@@ -1,0 +1,370 @@
+/**
+ * 脚手架定制输入契约校验与样例清单生成模块（零第三方依赖）。
+ *
+ * @author Ateng
+ * @since 2026-11-29
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const SCHEMA_VERSION = '1.0';
+export const VALID_MODES = ['full', 'brand'];
+export const VALID_TOPOLOGIES = ['polyrepo', 'monorepo', 'single'];
+
+const SLUG_REGEX = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
+const JAVA_SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/;
+const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+const PASCAL_PREFIX_REGEX = /^[A-Z][A-Za-z0-9]{1,31}$/;
+const CONFIG_PREFIX_REGEX = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){0,4}$/;
+const ENV_PREFIX_REGEX = /^[A-Z][A-Z0-9_]{1,31}$/;
+const REDIS_PREFIX_REGEX = /^[a-zA-Z0-9_:-]{2,32}:$/;
+const DB_NAME_REGEX = /^[a-z][a-z0-9_]{1,31}$/;
+
+const RESERVED_SLUGS = new Set(['ateng-solid', 'ateng-boot', 'ateng-cloud', 'ateng-ui']);
+
+const LOGO_EXTS = new Set(['.svg', '.png', '.webp']);
+const FAVICON_EXTS = new Set(['.svg', '.png', '.webp', '.ico']);
+
+export const JAVA_KEYWORDS = new Set([
+  'abstract',
+  'assert',
+  'boolean',
+  'break',
+  'byte',
+  'case',
+  'catch',
+  'char',
+  'class',
+  'const',
+  'continue',
+  'default',
+  'do',
+  'double',
+  'else',
+  'enum',
+  'extends',
+  'false',
+  'final',
+  'finally',
+  'float',
+  'for',
+  'goto',
+  'if',
+  'implements',
+  'import',
+  'instanceof',
+  'int',
+  'interface',
+  'long',
+  'native',
+  'new',
+  'null',
+  'package',
+  'private',
+  'protected',
+  'public',
+  'record',
+  'return',
+  'sealed',
+  'permits',
+  'non-sealed',
+  'short',
+  'static',
+  'strictfp',
+  'super',
+  'switch',
+  'synchronized',
+  'this',
+  'throw',
+  'throws',
+  'transient',
+  'true',
+  'try',
+  'var',
+  'void',
+  'volatile',
+  'while',
+  'yield',
+  '_',
+]);
+
+/**
+ * 校验口令是否符合服务端 PasswordPolicyValidator 复杂度基线（8~20 位、禁空白控制符、>=3 类字符）。
+ *
+ * @param {string} password 待校验口令
+ * @returns {boolean} 是否合法
+ */
+export function isValidPasswordPolicy(password) {
+  if (typeof password !== 'string') {
+    return false;
+  }
+  if (password.length < 8 || password.length > 20) {
+    return false;
+  }
+  if (/[\s\p{C}]/u.test(password)) {
+    return false;
+  }
+  let categories = 0;
+  if (/[A-Z]/.test(password)) categories += 1;
+  if (/[a-z]/.test(password)) categories += 1;
+  if (/[0-9]/.test(password)) categories += 1;
+  if (/[^A-Za-z0-9\s\p{C}]/u.test(password)) categories += 1;
+  return categories >= 3;
+}
+
+/**
+ * 校验 Java 根包名格式、保留字与上游底座保留空间冲突。
+ *
+ * @param {string} pkg 待校验包名
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateJavaPackage(pkg, mode) {
+  const errors = [];
+  if (typeof pkg !== 'string' || !pkg.trim()) {
+    errors.push('javaPackage 不能为空');
+    return errors;
+  }
+  const trimmed = pkg.trim();
+  const segments = trimmed.split('.');
+  if (segments.length < 2 || segments.length > 5) {
+    errors.push(`javaPackage 段数须在 2~5 段之间（当前: ${trimmed}）`);
+  }
+  for (const seg of segments) {
+    if (!JAVA_SEGMENT_REGEX.test(seg)) {
+      errors.push(`javaPackage 含非法段 "${seg}"（仅限小写字母开头、小写字母/数字/下划线）`);
+    } else if (JAVA_KEYWORDS.has(seg)) {
+      errors.push(`javaPackage 含 Java 保留关键字 "${seg}"`);
+    }
+  }
+  if (trimmed === 'io.github.atengk.boot' || trimmed.startsWith('io.github.atengk.boot.')) {
+    errors.push(`javaPackage 禁止占用上游底座包名空间: ${trimmed}`);
+  }
+  if (trimmed === 'io.github.atengk.cloud' || trimmed.startsWith('io.github.atengk.cloud.')) {
+    errors.push(`javaPackage 禁止占用上游底座包名空间: ${trimmed}`);
+  }
+  if (mode === 'full' && (trimmed === 'io.github.atengk.solid' || trimmed.startsWith('io.github.atengk.solid.'))) {
+    errors.push('full 模式下 javaPackage 不能继续使用 io.github.atengk.solid');
+  }
+  return errors;
+}
+
+/**
+ * 归一化并校验完整输入清单。
+ *
+ * @param {Record<string, any>} rawInput 原始 Manifest 或 CLI 合并参数
+ * @param {object} [context] 运行上下文（hasServer/hasAdminWeb/baseDir）
+ * @returns {{ valid: boolean, errors: string[], config: object }} 校验与归一化结果
+ */
+export function validateAndNormalizeInput(rawInput, context = {}) {
+  const errors = [];
+  const hasServer = context.hasServer !== false;
+  const baseDir = context.baseDir || process.cwd();
+  const overrides = rawInput.overrides && typeof rawInput.overrides === 'object' ? rawInput.overrides : {};
+  const opts = rawInput.options && typeof rawInput.options === 'object' ? rawInput.options : {};
+
+  const pick = (key, fallback) => {
+    if (rawInput[key] !== undefined && rawInput[key] !== null) return rawInput[key];
+    if (overrides[key] !== undefined && overrides[key] !== null) return overrides[key];
+    if (opts[key] !== undefined && opts[key] !== null) return opts[key];
+    return fallback;
+  };
+
+  const mode = String(pick('mode', 'full')).trim();
+  if (!VALID_MODES.includes(mode)) {
+    errors.push(`mode 必须为 ${VALID_MODES.join(' / ')} 之一（当前: ${mode}）`);
+  }
+
+  const topology = String(pick('topology', 'polyrepo')).trim();
+  if (!VALID_TOPOLOGIES.includes(topology)) {
+    errors.push(`topology 必须为 ${VALID_TOPOLOGIES.join(' / ')} 之一（当前: ${topology}）`);
+  }
+
+  const projectSlug = String(pick('projectSlug', '')).trim();
+  if (!projectSlug) {
+    errors.push('projectSlug 为必填项（小写 kebab-case，如 acme-erp）');
+  } else {
+    if (!SLUG_REGEX.test(projectSlug) || projectSlug.includes('--')) {
+      errors.push(`projectSlug 格式非法（须为 3~32 位小写字母数字及单连字符）: ${projectSlug}`);
+    }
+    if (RESERVED_SLUGS.has(projectSlug) || projectSlug.includes('ateng-solid')) {
+      errors.push(`projectSlug 禁止包含或使用保留标识: ${projectSlug}`);
+    }
+  }
+
+  const rawJavaPackage = pick('javaPackage', '');
+  let javaPackage = typeof rawJavaPackage === 'string' ? rawJavaPackage.trim() : '';
+  if (mode === 'brand' && !javaPackage) {
+    javaPackage = 'io.github.atengk.solid';
+  } else if (mode === 'full' && hasServer) {
+    errors.push(...validateJavaPackage(javaPackage, mode));
+  } else if (javaPackage) {
+    errors.push(...validateJavaPackage(javaPackage, mode));
+  }
+
+  const brandShortName = String(pick('brandShortName', '')).trim();
+  if (!brandShortName || brandShortName.length > 32) {
+    errors.push('brandShortName 必须为 1~32 字符的非空字符串');
+  }
+
+  const appTitle = String(pick('appTitle', '')).trim();
+  if (!appTitle || appTitle.length > 64) {
+    errors.push('appTitle 必须为 1~64 字符的非空字符串');
+  }
+
+  const primaryColor = String(pick('primaryColor', '')).trim();
+  if (primaryColor && !HEX_COLOR_REGEX.test(primaryColor)) {
+    errors.push(`primaryColor 必须为 6 位 Hex 色值（如 #0f766e），当前: ${primaryColor}`);
+  }
+
+  const initPassword = String(pick('initPassword', '')).trim();
+  if (initPassword && !isValidPasswordPolicy(initPassword)) {
+    errors.push('initPassword 必须为 8~20 位无空白字符串，且包含大写字母/小写字母/数字/特殊字符至少 3 类');
+  }
+
+  const classPrefixOverride = String(pick('classPrefix', '')).trim();
+  if (classPrefixOverride && !PASCAL_PREFIX_REGEX.test(classPrefixOverride)) {
+    errors.push(`classPrefix 格式非法（须为 PascalCase，如 AcmeErp）: ${classPrefixOverride}`);
+  }
+
+  const configPrefixOverride = String(pick('configPrefix', '')).trim();
+  if (configPrefixOverride) {
+    if (!CONFIG_PREFIX_REGEX.test(configPrefixOverride)) {
+      errors.push(`configPrefix 格式非法（须为点分小写段，如 acme.erp）: ${configPrefixOverride}`);
+    } else if (configPrefixOverride === 'ateng.boot' || configPrefixOverride.startsWith('ateng.boot.') || configPrefixOverride === 'ateng.cloud' || configPrefixOverride.startsWith('ateng.cloud.')) {
+      errors.push(`configPrefix 禁止占用上游底座配置命名空间: ${configPrefixOverride}`);
+    }
+  }
+
+  const envPrefixOverride = String(pick('envPrefix', '')).trim();
+  if (envPrefixOverride && !ENV_PREFIX_REGEX.test(envPrefixOverride)) {
+    errors.push(`envPrefix 格式非法（须为大写下划线格式，如 ACME_ERP）: ${envPrefixOverride}`);
+  }
+
+  const redisPrefixOverride = String(pick('redisKeyPrefix', '')).trim();
+  if (redisPrefixOverride && !REDIS_PREFIX_REGEX.test(redisPrefixOverride)) {
+    errors.push(`redisKeyPrefix 格式非法（须以英文冒号结尾，如 acme_erp:）: ${redisPrefixOverride}`);
+  }
+
+  const dbNameOverride = String(pick('dbName', '')).trim();
+  if (dbNameOverride && !DB_NAME_REGEX.test(dbNameOverride)) {
+    errors.push(`dbName 格式非法（须为小写字母数字下划线，如 acme_erp）: ${dbNameOverride}`);
+  }
+
+  const checkAsset = (rawAssetPath, label, allowedExts) => {
+    const val = String(rawAssetPath || '').trim();
+    if (!val) return '';
+    const resolved = path.isAbsolute(val) ? val : path.resolve(baseDir, val);
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+      errors.push(`${label} 指定的文件不存在: ${val}`);
+      return '';
+    }
+    const ext = path.extname(resolved).toLowerCase();
+    if (!allowedExts.has(ext)) {
+      errors.push(`${label} 仅支持 ${Array.from(allowedExts).join('/')} 格式（当前: ${ext || '无扩展名'}）`);
+      return '';
+    }
+    return resolved;
+  };
+
+  const logoPath = checkAsset(pick('logoPath', ''), 'logoPath', LOGO_EXTS);
+  const faviconPath = checkAsset(pick('faviconPath', ''), 'faviconPath', FAVICON_EXTS);
+
+  const normalized = {
+    schemaVersion: SCHEMA_VERSION,
+    mode,
+    topology,
+    projectSlug,
+    javaPackage,
+    brandShortName,
+    appTitle,
+    overrides: {
+      groupId: String(pick('groupId', '')).trim(),
+      artifactPrefix: String(pick('artifactPrefix', '')).trim(),
+      modulePrefix: String(pick('modulePrefix', '')).trim(),
+      classPrefix: classPrefixOverride,
+      configPrefix: configPrefixOverride,
+      envPrefix: envPrefixOverride,
+      redisKeyPrefix: redisPrefixOverride,
+      dbName: dbNameOverride,
+      storagePrefix: String(pick('storagePrefix', '')).trim(),
+      gitBaseUrl: String(pick('gitBaseUrl', '')).trim().replace(/\/+$/, ''),
+      authorName: String(pick('authorName', '')).trim(),
+      primaryColor,
+      slogan: String(pick('slogan', '')).trim(),
+      subSlogan: String(pick('subSlogan', '')).trim(),
+      footerText: String(pick('footerText', '')).trim(),
+      logoPath,
+      faviconPath,
+      initPassword,
+      superAdminUsername: String(pick('superAdminUsername', '')).trim(),
+      defaultTenantName: String(pick('defaultTenantName', '')).trim(),
+      rootDeptName: String(pick('rootDeptName', '')).trim(),
+    },
+    options: {
+      resetGit: Boolean(pick('resetGit', false)),
+      replaceAuthor: Boolean(pick('replaceAuthor', false)),
+      keepUpstreamDocs: Boolean(pick('keepUpstreamDocs', false)),
+      keepCustomizer: Boolean(pick('keepCustomizer', false)),
+      allowPrerelease: Boolean(pick('allowPrerelease', false)),
+      verify: Boolean(pick('verify', false)),
+      force: Boolean(pick('force', false)),
+    },
+  };
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    config: normalized,
+  };
+}
+
+/**
+ * 生成可落盘编辑的声明式 JSON 清单模板。
+ *
+ * @returns {object} 标准样例配置对象
+ */
+export function generateExampleConfig() {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    mode: 'full',
+    topology: 'polyrepo',
+    projectSlug: 'acme-erp',
+    javaPackage: 'com.acme.erp',
+    brandShortName: 'Acme ERP',
+    appTitle: '星辰 ERP 管理后台',
+    overrides: {
+      groupId: '',
+      artifactPrefix: '',
+      modulePrefix: '',
+      classPrefix: '',
+      configPrefix: '',
+      envPrefix: '',
+      redisKeyPrefix: '',
+      dbName: '',
+      storagePrefix: '',
+      gitBaseUrl: 'https://github.com/acme-org',
+      authorName: 'Acme Team',
+      primaryColor: '#0f766e',
+      slogan: '稳固内核 · 精密治理',
+      subSlogan: '面向企业级业务的统一认证、权限控制与运营管理平台。',
+      footerText: '星辰 ERP 控制台',
+      logoPath: '',
+      faviconPath: '',
+      initPassword: 'ChangeMe@2026',
+      superAdminUsername: 'superadmin',
+      defaultTenantName: '平台默认租户',
+      rootDeptName: '平台总部',
+    },
+    options: {
+      resetGit: false,
+      replaceAuthor: false,
+      keepUpstreamDocs: false,
+      keepCustomizer: false,
+      allowPrerelease: false,
+      verify: false,
+      force: false,
+    },
+  };
+}

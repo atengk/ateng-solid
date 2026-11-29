@@ -8,6 +8,9 @@
 #   sync [--pull]                  克隆缺失子仓；传入 --pull 时在干净工作区增量拉取，并同步公共规约
 #   sync-rules                     将根仓 docs/agents/ 公共真源单向同步至各子仓（兼容 sync-contracts）
 #   check-rules [--allow-missing]  校验根仓与各子仓公共规约一致性（兼容 check-contracts）
+#   sync-tools                     将单仓定制脚本同步至各独立子仓（仅限脚手架阶段）
+#   check-tools [--allow-missing]  校验全仓单仓定制工具一致性
+#   customize [options...]         调用脚手架脱壳定制引擎（支持 --dry-run / --config / --interactive）
 #   sync-contracts                 [兼容别名] 等同于 sync-rules
 #   check-contracts [--allow-missing]  [兼容别名] 等同于 check-rules
 #   checkout <branch>              全工作区洁净检查后统一切换分支（如 dev / main）
@@ -64,6 +67,9 @@ show_help() {
   sync [--pull]                     克隆缺失子仓；带 --pull 时对干净子仓拉取更新并同步公共规约
   sync-rules                        将根仓公共规约 (docs/agents/{contracts,foundation-first-gate,coding-standards,documentation-specification}.md) 单向同步至各子仓
   check-rules [--allow-missing]     校验全仓公共规约一致性（CI 可传 --allow-missing）
+  sync-tools                        将单仓定制脚本单向同步至各子仓 scripts/
+  check-tools [--allow-missing]     校验全仓定制脚本同步一致性
+  customize [options...]            执行脚手架脱壳定制（透传给 scripts/customize.sh）
   sync-contracts                    [兼容别名] 等同于 sync-rules
   check-contracts [--allow-missing] [兼容别名] 等同于 check-rules
   checkout <branch>                 全部仓库干净时统一切换至目标分支（如 dev 或 main）
@@ -227,6 +233,118 @@ check_rules() {
   fi
 }
 
+# === CUSTOMIZE_TOOLS_START ===
+CUSTOMIZE_COMMON_FILES=(
+  "scripts/customize.sh"
+  "scripts/customize/index.mjs"
+  "scripts/customize/schema.mjs"
+  "scripts/customize/derive.mjs"
+  "scripts/customize/guards.mjs"
+  "scripts/customize/fs-ops.mjs"
+  "scripts/customize/templates/downstream-docs.mjs"
+)
+
+get_repo_adapter_file() {
+  case "$1" in
+    ateng-solid-server) printf '%s\n' "scripts/customize/adapters/server.mjs" ;;
+    ateng-solid-admin-web) printf '%s\n' "scripts/customize/adapters/admin-web.mjs" ;;
+    *) printf '%s\n' "" ;;
+  esac
+}
+
+sync_tools() {
+  for rel in "${CUSTOMIZE_COMMON_FILES[@]}"; do
+    if [[ ! -f "$ROOT_DIR/$rel" ]]; then
+      log_err "未找到定制工具源文件: $ROOT_DIR/$rel"
+      exit 1
+    fi
+  done
+
+  for item in "${REPOS[@]}"; do
+    local name="${item%%|*}"
+    local repo_dir="$ROOT_DIR/$name"
+    if [[ ! -d "$repo_dir/.git" ]]; then
+      log_warn "[$name] 尚未克隆，跳过定制工具同步"
+      continue
+    fi
+    local adapter_rel
+    adapter_rel="$(get_repo_adapter_file "$name")"
+    local files_to_sync=("${CUSTOMIZE_COMMON_FILES[@]}")
+    if [[ -n "$adapter_rel" ]]; then
+      files_to_sync+=("$adapter_rel")
+    fi
+    for rel in "${files_to_sync[@]}"; do
+      local src="$ROOT_DIR/$rel"
+      local dst="$repo_dir/$rel"
+      mkdir -p "$(dirname "$dst")"
+      if [[ -f "$dst" ]] && cmp -s "$src" "$dst"; then
+        log_info "[$name] $rel 已是最新"
+      else
+        cp "$src" "$dst"
+        if [[ "$rel" == *.sh ]]; then
+          chmod +x "$dst" 2>/dev/null || true
+        fi
+        log_ok "[$name] 已同步最新 $rel"
+      fi
+    done
+  done
+}
+
+check_tools() {
+  local allow_missing="${1:-false}"
+  for rel in "${CUSTOMIZE_COMMON_FILES[@]}"; do
+    if [[ ! -f "$ROOT_DIR/$rel" ]]; then
+      log_err "未找到定制工具源文件: $ROOT_DIR/$rel"
+      exit 1
+    fi
+  done
+
+  local failed=false
+  for item in "${REPOS[@]}"; do
+    local name="${item%%|*}"
+    local repo_dir="$ROOT_DIR/$name"
+    if [[ ! -d "$repo_dir/.git" ]]; then
+      if [[ "$allow_missing" == "true" ]]; then
+        log_info "[$name] 未检出子仓，已按 --allow-missing 跳过工具校验"
+        continue
+      fi
+      log_err "[$name] 子仓缺失，无法校验定制工具"
+      failed=true
+      continue
+    fi
+    local adapter_rel
+    adapter_rel="$(get_repo_adapter_file "$name")"
+    local files_to_check=("${CUSTOMIZE_COMMON_FILES[@]}")
+    if [[ -n "$adapter_rel" ]]; then
+      files_to_check+=("$adapter_rel")
+    fi
+    for rel in "${files_to_check[@]}"; do
+      local src="$ROOT_DIR/$rel"
+      local dst="$repo_dir/$rel"
+      if [[ ! -f "$dst" ]]; then
+        log_err "[$name] 缺少单仓定制工具: $dst（请运行 bash scripts/workspace.sh sync-tools）"
+        failed=true
+        continue
+      fi
+      if cmp -s "$src" "$dst"; then
+        log_ok "[$name] $rel 一致"
+      else
+        log_err "[$name] $rel 已漂移！请运行 bash scripts/workspace.sh sync-tools 同步"
+        failed=true
+      fi
+    done
+  done
+
+  if [[ "$failed" == "true" ]]; then
+    exit 1
+  fi
+}
+
+cmd_customize() {
+  exec bash "$ROOT_DIR/scripts/customize.sh" "$@"
+}
+# === CUSTOMIZE_TOOLS_END ===
+
 show_repo_status() {
   local label="$1"
   local path="$2"
@@ -293,6 +411,7 @@ cmd_init() {
     ensure_dev_branch "$target" "$name"
   done
   sync_rules
+  sync_tools
   check_toolchain
   cmd_status
 }
@@ -327,6 +446,7 @@ cmd_sync() {
     fi
   done
   sync_rules
+  sync_tools
   cmd_status
 }
 
@@ -394,6 +514,24 @@ case "$ACTION" in
       check_rules false
     fi
     ;;
+  # === CUSTOMIZE_TOOLS_START ===
+  sync-tools)
+    sync_tools
+    ;;
+  check-tools)
+    if [[ "${1:-}" == "--allow-missing" ]]; then
+      check_tools true
+    elif [[ -n "${1:-}" ]]; then
+      log_err "未知 $ACTION 参数: $1"
+      exit 1
+    else
+      check_tools false
+    fi
+    ;;
+  customize)
+    cmd_customize "$@"
+    ;;
+  # === CUSTOMIZE_TOOLS_END ===
   checkout)
     cmd_checkout "${1:-}"
     ;;
