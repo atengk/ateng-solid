@@ -78,14 +78,14 @@ bash scripts/solid.sh
 bash scripts/solid.sh check
 bash scripts/solid.sh --mode cloud check
 
-# 2. 一键后台启动全栈（单体 8080+5173；微服务三壳 9200/9100/8080+5173）或单端启动
+# 2. 一键后台启动全栈（单体 28100+28000；微服务三壳 28102/28101/28100+28000）或单端启动
 bash scripts/solid.sh start
 bash scripts/solid.sh --mode cloud start --build
 bash scripts/solid.sh start server --build
 bash scripts/solid.sh start admin-web --preview
 
 # 3. 四层运行参数透传（脚本选项支持 --opt=val；单端可用 -- 尾随透传，全栈用 --server-args / --web-args；支持 --fg 前台阻塞运行）
-bash scripts/solid.sh start server --port=8082 --jvm-opts="-Xms512m -Xmx1g" -- --logging.level.root=DEBUG
+bash scripts/solid.sh start server --port=28105 --jvm-opts="-Xms512m -Xmx1g" -- --logging.level.root=DEBUG
 bash scripts/solid.sh start admin-web -- --open --mode staging
 bash scripts/solid.sh start --server-args "--spring.main.lazy-initialization=true" --web-args "--open"
 

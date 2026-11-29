@@ -114,8 +114,8 @@ show_help() {
 常用选项（所有带值选项均同时支持 --opt val 与 --opt=val 写法）:
   -m, --mode <monolith|cloud> 后端运行模式（默认: monolith 单体；cloud 为微服务三壳，兼容 SOLID_SERVER_MODE）
   -p, --profile <dev|prod>    后端激活 Profile（默认: dev）
-      --server-port <port>    指定单体后端端口（默认: 8080；cloud 模式请通过各壳环境变量规划）
-      --web-port <port>       指定前端端口（默认读取 .env.local/.env.development 中 VITE_PORT 或 5173）
+      --server-port <port>    指定单体后端端口（默认: 28100；cloud 模式请通过各壳环境变量规划）
+      --web-port <port>       指定前端端口（默认读取 .env.local/.env.development 中 VITE_PORT 或 28000）
       --port <port>           单服务模式下直接指定端口（目标为 all 或 cloud 后端请改用对应配置）
       --env-file <path>       透传环境变量文件至后端脚本
       --jar <path>            透传可运行 Fat JAR 路径至单体后端脚本
@@ -553,13 +553,13 @@ stop_process_tree() {
 
 resolve_server_port() {
   if [[ "$OPT_MODE" == "cloud" ]]; then
-    printf '%s' "${SOLID_GATEWAY_PORT:-8080}"
+    printf '%s' "${SOLID_GATEWAY_PORT:-28100}"
   elif [[ -n "$OPT_SERVER_PORT" ]]; then
     printf '%s' "$OPT_SERVER_PORT"
   elif [[ "$TARGET" == "server" && -n "$OPT_SINGLE_PORT" ]]; then
     printf '%s' "$OPT_SINGLE_PORT"
   else
-    printf '%s' "${SERVER_PORT:-8080}"
+    printf '%s' "${SOLID_SERVER_PORT:-${SERVER_PORT:-28100}}"
   fi
 }
 
@@ -585,7 +585,7 @@ resolve_web_port() {
   if [[ -z "$p" ]]; then
     p="$(read_env_key_from_file "$ADMIN_WEB_DIR/.env.development" "VITE_PORT")"
   fi
-  printf '%s' "${p:-5173}"
+  printf '%s' "${p:-28000}"
 }
 
 resolve_web_proxy_target() {
@@ -594,7 +594,7 @@ resolve_web_proxy_target() {
   if [[ -z "$target" ]]; then
     target="$(read_env_key_from_file "$ADMIN_WEB_DIR/.env.development" "VITE_PROXY_TARGET")"
   fi
-  printf '%s' "${target:-http://127.0.0.1:8080}"
+  printf '%s' "${target:-http://127.0.0.1:28100}"
 }
 
 ensure_server_repo() {
@@ -1205,7 +1205,7 @@ warn_proxy_port_mismatch() {
   local srv_port proxy_target proxy_port
   srv_port="$(resolve_server_port)"
   proxy_target="$(resolve_web_proxy_target)"
-  # 提取形如 http://127.0.0.1:8080 的端口
+  # 提取形如 http://127.0.0.1:28100 的端口
   if [[ "$proxy_target" =~ :([0-9]+)(/.*)?$ ]]; then
     proxy_port="${BASH_REMATCH[1]}"
     if [[ "$proxy_port" != "$srv_port" ]]; then

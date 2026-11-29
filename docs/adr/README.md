@@ -14,6 +14,7 @@
 | **0006** | **首期最小技术栈裁剪与后端对象映射策略** | 🟢 Accepted | 首期裁剪 `observability`/`@atengk/monitor` 等辅助包保持极简内核（`2026-11-28` 演进注记：后端仅在 `bootstrap` 引入 `ateng-boot-observability`，业务核保持零观测依赖）；对比 `BeanUtil`、`MapStruct` 与 `MapStruct-Plus`，确立首期 `BeanUtil` + 显式映射及二期演进阈值 | 全工作区、后端、前端 | [查看](./0006-stage1-minimal-stack-and-object-mapping.md) |
 | **0007** | **API 列表动态脱敏与编辑详情真明文边界契约** | 🟢 Accepted | 明确列表/树节点经 `@FieldSensitive` 服务端出界脱敏、Excel 经 `@ExcelSensitive` 脱敏，而编辑详情（`UserDetailVO`/`DeptVO`/`PersonalProfileVO`）保持内存真明文，同步纠偏 `@FieldSensitive` 真名 | 跨端契约、后端、前端 | [查看](./0007-api-list-masking-and-detail-plaintext-contract.md) |
 | **0008** | **脚手架脱壳定制双轨模型与 AI Agent 二开交接治理** | 🟢 Accepted | 拆分“项目身份”与“实例品牌”，确立品牌单一真源 + 零依赖内置脱壳引擎（`full`/`brand` 双档、`polyrepo`/`monorepo`/`single` 三拓扑、Detach-first 稳定边界）及 AI 治理文档上游态➔二开态自动切换 | 全工作区、后端、前端、远期多端 | [查看](./0008-scaffold-customization-and-agent-handoff.md) |
+| **0009** | **全端统一低冲突三层偏移端口段规范 (`28xxx / 29xxx / 30xxx`)** | 🟢 Accepted | 收敛全端至 `10000~31999` 安全号段（前端 `28000`、后端业务 `28100~28102`、`prod` 管理 `+1000`、Dubbo `+2000`），保持单体/网关对称入口、收口 `SOLID_SERVER_PORT` 并规避高频口与 OS 动态池 | 全工作区、后端（含 `ADR-0007/0008` 演进）、前端 | [查看](./0009-unified-low-conflict-port-scheme.md) |
 
 ---
 

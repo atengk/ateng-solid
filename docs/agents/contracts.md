@@ -50,6 +50,11 @@
   - `/admin/auth/**`：认证中心（登录、注销、验证码、个人信息、在线会话）
   - `/admin/system/**`：系统管理（租户、套餐、用户、角色、菜单、部门、岗位、字典、参数、枚举、日志）
 - 预留端前缀：`/portal/**`、`/app/**`、`/open/**`。
+- **全端默认端口段速查**（完整规范、增量步长与 `SOLID_SERVER_PORT` 兼容约定见根仓 `docs/adr/0009-unified-low-conflict-port-scheme.md`）：
+  - 前端开发/预览 `280xx`：`admin-web` 默认 **`28000`**（`28001+` 预留其它端）；
+  - 后端业务 HTTP `281xx`：`bootstrap` 单体与 `cloud-gateway` 对称共用 **`28100`**、`cloud-auth` **`28101`**、`cloud-system` **`28102`**（`28110+` 预留 `ext-*`/`biz-*`）；
+  - 后端 `prod` 管理口 `291xx`（`+1000`）：**`29100`**（单体/网关）、**`29101`**（认证）、**`29102`**（系统）；
+  - 后端 Dubbo Triple `301xx`（`+2000`）：`cloud-system` **`30102`**（`dev` CORS 默认放行 `localhost`/`127.0.0.1:${SOLID_DEV_WEB_PORT:28000}`）。
 - 路径风格：小写连字符（如 `/tenant-package`）；分页 `GET /page`（复杂筛选可 `POST /page`）；CRUD 为 `GET /{id}`、`POST`、`PUT`、`DELETE /{ids}`；状态/专项动作采用动词子路径（如 `PUT /{id}/status`、`PUT /{id}/reset-password`）。
 
 ### 4.2 请求头与超管切租户安全边界
