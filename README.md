@@ -31,8 +31,9 @@
    - 文档 1:1 保真规范：[`docs/agents/documentation-specification.md`](./docs/agents/documentation-specification.md)
    - 全端拓扑地图：[`CONTEXT-MAP.md`](./CONTEXT-MAP.md)
    - 首期 MVP 架构蓝图：[`docs/specs/mvp-architecture-and-domain-blueprint.md`](./docs/specs/mvp-architecture-and-domain-blueprint.md)
+   - 脚手架白标定制与 AI 交接规格：[`docs/specs/scaffold-customization-spec.md`](./docs/specs/scaffold-customization-spec.md)
    - 底层基础设施待增强清单：[`docs/specs/foundation-enhancements-checklist.md`](./docs/specs/foundation-enhancements-checklist.md)
-   - 架构决策记录：[`docs/adr/README.md`](./docs/adr/README.md)
+   - 架构决策记录：[`docs/adr/README.md`](./docs/adr/README.md)（含 [ADR-0008 白标定制与 AI 交接](./docs/adr/0008-scaffold-customization-and-agent-handoff.md)）
 
 ---
 
@@ -59,6 +60,11 @@ bash scripts/workspace.sh check-rules
 # 3. 增量拉取与统一切换分支
 bash scripts/workspace.sh sync --pull
 bash scripts/workspace.sh checkout dev
+
+# 4. 脚手架白标定制与单仓定制工具同步校验
+bash scripts/workspace.sh customize --help
+bash scripts/workspace.sh sync-tools
+bash scripts/workspace.sh check-tools
 ```
 
 ### 3.3 全栈运行时管理脚本（`scripts/solid.sh`）
@@ -96,6 +102,46 @@ bash scripts/solid.sh stop
 > - **后端应用参数**：环境变量 `SOLID_APP_ARGS` 兜底，CLI `--server-args "..."` 覆盖前者，末尾 `-- <args...>`（仅限 `server` 单端目标）按原样追加在最后；
 > - **前端 CLI 参数**：环境变量 `SOLID_WEB_ARGS` 兜底，CLI `--web-args "..."` 覆盖前者，末尾 `-- <args...>`（仅限 `admin-web` 单端目标）按原样追加在最后；
 > - **冲突拦截**：端口与 Profile（`--server.port*` / `--spring.profiles.active*` / Vite `--port`）请统一使用脚本参数 `--server-port` / `--web-port` / `--port` / `-p`，透传中出现上述键将被主动拦截以防状态探活失配。
+
+### 3.4 脚手架白标定制与 AI Agent 二开交接（`scripts/customize.sh`）
+
+当基于本脚手架启动自有商业项目或内部系统时，请使用统一的白标定制工具（外层 POSIX Bash 薄壳 [`scripts/customize.sh`](./scripts/customize.sh)，内核为零依赖 Node.js 22+ ESM 引擎 [`scripts/customize/`](./scripts/customize/index.mjs)），支持 **AI Agent 引导、JSON 清单、交互问答与命令行直传** 四种使用方式：
+
+1. **AI Agent 对话直接引导（推荐二开用户）**：
+   - 根仓内置一次性引导技能 [`.agents/skills/project-customize/SKILL.md`](./.agents/skills/project-customize/SKILL.md)。直接在支持的 AI 编程助手中描述目标项目（例如：“帮我把这个脚手架白标定制为 acme-erp，包名 com.acme.erp，品牌 Acme ERP，采用 monorepo”），Agent 将自动完成参数采集 ➔ `--dry-run --json` 变更预演 ➔ 用户确认 ➔ 正式改写与全绿验证 ➔ 引导 Skill 自退场，并将全仓 `AGENTS.md`/`docs/agents/*` 自动切换为无上游干扰的**下游二开态**。
+2. **命令行与声明式 JSON 清单（支持多端全量 / 轻度换标 / Polyrepo / Monorepo）**：
+
+```bash
+# 1. 交互式问答向导（或导出 JSON 清单模板后手工微调）
+bash scripts/customize.sh --interactive
+bash scripts/customize.sh --init-config customize.json
+
+# 2. 零写入演练（校验参数、预览 15+ 派生标识、目录重命名及风险告警）
+bash scripts/customize.sh --config customize.json --dry-run --json
+
+# 3. 全量脱壳（--mode full，默认；支持 polyrepo / monorepo，可附 --verify 自动跑前后端验证）
+bash scripts/customize.sh \
+  --mode full --topology polyrepo \
+  --slug acme-erp --package com.acme.erp \
+  --brand "Acme ERP" --title "星辰 ERP 管理后台" \
+  --primary-color "#1d4ed8" --git-base-url "https://github.com/acme-org" \
+  --verify
+
+# 4. 轻度换标（--mode brand：保留 Java 包名、模块结构与定制脚本，仅换品牌、主色、库名/Redis 前缀与初始口令）
+bash scripts/customize.sh \
+  --mode brand --slug star-oa \
+  --brand "Star OA" --title "星耀协同办公" \
+  --primary-color "#7c3aed" --init-password "YourInit@2026"
+
+# 5. 无 Node 22+ 纯后端主机容器零安装兜底
+docker run --rm -v "$PWD:/work" -w /work node:22-alpine \
+  node scripts/customize/index.mjs --config customize.json --dry-run --json
+```
+
+> **白标边界、安全门禁与自清理说明**：
+> - **底座零改写保护**：引擎对 `ateng-boot`、`ateng-cloud`、`@atengk/*`、`Ateng*` 组件、`ATENG_PRO_LAYOUT_KEY` 实施只读哨兵隔离，并默认保留物理表前缀 `sys_*`、CSS 变量 `--solid-*`/`.solid-*`、`@author Ateng`（除非传 `--replace-author`）及本机未跟踪的 `application-local.yml`/`.env.local`。
+> - **前置双门禁**：默认拦截未提交脏工作区（传 `--force` 跳过）以及仍含 `-SNAPSHOT`/`file:.yalc` 的上游联调期分支（建议基于已锁版 `main` 脱壳，测试阶段可显式传 `--allow-prerelease` 放行）。
+> - **历史重置与工具自清理**：未传 `--reset-git`（且非 `monorepo`）时仅更新/清理上游 `origin`，保留原提交历史；`full` 模式经双红线自检全绿后默认自动清理 `scripts/customize*` 与一次性引导 Skill（传入 `--keep-customizer` 可保留）。详细机制参见 [`docs/specs/scaffold-customization-spec.md`](./docs/specs/scaffold-customization-spec.md)。
 
 ---
 
