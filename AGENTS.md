@@ -2,7 +2,7 @@
 
 **ateng-solid** 是基于独立通用底座（`ateng-boot`、`ateng-cloud`、`ateng-ui`）的全端开源框架聚合工作区（Polyrepo）；各子仓为独立 Git 仓库，各自持有自洽 `AGENTS.md`（依赖版本真源见各仓 `pom.xml`/`package.json`）。
 
-- 首期已落地：[`ateng-solid-server`](./ateng-solid-server)（Java 21 / Spring Boot 3.3 / `ateng-boot-bom` 5 模块同源双装配）、[`ateng-solid-admin-web`](./ateng-solid-admin-web)（Node 22+ / pnpm 11+ / Vue 3.5 / TS Strict / `ateng-ui` + Tailwind v4 无 Preflight）
+- 首期已落地：[`ateng-solid-server`](./ateng-solid-server)（Java 21 / Spring Boot 3.3 / `ateng-boot-bom` + `ateng-cloud-bom` 5 模块共享业务与安全核 + `bootstrap` 单体壳 / `ateng-cloud` 微服务三壳同源双装配）、[`ateng-solid-admin-web`](./ateng-solid-admin-web)（Node 22+ / pnpm 11+ / Vue 3.5 / TS Strict / `ateng-ui` + Tailwind v4 无 Preflight）
 - 规划中：`mp` / `app` / `desktop` / `portal-web`（端间零私有共享源码包）
 
 ---

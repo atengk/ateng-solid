@@ -1,6 +1,6 @@
 # ateng-solid
 
-> 全端开源企业级上层应用框架聚合工作区（Polyrepo Workspace），以完全独立通用的 `ateng-boot`、`ateng-cloud`、`ateng-ui` 为基础设施底座，覆盖 5 模块同源双装配后端服务（单体先行、与微服务长期并存）与 Vue + TailwindCSS 无 Preflight 管理后台前端。
+> 全端开源企业级上层应用框架聚合工作区（Polyrepo Workspace），以完全独立通用的 `ateng-boot`、`ateng-cloud`、`ateng-ui` 为基础设施底座，覆盖“5 模块共享业务与安全核 + 单体壳 + Cloud 微服务三壳”同源双装配后端服务与 Vue + TailwindCSS 无 Preflight 管理后台前端。
 
 ## AI 编程助手必读约定 (Instructions for AI Agents)
 
@@ -31,5 +31,5 @@
 
 ## 已启用独立子仓库 (Active Sub-Repos)
 
-- [ateng-solid-server AI 索引](./ateng-solid-server/llms.txt) | [后端门面](./ateng-solid-server/README.md) | [后端规范](./ateng-solid-server/AGENTS.md): Java 21 虚拟线程 + Spring Boot + `ateng-boot` 5 模块同源双装配后端核心
-- [ateng-solid-admin-web AI 索引](./ateng-solid-admin-web/llms.txt) | [前端门面](./ateng-solid-admin-web/README.md) | [前端规范](./ateng-solid-admin-web/AGENTS.md): Vue + Vite + TypeScript Strict + `ateng-ui` + TailwindCSS v4（无 Preflight）PC 管理后台
+- [ateng-solid-server AI 索引](./ateng-solid-server/llms.txt) | [后端门面](./ateng-solid-server/README.md) | [后端规范](./ateng-solid-server/AGENTS.md): Java 虚拟线程 + Spring Boot + `ateng-boot`/`ateng-cloud` 5 模块共享核（`common`/`system-api`/`security`/`system`/`auth`）+ `bootstrap` 单体壳与 Cloud 三壳双态同源装配后端核心
+- [ateng-solid-admin-web AI 索引](./ateng-solid-admin-web/llms.txt) | [前端门面](./ateng-solid-admin-web/README.md) | [前端规范](./ateng-solid-admin-web/AGENTS.md): Vue + Vite + TypeScript Strict + `ateng-ui` + TailwindCSS（无 Preflight）PC 管理后台

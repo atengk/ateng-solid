@@ -1,6 +1,6 @@
 # ateng-solid
 
-**ateng-solid** 是面向企业级场景的**开源全栈上层应用框架**与多端数字化系统聚合工作区（Polyrepo Workspace），以独立通用的 [`ateng-boot`](https://github.com/atengk/ateng-boot) 与 [`ateng-ui`](https://github.com/atengk/ateng-ui) 为基础设施底座，并预留向 [`ateng-cloud`](https://github.com/atengk/ateng-cloud) 微服务并存演进的模块化边界。
+**ateng-solid** 是面向企业级场景的**开源全栈上层应用框架**与多端数字化系统聚合工作区（Polyrepo Workspace），以独立通用的 [`ateng-boot`](https://github.com/atengk/ateng-boot)、[`ateng-cloud`](https://github.com/atengk/ateng-cloud) 与 [`ateng-ui`](https://github.com/atengk/ateng-ui) 为基础设施底座，后端同步落地“单体壳 + `ateng-cloud` 微服务三壳”双态同源并存架构。
 
 > **双生生态定位**：`ateng-solid` 既用真实业务场景实战验证并反哺锤炼底层底座（遇底座缺口即下沉改造底座，绝不打上层补丁将就；`dev` 放行本地协同联调，`main` 强制锁回底座正式版），又将其自身沉淀为可直接面向行业二次开发的纯净、零补丁企业级上层框架。
 
@@ -12,7 +12,7 @@
 
 | 子工程目录 | 仓库链接 | 职责描述 | 技术基线 | 状态 |
 | :--- | :--- | :--- | :--- | :--- |
-| [`ateng-solid-server`](./ateng-solid-server) | [atengk/ateng-solid-server](https://github.com/atengk/ateng-solid-server) | 后端统一核心服务（5 模块 Cloud-Ready 单体，含双端口可观测管理面与 15 条 ArchUnit 守卫；第一阶段单体稳固后即将同仓演进 `ateng-cloud` 微服务） | Java 21 / Spring Boot 3.3 / `ateng-boot` / Maven（精确版本见 [pom.xml](./ateng-solid-server/pom.xml)） | 首期落地 |
+| [`ateng-solid-server`](./ateng-solid-server) | [atengk/ateng-solid-server](https://github.com/atengk/ateng-solid-server) | 后端统一核心服务（5 模块共享业务与安全核 + `bootstrap` 单体壳 + `ateng-solid-cloud/{gateway,auth,system}` 微服务三壳，共 9 个源码模块；含双端口可观测防线与 17+3 项 ArchUnit 守卫） | Java 21 / Spring Boot 3.3 / `ateng-boot` + `ateng-cloud` / Maven（精确版本见 [pom.xml](./ateng-solid-server/pom.xml)） | 首期与 Spec 5 双态落地 |
 | [`ateng-solid-admin-web`](./ateng-solid-admin-web) | [atengk/ateng-solid-admin-web](https://github.com/atengk/ateng-solid-admin-web) | 管理后台 Web 前端工程 | Node 22+ / pnpm 11+ / Vue 3.5 / Vite / TS / `ateng-ui` + TailwindCSS | 首期落地 |
 | `ateng-solid-mp` | - | 移动端小程序工程 | 规划中 | 待初始化 |
 | `ateng-solid-app` | - | 移动端跨平台 App (iOS / Android) | 规划中 | 待初始化 |
@@ -24,7 +24,7 @@
 ## 2. 架构设计原则与规范导航
 
 1. **总控与独立自洽并存**：根仓通过极简常驻 [`AGENTS.md`](./AGENTS.md) 与按需同步规约 [`docs/agents/contracts.md`](./docs/agents/contracts.md)、[`docs/agents/foundation-first-gate.md`](./docs/agents/foundation-first-gate.md)、[`docs/agents/coding-standards.md`](./docs/agents/coding-standards.md)、[`docs/agents/documentation-specification.md`](./docs/agents/documentation-specification.md) 统管跨端契约、编码注释与协同纪律；每个子仓均内置独立自洽的 `AGENTS.md`、专职按需参考与同步规约副本。
-2. **面向 `ateng-cloud` 平滑演进**：后端采用 `common` ➔ `system-api` ➔ `{system, auth}` ➔ `bootstrap` 5 模块拓扑，严禁跨模块 SQL JOIN 与物理外键，支持未来按域拆服或无缝迁移至 `ateng-cloud`。
+2. **双态同源并存演进**：后端以 `common` ➔ `system-api` ➔ `security` / `{system, auth}` 共享业务与安全核为根基，同时挂载单体宿主 `bootstrap` 与分布式三壳 `ateng-solid-cloud/{gateway,auth,system}`（`gateway+nacos+dubbo`，严格禁用跨模块 SQL JOIN 与物理外键），前端零修改即兼容双态运行。
 3. **行级多租户与套餐边界**：全库业务表 `tenant_id` 统一为 `BIGINT`（平台默认租户 `0`，业务编码 `000000`），配合 `sys_tenant_package` 收敛租户能力边界。
 4. **文档、AI 索引与底座增强清单**：
    - AI 全局索引：[`llms.txt`](./llms.txt)
@@ -68,17 +68,19 @@ bash scripts/workspace.sh check-tools
 ```
 
 ### 3.3 全栈运行时管理脚本（`scripts/solid.sh`）
-全工作区提供 [`scripts/solid.sh`](./scripts/solid.sh) 统一编排前后端启动、优雅关闭、状态查看、日志追踪与产物构建（无子命令时默认输出 `--help` 帮助，支持 `web`/`admin` 作为 `admin-web` 别名；检测到 `.yalc/@atengk` 目录时自动追加 `--force` 启动 Vite；后端核心复用 [`ateng-solid-server/scripts/server.sh`](./ateng-solid-server/scripts/server.sh)，支持 `--mgmt-port` 管理面端口与 `/actuator/health/readiness` 就绪探针，运行时 PID 与日志隔离归集至 `tmp/run/` 与 `logs/`）：
+全工作区提供 [`scripts/solid.sh`](./scripts/solid.sh) 统一编排前后端启动、优雅关闭、状态查看、日志追踪与产物构建（无子命令时默认输出 `--help` 帮助，支持 `web`/`admin` 作为 `admin-web` 别名；检测到 `.yalc/@atengk` 目录时自动追加 `--force` 启动 Vite；后端支持 **`--mode <monolith|cloud>`** 双模式切换，其中默认 `monolith` 调用 [`ateng-solid-server/scripts/server.sh`](./ateng-solid-server/scripts/server.sh)，`cloud` 模式委派 [`ateng-solid-server/scripts/cloud.sh`](./ateng-solid-server/scripts/cloud.sh) 按 `system ➔ auth ➔ gateway` 顺序编排微服务三壳与 `Nacos`，运行时 PID 与日志隔离归集至 `tmp/run/` 与 `logs/`）：
 
 ```bash
 # 0. 查看全部支持选项（无参默认行为等同于 --help）
 bash scripts/solid.sh
 
-# 1. 前置环境与配置巡检
+# 1. 前置环境与配置巡检（单体 / 微服务双模式）
 bash scripts/solid.sh check
+bash scripts/solid.sh --mode cloud check
 
-# 2. 一键后台启动全栈（先启动后端 8080，再启动前端 5173）或单端启动
+# 2. 一键后台启动全栈（单体 8080+5173；微服务三壳 9200/9100/8080+5173）或单端启动
 bash scripts/solid.sh start
+bash scripts/solid.sh --mode cloud start --build
 bash scripts/solid.sh start server --build
 bash scripts/solid.sh start admin-web --preview
 

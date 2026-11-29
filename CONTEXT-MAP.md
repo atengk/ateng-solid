@@ -8,8 +8,8 @@
 
 - **[Root 根工作区](./AGENTS.md)**（`ateng-solid`）：
   聚合工作区总控中心。维护全端跨端契约唯一真源（[`docs/agents/contracts.md`](./docs/agents/contracts.md)）、底层零补丁与跨仓联调 SOP（[`docs/agents/foundation-first-gate.md`](./docs/agents/foundation-first-gate.md)）、编码与注释规范（[`docs/agents/coding-standards.md`](./docs/agents/coding-standards.md)）、文档 1:1 保真规范（[`docs/agents/documentation-specification.md`](./docs/agents/documentation-specification.md)）、系统级 ADR（[`docs/adr/`](./docs/adr/README.md)）、首期架构蓝图与底层待增强清单（[`docs/specs/`](./docs/specs/README.md)）及统一运维/全栈运行脚本 [`scripts/workspace.sh`](./scripts/workspace.sh) / [`scripts/solid.sh`](./scripts/solid.sh)。
-- **[Server 后端核心服务](./ateng-solid-server/CONTEXT-MAP.md)**（`atengk/ateng-solid-server`，首期落地）：
-  Spring Boot 3.3 + `ateng-boot` **同源双装配**后端工程（实际基线见 [pom.xml](./ateng-solid-server/pom.xml)）：首期稳固 `common` ➔ `system-api` ➔ `{system, auth}` ➔ `bootstrap` 5 模块单体，面向后续 `ateng-cloud` 并存微服务启动壳保留零重构扩展边界，对外以对称路径 `/admin/**` 暴露管理端契约。
+- **[Server 后端核心服务](./ateng-solid-server/CONTEXT-MAP.md)**（`atengk/ateng-solid-server`，单体与 `Spec 5` 微服务双态共存已落地）：
+  Spring Boot 3.3 + `ateng-boot` / `ateng-cloud` **同源双装配**后端工程（实际基线见 [pom.xml](./ateng-solid-server/pom.xml)）：由 `common`、`system-api`、`security`（`Spec 5` 共享安全护栏）、`system`、`auth` 共享核同时装配 `bootstrap` 单体壳与 `ateng-solid-cloud/{gateway,auth,system}` 微服务启动壳群（`gateway+nacos+dubbo` 极简三件套，锁定 `register-mode: interface` 多协议注册隔离），通过 17 条共享核守卫 + 3 套 Cloud 壳 ArchUnit 守卫保护，对外统一暴露对称 `/admin/**` 契约。
 - **[Admin Web PC 管理后台](./ateng-solid-admin-web/CONTEXT.md)**（`atengk/ateng-solid-admin-web`，首期落地）：
   Vue 3.5 + Vite + TypeScript Strict + `@atengk/core`/`@atengk/vue`/`@atengk/element-plus` + TailwindCSS（禁用 Preflight）单页后台应用，手写强类型 `src/api/*` 契约层直接对齐后端。
 - **远期多端扩展工程（规划中）**：
@@ -29,19 +29,19 @@ flowchart LR
 
     subgraph Foundation["基础设施底座 (上游硬门禁纳管)"]
         BOOT["ateng-boot (1.2.0 基线 · dev 1.2.1-SNAPSHOT)<br/>(Spring Boot 3.3)"]
-        CLOUD["ateng-cloud (1.1.0 已发版)<br/>(并存态微服务装配底座)"]
+        CLOUD["ateng-cloud (1.1.0 基线 · dev 1.1.1-SNAPSHOT)<br/>(gateway + nacos + dubbo)"]
         UI["ateng-ui (1.1.0 基线 · dev yalc)<br/>(@atengk/core, vue, element-plus)"]
     end
 
     subgraph Repos["首期独立业务仓"]
-        SERVER["ateng-solid-server<br/>同源双装配（单体先行 · 预留 Cloud 壳）"]
+        SERVER["ateng-solid-server<br/>同源双装配（单体 + Cloud 三壳并存）"]
         ADMIN["ateng-solid-admin-web<br/>Vue 3.5 + TailwindCSS (无Preflight)"]
     end
 
     SCRIPT -->|单向同步并校验| SERVER
     SCRIPT -->|单向同步并校验| ADMIN
     BOOT -->|BOM 按需引入| SERVER
-    CLOUD -.->|后期微服务壳并存装配| SERVER
+    CLOUD -->|Spec 5 微服务三壳按需装配| SERVER
     UI -->|npm 依赖| ADMIN
     ADMIN -->|"/admin/** (satoken-admin, X-Tenant-Id)"| SERVER
 ```
