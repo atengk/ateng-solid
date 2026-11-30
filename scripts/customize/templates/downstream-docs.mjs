@@ -32,6 +32,7 @@ export function renderRootAgentsMd(id) {
 ## 1. 工作区核心纪律
 
 ${repoRule}
+- **验证门禁时机（仅推送前执行）**：严禁每次修改完都执行耗时的全量测试或前端四合一检查，统一在最终准备推送至远端前执行一次全量验证门禁。
 - **业务扩展与底座复用原则**：优先消费已引入的 \`ateng-boot\` / \`@atengk/*\` 通用能力；新增行业业务通过独立扩展模块（后端 \`biz-*\` + SPI + 独立 Flyway，前端 \`src/modules/*\`）装配，不篡改或污染 \`auth\` / \`system\` 框架内核与 \`sys_*\` 核心系统表（业务表统一采用 \`biz_*\` 前缀）。
 ${syncLine}- **代码署名约定**：新建源码文件头部统一使用 \`@author ${id.authorName}\` 与当前日期 \`@since YYYY-MM-DD\`；修改既有文件保留原作者署名。
 - **零明文凭据**：真实连接串与密钥仅存 \`.gitignore\` 忽略的 \`application-local.yml\` / \`.env.local\`，入库文件统一使用 \`\${${id.envPrefix}_*}\` 环境变量占位符。
@@ -188,7 +189,7 @@ export function renderExtensionGuideMd(id) {
 1. **包名与模块隔离**：业务类置于 \`${id.javaPackage}.biz.<domain>\`（或独立 Maven 模块），遵守 \`ArchitectureGuardTest\` 全部静态约束（构造器注入、零字段注入、Controller 返回 \`Result<T>\`、禁止泄漏 \`Entity\`）。
 2. **自定义配置收口**：新增业务配置统一使用 \`@ConfigurationProperties(prefix = "${id.configPrefix}.<domain>")\`，禁散落 \`@Value\`；环境变量统一以 \`${id.envPrefix}_\` 为前缀。
 3. **扩展点优先**：扩展认证方式实现 \`AuthGrantHandler\`；扩展审计存储实现 \`OperateLogStorageProvider\`；新增系统枚举直接实现 \`IBaseEnum\` 并纳入 \`${id.javaPackage}\` 扫描包即可自动注册至 \`/admin/system/enums\`。
-4. **数据库表命名**：业务新表统一使用 \`biz_*\` 前缀，需支持多租户隔离的业务表携带 \`tenant_id BIGINT NOT NULL DEFAULT 0\` 并实现 \`TenantAware<Long>\`。
+4. **数据库表命名**：业务新表统一使用 \`biz_*\` 前缀，需支持多租户隔离的业务表携带 \`tenant_id BIGINT NOT NULL DEFAULT 0\` 并实现 \`TenantAware<Long>\`；若需保留多库切换能力，DDL 按 \`{vendor}\` + \`common\` 分层，常规 SQL 优先标准 ANSI SQL（0/1 开关列实体映射用 \`Integer\`），确需专属方言须标注 \`// @db-dialect(<vendor>)\` 并登记方言清单。
 
 ---
 
@@ -246,7 +247,7 @@ export function renderServerAgentsMd(id) {
 - **5 模块单向依赖**：
   - \`${id.moduleNames.common}\`（\`100xxx\` 公共常量、错误码、枚举、事件端口）；
   - \`${id.moduleNames.systemApi}\`（\`102xxx\` 纯 Java \`Remote*Service\` 契约与 DTO/VO，仅依赖 \`common\`；禁 Web/ORM/Entity 与 \`Result<T>\`）；
-  - \`${id.moduleNames.system}\`（实现 \`*-api\`，\`/admin/system/**\`，Flyway 迁移置 \`${id.moduleNames.system}/src/main/resources/db/migration/system/\`）；
+  - \`${id.moduleNames.system}\`（实现 \`*-api\`，\`/admin/system/**\`，Flyway 迁移置 \`${id.moduleNames.system}/src/main/resources/db/migration/system/{vendor}/\`，按数据库方言各自完整自洽）；
   - \`${id.moduleNames.auth}\`（\`/admin/auth/**\`，\`101xxx\`，仅依赖 \`common\` + \`system-api\`，禁依赖 \`system\` 实现包）；
   - \`${id.moduleNames.bootstrap}\`（单体启动宿主、配置、事件桥接与 \`ArchitectureGuardTest\` 守卫）。
 - **扩展边界**：新增行业业务通过独立 Maven 模块或 \`${id.javaPackage}.biz.*\` 扩展装配，优先消费 \`ateng-boot-*\` 既有 Starter，严禁在业务模块引入 \`ateng-boot-all\` 或跨模块 SQL JOIN / 外键。
@@ -256,7 +257,7 @@ export function renderServerAgentsMd(id) {
 ## 2. Java 21、持久层与安全硬约束
 
 - **分层与对象映射**：强制 \`@RequiredArgsConstructor\` 构造器注入（禁 \`@Autowired\` 字段注入）；Controller 显式返回 \`Result<T>\` / \`PageResult<VO>\`（禁 Entity 出入参）；I/O 临界区用 \`ReentrantLock\` 替代 \`synchronized\`；模型转换使用 \`BeanUtil\` 或静态工厂。
-- **实体阶梯与 H2 兼容**：业务主表继 \`BaseLogicEntity\`（业务新表前缀 \`biz_*\`），流水关联表继 \`BaseIdEntity\`；SQL 必须兼容 H2（\`MODE=MySQL\`）与 MySQL 8.x，禁 \`FIND_IN_SET\` 与 \`\${}\` 拼接。
+- **实体阶梯与多库兼容**：业务主表继 \`BaseLogicEntity\`（业务新表前缀 \`biz_*\`），流水关联表继 \`BaseIdEntity\`；SQL 禁 \`\${}\` 拼接，常规查询优先兼容 H2 与目标关系型数据库（0/1 开关列实体映射用 \`Integer\`）；若确需编写数据库专属方言 SQL，须标注 \`// @db-dialect(<vendor>)\` 注释并登记至 \`docs/specs/database-and-flyway-spec.md\` 方言清单。
 - **多租户、认证与配置**：
   - 租户开关配置键 \`${id.configPrefix}.tenant.enabled\` 与 \`ateng.boot.mybatis-plus.tenant.enabled\` 必须保持一致；
   - 管理端 \`/admin/**\` 绑定 \`loginType="admin"\`（请求头 \`satoken-admin\`），超管角色 \`super_admin\`；
@@ -267,7 +268,7 @@ export function renderServerAgentsMd(id) {
 
 ## 3. 离线验证与按需必读
 
-- 交付前本地执行 \`mvn clean test -B -T 1C -nsu\`（H2 + 内存降级 + \`ArchitectureGuardTest\` 全绿）。
+- 推送至远端前本地执行一次 \`mvn clean test -B -T 1C -nsu\`（H2 + 内存降级 + \`ArchitectureGuardTest\` 全绿；日常增量修改无需每次重跑全量测试）。
 - 真实凭据仅存 \`.gitignore\` 忽略的 \`application-local.yml\`（参考 \`application-local.example.yml\`）。
 - 规范索引：[\`docs/agents/contracts.md\`](./docs/agents/contracts.md) · [\`docs/agents/coding-standards.md\`](./docs/agents/coding-standards.md) · [\`docs/agents/cloud-readiness.md\`](./docs/agents/cloud-readiness.md) · [\`docs/agents/extension-guide.md\`](./docs/agents/extension-guide.md) · [\`llms.txt\`](./llms.txt)
 `;
@@ -304,7 +305,7 @@ export function renderAdminWebAgentsMd(id) {
 
 ## 3. 验证门禁与按需必读
 
-- 交付前执行四合一检查：\`pnpm typecheck && pnpm lint && pnpm test && pnpm build\`。
+- 推送至远端前本地执行一次四合一检查：\`pnpm typecheck && pnpm lint && pnpm test && pnpm build\`（日常增量修改无需每次重复执行全量四合一）。
 - 私人接口代理与密钥仅存 \`.env.local\`（参考 \`.env.example\`）。
 - 规范索引：[\`docs/agents/styling-and-ateng-ui.md\`](./docs/agents/styling-and-ateng-ui.md) · [\`docs/agents/contracts.md\`](./docs/agents/contracts.md) · [\`docs/agents/coding-standards.md\`](./docs/agents/coding-standards.md) · [\`docs/agents/extension-guide.md\`](./docs/agents/extension-guide.md) · [\`llms.txt\`](./llms.txt)
 `;

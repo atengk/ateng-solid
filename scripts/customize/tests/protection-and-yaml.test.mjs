@@ -18,7 +18,7 @@ import io.github.atengk.boot.satoken.annotation.Anonymous;
 import io.github.atengk.solid.common.constant.SolidConstants;
 // @author Ateng
 // ateng-boot 与 ateng-cloud 以及 @atengk/element-plus 的 AtengTable 严禁篡改
-// 默认密码 Ateng@2026 应当替换，环境变量 SOLID_DB_HOST 应当替换
+// 默认密码 Ateng@2026 应当替换，环境变量 SOLID_DB_URL 应当替换
 public class Sample {
   String app = "ateng-solid-bootstrap";
 }
@@ -40,7 +40,7 @@ public class Sample {
   assert.ok(output.includes('import com.acme.erp.common.constant.AcmeErpConstants;'));
   assert.ok(output.includes('String app = "acme-erp-bootstrap";'));
   assert.ok(output.includes('ChangeMe@2026'));
-  assert.ok(output.includes('ACME_ERP_DB_HOST'));
+  assert.ok(output.includes('ACME_ERP_DB_URL'));
 
   // 严禁被误伤的上游底座与原作者署名
   assert.ok(output.includes('import io.github.atengk.boot.core.model.Result;'));

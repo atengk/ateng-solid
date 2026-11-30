@@ -78,3 +78,14 @@
 - **Excel 流式导入导出（Apache Fesod）**：
   - 导出走 `ateng-boot-excel` 流式输出并支持 `@ExcelSensitive` 脱敏。
   - 导入采用**整批原子校验 + JSON 明细 + 临时批注下载**：存在行级错误则整批不入库，后端经 `ExcelFeedbackUtil` 生成标红批注 `.xlsx` 暂存（短 TTL + 操作人与租户归属校验），返回 `Result<ImportResultVO>`（含 `totalCount`/`successCount`/`failCount`/`errors[]`/`feedbackToken`），前端用 `AtengExcelFeedback` 展示明细并按需拉取批注文件。
+
+---
+
+## 6. 多关系型数据库适配与专属方言登记契约
+
+- **多关系型数据库定位与驱动切换**：内核以 MySQL 8.x 与 PostgreSQL 15+/18 为双一等公民默认内置驱动，架构面向 Oracle、SQL Server、MariaDB、达梦、人大金仓、OpenGauss 等关系型数据库开放扩展；统一经 `${SOLID_DB_URL}`、可选 `${SOLID_DB_DRIVER:}` 与 `ateng.boot.flyway.vendor.*` 切换，禁止硬编码驱动或连接串拆段变量。
+- **Flyway 方言独立迁移**：迁移脚本统一置 `db/migration/<domain>/{vendor}/`（单 `locations` 路径，如 `mysql/`、`postgresql/`），各 `{vendor}` 目录独立维护完整自洽的建表、种子与增量脚本且版本号/文件名严格对称，不设伪通用的 `common/` 目录。
+- **业务 SQL 务实原则（优先标准，允许方言，写了必记）**：
+  - 持久层 0/1 开关列（`TINYINT`/`SMALLINT` 等）在 ORM Entity 统一映射 `Integer`（对外 DTO/VO 保持 `Boolean`）；常规查询优先写标准 ANSI SQL（如 Java 侧拼通配符 + `LIKE #{...} ESCAPE '!'`、下划线列别名、MyBatis-Plus 自动分页）；
+  - **不强制所有业务 SQL 100% 通用**：遇性能、JSON、Upsert、复杂聚合等确需特定数据库方言时**允许使用**，但必须同步执行两项登记：① 代码上方标注统一检索注释 `// @db-dialect(<vendor>): <简述>`；② 登记至后端 `docs/specs/database-and-flyway-spec.md` 第 6 节《数据库方言登记清单》，保障未来换库可一键检索改造。
+- **跨库运行态边界**：字符串大小写与排序规则遵循目标库原生行为（除 `email` 应用层小写归一与保留角色校验）；非 MySQL 数据库通常不支持 `createDatabaseIfNotExist` 自动建库，部署前需手工建库；审计异常脱敏按目标库补齐驱动包前缀。

@@ -130,7 +130,7 @@
 
 ### 3.6 品牌单源与偏好配置（`apps/web-solid/src/preferences.ts`）
 
-- 接入根仓品牌资产真源 [`ateng-solid-mark.svg`](../assets/brand/ateng-solid-mark.svg)，默认品牌短名 `ateng-solid`、默认应用标题由 `.env*` 与配置单源控制、默认主题主色 `#1d4ed8`；
+- 应用内 Brand Lockup 字标统一展示 `Ateng Solid`，浏览器页签 Favicon 采用透明背景 + 明暗双态三阶蓝调几何主标（`public/favicon.svg`），主色 `#1d4ed8`；
 - 保留 VBen 原生偏好设置抽屉（布局模式、侧栏折叠、多页签风格、亮暗切换、锁屏等）与 `vue-i18n`（默认 `zh-CN`）；
 - 为防止跨管理端在同源或本地开发时相互污染缓存，VBen 子仓浏览器持久化命名空间使用独立前缀（`solid-vben-`）。
 

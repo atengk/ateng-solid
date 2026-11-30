@@ -104,8 +104,8 @@
   - 顶层（最聚焦：`13×5`）、中层（核心：`17×5`）、底层（基座：`21×5`）象征独立通用底座、核心多租户内核与全端应用矩阵的递进架构。
 - **双态透明阶与对比度约束**：
   - 站内图形统一经 `currentColor` + 两级次级透明度令牌呈色（Light：`--solid-mark-tertiary-opacity: 0.8` / `--solid-mark-secondary-opacity: 0.62`；Dark：`0.84` / `0.68`），确保在浅色表面（主色 `--solid-primary` `#1D4ED8`）、暗黑表面（`#3B82F6`）及深岩登录品牌栏（`#0F172A` 上采用 `--solid-brand-panel-dot` `#3B82F6`）下各层级图形均满足非文本对比度 `>= 3:1`；
-  - 浏览器 Favicon（`public/favicon.svg`）保留 `rx="7"` 深钴蓝圆角底板与纯白反白三阶图形，并通过 `@media (prefers-color-scheme: dark)` 适配浅/深浏览器标签栏。
+  - 浏览器 Favicon（`public/favicon.svg`）采用**无外框透明底板 + Cobalt Blue 三阶斜条图形**（Light `#1D4ED8`，并通过 `@media (prefers-color-scheme: dark)` 提亮至 `#60A5FA` 适配深色浏览器标签栏）。
 - **品牌组合标（Brand Lockup）与多租户边界**：
-  - **组合口径**：展开态侧栏顶部 `48px` 区、桌面登录深岩品牌栏及窄屏登录头部统一展示 **图形主标 + 全小写无衬线半粗字标 `ateng-solid`**（`font-weight: 600`、`letter-spacing: -0.02em`），侧栏折叠态（`60px`）自动隐藏字标仅留居中图形；`VITE_APP_TITLE` 专责浏览器 `<title>` 与悬浮/无障碍提示；
+  - **组合口径**：展开态侧栏顶部、登录页品牌栏及窄屏登录头部统一展示 **图形主标 + 标题式字标 `Ateng Solid`**（`font-weight: 600`、`letter-spacing: -0.02em`），侧栏折叠态（`60px`）自动隐藏字标仅留居中图形；`VITE_APP_TITLE`（`Ateng Solid 管理后台`）专责浏览器 `<title>` 与悬浮/无障碍提示；
   - **实例品牌归属（Instance Brand）**：品牌图形与字标始终归属当前部署的平台系统实例本身，不随 SaaS 多租户开关或平台超管切换工作租户而动态换标，租户上下文隔离继续由 `TenantObserveBanner` 承担。
 - **被淘汰备选归档**：方案 A（互锁基石）与方案 C（倒角内核框）完整矢量与实景对照保留于 [`logo-variants.html`](../../prototypes/phase1/logo-variants.html) 备查。

@@ -1,16 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
   <style>
-    .solid-fav-bg {
+    .solid-fav-mark {
       fill: #1d4ed8;
     }
     @media (prefers-color-scheme: dark) {
-      .solid-fav-bg {
-        fill: #2563eb;
+      .solid-fav-mark {
+        fill: #60a5fa;
       }
     }
   </style>
-  <rect class="solid-fav-bg" width="32" height="32" rx="7" />
-  <path d="M12 7H22.5L20 11.2H9.5L12 7Z" fill="#ffffff" />
-  <path d="M10.2 13.9H24.2L21.7 18.1H7.7L10.2 13.9Z" fill="#ffffff" fill-opacity="0.82" />
-  <path d="M8.5 20.8H26L23.5 25H6L8.5 20.8Z" fill="#ffffff" fill-opacity="0.64" />
+  <path class="solid-fav-mark" d="M11 5H24L21 10H8L11 5Z" />
+  <path class="solid-fav-mark" d="M9 13.5H26L23 18.5H6L9 13.5Z" fill-opacity="0.8" />
+  <path class="solid-fav-mark" d="M7 22H28L25 27H4L7 22Z" fill-opacity="0.62" />
 </svg>

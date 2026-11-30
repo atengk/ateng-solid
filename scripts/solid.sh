@@ -133,7 +133,7 @@ show_help() {
       --preview               前端改用 pnpm preview 验证生产 dist 构建产物
       --fg                    单服务前台调试模式（不可与 all 或 cloud 后端混用）
       --force                 stop/restart 时强制清理未纳管的端口占用进程
-      --skip-env-check        透传至后端跳过 prod 必填 SOLID_* 变量校验
+      --skip-env-check        跳过本地/prod 必填 SOLID_* 环境变量校验
       --timeout <sec>         启动就绪等待超时秒数
       --stop-timeout <sec>    停止等待超时秒数（默认: 25）
   -f, --follow                logs 子命令持续追踪日志输出

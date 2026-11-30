@@ -3,7 +3,7 @@
 本文档基于对同级目录 `ateng-boot`、`ateng-cloud`、`ateng-ui` 源码、Git 提交记录及 GitHub Issues 状态核查整理，受 [底层零补丁与跨仓联调规范](../agents/foundation-first-gate.md) 约束：**上层严禁编写临时降级/绕过补丁；经本地 `-SNAPSHOT` / `yalc` 调通且底座改动已提交至底座 `dev` 后，上层可在 `dev` 正常提交并关闭对应业务/缺陷 Issue，合入 `main` 与发版前须待底座发布递进正式版并锁回正式版本号**。
 
 > **最新修订（2026-11-29 · 同步 `ADR-0004` 双阶门禁、`Spec 1~5` `dev` 完结态与统一封版约定）**：
-> `Spec 1 ~ Spec 4` 单体前后端与 `Spec 5` 微服务双态并存（`ateng-solid-cloud/*` + `ateng-solid-security`）均已在 `dev` 分支完成编码与全链路验收；按阶段策略，**`dev` 阶段允许携带 `ateng-boot:1.2.1-SNAPSHOT`、`ateng-cloud:1.1.1-SNAPSHOT` 与 `file:.yalc` 本地联调形态提交与关单**，待统一排期按 `boot ➔ cloud / ui ➔ solid` 顺序对底座与各仓正式发版锁回正式版本号后，再合并 `main` 并关闭 [`#37`](https://github.com/atengk/ateng-solid/issues/37)。另：后端已增量推进至 **`B29`**（[`atengk/ateng-boot#1190`](https://github.com/atengk/ateng-boot/issues/1190) 与 [`atengk/ateng-solid#97`](https://github.com/atengk/ateng-solid/issues/97) 均已在 `dev` 提交闭环并通过全量离线及 PostgreSQL 18.6 实库验证，待底座正式发版锁版）与 **`C11`**（[`#211`](https://github.com/atengk/ateng-cloud/issues/211) 上游 `dev` 已闭环）；前端增量推进至 **`U20`**。
+> `Spec 1 ~ Spec 4` 单体前后端与 `Spec 5` 微服务双态并存（`ateng-solid-cloud/*` + `ateng-solid-security`）均已在 `dev` 分支完成编码与全链路验收；按阶段策略，**`dev` 阶段允许携带 `ateng-boot:1.2.1-SNAPSHOT`、`ateng-cloud:1.1.1-SNAPSHOT` 与 `file:.yalc` 本地联调形态提交与关单**，待统一排期按 `boot ➔ cloud / ui ➔ solid` 顺序对底座与各仓正式发版锁回正式版本号后，再合并 `main` 并关闭 [`#37`](https://github.com/atengk/ateng-solid/issues/37)。另：后端已增量推进至 **`B29`**（[`atengk/ateng-boot#1190`](https://github.com/atengk/ateng-boot/issues/1190) 与 [`atengk/ateng-solid#97`](https://github.com/atengk/ateng-solid/issues/97) 均已在 `dev` 提交闭环并通过全量离线及 PostgreSQL 18.6 实库验证，待底座正式发版锁版），并登记 **`B30`**（[`atengk/ateng-boot#1191`](https://github.com/atengk/ateng-boot/issues/1191) 上游已建单待排期，仅影响 L3 物理租户显式 `vendor` 覆写，不阻塞当前单数据源 `Spec 1~5` 交付与锁版）与 **`C11`**（[`#211`](https://github.com/atengk/ateng-cloud/issues/211) 上游 `dev` 已闭环）；前端增量推进至 **`U20`**。
 > - **首轮基础底座锁版（`Spec 0` ✅ 解封）**：`ateng-boot:1.2.0`、`ateng-cloud:1.1.0`、`ateng-ui:1.1.0`（`@atengk/{core,vue,element-plus}`）已完成双轴验收并锁版；
 > - **一阶段全部增量增强（`B14~B18` & `U5~U12` · 🟢 上游 `dev` 均已修复 · 🔵 本地联调包已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
 >   - `ateng-boot`：`#1171` (`8e7bef82`)、`#1172` (`0c172a12`)、`#1173` (`11457a6d`)、`#1174` (`e701cc34`)、`#1175` (`900bd9c9`) 均已在上游 `dev` 修复并重新安装本地 `1.2.1-SNAPSHOT`；
@@ -327,6 +327,15 @@
   3. 新增 `FlywayVendorResolutionTest` 与 sample 验证用例，覆盖 `override`、H2 双模、别名映射与国产库识别。
 - **准入纪律**：**严禁在 `ateng-solid-server` 自写自定义 `FlywayConfigurationCustomizer` 或配置切换补丁绕过 `{vendor}` 方言解析短板**；已在获准后于 `ateng-boot` `dev` 完成改造并刷新本地 `1.2.1-SNAPSHOT` 联调验证，合入 `main` 前锁回正式版本号。
 - **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1190`](https://github.com/atengk/ateng-boot/issues/1190)，`dev` 提交 `19bd70e3`，远端 `Java CI` Run [`46262656439`](https://github.com/atengk/ateng-boot/actions/runs/46262656439) Java 17/21 全通过），本地 `ateng-boot-flyway:1.2.1-SNAPSHOT` 已刷新并联动 `ateng-solid-server`（`dev` 提交 `4cacacbf`，[`atengk/ateng-solid#97`](https://github.com/atengk/ateng-solid/issues/97) 已关闭）完成全模块 341 项离线测试与 PostgreSQL 18.6 临时隔离库实测全绿（`ateng-solid-server` `dev` `Java CI` Run [`46265982790`](https://github.com/atengk/ateng-solid-server/actions/runs/46265982790) 仅因未发布 `-SNAPSHOT` 依赖预期暂红）；待底座正式发版锁版后勾选
+
+### [B30] 低/中优先级（🟡 上游已建单待排期 · 不阻塞当前单数据源交付 · 关联 `#1190` / `B29`）：`ateng-boot-flyway` `DynamicDatasourceFlywayTargetResolver#mergeMigrationConfig` 合并物理租户配置时遗漏 `vendor` 字段
+
+- **现状与源码锚点**：`ateng-boot-flyway` 中 `DynamicDatasourceFlywayTargetResolver#mergeMigrationConfig`（`DynamicDatasourceFlywayTargetResolver.java:409-450`）在合并 `TenantMigrationProperties`（`base`）与单租户覆写 `DataSourceMigrationProperties`（`override`）时，拷贝了 `locations`、`table`、`schemas`、`defaultSchema`、`placeholders` 等字段，但遗漏了随 `B29`（`#1190`）在 `DataSourceMigrationProperties`（`AtengFlywayProperties.java:337-340`）新增并由 `TenantMigrationProperties` 继承的 `vendor` 字段；导致 L3 SaaS 物理多租户场景下，依赖 JDBC URL 自动探测 `{vendor}` 虽不受影响，但显式配置 `ateng.boot.flyway.tenant.vendor` 或单租户 `ateng.boot.flyway.datasources.<tenantDsKey>.vendor` 覆写方言时会静默失效。
+- **目标通用改造（100% 向后兼容）**：
+  1. 在 `DynamicDatasourceFlywayTargetResolver#mergeMigrationConfig` 补充 `merged.setVendor(firstNonBlank(override != null ? override.getVendor() : null, base.getVendor()));`；
+  2. 补充单元测试覆盖：仅配置 `tenant.vendor` 生效、单租户 `datasources.<tenantDsKey>.vendor` 优先覆写 `tenant.vendor`、两者均为空时保持回退 JDBC URL 自动探测。
+- **准入纪律**：**严禁在 `ateng-solid-server` 自写 `FlywayConfigurationCustomizer` 或绕过补丁拦截租户目标配置**；因当前第一阶段内核采用单数据源且未启用 L3 SaaS 物理多租户，**本项不阻塞当前单数据源 `Spec 1~5` 交付与封版**（多数据源协同边界详见 [database-and-flyway-spec.md](../../ateng-solid-server/docs/specs/database-and-flyway-spec.md) `§5.4`），待底座按排期修复发布。
+- **核实状态**：- [ ] 已向上游提单（[`atengk/ateng-boot#1191`](https://github.com/atengk/ateng-boot/issues/1191)），待底座排期修复并随递进正式版发布后勾选
 
 ---
 

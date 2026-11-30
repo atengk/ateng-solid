@@ -10,6 +10,7 @@
 ## 1. 工作区硬红线
 
 - **仓库隔离与双分支**：各子仓独立提交推送，严禁将子仓源码提交到根仓；全仓统一 `main`（只读发布）+ `dev`（日常开发）与 Conventional Commits；未获明确指令前改动保留工作区，暂存显式指定路径（禁 `git add .`/`-A`）。
+- **验证门禁时机（仅推送前全量执行）**：**严禁每次修改完都执行耗时的全量验证门禁**（前端四合一 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 或后端 `mvn clean test -B -T 1C -nsu`）；日常增量修改默认保留工作区，无需每次跑全量类型检查、Lint、测试或打包（除非用户当次显式要求验证），**统一在最终准备推送至远端前执行一次全量验证门禁**（日常未执行检查时在回复中如实说明即可）。
 - **底层零补丁与主干锁版门禁（Zero Workaround, Lock on `main`）**：遇 `ateng-boot`/`ateng-cloud`/`ateng-ui` 能力缺失或缺陷，**严禁在上层打临时补丁、严禁底座写死 `ateng-solid` 专属约定**；**默认先向底座提通用 Issue 并登记增强清单，未经用户明确确认严禁直接修改外部底座仓库源码**（仅获确认后方可在底座本地改造联调）；`dev` 分支允许携带 `-SNAPSHOT` / `file:.yalc` 本地联调提交、推进编码与关单（允许联调期远端 `dev` CI 暂红），**严禁向 `main` 合入或基于未锁版状态发版**（由 `pre-commit`/`pre-push`/`main` CI 守护）。
 - **公共规约单源同步**：跨仓公共规约仅在根仓 `docs/agents/{contracts,foundation-first-gate,coding-standards,documentation-specification}.md` 修改，改完运行 `bash scripts/workspace.sh sync-rules` 同步子仓，严禁直接修改子仓副本。
 - **重型任务门禁**：仅初始化新端、新增微服务域、重构跨端协议/基表或迁移 `ateng-cloud` 时走 `Blueprint ➔ Spec ➔ Ticket`（蓝图与规格产出后各暂停确认）；常规 CRUD、页面与修 Bug 直接开发。

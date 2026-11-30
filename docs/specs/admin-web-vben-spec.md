@@ -104,14 +104,14 @@ ateng-solid-admin-web-vben/
   - `VITE_GLOB_API_URL=`（置空，避免在请求路径重复拼接 `/api`）
   - `VITE_PROXY_TARGET=http://127.0.0.1:28100`
   - `VITE_NITRO_MOCK=false`
-  - `VITE_APP_TITLE=ateng-solid 管理后台`
+  - `VITE_APP_TITLE=Ateng Solid 管理后台`
   - `VITE_APP_NAMESPACE=solid-vben`（替代上游易撞名/随版本号漂移的命名空间，静态固定以保障持久化稳定）
 - **`apps/web-solid/vite.config.ts`**：
   - 分别配置 `server.port = Number(env.VITE_PORT || 28001)` 与 `preview.port = Number(env.VITE_PORT || 28001)`；
   - `server.proxy` 与 `preview.proxy` 统一代理 `'/admin'` ➔ `{ target: env.VITE_PROXY_TARGET || 'http://127.0.0.1:28100', changeOrigin: true, ws: false }`，**严禁配置 `rewrite` 抹除 `/admin` 前缀**。
 - **清理 VBen 原生演示内容**：
-  - `apps/web-solid/src/layouts/basic.vue`：移除硬编码的 6 条测试通知列表 `notifications` 与外部 `VBEN_DOC_URL`/`VBEN_GITHUB_URL` 菜单项；顶栏右侧保留租户切换器、主题/偏好入口、全屏、语言与 `UserDropdown`（个人中心 + 退出登录）；
-  - `apps/web-solid/src/views/_core/authentication/login.vue`：移除 `MOCK_USER_OPTIONS` 账号选择器与 `SliderCaptcha` 滑块，替换为真实登录表单（条件租户编码 + 账号 + 密码 + 图形验证码 + 锁定倒计时提示）。
+  - `apps/web-solid/src/layouts/basic.vue`：移除硬编码的 6 条测试通知列表 `notifications` 与外部 `VBEN_DOC_URL`/`VBEN_GITHUB_URL` 菜单项；顶栏右侧保留租户切换器、主题/偏好入口、全屏、语言与 `UserDropdown`（个人中心 + 修改密码 `/profile?tab=password` + 退出登录）；侧栏 Brand Lockup 固定展示 `Ateng Solid`；
+  - `apps/web-solid/src/layouts/auth.vue` 与 `views/_core/authentication/login.vue`：移除 `MOCK_USER_OPTIONS` 与 `SliderCaptcha`，通过本地 `authentication` 语言覆盖、定制 SVG 浮动插画 `LoginSloganIllustration` 与 `app-name="Ateng Solid"` 对齐项目企业级定位，接入真实登录表单（条件租户编码 + 账号 + 密码 + 图形验证码 + 锁定倒计时提示）。
 
 ### 2.4 `@vben/access` 源码实测缺陷定向修复（2 处）
 
@@ -256,7 +256,7 @@ ateng-solid-admin-web-vben/
 
 ### 5.4 品牌单源与原生偏好设置（`src/preferences.ts`）
 
-- 引入根仓品牌图形 [`ateng-solid-mark.svg`](../assets/brand/ateng-solid-mark.svg) 放置于应用静态资源；
+- 引入透明背景蓝调三阶层叠 Favicon 规范（`apps/web-solid/public/favicon.svg`，明暗双态自适应），侧栏与登录页 Brand Lockup 字标统一为 `Ateng Solid`；
 - `overridesPreferences` 固化核心默认值：`app.name` 读取 `VITE_APP_TITLE`、`app.accessMode: 'backend'`、`app.enableRefreshToken: false`、`app.locale: 'zh-CN'`、`app.defaultHomePath: '/dashboard'`、`theme.colorPrimary` 对齐 `#1d4ed8`、`copyright` 归属当前实例；
 - 保留 VBen 原生偏好设置抽屉与 `vue-i18n`，**严禁**任何接口或租户切换动作动态覆盖实例品牌名与 Logo。
 

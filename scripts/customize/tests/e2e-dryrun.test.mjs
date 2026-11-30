@@ -60,7 +60,7 @@ function buildMinimalWorkspaceFixture(rootDir, { prerelease = false } = {}) {
     'spring:\n  application:\n    name: ateng-solid-server\nateng:\n  boot:\n    web:\n      enabled: true\n  solid:\n    tenant:\n      enabled: false\n',
   );
   fs.writeFileSync(path.join(sysSqlDir, 'V1.0.1__system_init_seed.sql'), "VALUES ('sys.user.initPassword', 'Ateng@2026');\n");
-  fs.writeFileSync(path.join(srvDir, 'scripts', 'server.sh'), 'SOLID_DB_HOST=${SOLID_DB_HOST}\n');
+  fs.writeFileSync(path.join(srvDir, 'scripts', 'server.sh'), 'SOLID_DB_URL=${SOLID_DB_URL}\n');
 
   // Minimal admin-web fixture
   fs.mkdirSync(path.join(webDir, 'src', 'config'), { recursive: true });

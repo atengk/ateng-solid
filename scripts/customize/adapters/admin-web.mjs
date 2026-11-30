@@ -368,6 +368,7 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
     testReplacements.push(
       [/ateng-solid-admin-web/g, id.adminWebRepoName],
       [/ateng-solid-server/g, id.serverRepoName],
+      [/\bAteng Solid\b/g, id.brandShortName],
       [/\bateng-solid\b/g, id.brandShortName],
       [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
       [/'solid:(table|split):/g, `'${id.storagePrefix}:$1:`],
@@ -401,6 +402,7 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
     [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
     [/ateng-solid-admin-web/g, id.adminWebRepoName],
     [/ateng-solid-server/g, id.serverRepoName],
+    [/\bAteng Solid\b/g, id.brandShortName],
     [/\bateng-solid\b/g, id.projectSlug],
     [/solid-theme-mode/g, `${id.storagePrefix}-theme-mode`],
   ];

@@ -81,7 +81,7 @@ function renderServerLlms(id) {
 - **版本基线真源**：以 [\`pom.xml\`](./pom.xml) 为准。
 - **5 模块单向边界**：\`${id.moduleNames.systemApi}\` 仅依赖 \`${id.moduleNames.common}\`；\`${id.moduleNames.auth}\` 仅依赖 \`common\` + \`system-api\`；Controller 禁泄漏 Entity；全量强制构造器注入。
 - **配置与环境变量**：业务配置前缀 \`${id.configPrefix}.*\`，生产必填环境变量统一以 \`${id.envPrefix}_*\` 开头。
-- **离线验证**：交付前执行 \`mvn clean test -B -T 1C -nsu\`。
+- **离线验证**：推送至远端前本地执行一次 \`mvn clean test -B -T 1C -nsu\`（日常增量修改无需每次重跑全量测试）。
 
 ## 文档索引
 
