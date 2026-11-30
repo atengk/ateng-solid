@@ -12,7 +12,8 @@
   Spring Boot 3.3 + `ateng-boot` / `ateng-cloud` **同源双装配**后端工程（实际基线见 [pom.xml](./ateng-solid-server/pom.xml)）：由 `common`、`system-api`、`security`（`Spec 5` 共享安全护栏）、`system`、`auth` 共享核同时装配 `bootstrap` 单体壳与 `ateng-solid-cloud/{gateway,auth,system}` 微服务启动壳群（`gateway+nacos+dubbo` 极简三件套，锁定 `register-mode: interface` 多协议注册隔离），通过 17 条共享核守卫 + 3 套 Cloud 壳 ArchUnit 守卫保护，对外统一暴露对称 `/admin/**` 契约。
 - **[Admin Web PC 管理后台](./ateng-solid-admin-web/CONTEXT.md)**（`atengk/ateng-solid-admin-web`，首期落地）：
   Vue 3.5 + Vite + TypeScript Strict + `@atengk/core`/`@atengk/vue`/`@atengk/element-plus` + TailwindCSS（禁用 Preflight）单页后台应用，手写强类型 `src/api/*` 契约层直接对齐后端，承担 `ateng-ui` 底座实战试金石定位。
-- **Admin Web VBen 生态版管理后台**（`atengk/ateng-solid-admin-web-vben`，蓝图阶段，见 [`架构蓝图`](./docs/specs/admin-web-vben-blueprint.md) · [`ADR-0010`](./docs/adr/0010-dual-admin-web-vben-architecture.md)）：
+- **Admin Web VBen 生态版管理后台**（`atengk/ateng-solid-admin-web-vben`，正式落地，默认端口 `28001`，见 [`门面文档`](./ateng-solid-admin-web-vben/README.md) · [`架构蓝图`](./docs/specs/admin-web-vben-blueprint.md) · [`ADR-0010`](./docs/adr/0010-dual-admin-web-vben-architecture.md)）：
+  完整落地认证安全、跨租户观察态（含 `100002` 无登出自动恢复）、双向菜单图标兼容、VxeTable + VbenForm 适配与 12 项系统管理模块，已完成后端单体与微服务双态全链路及双管理端并行冒烟验收。
   与自研 `admin-web` 长期平等并存的平行管理端独立子仓。基于 `Vue Vben Admin v5` + `antdv-next` 精简内部 Monorepo（`apps/web-solid`），彻底脱离 `@atengk/*` 并显式豁免 `ateng-ui` 试金石与 `yalc` 门禁，通过纯前端薄适配层零侵入消费后端 `/admin/**` 契约，两套管理端之间零前端源码共享。
 - **远期多端扩展工程（规划中）**：
   `ateng-solid-mp`（小程序）、`ateng-solid-app`（跨平台 App）、`ateng-solid-desktop`（PC 桌面端）、`ateng-solid-portal-web`（门户官网），各端严格通过各自终端路由前缀（`/app/**`、`/portal/**`、`/open/**`）与独立 `loginType` 接入后端，前端各端之间零代码共享。
@@ -38,7 +39,7 @@ flowchart LR
     subgraph Repos["独立业务子仓"]
         SERVER["ateng-solid-server<br/>同源双装配（单体 + Cloud 三壳并存）"]
         ADMIN["ateng-solid-admin-web<br/>自研 Vue 3.5 + ateng-ui (28000)"]
-        ADMIN_VBEN["ateng-solid-admin-web-vben (蓝图阶段)<br/>VBen v5 + antdv-next (28001)"]
+        ADMIN_VBEN["ateng-solid-admin-web-vben (正式落地)<br/>VBen v5 + antdv-next (28001)"]
     end
 
     SCRIPT -->|单向同步并校验| SERVER

@@ -4,7 +4,7 @@
 
 ## AI 编程助手必读约定 (Instructions for AI Agents)
 
-- **基线版本真源**：严禁在此写死依赖版本号；后端基线与底座版本查阅 [ateng-solid-server/pom.xml](./ateng-solid-server/pom.xml)，前端基线与包版本查阅 [ateng-solid-admin-web/package.json](./ateng-solid-admin-web/package.json)。
+- **基线版本真源**：严禁在此写死依赖版本号；后端基线与底座版本查阅 [ateng-solid-server/pom.xml](./ateng-solid-server/pom.xml)，前端基线与包版本查阅 [ateng-solid-admin-web/package.json](./ateng-solid-admin-web/package.json) 与 [ateng-solid-admin-web-vben/package.json](./ateng-solid-admin-web-vben/package.json)。
 - **底座零补丁与主干锁版门禁**：遇 `ateng-boot` / `ateng-cloud` / `ateng-ui` 能力不足或缺陷时，严禁在上层打临时补丁，应先向底座提通用 Issue 并登记增强清单，**未经用户明确确认严禁直接修改外部底座仓库源码**；获准并在底座本地改造后，刷新 `-SNAPSHOT` / `yalc` 可在 `dev` 继续编码、提交与关单，合入 `main` 与发版前必须锁回正式版本，详见 [底层零补丁与跨仓联调门禁 SOP](./docs/agents/foundation-first-gate.md) 与 [底层基础设施待增强清单](./docs/specs/foundation-enhancements-checklist.md)。
 - **1:1 文档保真沉淀**：遵循 [文档 1:1 保真与模块规范](./docs/agents/documentation-specification.md)；所有开发功能须先通过离线测试，再 1:1 逆向沉淀至对应模块 `README.md`、Specs、`CONTEXT.md` 与 `llms.txt`。
 
@@ -27,11 +27,12 @@
 - [第一阶段 PRD 与设计系统](./docs/specs/prd/00-overview-and-ux-standards.md): `Precision Slate & Cobalt` 设计令牌（[design-system.md](./docs/specs/prd/design-system.md)）、品牌图形真源（[ateng-solid-mark.svg](./docs/assets/brand/ateng-solid-mark.svg)）及 01~04 分域产品需求文档
 - [第一阶段高保真交互原型套件](./docs/prototypes/phase1/README.md): 全站 17 路由与品牌选型离线可交互 HTML 原型与 10 维边界覆盖矩阵
 - [脚手架脱壳定制与 AI Agent 二开交接规格](./docs/specs/scaffold-customization-spec.md): 集中品牌单源、内置零依赖脱壳引擎、AI 治理双态切换与全量验收门禁
-- [VBen 生态版管理后台架构蓝图](./docs/specs/admin-web-vben-blueprint.md): 双轨平行管理端定位、`vue-vben-admin` + `antdv-next` 裁剪方案与 `/admin/**` 零侵入适配蓝图
-- [VBen 生态版管理后台详细实施规格](./docs/specs/admin-web-vben-spec.md): 治理文件同步矩阵、HTTP 拦截与多租户/权限/表格适配契约及 M0~M3 实施工单
+- [VBen 生态版管理后台架构蓝图](./docs/specs/admin-web-vben-blueprint.md): 正式落地参考（M0~M2 已落地 / M3 待演进）——双轨平行管理端定位、`vue-vben-admin` + `antdv-next` 裁剪方案与 `/admin/**` 零侵入适配
+- [VBen 生态版管理后台详细实施规格](./docs/specs/admin-web-vben-spec.md): 正式落地基线（M0~M2 已闭环）——治理文件同步矩阵、HTTP 拦截与多租户/权限/表格适配契约及 M0~M3 工单表
 - [工作区 ADR 看板](./docs/adr/README.md): Polyrepo 同步、`tenant_id BIGINT`、多租户开关、底座共进、可插拔扩展、首期栈映射、观测治理、API 脱敏边界、脚手架脱壳治理（`ADR-0008`）、全端低冲突端口规范（`ADR-0009`）与双轨 VBen 生态版管理端（`ADR-0010`）
 
 ## 已启用独立子仓库 (Active Sub-Repos)
 
 - [ateng-solid-server AI 索引](./ateng-solid-server/llms.txt) | [后端门面](./ateng-solid-server/README.md) | [后端规范](./ateng-solid-server/AGENTS.md): Java 虚拟线程 + Spring Boot + `ateng-boot`/`ateng-cloud` 5 模块共享核（`common`/`system-api`/`security`/`system`/`auth`）+ `bootstrap` 单体壳与 Cloud 三壳双态同源装配后端核心
-- [ateng-solid-admin-web AI 索引](./ateng-solid-admin-web/llms.txt) | [前端门面](./ateng-solid-admin-web/README.md) | [前端规范](./ateng-solid-admin-web/AGENTS.md): Vue + Vite + TypeScript Strict + `ateng-ui` + TailwindCSS（无 Preflight）PC 管理后台
+- [ateng-solid-admin-web AI 索引](./ateng-solid-admin-web/llms.txt) | [前端门面](./ateng-solid-admin-web/README.md) | [前端规范](./ateng-solid-admin-web/AGENTS.md): Vue + Vite + TypeScript Strict + `ateng-ui` + TailwindCSS（无 Preflight）PC 管理后台（默认端口 `28000`）
+- [ateng-solid-admin-web-vben AI 索引](./ateng-solid-admin-web-vben/llms.txt) | [VBen 门面](./ateng-solid-admin-web-vben/README.md) | [VBen 规范](./ateng-solid-admin-web-vben/AGENTS.md): Vue Vben Admin v5 + `antdv-next` + VxeTable 生态版 PC 管理后台（默认端口 `28001`）

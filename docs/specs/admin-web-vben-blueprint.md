@@ -1,7 +1,6 @@
 # VBen 生态版管理后台架构蓝图 (`ateng-solid-admin-web-vben`)
 
-> **文档状态**：`Blueprint 已确认 ➔ Spec 审阅阶段`（详细实施规格与工单拆解见 [`admin-web-vben-spec.md`](./admin-web-vben-spec.md)；对应 [`AGENTS.md`](../../AGENTS.md) 重型任务 `Blueprint ➔ Spec ➔ Ticket`；关联决策：[`ADR-0010`](../adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0004`](../adr/0004-foundation-driven-framework-coevolution.md) · [`ADR-0008`](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](../adr/0009-unified-low-conflict-port-scheme.md)）。
-> **审阅停手约定**：本蓝图确认前，不创建外部仓库或本地子仓工程、不执行 VBen 源码拉取裁剪、不改写根工作区运行脚本与 `.gitignore`。
+> **文档状态**：`M0~M2 已正式落地（M3 脱壳适配器待演进）`（详细实施规格与工单拆解见 [`admin-web-vben-spec.md`](./admin-web-vben-spec.md)，实现级 1:1 详规见 [`vben-architecture-and-adapters-spec.md`](../../ateng-solid-admin-web-vben/docs/specs/vben-architecture-and-adapters-spec.md)；对应 [`AGENTS.md`](../../AGENTS.md) 重型任务 `Blueprint ➔ Spec ➔ Ticket`；关联决策：[`ADR-0010`](../adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0004`](../adr/0004-foundation-driven-framework-coevolution.md) · [`ADR-0008`](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](../adr/0009-unified-low-conflict-port-scheme.md)）。
 
 ---
 
@@ -110,7 +109,7 @@
     - `keepAlive` 映射至 VBen `meta.keepAlive`，`visible === 1` 映射至 `meta.hideInMenu: true`，目录重定向保留 `redirect`；
     - `menuType === 'F'` 的按钮节点不注入路由表（按钮权限码由 `/admin/auth/info` 扁平数组统一供给）。
 - **跨管理端图标双向兼容（零侵入后端种子）**：
-  - 核查 [`V1.0.1__system_init_seed.sql`](../../ateng-solid-server/ateng-solid-system/src/main/resources/db/migration/system/V1.0.1__system_init_seed.sql) 可知，数据库既有的 4 个目录与 12 个菜单的 `sys_menu.icon` 存储无前缀 Element Plus 图标名（如 `Setting`、`User`、`UserFilled`、`Menu`、`OfficeBuilding`、`Postcard`、`Tools`、`Collection`、`Operation`、`Grid`、`Suitcase`、`Tickets`、`Monitor`、`Document`、`Key`、`Connection`）。
+  - 核查 `ateng-solid-server/ateng-solid-system/src/main/resources/db/migration/system/` 下种子迁移脚本 `V1.0.1__system_init_seed.sql` 可知，数据库既有的 4 个目录与 12 个菜单的 `sys_menu.icon` 存储无前缀 Element Plus 图标名（如 `Setting`、`User`、`UserFilled`、`Menu`、`OfficeBuilding`、`Postcard`、`Tools`、`Collection`、`Operation`、`Grid`、`Suitcase`、`Tickets`、`Monitor`、`Document`、`Key`、`Connection`）。
   - 在 `admin-web-vben` 侧建立 `src/utils/icon.ts` 映射表：集成 `@iconify-json/ep`（或精简内置 SVG/Iconify 别名映射表），支持无前缀名称（`Setting` ➔ `ep:setting`、`OfficeBuilding` ➔ `ep:office-building` 等，兼容 `el-icon-*` 与 kebab-case/PascalCase）以及标准 Iconify `prefix:name` 字符串；
   - 在菜单管理页面中，VBen 图标选择器优先以 `@iconify-json/ep` / 兼容别名列表为主选项并允许输入原名，确保在 VBen 端保存菜单后不会破坏自研 `admin-web` 的侧栏图标显示。
 
@@ -163,7 +162,7 @@
 
 ---
 
-## 5. 分阶段实施路线图与审阅停手门禁
+## 5. 分阶段实施路线图与交付里程碑
 
 | 里程碑 | 阶段目标 | 核心交付物与验收标准 |
 | :---: | :--- | :--- |
@@ -174,8 +173,7 @@
 
 ---
 
-### 下一步进入 Spec 与 M0 建仓的确认清单
+### 阶段落地进展与历史记录
 
-本蓝图审阅通过后，将按以下步骤进入下一阶段：
-1. 你授权在 GitHub 创建仓库 `atengk/ateng-solid-admin-web-vben`（或先在本地初始化后再关联推送），并在根 `.gitignore`、`scripts/workspace.sh`、`scripts/solid.sh` 登记新仓；
-2. 进入 **Spec 阶段**：基于本蓝图编写子仓 `docs/specs/vben-architecture-and-adapters-spec.md` 与 M0/M1/M2 工单拆解，确保适配契约逐字段对齐后再启动 M0 裁剪与 M1 编码。
+- **M0~M2（已闭环）**：已完成 `atengk/ateng-solid-admin-web-vben` 建仓与裁剪、根仓 `.gitignore` / `scripts/workspace.sh` / `scripts/solid.sh` 登记接入、`/admin/**` 适配与 12 项系统管理模块落地，并通过后端单体/微服务双态及双管理端（`28000` / `28001`）全链路冒烟与 [1:1 子仓文档沉淀](../../ateng-solid-admin-web-vben/docs/specs/README.md)；
+- **M3（按需演进）**：按 [`scaffold-customization-spec.md`](./scaffold-customization-spec.md) 补齐 `scripts/customize/adapters/admin-web-vben.mjs` 白标脱壳适配器。

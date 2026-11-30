@@ -13,7 +13,8 @@
 | 子工程目录 | 仓库链接 | 职责描述 | 技术基线 | 状态 |
 | :--- | :--- | :--- | :--- | :--- |
 | [`ateng-solid-server`](./ateng-solid-server) | [atengk/ateng-solid-server](https://github.com/atengk/ateng-solid-server) | 后端统一核心服务（5 模块共享业务与安全核 + `bootstrap` 单体壳 + `ateng-solid-cloud/{gateway,auth,system}` 微服务三壳，共 9 个源码模块；含双端口可观测防线与 17+3 项 ArchUnit 守卫） | Java 21 / Spring Boot 3.3 / `ateng-boot` + `ateng-cloud` / Maven（精确版本见 [pom.xml](./ateng-solid-server/pom.xml)） | 首期与 Spec 5 双态落地 |
-| [`ateng-solid-admin-web`](./ateng-solid-admin-web) | [atengk/ateng-solid-admin-web](https://github.com/atengk/ateng-solid-admin-web) | 管理后台 Web 前端工程 | Node 22+ / pnpm 11+ / Vue 3.5 / Vite / TS / `ateng-ui` + TailwindCSS | 首期落地 |
+| [`ateng-solid-admin-web`](./ateng-solid-admin-web) | [atengk/ateng-solid-admin-web](https://github.com/atengk/ateng-solid-admin-web) | 管理后台 Web 前端（自研极简版） | Node 22+ / pnpm 11+ / Vue 3.5 / Vite / TS / `ateng-ui` + TailwindCSS | 首期落地 |
+| [`ateng-solid-admin-web-vben`](./ateng-solid-admin-web-vben) | [atengk/ateng-solid-admin-web-vben](https://github.com/ateng-solid-admin-web-vben) | 管理后台 Web 前端（VBen 生态版） | Node 22+ / pnpm 11+ / Vue 3.5 / VBen v5 / `antdv-next` + VxeTable | 正式落地 |
 | `ateng-solid-mp` | - | 移动端小程序工程 | 规划中 | 待初始化 |
 | `ateng-solid-app` | - | 移动端跨平台 App (iOS / Android) | 规划中 | 待初始化 |
 | `ateng-solid-desktop` | - | PC 桌面客户端工程 | 规划中 | 待初始化 |
@@ -42,7 +43,7 @@
 ### 3.1 环境基线
 - **Java / Maven**：OpenJDK 21 LTS（启用虚拟线程）+ Apache Maven 3.9+
 - **Node.js / pnpm**：Node.js v22+ + pnpm 11+
-- **中间件（连接云端或测试实例）**：MySQL 8.4 LTS + Redis 8.x + S3 兼容对象存储（本地凭据隔离于未跟踪的 `application-local.yml` / `.env.local`；单测保持 H2 / 内存离线自洽）
+- **中间件（连接云端或测试实例）**：MySQL 8.4 LTS / PostgreSQL 15+ 等关系型数据库 + Redis 8.x + S3 兼容对象存储（本地凭据隔离于未跟踪的 `application-local.yml` / `.env.local`；单测保持 H2 双模 / 内存离线自洽；多库切换与方言登记清单见 [`database-and-flyway-spec.md`](./ateng-solid-server/docs/specs/database-and-flyway-spec.md)）
 
 ### 3.2 工作区治理脚本（`scripts/workspace.sh`）
 全工作区统一维护单一 POSIX Bash 脚本 [`scripts/workspace.sh`](./scripts/workspace.sh)（Windows 下通过 Git Bash 直接执行）：
@@ -68,7 +69,7 @@ bash scripts/workspace.sh check-tools
 ```
 
 ### 3.3 全栈运行时管理脚本（`scripts/solid.sh`）
-全工作区提供 [`scripts/solid.sh`](./scripts/solid.sh) 统一编排前后端启动、优雅关闭、状态查看、日志追踪与产物构建（无子命令时默认输出 `--help` 帮助，支持 `web`/`admin` 作为 `admin-web` 别名；检测到 `.yalc/@atengk` 目录时自动追加 `--force` 启动 Vite；后端支持 **`--mode <monolith|cloud>`** 双模式切换，其中默认 `monolith` 调用 [`ateng-solid-server/scripts/server.sh`](./ateng-solid-server/scripts/server.sh)，`cloud` 模式委派 [`ateng-solid-server/scripts/cloud.sh`](./ateng-solid-server/scripts/cloud.sh) 按 `system ➔ auth ➔ gateway` 顺序编排微服务三壳与 `Nacos`，运行时 PID 与日志隔离归集至 `tmp/run/` 与 `logs/`）：
+全工作区提供 [`scripts/solid.sh`](./scripts/solid.sh) 统一编排前后端启动、优雅关闭、状态查看、日志追踪与产物构建（无子命令时默认输出 `--help` 帮助，支持 `web`/`admin` 作为 `admin-web` 别名，支持 `vben` 作为 `admin-web-vben` 别名；支持 `--web <admin-web|vben>` 选择全栈启动的目标前端；检测到 `.yalc/@atengk` 目录时自动追加 `--force` 启动 Vite；后端支持 **`--mode <monolith|cloud>`** 双模式切换，其中默认 `monolith` 调用 [`ateng-solid-server/scripts/server.sh`](./ateng-solid-server/scripts/server.sh)，`cloud` 模式委派 [`ateng-solid-server/scripts/cloud.sh`](./ateng-solid-server/scripts/cloud.sh) 按 `system ➔ auth ➔ gateway` 顺序编排微服务三壳与 `Nacos`，运行时 PID 与日志隔离归集至 `tmp/run/` 与 `logs/`）：
 
 ```bash
 # 0. 查看全部支持选项（无参默认行为等同于 --help）
@@ -83,6 +84,8 @@ bash scripts/solid.sh start
 bash scripts/solid.sh --mode cloud start --build
 bash scripts/solid.sh start server --build
 bash scripts/solid.sh start admin-web --preview
+bash scripts/solid.sh start admin-web-vben
+bash scripts/solid.sh --mode cloud start --web vben
 
 # 3. 四层运行参数透传（脚本选项支持 --opt=val；单端可用 -- 尾随透传，全栈用 --server-args / --web-args；支持 --fg 前台阻塞运行）
 bash scripts/solid.sh start server --port=28105 --jvm-opts="-Xms512m -Xmx1g" -- --logging.level.root=DEBUG

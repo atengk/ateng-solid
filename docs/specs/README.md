@@ -10,8 +10,8 @@
 | [跨端通信协议与数据契约](../agents/contracts.md) | 统一响应信封、6 位分段错误码、雪花 `string` 主键、`tenant_id BIGINT`、`/admin/**` 路由与权限/Excel 协议唯一真源 | 全端开发、代码评审、AI Agent |
 | [编码规范、架构拆解与注释准则](../agents/coding-standards.md) | 公共提取阶梯、大类/大文件拆分线、设计模式选型、事务防 N+1 与文档/逻辑注释规范 | 全端开发、代码评审、AI Agent |
 | [脚手架脱壳定制与 AI Agent 二开交接设计规格](./scaffold-customization-spec.md) | 概念分层、集中式品牌单源、零依赖内置脱壳引擎（`full`/`brand` 双档与三拓扑）、AI 上下文双态切换、防呆门禁与 M1~M5 实施验收矩阵 | 架构师、全端开发、二开用户、AI Agent |
-| [VBen 生态版管理后台架构蓝图 (`admin-web-vben`)](./admin-web-vben-blueprint.md) | 双轨平行管理端边界、VBen v5 (`a15f3bcb`) + `antdv-next` 精简 Monorepo 裁剪矩阵、`/admin/**` 零侵入适配设计、`28001` 端口与 M0~M3 路线图 | 架构师、前端开发、AI Agent |
-| [VBen 生态版管理后台详细实施规格与工单拆解](./admin-web-vben-spec.md) | 仓级治理同步矩阵、`LICENSE`+`NOTICE`、HTTP 4 段拦截链、`@vben/access` 定向修复、7 步切租户时序、双向图标/字典适配与 M0~M3 工单表 | 架构师、前端开发、AI Agent |
+| [VBen 生态版管理后台架构蓝图 (`admin-web-vben`)](./admin-web-vben-blueprint.md) | 正式落地参考：双轨平行管理端边界、VBen v5 + `antdv-next` 精简裁剪矩阵、`/admin/**` 零侵入适配、`28001` 端口与 M0~M2 已落地/M3 待演进路线图 | 架构师、前端开发、AI Agent |
+| [VBen 生态版管理后台详细实施规格与工单拆解](./admin-web-vben-spec.md) | 正式落地基线：仓级治理矩阵、`LICENSE`+`NOTICE`、HTTP 4 段拦截链、7 步切租户时序、双向图标/字典适配与 M0~M2 闭环 / M3 脱壳适配演进项 | 架构师、前端开发、AI Agent |
 
 ## 第一阶段产品需求文档 (PRD) 与高保真交互原型
 
@@ -44,3 +44,7 @@
   - [前端 ADR 看板](../../ateng-solid-admin-web/docs/adr/README.md)
   - [前端工程结构、路由权限与样式混用规范](../../ateng-solid-admin-web/docs/specs/frontend-architecture-and-conventions.md)
   - [前端页面视图、动态路由与 Store 契约规格](../../ateng-solid-admin-web/docs/specs/views-and-routes-spec.md)
+- **VBen 生态版前端设计规范与决策（独立仓库 `ateng-solid-admin-web-vben`）**：
+  - [VBen 前端 ADR 看板](../../ateng-solid-admin-web-vben/docs/adr/README.md)
+  - [VBen 架构与适配层规范](../../ateng-solid-admin-web-vben/docs/specs/vben-architecture-and-adapters-spec.md)
+  - [VBen 路由、视图、权限与 Store 契约](../../ateng-solid-admin-web-vben/docs/specs/views-and-routes-spec.md)

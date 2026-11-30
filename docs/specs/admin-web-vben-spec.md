@@ -1,7 +1,8 @@
 # VBen 生态版管理后台详细实施规格与工单拆解 (`ateng-solid-admin-web-vben`)
 
-> **文档状态**：`Spec 审阅阶段`（对应 [`AGENTS.md`](../../AGENTS.md) 重型任务 `Blueprint ➔ Spec ➔ Ticket` 第二步；上游蓝图见 [`admin-web-vben-blueprint.md`](./admin-web-vben-blueprint.md)，架构决策见 [`ADR-0010`](../adr/0010-dual-admin-web-vben-architecture.md)）。
-> **审阅停手约定**：本规格确认并获得建仓/修改工作区脚本授权前，不创建外部 GitHub 仓库或本地子仓工程，不修改 [`scripts/workspace.sh`](../../scripts/workspace.sh)、[`scripts/solid.sh`](../../scripts/solid.sh) 与 [`.gitignore`](../../.gitignore)。
+> **文档状态**：`M0~M2 已正式落地`（已完成 VBen M0~M2 全量实现、单体与微服务双态后端联调及双管理端 `28000` / `28001` 并行全链路冒烟，M3 白标脱壳适配器按需演进；上游蓝图见 [`admin-web-vben-blueprint.md`](./admin-web-vben-blueprint.md)，架构决策见 [`ADR-0010`](../adr/0010-dual-admin-web-vben-architecture.md)）。
+
+> **实现级 1:1 详规**：与代码、组件及单测 1:1 同步的技术实现规范见 [`ateng-solid-admin-web-vben/docs/specs/`](../../ateng-solid-admin-web-vben/docs/specs/README.md)（[`vben-architecture-and-adapters-spec.md`](../../ateng-solid-admin-web-vben/docs/specs/vben-architecture-and-adapters-spec.md) · [`views-and-routes-spec.md`](../../ateng-solid-admin-web-vben/docs/specs/views-and-routes-spec.md)）。
 
 ---
 
@@ -228,7 +229,7 @@ ateng-solid-admin-web-vben/
 
 ### 5.2 双向兼容图标解析器（`src/utils/icon.ts`）
 
-- 后端 [`V1.0.1__system_init_seed.sql`](../../ateng-solid-server/ateng-solid-system/src/main/resources/db/migration/system/V1.0.1__system_init_seed.sql) 种子既有 16 个无前缀 Element Plus 图标：`Setting`、`User`、`UserFilled`、`Menu`、`OfficeBuilding`、`Postcard`、`Tools`、`Collection`、`Operation`、`Grid`、`Suitcase`、`Tickets`、`Monitor`、`Document`、`Key`、`Connection`。
+- 后端 `ateng-solid-server/ateng-solid-system/src/main/resources/db/migration/system/` 下种子迁移脚本 `V1.0.1__system_init_seed.sql` 既有 16 个无前缀 Element Plus 图标：`Setting`、`User`、`UserFilled`、`Menu`、`OfficeBuilding`、`Postcard`、`Tools`、`Collection`、`Operation`、`Grid`、`Suitcase`、`Tickets`、`Monitor`、`Document`、`Key`、`Connection`。
 - 引入 `@iconify-json/ep`（注册到 `@iconify/vue` 本地集合或 Iconify 离线集，保证无外网环境可用）：
   - **带冒号（如 `ep:user`、`lucide:shield`）**：原样透传给 VBen `VbenIcon`；
   - **带 `el-icon-` 前缀**：去掉前缀后按 kebab-case 规范化为 `ep:<kebab>`；
@@ -263,7 +264,7 @@ ateng-solid-admin-web-vben/
 
 ## 6. 根工作区脚本与 `.gitignore` 集成规格（M0 落地）
 
-> 以下改动仅在用户批准 M0 实施时执行：
+> 以下工作区集成配置已按 M0 规范实施完毕：
 
 1. **[`.gitignore`](../../.gitignore)**：在子工程目录段追加 `/ateng-solid-admin-web-vben/`。
 2. **[`scripts/workspace.sh`](../../scripts/workspace.sh)**：
@@ -313,11 +314,3 @@ ateng-solid-admin-web-vben/
 | **M2** | `[admin-web-vben] M2-3 审计安全域 3 页（操作日志/登录日志/在线会话）` | 对等实现只读分页、操作日志详情抽屉 JSON 美化与 `traceId` 复制、在线会话强退与 `currentSession` 禁退 | 12 模块 100% 对等闭环 |
 | **M2** | `[admin-web-vben] M2-4 全量端到端冒烟与 1:1 文档沉淀` | 对接单体与 Cloud 网关双模式后端完成 12 模块冒烟；按五维模板 1:1 沉淀子仓 `README.md`、`CONTEXT.md`、`llms.txt` 与 Specs | 四合一全绿 + 文档保真 10 项自检全过 |
 | **M3** | `[admin-web-vben] M3-1 白标脱壳引擎 VBen 适配器与管理端二选一支持` | 按 [`scaffold-customization-spec.md`](./scaffold-customization-spec.md) 新增 `scripts/customize/adapters/admin-web-vben.mjs` 及残留/底座哨兵扫描 | 脱壳引擎双端单测与 `full`/`brand` 双档全绿 |
-
----
-
-### 8.2 进入 M0 实施前的 2 项操作授权确认
-
-本规格审阅通过后，启动 `M0` 前请确认：
-1. **远端建仓方式**：是否由当前会话直接调用 `gh repo create atengk/ateng-solid-admin-web-vben --public` 创建远端仓库（并初始化 `main`/`dev` 双分支），还是先仅在本地初始化目录待你手工建仓关联？
-2. **根工作区 M0 联动授权**：是否同步授权按第 6 章改写根仓 `.gitignore`、`scripts/workspace.sh` 与 `scripts/solid.sh`？
