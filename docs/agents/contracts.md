@@ -37,6 +37,7 @@
 - **多租户开关与字段**：
   - 由 `ateng.solid.tenant.enabled`（默认 `false`，联动 `ateng.boot.mybatis-plus.tenant.enabled`）控制启停；关闭时固定平台默认租户 `0`（`tenant_code = '000000'`），前端依据登录前置接口返回的 `tenantEnabled` 隐藏登录页租户输入、顶栏切换器与租户/套餐菜单。
   - 全库租户隔离表及 4 张关联表（`sys_user_role`/`sys_user_post`/`sys_role_menu`/`sys_role_dept`）统一 `tenant_id BIGINT NOT NULL DEFAULT 0`；JSON 与 `X-Tenant-Id` 按字符串传递（默认 `"0"`），与 `ateng-boot` `DefaultTenantLineHandler`（`LongValue`）原生契合。
+  - **租户软删除不级联子表**：删除租户仅对 `sys_tenant` 主表执行逻辑删除，不在线上请求事务内级联软删子表业务/关联记录或审计表，属既定逻辑隔离归档边界（防长事务锁表与保审计溯源），严禁当作孤儿脏数据缺陷上报。
   - `000000` 固定为平台内置默认租户业务编码（`sys_tenant.tenant_code`）。
 - **时间与金额**：时间统一 `yyyy-MM-dd HH:mm:ss` 字符串；金额用后端 `BigDecimal` 平铺输出（禁科学计数法），前端用 `@atengk/core` 精度工具处理。
 - **列表脱敏与详情真明文（ADR-0007）**：高频列表与树形响应中的个人联系敏感字段（`UserVO` / `DeptTreeVO` 的 `phone`、`email`）由服务端通过 `@FieldSensitive` 动态出界脱敏，Excel 导出列采用 `@ExcelSensitive`；编辑详情（`GET /{id}`、`PersonalProfileVO`）及前端表单/状态保持内存真明文，持久化加密收敛于 `@FieldEncrypt`。
