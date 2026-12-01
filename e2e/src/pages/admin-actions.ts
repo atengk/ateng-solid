@@ -14,7 +14,14 @@ export type AdminWebVariant = 'admin-web' | 'admin-web-vben';
 const VALID_1X1_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
-async function resolveInputLocator(page: Page, testId: string): Promise<Locator> {
+/**
+ * 根据 `data-testid` 解析真实可输入控件（兼容直接挂载于原生输入框或外层包装容器的组件库节点）。
+ *
+ * @param page   Playwright 页面实例
+ * @param testId 目标控件的 `data-testid` 属性值
+ * @return 可用于 `.fill()` 与值断言的输入控件 {@link Locator}
+ */
+export async function resolveInputLocator(page: Page, testId: string): Promise<Locator> {
   const host = page.getByTestId(testId);
   await expect(host).toBeVisible();
   const tagName = await host.evaluate((el) => el.tagName.toLowerCase());
@@ -24,7 +31,15 @@ async function resolveInputLocator(page: Page, testId: string): Promise<Locator>
   return host.locator('input, textarea').first();
 }
 
-async function fillTestIdInput(page: Page, testId: string, value: string): Promise<void> {
+/**
+ * 向指定 `data-testid` 表单控件填充文本值。
+ *
+ * @param page   Playwright 页面实例
+ * @param testId 目标输入控件的 `data-testid` 属性值
+ * @param value  待填入的文本内容
+ * @return 填充完成 Promise
+ */
+export async function fillTestIdInput(page: Page, testId: string, value: string): Promise<void> {
   const input = await resolveInputLocator(page, testId);
   await input.fill(value);
 }

@@ -15,7 +15,7 @@
 #   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
 #   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
 #   check   [all|server|admin-web|admin-web-vben] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--captcha <true|false>] [--with-unit]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -153,10 +153,10 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
-      --captcha <true|false>  test 子命令确保后端验证码处于指定状态（已匹配则直接复用，未匹配则临时切换/拉起并在测后还原）
+      --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
       --tenant <true|false|matrix>  test 子命令切换多租户开关态（matrix 依次实跑关闭态与开启态，测后自动还原初始运行态）
       --allow-remote          test 子命令允许面向非本地回环地址执行（显式越界确认）
 
@@ -329,9 +329,14 @@ validate_runtime_args() {
     esac
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA_SET" == "true" && "$OPT_TEST_CAPTCHA" != "true" && "$OPT_TEST_CAPTCHA" != "false" ]]; then
-    log_err "--captcha 仅支持 true 或 false（当前: $OPT_TEST_CAPTCHA）"
-    exit 1
+  if [[ "$OPT_TEST_CAPTCHA_SET" == "true" ]]; then
+    case "$OPT_TEST_CAPTCHA" in
+      true|false|matrix) ;;
+      *)
+        log_err "--captcha 仅支持 true、false 或 matrix（当前: $OPT_TEST_CAPTCHA）"
+        exit 1
+        ;;
+    esac
   fi
 
   if [[ "$OPT_TEST_TENANT_SET" == "true" ]]; then
@@ -346,9 +351,9 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant) ;;
+      all|smoke|tenant|auth) ;;
       *)
-        log_err "--suite 仅支持 all、smoke 或 tenant（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant 或 auth（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -362,8 +367,18 @@ validate_runtime_args() {
     OPT_TEST_SUITE="smoke"
   fi
 
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" ) ]]; then
+    log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
+    exit 1
+  fi
+
   if [[ "$OPT_TEST_ALLOW_REMOTE" == "true" && "$OPT_TEST_TENANT" == "matrix" ]]; then
     log_err "远端模式下禁止使用 --tenant matrix（禁止脚本重启远端服务），请拆分为 --tenant false 与 --tenant true 执行"
+    exit 1
+  fi
+
+  if [[ "$OPT_TEST_ALLOW_REMOTE" == "true" && "$OPT_TEST_CAPTCHA" == "matrix" ]]; then
+    log_err "远端模式下禁止使用 --captcha matrix（禁止脚本重启远端服务），请拆分为 --captcha false 与 --captcha true 执行"
     exit 1
   fi
 
@@ -1559,6 +1574,7 @@ TEST_STARTED_SERVER_MODE=""
 TEST_RESTORE_PREV_MODE=""
 TEST_RESTORE_CAPTCHA=""
 TEST_RESTORE_TENANT=""
+TEST_DETECTED_CAPTCHA=""
 TEST_DETECTED_TENANT="false"
 TEST_BASE_SERVER_ARGS=""
 TEST_BASE_SERVER_ARGS_SET=false
@@ -1755,6 +1771,7 @@ prepare_test_server_flags() {
       exit 1
       ;;
     reuse)
+      TEST_DETECTED_CAPTCHA="${cur_captcha:-}"
       TEST_DETECTED_TENANT="${cur_tenant:-false}"
       if [[ -n "$desired_captcha" || -n "$desired_tenant" || -n "$cur_captcha" ]]; then
         log_ok "后端端口 $srv_port 当前状态已满足预期 (mode=$OPT_MODE, captcha=${cur_captcha:-默认}, tenant=${cur_tenant:-默认})，直接复用现存服务"
@@ -1777,6 +1794,7 @@ prepare_test_server_flags() {
         log_info "后端端口 $srv_port 未运行，按需临时启动 $OPT_MODE (captcha=$target_captcha, tenant=$target_tenant)..."
       fi
       invoke_server_for_mode_with_flags "$OPT_MODE" start "$target_captcha" "$target_tenant"
+      TEST_DETECTED_CAPTCHA="${target_captcha:-true}"
       TEST_DETECTED_TENANT="${target_tenant:-false}"
       ;;
     restart)
@@ -1789,6 +1807,7 @@ prepare_test_server_flags() {
       fi
       log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
       invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant"
+      TEST_DETECTED_CAPTCHA="${target_captcha:-true}"
       TEST_DETECTED_TENANT="${target_tenant:-false}"
       ;;
   esac
@@ -1891,28 +1910,46 @@ cmd_test() {
 
   ensure_test_web_targets_running "$e2e_web_target" "$admin_web_port" "$vben_web_port"
 
-  local initial_desired_tenant=""
+  local initial_desired_tenant="" initial_desired_captcha=""
   if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
     initial_desired_tenant="$OPT_TEST_TENANT"
   fi
-  if [[ "$OPT_TEST_TENANT" != "matrix" ]]; then
-    prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$OPT_TEST_CAPTCHA" "$initial_desired_tenant"
-  elif [[ "$OPT_TEST_SUITE" == "smoke" ]]; then
-    prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$OPT_TEST_CAPTCHA" ""
+  if [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]]; then
+    initial_desired_captcha="$OPT_TEST_CAPTCHA"
+  fi
+
+  if [[ "$OPT_TEST_TENANT" != "matrix" && "$OPT_TEST_CAPTCHA" != "matrix" ]]; then
+    prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$initial_desired_captcha" "$initial_desired_tenant"
+  else
+    local pre_probe_raw="" pre_captcha="" pre_tenant=""
+    if is_port_listening "$srv_port"; then
+      pre_probe_raw="$(probe_server_auth_flags "$E2E_API_BASE_URL" || true)"
+      if [[ "$pre_probe_raw" == *"|"* ]]; then
+        IFS='|' read -r pre_captcha pre_tenant <<< "$pre_probe_raw"
+        TEST_DETECTED_CAPTCHA="$pre_captcha"
+        TEST_DETECTED_TENANT="$pre_tenant"
+      fi
+    fi
   fi
 
   local steps_raw=""
   steps_raw="$(run_orchestration_cli "$e2e_dir" resolve-steps \
     "--suite=${OPT_TEST_SUITE}" \
     "--tenant-option=${OPT_TEST_TENANT:-}" \
-    "--detected-tenant=${TEST_DETECTED_TENANT:-false}")"
+    "--detected-tenant=${TEST_DETECTED_TENANT:-false}" \
+    "--captcha-option=${OPT_TEST_CAPTCHA:-}" \
+    "--detected-captcha=${TEST_DETECTED_CAPTCHA:-}")"
 
-  local test_rc=0 step_line step_label grep_mode grep_pattern req_tenant strict_flag
+  local test_rc=0 step_line step_label grep_mode grep_pattern req_tenant req_captcha strict_flag step_captcha step_tenant
   while IFS= read -r step_line || [[ -n "$step_line" ]]; do
     [[ -n "$step_line" ]] || continue
-    IFS='|' read -r step_label grep_mode grep_pattern req_tenant <<< "$step_line"
-    if [[ "$OPT_TEST_TENANT" == "matrix" && -n "$req_tenant" ]]; then
-      prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$OPT_TEST_CAPTCHA" "$req_tenant"
+    IFS=';' read -r step_label grep_mode grep_pattern req_tenant req_captcha <<< "$step_line"
+    step_captcha="${req_captcha:-$initial_desired_captcha}"
+    step_tenant="${req_tenant:-$initial_desired_tenant}"
+    if [[ "$OPT_TEST_TENANT" == "matrix" || "$OPT_TEST_CAPTCHA" == "matrix" ]]; then
+      if [[ -n "$step_captcha" || -n "$step_tenant" ]]; then
+        prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$step_captcha" "$step_tenant"
+      fi
     fi
     strict_flag="false"
     [[ "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_TENANT" == "matrix" ]] && strict_flag="true"

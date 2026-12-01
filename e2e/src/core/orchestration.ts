@@ -7,8 +7,9 @@ import { pathToFileURL } from 'node:url';
  * @since 2026-12-01
  */
 
-export type TestSuiteTier = 'all' | 'smoke' | 'tenant';
+export type TestSuiteTier = 'all' | 'smoke' | 'tenant' | 'auth';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
+export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
 
 export interface ServerRuntimeSnapshot {
@@ -42,6 +43,7 @@ export interface SuiteExecutionStep {
   grep?: string;
   grepInvert?: string;
   requireTenantEnabled?: boolean;
+  requireCaptchaEnabled?: boolean;
 }
 
 /**
@@ -139,55 +141,147 @@ export function planServerStateTransition(
   };
 }
 
+function resolveTenantEnabledFlag(
+  tenantOption: TenantMatrixOption | undefined,
+  detectedTenantEnabled: boolean,
+): boolean {
+  return tenantOption !== undefined ? tenantOption === 'true' : detectedTenantEnabled;
+}
+
+function parseMatrixArg<T extends string>(
+  raw: string | undefined,
+  allowed: readonly T[],
+): T | undefined {
+  return raw !== undefined && (allowed as readonly string[]).includes(raw) ? (raw as T) : undefined;
+}
+
+function buildAllCaptchaOffSteps(
+  tenantOption: TenantMatrixOption | undefined,
+  detectedTenantEnabled: boolean,
+  withCaptchaFlag: boolean,
+): SuiteExecutionStep[] {
+  const captchaField = withCaptchaFlag ? { requireCaptchaEnabled: false } : {};
+  const tenantOffInvert = withCaptchaFlag ? '@tenant-on|@captcha-on' : '@tenant-on';
+  const tenantOnInvert = withCaptchaFlag ? '@tenant-off|@captcha-on' : '@tenant-off';
+
+  if (tenantOption === 'matrix') {
+    return [
+      {
+        label: 'all (tenant=false)',
+        grepInvert: tenantOffInvert,
+        requireTenantEnabled: false,
+        ...captchaField,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on',
+        requireTenantEnabled: true,
+        ...captchaField,
+      },
+    ];
+  }
+  const useEnabled = resolveTenantEnabledFlag(tenantOption, detectedTenantEnabled);
+  return useEnabled
+    ? [
+        {
+          label: 'all (tenant=true)',
+          grepInvert: tenantOnInvert,
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+      ]
+    : [
+        {
+          label: 'all (tenant=false)',
+          grepInvert: tenantOffInvert,
+          requireTenantEnabled: false,
+          ...captchaField,
+        },
+      ];
+}
+
 /**
- * 将测试分层与多租户开关组合映射为有序的 Playwright 切片执行步骤。
+ * 将测试分层、多租户开关与验证码开关组合映射为有序的 Playwright 切片执行步骤。
  *
- * @param suite                 目标测试分层（`all`/`smoke`/`tenant`）
- * @param tenantOption          显式传入的 `--tenant` 选项（可选）
- * @param detectedTenantEnabled 当前探测到的后端 `tenantEnabled` 状态
+ * @param suite                  目标测试分层（`all`/`smoke`/`tenant`/`auth`）
+ * @param tenantOption           显式传入的 `--tenant` 选项（可选）
+ * @param detectedTenantEnabled  当前探测到的后端 `tenantEnabled` 状态
+ * @param captchaOption          显式传入的 `--captcha` 选项（可选）
+ * @param detectedCaptchaEnabled 当前探测到的后端 `captchaEnabled` 状态（可选）
  * @return 有序测试执行步骤列表
  */
 export function resolveSuiteExecutionSteps(
   suite: TestSuiteTier,
   tenantOption: TenantMatrixOption | undefined,
   detectedTenantEnabled: boolean,
+  captchaOption?: CaptchaMatrixOption,
+  detectedCaptchaEnabled?: boolean,
 ): SuiteExecutionStep[] {
+  const hasCaptchaContext = captchaOption !== undefined || detectedCaptchaEnabled !== undefined;
+  const useCaptcha =
+    captchaOption !== undefined ? captchaOption === 'true' : Boolean(detectedCaptchaEnabled);
+
   switch (suite) {
     case 'smoke':
-      return [{ label: 'smoke', grep: '@smoke' }];
+      return [
+        {
+          label: 'smoke',
+          grep: '@smoke',
+          ...(hasCaptchaContext ? { requireCaptchaEnabled: false } : {}),
+        },
+      ];
     case 'tenant': {
-      if (tenantOption === 'matrix') {
-        return [
-          { label: 'tenant-off', grep: '@tenant-off', requireTenantEnabled: false },
-          { label: 'tenant-on', grep: '@tenant-on', requireTenantEnabled: true },
-        ];
-      }
-      const useEnabled =
-        tenantOption !== undefined ? tenantOption === 'true' : detectedTenantEnabled;
-      return useEnabled
-        ? [{ label: 'tenant-on', grep: '@tenant-on', requireTenantEnabled: true }]
-        : [{ label: 'tenant-off', grep: '@tenant-off', requireTenantEnabled: false }];
-    }
-    case 'all': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
       if (tenantOption === 'matrix') {
         return [
           {
-            label: 'all (tenant=false)',
-            grepInvert: '@tenant-on',
+            label: 'tenant-off',
+            grep: '@tenant-off',
             requireTenantEnabled: false,
+            ...captchaField,
           },
           {
-            label: 'all (tenant=true)',
+            label: 'tenant-on',
             grep: '@tenant-on',
             requireTenantEnabled: true,
+            ...captchaField,
           },
         ];
       }
-      const useEnabled =
-        tenantOption !== undefined ? tenantOption === 'true' : detectedTenantEnabled;
+      const useEnabled = resolveTenantEnabledFlag(tenantOption, detectedTenantEnabled);
       return useEnabled
-        ? [{ label: 'all (tenant=true)', grepInvert: '@tenant-off', requireTenantEnabled: true }]
-        : [{ label: 'all (tenant=false)', grepInvert: '@tenant-on', requireTenantEnabled: false }];
+        ? [{ label: 'tenant-on', grep: '@tenant-on', requireTenantEnabled: true, ...captchaField }]
+        : [
+            {
+              label: 'tenant-off',
+              grep: '@tenant-off',
+              requireTenantEnabled: false,
+              ...captchaField,
+            },
+          ];
+    }
+    case 'auth': {
+      if (captchaOption === 'matrix') {
+        return [
+          { label: 'auth-captcha', grep: '@captcha-on', requireCaptchaEnabled: true },
+          { label: 'auth-security', grep: '@auth-security', requireCaptchaEnabled: false },
+        ];
+      }
+      return useCaptcha
+        ? [{ label: 'auth-captcha', grep: '@captcha-on', requireCaptchaEnabled: true }]
+        : [{ label: 'auth-security', grep: '@auth-security', requireCaptchaEnabled: false }];
+    }
+    case 'all': {
+      if (captchaOption === 'matrix') {
+        return [
+          ...buildAllCaptchaOffSteps(tenantOption, detectedTenantEnabled, true),
+          { label: 'all (captcha=true)', grep: '@captcha-on', requireCaptchaEnabled: true },
+        ];
+      }
+      if (hasCaptchaContext && useCaptcha) {
+        return [{ label: 'all (captcha=true)', grep: '@captcha-on', requireCaptchaEnabled: true }];
+      }
+      return buildAllCaptchaOffSteps(tenantOption, detectedTenantEnabled, hasCaptchaContext);
     }
   }
 }
@@ -260,23 +354,25 @@ function runCli(argv: string[]): void {
 
   if (command === 'resolve-steps') {
     const suite = (flags.suite || 'all') as TestSuiteTier;
-    const tenantOption =
-      flags['tenant-option'] === 'true' ||
-      flags['tenant-option'] === 'false' ||
-      flags['tenant-option'] === 'matrix'
-        ? (flags['tenant-option'] as TenantMatrixOption)
-        : undefined;
+    const matrixValues = ['true', 'false', 'matrix'] as const;
+    const tenantOption = parseMatrixArg<TenantMatrixOption>(flags['tenant-option'], matrixValues);
+    const captchaOption = parseMatrixArg<CaptchaMatrixOption>(flags['captcha-option'], matrixValues);
+    const detectedCaptcha = parseBoolArg(flags['detected-captcha']);
     const steps = resolveSuiteExecutionSteps(
       suite,
       tenantOption,
       flags['detected-tenant'] === 'true',
+      captchaOption,
+      detectedCaptcha,
     );
     const lines = steps.map((step) => {
       const grepMode = step.grep ? 'grep' : step.grepInvert ? 'grep-invert' : 'none';
       const grepPattern = step.grep ?? step.grepInvert ?? '';
       const requiredTenant =
         step.requireTenantEnabled === undefined ? '' : String(step.requireTenantEnabled);
-      return [step.label, grepMode, grepPattern, requiredTenant].join('|');
+      const requiredCaptcha =
+        step.requireCaptchaEnabled === undefined ? '' : String(step.requireCaptchaEnabled);
+      return [step.label, grepMode, grepPattern, requiredTenant, requiredCaptcha].join(';');
     });
     process.stdout.write(lines.join('\n'));
     return;

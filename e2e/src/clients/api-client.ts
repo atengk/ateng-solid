@@ -38,6 +38,35 @@ export interface AuthCaptchaResponse {
   enabled: boolean;
   tenantEnabled: boolean;
   captchaKey?: string;
+  imageBase64?: string;
+  expireSeconds?: number;
+}
+
+export interface LoginLockDetailData {
+  lockType: 'ACCOUNT' | 'IP';
+  remainSeconds: number;
+}
+
+export interface PageResult<T> {
+  records: T[];
+  total: number;
+  size: number;
+  current: number;
+  pages: number;
+}
+
+export interface OnlineSessionItem {
+  sessionId: string;
+  tokenMask: string;
+  currentSession: boolean;
+  userId: string;
+  username: string;
+  nickname: string;
+  tenantId: string;
+  loginDevice: string;
+  clientIp: string;
+  loginTime: string;
+  tokenTimeout: number;
 }
 
 export interface AdminProfileResponse {
@@ -382,6 +411,22 @@ export class SolidApiClient {
       assertProtectedAccountSafe({ username });
     }
     await this.deleteBatchByPrefix('/admin/system/user', ids);
+  }
+
+  /**
+   * 切换测试用户启用/停用状态（含前置超管安全保护校验）。
+   *
+   * @param userId           用户主键
+   * @param usernameToVerify 待校验测试用户名（须以 `e2e_` 开头）
+   * @param status           目标状态（`0` 正常 / `1` 停用）
+   * @return 无返回值
+   */
+  async updateUserStatus(userId: string, usernameToVerify: string, status: 0 | 1): Promise<void> {
+    assertTestPrefix(usernameToVerify);
+    assertProtectedAccountSafe({ username: usernameToVerify });
+    await this.call<void>('PUT', `/admin/system/user/${encodeURIComponent(userId)}/status`, {
+      data: { status },
+    });
   }
 
   /**

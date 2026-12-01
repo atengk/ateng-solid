@@ -138,17 +138,105 @@ describe('matrix test orchestration planner', () => {
       { label: 'smoke', grep: '@smoke' },
     ]);
   });
+
+  it('resolves auth suite and captcha matrix slices without leaking @captcha-on into captcha-off runs', () => {
+    expect(resolveSuiteExecutionSteps('auth', 'false', false, 'false', true)).toEqual([
+      { label: 'auth-security', grep: '@auth-security', requireCaptchaEnabled: false },
+    ]);
+    expect(resolveSuiteExecutionSteps('auth', 'false', false, 'true', false)).toEqual([
+      { label: 'auth-captcha', grep: '@captcha-on', requireCaptchaEnabled: true },
+    ]);
+    expect(resolveSuiteExecutionSteps('auth', 'false', false, 'matrix', false)).toEqual([
+      { label: 'auth-captcha', grep: '@captcha-on', requireCaptchaEnabled: true },
+      { label: 'auth-security', grep: '@auth-security', requireCaptchaEnabled: false },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false)).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on|@captcha-on',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'false', false, 'matrix', false)).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on|@captcha-on',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'all (captcha=true)',
+        grep: '@captcha-on',
+        requireCaptchaEnabled: true,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'false', false, undefined, true)).toEqual([
+      {
+        label: 'all (captcha=true)',
+        grep: '@captcha-on',
+        requireCaptchaEnabled: true,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'matrix', false, undefined, undefined)).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on',
+        requireTenantEnabled: false,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on',
+        requireTenantEnabled: true,
+      },
+    ]);
+  });
+
+  it('serializes resolve-steps CLI lines cleanly without colliding with Playwright regex alternation pipes', () => {
+    const cliScript = path.join(ROOT_DIR, 'e2e', 'src', 'core', 'orchestration.ts');
+    const output = execFileSync(
+      'node',
+      [
+        cliScript,
+        'resolve-steps',
+        '--suite=all',
+        '--tenant-option=matrix',
+        '--detected-tenant=false',
+        '--captcha-option=matrix',
+        '--detected-captcha=',
+      ],
+      { cwd: ROOT_DIR, encoding: 'utf8' },
+    );
+    const lines = output.trim().split(/\r?\n/);
+    expect(lines).toEqual([
+      'all (tenant=false);grep-invert;@tenant-on|@captcha-on;false;false',
+      'all (tenant=true);grep;@tenant-on;true;false',
+      'all (captcha=true);grep;@captcha-on;;true',
+    ]);
+  });
 });
 
 describe('scripts/solid.sh test matrix flags', () => {
-  it('documents --tenant and --suite options in help output', () => {
+  it('documents --tenant, --suite auth, and --captcha matrix options in help output', () => {
     const res = runSolidCli(['help']);
     expect(res.status).toBe(0);
     expect(res.output).toContain('--tenant');
     expect(res.output).toContain('--suite');
+    expect(res.output).toContain('auth');
+    expect(res.output).toContain('matrix');
   });
 
-  it('rejects invalid --tenant, invalid --suite, and contradictory --smoke + --suite', () => {
+  it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', () => {
     const badTenant = runSolidCli(['test', '--tenant', 'maybe']);
     expect(badTenant.status).not.toBe(0);
     expect(badTenant.output).toContain('--tenant');
@@ -160,7 +248,30 @@ describe('scripts/solid.sh test matrix flags', () => {
     const conflict = runSolidCli(['test', '--smoke', '--suite', 'tenant']);
     expect(conflict.status).not.toBe(0);
 
-    const remoteMatrix = runSolidCli(['test', '--suite', 'tenant', '--tenant', 'matrix', '--allow-remote']);
-    expect(remoteMatrix.status).not.toBe(0);
+    const remoteTenantMatrix = runSolidCli([
+      'test',
+      '--suite',
+      'tenant',
+      '--tenant',
+      'matrix',
+      '--allow-remote',
+    ]);
+    expect(remoteTenantMatrix.status).not.toBe(0);
+
+    const remoteCaptchaMatrix = runSolidCli([
+      'test',
+      '--suite',
+      'auth',
+      '--captcha',
+      'matrix',
+      '--allow-remote',
+    ]);
+    expect(remoteCaptchaMatrix.status).not.toBe(0);
+
+    const captchaWithSmoke = runSolidCli(['test', '--smoke', '--captcha', 'true']);
+    expect(captchaWithSmoke.status).not.toBe(0);
+
+    const captchaWithTenant = runSolidCli(['test', '--suite', 'tenant', '--captcha', 'true']);
+    expect(captchaWithTenant.status).not.toBe(0);
   });
 });

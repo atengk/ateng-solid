@@ -92,6 +92,17 @@ export class RedisProbe {
   }
 
   /**
+   * 读取指定键的字符串值（键不存在时返回 `null`）。
+   *
+   * @param relativeKey 业务键名或原始完整键名
+   * @param usePrefix   是否自动拼接全局 `key-prefix`（默认 `true`；Sa-Token 原生键传 `false`）
+   * @return 键对应的字符串值或 `null`
+   */
+  async get(relativeKey: string, usePrefix = true): Promise<string | null> {
+    return this.client.get(this.resolveKey(relativeKey, usePrefix));
+  }
+
+  /**
    * 关闭 Redis 连接。
    */
   async close(): Promise<void> {
