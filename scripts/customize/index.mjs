@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 脚手架脱壳定制统一引擎入口（支持 CLI 参数、JSON 清单、交互向导、--dry-run --json 与双红线自检）。
+ * 脚手架脱壳定制统一引擎入口（支持 CLI 参数、JSON 清单、交互向导、架构形态裁剪与双红线自检）。
  *
  * @author Ateng
  * @since 2026-11-29
@@ -20,53 +20,89 @@ import {
   scanResiduals,
   verifyFoundationIntegrity,
 } from './guards.mjs';
-import { generateExampleConfig, validateAndNormalizeInput } from './schema.mjs';
+import { generateExampleConfig, SCHEMA_VERSION, validateAndNormalizeInput } from './schema.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 function detectWorkspaceContext(cwd) {
   const abs = path.resolve(cwd);
-  // 1. 优先判定根工作区（含 scripts/workspace.sh 或同时出现后端/前端子目录）
+  // 1. 优先判定根工作区（含 scripts/workspace.sh 或任一标准端目录）
   const srvSub = path.join(abs, 'ateng-solid-server');
   const webSub = path.join(abs, 'ateng-solid-admin-web');
-  if (fs.existsSync(path.join(abs, 'scripts', 'workspace.sh')) || fs.existsSync(srvSub) || fs.existsSync(webSub)) {
+  const vbenSub = path.join(abs, 'ateng-solid-admin-web-vben');
+  if (
+    fs.existsSync(path.join(abs, 'scripts', 'workspace.sh')) ||
+    fs.existsSync(srvSub) ||
+    fs.existsSync(webSub) ||
+    fs.existsSync(vbenSub)
+  ) {
+    const hasWeb = fs.existsSync(webSub);
+    const hasVben = fs.existsSync(vbenSub);
     return {
       mode: 'workspace',
       rootDir: abs,
       serverDir: fs.existsSync(srvSub) ? srvSub : '',
-      adminWebDir: fs.existsSync(webSub) ? webSub : '',
+      adminWebDir: hasWeb ? webSub : '',
+      adminWebVbenDir: hasVben ? vbenSub : '',
       hasServer: fs.existsSync(srvSub),
-      hasAdminWeb: fs.existsSync(webSub),
+      hasAdminWeb: hasWeb || hasVben,
     };
   }
-  // 2. 单仓独立服务端
-  if (fs.existsSync(path.join(abs, 'pom.xml')) && fs.existsSync(path.join(abs, 'ateng-solid-bootstrap'))) {
+
+  // 2. 单仓独立服务端（支持完整仓、仅单体或仅 Cloud）
+  if (
+    fs.existsSync(path.join(abs, 'pom.xml')) &&
+    (fs.existsSync(path.join(abs, 'ateng-solid-bootstrap')) ||
+      fs.existsSync(path.join(abs, 'ateng-solid-cloud')) ||
+      fs.existsSync(path.join(abs, 'ateng-solid-core-tests')))
+  ) {
     return {
       mode: 'single-server',
       rootDir: abs,
       serverDir: abs,
       adminWebDir: '',
+      adminWebVbenDir: '',
       hasServer: true,
       hasAdminWeb: false,
     };
   }
-  // 3. 单仓独立前端
+
+  // 3. 单仓独立自研版前端
   if (fs.existsSync(path.join(abs, 'package.json')) && fs.existsSync(path.join(abs, 'src', 'config', 'brand.ts'))) {
     return {
       mode: 'single-admin-web',
       rootDir: abs,
       serverDir: '',
       adminWebDir: abs,
+      adminWebVbenDir: '',
       hasServer: false,
       hasAdminWeb: true,
     };
   }
+
+  // 4. 单仓独立 VBen 生态版前端
+  if (
+    fs.existsSync(path.join(abs, 'package.json')) &&
+    fs.existsSync(path.join(abs, 'apps', 'web-solid', 'src', 'preferences.ts'))
+  ) {
+    return {
+      mode: 'single-admin-web-vben',
+      rootDir: abs,
+      serverDir: '',
+      adminWebDir: '',
+      adminWebVbenDir: abs,
+      hasServer: false,
+      hasAdminWeb: true,
+    };
+  }
+
   return {
     mode: 'unknown',
     rootDir: abs,
     serverDir: '',
     adminWebDir: '',
+    adminWebVbenDir: '',
     hasServer: false,
     hasAdminWeb: false,
   };
@@ -84,6 +120,9 @@ function parseCliArgs(argv) {
   const flagToKey = {
     '--mode': 'mode',
     '--topology': 'topology',
+    '--server-mode': 'serverMode',
+    '--admin-web': 'adminWebVariant',
+    '--admin-web-variant': 'adminWebVariant',
     '--slug': 'projectSlug',
     '--package': 'javaPackage',
     '--brand': 'brandShortName',
@@ -97,6 +136,8 @@ function parseCliArgs(argv) {
     '--redis-prefix': 'redisKeyPrefix',
     '--db-name': 'dbName',
     '--storage-prefix': 'storagePrefix',
+    '--admin-web-repo-name': 'adminWebRepoName',
+    '--admin-web-vben-repo-name': 'adminWebVbenRepoName',
     '--git-base-url': 'gitBaseUrl',
     '--author': 'authorName',
     '--primary-color': 'primaryColor',
@@ -119,6 +160,7 @@ function parseCliArgs(argv) {
     '--replace-author': 'replaceAuthor',
     '--keep-upstream-docs': 'keepUpstreamDocs',
     '--keep-customizer': 'keepCustomizer',
+    '--keep-e2e': 'keepE2e',
     '--allow-prerelease': 'allowPrerelease',
     '--verify': 'verify',
     '--force': 'force',
@@ -157,6 +199,14 @@ function parseCliArgs(argv) {
     const keyPart = eqIdx !== -1 ? arg.slice(0, eqIdx) : arg;
     const inlineVal = eqIdx !== -1 ? arg.slice(eqIdx + 1) : undefined;
 
+    if (keyPart.startsWith('--no-')) {
+      const posKey = `--${keyPart.slice(5)}`;
+      if (boolFlags[posKey]) {
+        data[boolFlags[posKey]] = false;
+        continue;
+      }
+    }
+
     if (boolFlags[keyPart]) {
       data[boolFlags[keyPart]] = inlineVal !== undefined ? inlineVal !== 'false' : true;
       continue;
@@ -186,34 +236,42 @@ function showHelp() {
   process.stdout.write(`用法: bash scripts/customize.sh [选项]
 
 核心参数（其余 15+ 工程标识自动派生）:
-  --slug <kebab-case>           项目代号（如 acme-erp）
-  --package <java.pkg>          Java 根包名（如 com.acme.erp，full+后端必填）
-  --brand <short-name>          实例品牌短名（如 Acme ERP）
-  --title <app-title>           应用显示全称（如 星辰 ERP 管理后台）
-  --topology <type>             目标拓扑: polyrepo (默认) | monorepo | single
-  --mode <mode>                 改造深度: full (默认全量脱壳) | brand (轻度换标)
+  --slug <kebab-case>                 项目代号（如 acme-erp）
+  --package <java.pkg>                Java 根包名（如 com.acme.erp，full 且保留后端时必填）
+  --brand <short-name>                实例品牌短名（如 Acme ERP）
+  --title <app-title>                 应用显示全称（如 星辰 ERP 管理后台）
+  --topology <type>                   目标拓扑: polyrepo (默认) | monorepo | single
+  --mode <mode>                       改造深度: full (默认全量脱壳) | brand (轻度换标)
+
+架构形态裁剪（不传则非交互默认 both，交互/Skill 推荐 monolith + admin-web）:
+  --server-mode <mode>                后端形态: monolith | cloud | both | none
+  --admin-web <variant>               前端形态: admin-web | admin-web-vben | both | none
+  --keep-e2e                          full 模式下保留并改造根 e2e 测试套件（默认裁剪）
 
 输入与模式:
-  --config <file.json>          读取声明式 JSON 清单（推荐 AI Agent 使用）
-  --init-config [file.json]     导出样例 JSON 清单文件（默认 customize.json）
-  -i, --interactive             交互式逐项询问引导模式
-  --dry-run                     演练模式：仅校验并输出变更计划，不写入磁盘
-  --json                        向 stdout 输出结构化 JSON 报告
+  --config <file.json>                读取声明式 JSON 清单（推荐 AI Agent 使用）
+  --init-config [file.json]           导出样例 JSON 清单文件（默认 customize.json）
+  -i, --interactive                   交互式逐项询问引导模式
+  --dry-run                           演练模式：仅校验并输出变更计划，不写入磁盘
+  --json                              向 stdout 输出结构化 JSON 报告
 
 可选覆写与开关:
-  --primary-color <#RRGGBB>     品牌主色（Light 自动派生 Dark 适配色阶）
-  --logo <path>                 自定义 Logo 文件（svg/png/webp）；不传自动切换首字母徽标
-  --favicon <path>              自定义 Favicon（svg/png/webp/ico）；不传自动重绘 svg
-  --init-password <pwd>         内置参数 sys.user.initPassword 初始密码（默认 ChangeMe@2026）
-  --git-base-url <url>          Git 仓库前缀地址（如 https://github.com/acme-org）
-  --author <name>               下游二开文档约定作者名
-  --reset-git                   重置为干净初始仓库（高危：会清空原 Git 提交历史）
-  --replace-author              覆盖存量源码中的 @author Ateng
-  --keep-upstream-docs          将原厂 docs/{adr,specs,prototypes} 移入 docs/upstream-reference/ 保留
-  --keep-customizer             full 脱壳后保留定制脚本与引导 Skill
-  --allow-prerelease            允许对仍含 -SNAPSHOT / yalc 联调依赖的工作区执行脱壳
-  --verify                      脱壳完成后自动运行后端 mvn test 与前端四合一验证
-  --force                       跳过工作区 Git 洁净度检查
+  --primary-color <#RRGGBB>           品牌主色（Light 自动派生 Dark 适配色阶）
+  --logo <path>                       自定义 Logo 文件（svg/png/webp）；不传自动切换首字母徽标
+  --favicon <path>                    自定义 Favicon（svg/png/webp/ico）；不传自动重绘 svg
+  --init-password <pwd>               内置参数 sys.user.initPassword 初始密码（默认 ChangeMe@2026）
+  --git-base-url <url>                Git 仓库前缀地址（如 https://github.com/acme-org）
+  --author <name>                     下游二开文档约定作者名
+  --admin-web-repo-name <name>        显式覆写自研版前端仓库名
+  --admin-web-vben-repo-name <name>   显式覆写 VBen 版前端仓库名
+  --reset-git                         重置为干净初始仓库（高危：会清空原 Git 提交历史）
+  --replace-author                    覆盖存量源码中的 @author Ateng
+  --keep-upstream-docs                将原厂 docs/{adr,specs,prototypes} 移入 docs/upstream-reference/ 保留
+  --keep-customizer                   full 脱壳后保留定制脚本与引导 Skill
+  --allow-prerelease                  允许对仍含 -SNAPSHOT / yalc 联调依赖的工作区执行脱壳
+  --verify                            脱壳完成后自动运行后端 mvn test 与前端四合一验证
+  --no-verify                         跳过收尾自动验证
+  --force                             跳过工作区 Git 洁净度检查
 `);
 }
 
@@ -229,21 +287,47 @@ async function promptInteractive(seedData, context) {
     const mode = await ask('1. 改造深度 (full/brand)', seedData.mode || 'full');
     const topologyDefault = context.mode.startsWith('single-') ? 'single' : seedData.topology || 'polyrepo';
     const topology = await ask('2. 目标拓扑 (polyrepo/monorepo/single)', topologyDefault);
-    const projectSlug = await ask('3. 项目代号 projectSlug (kebab-case)', seedData.projectSlug || 'acme-erp');
+
+    let serverMode = seedData.serverMode;
+    let adminWebVariant = seedData.adminWebVariant;
+    if (context.mode === 'workspace') {
+      serverMode = await ask(
+        '3. 后端架构形态 (monolith/cloud/both/none)',
+        seedData.serverMode || 'monolith',
+      );
+      adminWebVariant = await ask(
+        '4. 管理端前端方案 (admin-web/admin-web-vben/both/none)',
+        seedData.adminWebVariant || 'admin-web',
+      );
+    } else if (context.mode === 'single-server') {
+      serverMode = await ask('3. 后端架构形态 (monolith/cloud/both)', seedData.serverMode || 'monolith');
+      adminWebVariant = 'none';
+    } else if (context.mode === 'single-admin-web') {
+      serverMode = 'none';
+      adminWebVariant = 'admin-web';
+    } else if (context.mode === 'single-admin-web-vben') {
+      serverMode = 'none';
+      adminWebVariant = 'admin-web-vben';
+    }
+
+    const needServer = serverMode !== 'none';
+    const projectSlug = await ask('5. 项目代号 projectSlug (kebab-case)', seedData.projectSlug || 'acme-erp');
     const javaPackage =
-      mode === 'full' && context.hasServer
-        ? await ask('4. Java 根包名 javaPackage', seedData.javaPackage || 'com.acme.erp')
+      mode === 'full' && needServer
+        ? await ask('6. Java 根包名 javaPackage', seedData.javaPackage || 'com.acme.erp')
         : seedData.javaPackage || '';
-    const brandShortName = await ask('5. 品牌短名 brandShortName', seedData.brandShortName || 'Acme ERP');
-    const appTitle = await ask('6. 应用全称 appTitle', seedData.appTitle || `${brandShortName} 管理后台`);
-    const primaryColor = await ask('7. 品牌主色 primaryColor (留空保持 #1d4ed8)', seedData.primaryColor || '');
-    const initPassword = await ask('8. 系统初始密码 initPassword', seedData.initPassword || 'ChangeMe@2026');
-    const gitBaseUrl = await ask('9. Git 仓库前缀 URL (可选)', seedData.gitBaseUrl || '');
+    const brandShortName = await ask('7. 品牌短名 brandShortName', seedData.brandShortName || 'Acme ERP');
+    const appTitle = await ask('8. 应用全称 appTitle', seedData.appTitle || `${brandShortName} 管理后台`);
+    const primaryColor = await ask('9. 品牌主色 primaryColor (留空保持 #1d4ed8)', seedData.primaryColor || '');
+    const initPassword = await ask('10. 系统初始密码 initPassword', seedData.initPassword || 'ChangeMe@2026');
+    const gitBaseUrl = await ask('11. Git 仓库前缀 URL (可选)', seedData.gitBaseUrl || '');
 
     return {
       ...seedData,
       mode,
       topology,
+      serverMode,
+      adminWebVariant,
       projectSlug,
       javaPackage,
       brandShortName,
@@ -262,21 +346,40 @@ function logInfo(msg, jsonMode) {
   out.write(`[customize] ${msg}\n`);
 }
 
+function resolveFinalDirs(context, id) {
+  const isFull = id.mode === 'full';
+  if (context.mode !== 'workspace') {
+    return {
+      finalServerDir: id.keepServer ? context.serverDir : '',
+      finalAdminWebDir: id.keepAdminWeb ? context.adminWebDir : '',
+      finalAdminWebVbenDir: id.keepAdminWebVben ? context.adminWebVbenDir : '',
+    };
+  }
+  return {
+    finalServerDir:
+      id.keepServer && context.serverDir
+        ? path.join(context.rootDir, isFull ? id.serverRepoName : 'ateng-solid-server')
+        : '',
+    finalAdminWebDir:
+      id.keepAdminWeb && context.adminWebDir
+        ? path.join(context.rootDir, isFull ? id.adminWebRepoName : 'ateng-solid-admin-web')
+        : '',
+    finalAdminWebVbenDir:
+      id.keepAdminWebVben && context.adminWebVbenDir
+        ? path.join(context.rootDir, isFull ? id.adminWebVbenRepoName : 'ateng-solid-admin-web-vben')
+        : '',
+  };
+}
+
 function runVerification(context, id, ops) {
   const verifyReport = {
     executed: true,
     serverPassed: null,
     adminWebPassed: null,
+    adminWebVbenPassed: null,
     errors: [],
   };
-  const finalServerDir =
-    context.mode === 'workspace' && context.serverDir
-      ? path.join(context.rootDir, id.mode === 'full' ? id.serverRepoName : 'ateng-solid-server')
-      : context.serverDir;
-  const finalWebDir =
-    context.mode === 'workspace' && context.adminWebDir
-      ? path.join(context.rootDir, id.mode === 'full' ? id.adminWebRepoName : 'ateng-solid-admin-web')
-      : context.adminWebDir;
+  const { finalServerDir, finalAdminWebDir, finalAdminWebVbenDir } = resolveFinalDirs(context, id);
 
   if (finalServerDir && fs.existsSync(finalServerDir)) {
     try {
@@ -292,23 +395,56 @@ function runVerification(context, id, ops) {
     }
   }
 
-  if (finalWebDir && fs.existsSync(finalWebDir)) {
+  for (const [label, dir, key] of [
+    ['自研前端', finalAdminWebDir, 'adminWebPassed'],
+    ['VBen 前端', finalAdminWebVbenDir, 'adminWebVbenPassed'],
+  ]) {
+    if (!dir || !fs.existsSync(dir)) continue;
     try {
       for (const cmd of ['typecheck', 'lint', 'test', 'build']) {
         execFileSync('pnpm', ['run', cmd], {
-          cwd: finalWebDir,
+          cwd: dir,
           stdio: 'pipe',
           shell: process.platform === 'win32',
         });
       }
-      verifyReport.adminWebPassed = true;
+      verifyReport[key] = true;
     } catch (err) {
-      verifyReport.adminWebPassed = false;
-      verifyReport.errors.push(`前端校验失败 (${ops.rel(finalWebDir)}): ${err.message}`);
+      verifyReport[key] = false;
+      verifyReport.errors.push(`${label}校验失败 (${ops.rel(dir)}): ${err.message}`);
     }
   }
 
   return verifyReport;
+}
+
+function collectPruningSummary(context, id) {
+  const pruned = [];
+  if (id.serverMode === 'none') {
+    pruned.push('后端服务 (ateng-solid-server)');
+  } else if (id.serverMode === 'monolith') {
+    pruned.push('微服务 Cloud 三壳与 Nacos 资产 (ateng-solid-cloud / deploy/nacos / scripts/cloud.sh)');
+  } else if (id.serverMode === 'cloud') {
+    pruned.push('单体打包入口与脚本 (bootstrap/src/main / scripts/server.sh)');
+  }
+
+  if (id.adminWebVariant === 'none') {
+    pruned.push('全部管理后台前端 (admin-web / admin-web-vben) 与 solid-admin-ux Skill');
+  } else if (id.adminWebVariant === 'admin-web') {
+    pruned.push('VBen 生态版前端 (ateng-solid-admin-web-vben)');
+  } else if (id.adminWebVariant === 'admin-web-vben') {
+    pruned.push('自研极简版前端 (ateng-solid-admin-web) 与 solid-admin-ux Skill');
+  }
+
+  if (context.mode === 'workspace') {
+    if (!id.keepServer || (!id.keepAdminWeb && !id.keepAdminWebVben)) {
+      pruned.push('全栈根 Compose 编排 (deploy/compose)');
+    }
+    if (id.mode === 'full' && !id.keepE2e) {
+      pruned.push('跨端黑盒 E2E 套件 (e2e/)');
+    }
+  }
+  return pruned;
 }
 
 /**
@@ -355,11 +491,32 @@ export async function runCli(argv = process.argv.slice(2)) {
     mergedInput = JSON.parse(fs.readFileSync(configAbs, 'utf8'));
   }
 
+  const optionKeys = new Set([
+    'resetGit',
+    'replaceAuthor',
+    'keepUpstreamDocs',
+    'keepCustomizer',
+    'keepE2e',
+    'allowPrerelease',
+    'verify',
+    'force',
+  ]);
+  const topLevelKeys = new Set([
+    'mode',
+    'topology',
+    'serverMode',
+    'adminWebVariant',
+    'projectSlug',
+    'javaPackage',
+    'brandShortName',
+    'appTitle',
+  ]);
+
   // CLI 显式传参覆盖 JSON 清单字段
   for (const [k, v] of Object.entries(data)) {
-    if (['resetGit', 'replaceAuthor', 'keepUpstreamDocs', 'keepCustomizer', 'allowPrerelease', 'verify', 'force'].includes(k)) {
+    if (optionKeys.has(k)) {
       mergedInput.options = { ...(mergedInput.options || {}), [k]: v };
-    } else if (['mode', 'topology', 'projectSlug', 'javaPackage', 'brandShortName', 'appTitle'].includes(k)) {
+    } else if (topLevelKeys.has(k)) {
       mergedInput[k] = v;
     } else {
       mergedInput.overrides = { ...(mergedInput.overrides || {}), [k]: v };
@@ -375,6 +532,7 @@ export async function runCli(argv = process.argv.slice(2)) {
   }
 
   const validation = validateAndNormalizeInput(mergedInput, {
+    contextMode: context.mode,
     hasServer: context.hasServer,
     hasAdminWeb: context.hasAdminWeb,
     baseDir: manifestDir,
@@ -382,7 +540,7 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (!validation.valid) {
     const errReport = {
-      schemaVersion: '1.0',
+      schemaVersion: SCHEMA_VERSION,
       ok: false,
       dryRun: flags.dryRun,
       errors: validation.errors,
@@ -403,12 +561,17 @@ export async function runCli(argv = process.argv.slice(2)) {
   const id = deriveIdentity(config);
   const warnings = [];
 
-  // 前置门禁 1：Git 洁净度
-  const repoDirs = [context.rootDir, context.serverDir, context.adminWebDir].filter(Boolean);
+  const prunedItems = collectPruningSummary(context, id);
+  if (prunedItems.length > 0) {
+    warnings.push(`STACK_PRUNING_DELETIONS: 将按选型 [${id.serverMode} + ${id.adminWebVariant}] 物理删除 -> ${prunedItems.join('；')}`);
+  }
+
+  // 前置门禁 1：Git 洁净度（覆盖全部既有仓库目录，包括拟裁剪仓库）
+  const repoDirs = [context.rootDir, context.serverDir, context.adminWebDir, context.adminWebVbenDir].filter(Boolean);
   const gitCheck = checkGitClean(repoDirs, id.options.force);
   if (!gitCheck.clean) {
     const dirtyReport = {
-      schemaVersion: '1.0',
+      schemaVersion: SCHEMA_VERSION,
       ok: false,
       dryRun: flags.dryRun,
       errors: ['检测到存在未提交变更，请先提交/清理工作区或传入 --force 强制继续'],
@@ -425,14 +588,19 @@ export async function runCli(argv = process.argv.slice(2)) {
     warnings.push('DIRTY_WORKSPACE_BYPASSED: 已按 --force 放行含未提交改动的工作区');
   }
 
-  // 前置门禁 2：上游底座未锁版 Fail-Fast 拦截
+  // 前置门禁 2：按保留架构形态侦测上游底座未锁版 Fail-Fast
   const prereleaseCheck = checkPrereleaseFoundation(
-    { serverDir: context.serverDir, adminWebDir: context.adminWebDir },
+    {
+      serverDir: context.serverDir,
+      adminWebDir: context.adminWebDir,
+      adminWebVbenDir: context.adminWebVbenDir,
+    },
     id.options.allowPrerelease,
+    { serverMode: id.serverMode, adminWebVariant: id.adminWebVariant },
   );
   if (prereleaseCheck.blocked) {
     const blockedReport = {
-      schemaVersion: '1.0',
+      schemaVersion: SCHEMA_VERSION,
       ok: false,
       dryRun: flags.dryRun,
       guardReport: {
@@ -455,24 +623,38 @@ export async function runCli(argv = process.argv.slice(2)) {
     warnings.push('PRERELEASE_FOUNDATION_ALLOWED: 当前包含 -SNAPSHOT/yalc 联调底座，已按 --allow-prerelease 放行');
   }
 
-  if (id.options.resetGit || id.topology === 'monorepo') {
+  if (id.options.resetGit || (id.mode === 'full' && id.topology === 'monorepo')) {
     warnings.push('DANGEROUS_GIT_RESET: 本次操作将重建干净 Git 仓库并覆盖原提交历史');
   }
 
-  // 改造前记录上游底座完整性快照
-  const beforeScanDirs = [context.serverDir, context.adminWebDir].filter(Boolean);
-  const beforeSnapshot = captureFoundationSnapshot(beforeScanDirs);
+  // 改造前记录拟保留端与模块的上游底座完整性快照
+  const beforeSnapshot = captureFoundationSnapshot({
+    serverDir: context.serverDir,
+    adminWebDir: context.adminWebDir,
+    adminWebVbenDir: context.adminWebVbenDir,
+    keepServer: id.keepServer && Boolean(context.serverDir),
+    keepCloud: id.keepCloud,
+    keepAdminWeb: id.keepAdminWeb && Boolean(context.adminWebDir),
+    keepAdminWebVben: id.keepAdminWebVben && Boolean(context.adminWebVbenDir),
+  });
 
   const ops = new OpRecorder(context.rootDir, flags.dryRun);
 
-  logInfo(`开始${flags.dryRun ? '演练 (dry-run)' : '执行'} [${id.mode} / ${id.topology}] -> ${id.projectSlug}`, flags.json);
-  if (context.serverDir) {
+  logInfo(
+    `开始${flags.dryRun ? '演练 (dry-run)' : '执行'} [${id.mode} / ${id.topology} / ${id.serverMode} + ${id.adminWebVariant}] -> ${id.projectSlug}`,
+    flags.json,
+  );
+  if (context.serverDir && id.keepServer) {
     const { customizeServer } = await import('./adapters/server.mjs');
     customizeServer(context.serverDir, id, ops, warnings);
   }
-  if (context.adminWebDir) {
+  if (context.adminWebDir && id.keepAdminWeb) {
     const { customizeAdminWeb } = await import('./adapters/admin-web.mjs');
     customizeAdminWeb(context.adminWebDir, id, ops, warnings);
+  }
+  if (context.adminWebVbenDir && id.keepAdminWebVben) {
+    const { customizeAdminWebVben } = await import('./adapters/admin-web-vben.mjs');
+    customizeAdminWebVben(context.adminWebVbenDir, id, ops, warnings);
   }
   if (context.mode === 'workspace') {
     const { customizeRootAndTopology } = await import('./adapters/root.mjs');
@@ -483,23 +665,18 @@ export async function runCli(argv = process.argv.slice(2)) {
   let foundationCheck = { ok: true, diffs: [] };
   let residualHits = [];
   if (!flags.dryRun) {
-    const finalScanDirs =
-      context.mode === 'workspace'
-        ? [context.rootDir]
-        : [
-            context.serverDir ? path.join(context.rootDir, '.') : '',
-            context.adminWebDir ? path.join(context.rootDir, '.') : '',
-          ].filter(Boolean);
+    const { finalServerDir, finalAdminWebDir, finalAdminWebVbenDir } = resolveFinalDirs(context, id);
+    const finalScanDirs = [context.rootDir];
 
-    const codeAfterDirs =
-      context.mode === 'workspace'
-        ? [
-            context.serverDir ? path.join(context.rootDir, id.mode === 'full' ? id.serverRepoName : 'ateng-solid-server') : '',
-            context.adminWebDir ? path.join(context.rootDir, id.mode === 'full' ? id.adminWebRepoName : 'ateng-solid-admin-web') : '',
-          ].filter(Boolean)
-        : [context.rootDir];
-
-    const afterSnapshot = captureFoundationSnapshot(codeAfterDirs);
+    const afterSnapshot = captureFoundationSnapshot({
+      serverDir: finalServerDir,
+      adminWebDir: finalAdminWebDir,
+      adminWebVbenDir: finalAdminWebVbenDir,
+      keepServer: id.keepServer && Boolean(finalServerDir),
+      keepCloud: id.keepCloud,
+      keepAdminWeb: id.keepAdminWeb && Boolean(finalAdminWebDir),
+      keepAdminWebVben: id.keepAdminWebVben && Boolean(finalAdminWebVbenDir),
+    });
     foundationCheck = verifyFoundationIntegrity(beforeSnapshot, afterSnapshot);
     residualHits = scanResiduals(finalScanDirs, id, { keepCustomizer: id.options.keepCustomizer });
 
@@ -508,38 +685,47 @@ export async function runCli(argv = process.argv.slice(2)) {
     }
   }
 
-  // Git Remote 与历史重置须在自清理完成后执行，确保 --reset-git / monorepo 首提交干净无残留变更
+  // Git Remote 与历史重置须在自清理完成后执行，确保首提交干净无残留变更
   if (flags.dryRun || (foundationCheck.ok && residualHits.length === 0)) {
     if (context.mode === 'workspace') {
-      const resolvedServerDir = flags.dryRun
-        ? context.serverDir
-        : context.serverDir
-          ? path.join(context.rootDir, id.mode === 'full' ? id.serverRepoName : 'ateng-solid-server')
-          : '';
-      const resolvedWebDir = flags.dryRun
-        ? context.adminWebDir
-        : context.adminWebDir
-          ? path.join(context.rootDir, id.mode === 'full' ? id.adminWebRepoName : 'ateng-solid-admin-web')
-          : '';
+      const resolved = flags.dryRun
+        ? {
+            finalServerDir: id.keepServer ? context.serverDir : '',
+            finalAdminWebDir: id.keepAdminWeb ? context.adminWebDir : '',
+            finalAdminWebVbenDir: id.keepAdminWebVben ? context.adminWebVbenDir : '',
+          }
+        : resolveFinalDirs(context, id);
+
       if (id.mode === 'full' && id.topology === 'monorepo') {
         applyGitAction(context.rootDir, id.projectSlug, id, ops, warnings);
       } else {
         applyGitAction(context.rootDir, id.projectSlug, id, ops, warnings);
-        if (resolvedServerDir) {
-          applyGitAction(resolvedServerDir, id.serverRepoName, id, ops, warnings);
+        if (resolved.finalServerDir) {
+          applyGitAction(resolved.finalServerDir, id.serverRepoName, id, ops, warnings);
         }
-        if (resolvedWebDir) {
-          applyGitAction(resolvedWebDir, id.adminWebRepoName, id, ops, warnings);
+        if (resolved.finalAdminWebDir) {
+          applyGitAction(resolved.finalAdminWebDir, id.adminWebRepoName, id, ops, warnings);
+        }
+        if (resolved.finalAdminWebVbenDir) {
+          applyGitAction(resolved.finalAdminWebVbenDir, id.adminWebVbenRepoName, id, ops, warnings);
         }
       }
     } else if (context.mode === 'single-server' && id.mode === 'full') {
       applyGitAction(context.serverDir, id.serverRepoName, id, ops, warnings);
     } else if (context.mode === 'single-admin-web' && id.mode === 'full') {
       applyGitAction(context.adminWebDir, id.adminWebRepoName, id, ops, warnings);
+    } else if (context.mode === 'single-admin-web-vben' && id.mode === 'full') {
+      applyGitAction(context.adminWebVbenDir, id.adminWebVbenRepoName, id, ops, warnings);
     }
   }
 
-  let verifyReport = { executed: false, serverPassed: null, adminWebPassed: null, errors: [] };
+  let verifyReport = {
+    executed: false,
+    serverPassed: null,
+    adminWebPassed: null,
+    adminWebVbenPassed: null,
+    errors: [],
+  };
   if (!flags.dryRun && id.options.verify && foundationCheck.ok && residualHits.length === 0) {
     verifyReport = runVerification(context, id, ops);
   }
@@ -549,30 +735,50 @@ export async function runCli(argv = process.argv.slice(2)) {
     nextSteps.push('安全提醒：请在数据库初始化后尽快修改系统参数 sys.user.initPassword（当前默认占位 ChangeMe@2026）');
   }
   if (!id.options.verify && !flags.dryRun) {
-    if (context.hasServer) {
+    if (id.keepServer && context.serverDir) {
       nextSteps.push(`运行后端离线全量测试: cd ${context.mode === 'workspace' ? id.serverRepoName : '.'} && mvn clean test -B -T 1C -nsu`);
     }
-    if (context.hasAdminWeb) {
-      nextSteps.push(`运行前端四合一校验: cd ${context.mode === 'workspace' ? id.adminWebRepoName : '.'} && pnpm typecheck && pnpm lint && pnpm test && pnpm build`);
+    if (id.keepAdminWeb && context.adminWebDir) {
+      nextSteps.push(
+        `运行自研前端四合一校验: cd ${context.mode === 'workspace' ? id.adminWebRepoName : '.'} && pnpm typecheck && pnpm lint && pnpm test && pnpm build`,
+      );
+    }
+    if (id.keepAdminWebVben && context.adminWebVbenDir) {
+      nextSteps.push(
+        `运行 VBen 前端四合一校验: cd ${context.mode === 'workspace' ? id.adminWebVbenRepoName : '.'} && pnpm typecheck && pnpm lint && pnpm test && pnpm build`,
+      );
     }
   }
 
   const guardPassed = foundationCheck.ok && residualHits.length === 0;
-  const verifyPassed = !verifyReport.executed || (verifyReport.serverPassed !== false && verifyReport.adminWebPassed !== false);
+  const verifyPassed =
+    !verifyReport.executed ||
+    (verifyReport.serverPassed !== false &&
+      verifyReport.adminWebPassed !== false &&
+      verifyReport.adminWebVbenPassed !== false);
   const ok = guardPassed && verifyPassed;
 
   const report = {
-    schemaVersion: '1.0',
+    schemaVersion: SCHEMA_VERSION,
     ok,
     dryRun: flags.dryRun,
     mode: id.mode,
     topology: id.topology,
+    stackProfile: {
+      serverMode: id.serverMode,
+      adminWebVariant: id.adminWebVariant,
+      keepE2e: id.keepE2e,
+    },
     derivedIdentity: {
       projectSlug: id.projectSlug,
       javaPackage: id.javaPackage,
       groupId: id.groupId,
       serverRepoName: id.serverRepoName,
       adminWebRepoName: id.adminWebRepoName,
+      adminWebVbenRepoName: id.adminWebVbenRepoName,
+      vbenAppDir: id.vbenAppDir,
+      vbenNamespace: id.vbenNamespace,
+      moduleNames: id.moduleNames,
       classPrefix: id.classPrefix,
       configPrefix: id.configPrefix,
       envPrefix: id.envPrefix,
@@ -599,8 +805,12 @@ export async function runCli(argv = process.argv.slice(2)) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   } else {
     process.stdout.write(`\n=== 脚手架定制${flags.dryRun ? '演练' : '执行'}报告 ===\n`);
-    process.stdout.write(`项目代号: ${id.projectSlug} | 模式: ${id.mode} | 拓扑: ${id.topology}\n`);
-    process.stdout.write(`变更文件数: ${report.plannedOps.fileUpdatesCount} | 重命名目录: ${report.plannedOps.dirRenames.length} | 删除文件: ${report.plannedOps.fileDeletes.length}\n`);
+    process.stdout.write(
+      `项目代号: ${id.projectSlug} | 模式: ${id.mode} | 拓扑: ${id.topology} | 架构选型: ${id.serverMode} + ${id.adminWebVariant}\n`,
+    );
+    process.stdout.write(
+      `变更文件数: ${report.plannedOps.fileUpdatesCount} | 重命名目录: ${report.plannedOps.dirRenames.length} | 删除目录: ${report.plannedOps.dirDeletes.length} | 删除文件: ${report.plannedOps.fileDeletes.length}\n`,
+    );
     if (warnings.length > 0) {
       process.stdout.write(`\n[WARN]\n- ${warnings.join('\n- ')}\n`);
     }

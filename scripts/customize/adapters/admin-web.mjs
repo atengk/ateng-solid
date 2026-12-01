@@ -395,6 +395,8 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
   const commonReplacements = [
     [/https:\/\/github\.com\/atengk\/ateng-solid-admin-web/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.adminWebRepoName}` : `https://example.com/${id.adminWebRepoName}`],
     [/https:\/\/github\.com\/atengk\/ateng-solid/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.projectSlug}` : `https://example.com/${id.projectSlug}`],
+    [/ghcr\.io\/atengk\/ateng-solid-admin-web/g, `ghcr.io/${id.imageOwner}/${id.adminWebRepoName}`],
+    [/registry\.cn-chengdu\.aliyuncs\.com\/atengk\/ateng-solid-admin-web/g, `registry.cn-chengdu.aliyuncs.com/${id.acrNamespace}/${id.adminWebRepoName}`],
     [/atengk\/ateng-solid-admin-web/g, targetRepoCoord],
     [/atengk\/ateng-solid/g, id.gitOrg ? `${id.gitOrg}/${id.projectSlug}` : `YOUR_ORG/${id.projectSlug}`],
     [/io\.github\.atengk\.solid/g, id.javaPackage],
@@ -406,6 +408,14 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
     [/\bateng-solid\b/g, id.projectSlug],
     [/solid-theme-mode/g, `${id.storagePrefix}-theme-mode`],
   ];
+
+  // deploy/docker 与 deploy/compose（保护通用基础 Nginx 镜像）
+  const deployDir = path.join(adminWebDir, 'deploy');
+  if (fs.existsSync(deployDir)) {
+    for (const file of walkFiles(deployDir)) {
+      ops.writeText(file, safeReplaceWithProtection(ops.readText(file), commonReplacements, { replaceAuthor }));
+    }
+  }
 
   // .cliff.toml / SECURITY.md / CONTRIBUTING.md
   const cliffPath = path.join(adminWebDir, '.cliff.toml');

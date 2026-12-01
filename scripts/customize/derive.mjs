@@ -214,48 +214,102 @@ export function computeBrandColorPalette(hex) {
  * @returns {object} 完整派生标识对象
  */
 export function deriveIdentity(config) {
-  const { projectSlug, javaPackage, brandShortName, appTitle, mode, topology, overrides, options } = config;
+  const {
+    projectSlug,
+    javaPackage,
+    brandShortName,
+    appTitle,
+    mode,
+    topology,
+    serverMode = 'both',
+    adminWebVariant = 'both',
+    overrides,
+    options,
+  } = config;
   const snake = slugToSnake(projectSlug);
   const pascal = slugToPascal(projectSlug);
   const pkgSegments = javaPackage ? javaPackage.split('.') : [];
   const defaultGroupId = pkgSegments.length >= 2 ? `${pkgSegments[0]}.${pkgSegments[1]}` : javaPackage;
 
+  const isFull = mode === 'full';
+  const keepServer = serverMode !== 'none';
+  const keepMonolith = serverMode === 'monolith' || serverMode === 'both';
+  const keepCloud = serverMode === 'cloud' || serverMode === 'both';
+  const keepAdminWeb = adminWebVariant === 'admin-web' || adminWebVariant === 'both';
+  const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
+  const keepBothFrontends = adminWebVariant === 'both';
+  const keepE2e = Boolean(options.keepE2e);
+
   const artifactPrefix = overrides.artifactPrefix || projectSlug;
   const modulePrefix = overrides.modulePrefix || artifactPrefix;
   const classPrefix = overrides.classPrefix || pascal;
-  const configPrefix = mode === 'full' ? overrides.configPrefix || slugToDot(projectSlug) : 'ateng.solid';
-  const envPrefix = mode === 'full' ? overrides.envPrefix || slugToEnv(projectSlug) : 'SOLID';
+  const configPrefix = isFull ? overrides.configPrefix || slugToDot(projectSlug) : 'ateng.solid';
+  const envPrefix = isFull ? overrides.envPrefix || slugToEnv(projectSlug) : 'SOLID';
   const redisKeyPrefix = overrides.redisKeyPrefix || `${snake}:`;
   const dbName = overrides.dbName || snake;
   const storagePrefix = overrides.storagePrefix || projectSlug;
-  const groupId = mode === 'full' ? overrides.groupId || defaultGroupId : 'io.github.atengk';
+  const groupId = isFull ? overrides.groupId || defaultGroupId : 'io.github.atengk';
 
-  const serverRepoName = mode === 'full' ? `${artifactPrefix}-server` : 'ateng-solid-server';
-  const adminWebRepoName = mode === 'full' ? `${artifactPrefix}-admin-web` : 'ateng-solid-admin-web';
-  const moduleNames =
-    mode === 'full'
-      ? {
-          common: `${modulePrefix}-common`,
-          systemApi: `${modulePrefix}-system-api`,
-          system: `${modulePrefix}-system`,
-          auth: `${modulePrefix}-auth`,
-          bootstrap: `${modulePrefix}-bootstrap`,
-        }
-      : {
-          common: 'ateng-solid-common',
-          systemApi: 'ateng-solid-system-api',
-          system: 'ateng-solid-system',
-          auth: 'ateng-solid-auth',
-          bootstrap: 'ateng-solid-bootstrap',
-        };
+  const serverRepoName = isFull ? `${artifactPrefix}-server` : 'ateng-solid-server';
+  const adminWebRepoName = isFull
+    ? overrides.adminWebRepoName || `${artifactPrefix}-admin-web`
+    : 'ateng-solid-admin-web';
+  const adminWebVbenRepoName = !isFull
+    ? 'ateng-solid-admin-web-vben'
+    : adminWebVariant === 'admin-web-vben'
+      ? overrides.adminWebVbenRepoName || overrides.adminWebRepoName || `${artifactPrefix}-admin-web`
+      : overrides.adminWebVbenRepoName || `${artifactPrefix}-admin-web-vben`;
+
+  const vbenAppDir = isFull ? 'apps/web-admin' : 'apps/web-solid';
+  const vbenAppPkgName = isFull ? `@${projectSlug}/web-admin` : '@ateng-solid/web-solid';
+  const vbenNamespace = keepBothFrontends ? `${isFull ? storagePrefix : 'solid'}-vben` : isFull ? storagePrefix : 'solid';
+  const vbenStoreSecureKey = isFull ? `${projectSlug}-storage-key` : 'ateng-solid-vben-storage-key';
+
+  const moduleNames = isFull
+    ? {
+        common: `${modulePrefix}-common`,
+        systemApi: `${modulePrefix}-system-api`,
+        security: `${modulePrefix}-security`,
+        system: `${modulePrefix}-system`,
+        auth: `${modulePrefix}-auth`,
+        bootstrap: `${modulePrefix}-bootstrap`,
+        coreTests: `${modulePrefix}-core-tests`,
+        cloud: `${modulePrefix}-cloud`,
+        cloudGateway: `${modulePrefix}-cloud-gateway`,
+        cloudAuth: `${modulePrefix}-cloud-auth`,
+        cloudSystem: `${modulePrefix}-cloud-system`,
+      }
+    : {
+        common: 'ateng-solid-common',
+        systemApi: 'ateng-solid-system-api',
+        security: 'ateng-solid-security',
+        system: 'ateng-solid-system',
+        auth: 'ateng-solid-auth',
+        bootstrap: 'ateng-solid-bootstrap',
+        coreTests: 'ateng-solid-core-tests',
+        cloud: 'ateng-solid-cloud',
+        cloudGateway: 'ateng-solid-cloud-gateway',
+        cloudAuth: 'ateng-solid-cloud-auth',
+        cloudSystem: 'ateng-solid-cloud-system',
+      };
 
   const gitBaseUrl = overrides.gitBaseUrl || '';
   const gitOrg = extractGitOrg(gitBaseUrl);
   const primaryColor = overrides.primaryColor || '#1d4ed8';
+  const palette = overrides.primaryColor ? computeBrandColorPalette(overrides.primaryColor) : null;
 
   return {
     mode,
     topology,
+    serverMode,
+    adminWebVariant,
+    keepServer,
+    keepMonolith,
+    keepCloud,
+    keepAdminWeb,
+    keepAdminWebVben,
+    keepBothFrontends,
+    keepE2e,
     projectSlug,
     javaPackage,
     javaPackageSlash: javaPackage.replaceAll('.', '/'),
@@ -264,6 +318,11 @@ export function deriveIdentity(config) {
     modulePrefix,
     serverRepoName,
     adminWebRepoName,
+    adminWebVbenRepoName,
+    vbenAppDir,
+    vbenAppPkgName,
+    vbenNamespace,
+    vbenStoreSecureKey,
     moduleNames,
     classPrefix,
     configPrefix,
@@ -274,7 +333,7 @@ export function deriveIdentity(config) {
     storagePrefix,
     hikariPoolName: `${artifactPrefix}-hikari`,
     testSecretPrefix: `${artifactPrefix}-test`,
-    testPassword: mode === 'full' ? buildTestPassword(classPrefix) : 'Ateng@Test2026',
+    testPassword: isFull ? buildTestPassword(classPrefix) : 'Ateng@Test2026',
     brandShortName,
     appTitle,
     metaDescription: `${appTitle}：支持可开关多租户、RBAC 权限治理、组织架构、动态字典与审计追踪。`,
@@ -282,7 +341,8 @@ export function deriveIdentity(config) {
     subSlogan: overrides.subSlogan || `面向 ${brandShortName} 业务场景的统一认证、多租户隔离与系统运维工作台。`,
     footerText: overrides.footerText || `${brandShortName} 管理控制台`,
     primaryColor,
-    palette: overrides.primaryColor ? computeBrandColorPalette(overrides.primaryColor) : null,
+    darkPrimaryColor: palette ? palette.dark.primary : '#60a5fa',
+    palette,
     logoPath: overrides.logoPath || '',
     faviconPath: overrides.faviconPath || '',
     monogramChar: resolveMonogramChar(brandShortName),
@@ -292,6 +352,8 @@ export function deriveIdentity(config) {
     rootDeptName: overrides.rootDeptName || '平台总部',
     gitBaseUrl,
     gitOrg,
+    imageOwner: gitOrg ? gitOrg.toLowerCase() : 'your-org',
+    acrNamespace: gitOrg || 'YOUR_ORG',
     authorName: overrides.authorName || (gitOrg ? `${gitOrg} Team` : 'Maintainer'),
     options: { ...options },
   };

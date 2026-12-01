@@ -1,9 +1,9 @@
-# ADR-0008: 脚手架脱壳定制双轨模型与 AI Agent 二开交接治理
+# ADR-0008: 脚手架脱壳定制双轨模型、架构形态裁剪与 AI Agent 二开交接治理
 
-- **状态**：`Accepted`
-- **日期**：`2026-11-29`
+- **状态**：`Accepted`（`2026-12-02` 增量修订：补齐 `serverMode` × `adminWebVariant` 架构形态裁剪、Cloud 三壳与 VBen 脱壳边界、容器基础运行镜像只读保护）
+- **日期**：`2026-11-29`（修订：`2026-12-02`）
 - **作者**：`Ateng`
-- **关联模块**：`ateng-solid` 根工作区、`ateng-solid-server`、`ateng-solid-admin-web`、未来多端扩展仓（[`scaffold-customization-spec.md`](../specs/scaffold-customization-spec.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ateng-solid-admin-web/CONTEXT.md`](../../ateng-solid-admin-web/CONTEXT.md)）
+- **关联模块**：`ateng-solid` 根工作区、`ateng-solid-server`（含 `security` 与 `cloud` 三壳）、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`deploy/`、`e2e/`、未来多端扩展仓（[`scaffold-customization-spec.md`](../specs/scaffold-customization-spec.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ateng-solid-admin-web/CONTEXT.md`](../../ateng-solid-admin-web/CONTEXT.md)）
 
 ---
 
@@ -25,24 +25,35 @@
 ### 2.1 概念正交分层（项目身份 vs 实例品牌 vs 上游底座）
 
 严格划分三层互不越界的标识概念：
-- **上游通用底座（Upstream Foundation，只读保护区）**：`ateng-boot`、`ateng-cloud`、`ateng-ui` 及其全部 Maven/npm 坐标、包名、配置前缀与组件名，任何定制档位下 **100% 原样保留**。
-- **项目身份（Project Identity，静态工程骨架）**：代码、构建、部署与仓库层的归属标识，包含 `projectSlug`、组织/作者、Maven `groupId`/`artifactId`、5 模块目录名、Java 根包名、`Solid*` 业务类前缀、配置前缀、环境变量前缀、Redis 键前缀、默认库名、浏览器存储键前缀及 Git 仓库坐标。
+- **上游通用底座（Upstream Foundation，只读保护区）**：
+  - 后端与自研前端底座：`ateng-boot`、`ateng-cloud`、`ateng-ui` 及其全部 Maven/npm 坐标、包名、配置前缀与组件名；
+  - VBen 生态底座：`@vben/*`、`@vben-core/*`、`packages/`、`internal/`、`scripts/vsh/` 与 `NOTICE`；
+  - 容器通用基础运行镜像：`(ghcr.io|registry.cn-chengdu\.aliyuncs\.com)/atengk/(openjdk21-jre|nginx-unprivileged)`（保障下游 `docker build` 开箱可用，如需替换须通过构建参数显式覆写）。
+  以上资产任何定制档位下 **100% 原样保留**。
+- **项目身份（Project Identity，静态工程骨架）**：代码、构建、部署与仓库层的归属标识，包含 `projectSlug`、组织/作者、Maven `groupId`/`artifactId`、全后端模块目录名（`common`/`system-api`/`security`/`system`/`auth`/`bootstrap`|`core-tests`/`cloud*`）、Java 根包名、`Solid*` 业务类前缀、配置前缀、环境变量前缀、Redis 键前缀、默认库名、浏览器存储键前缀、VBen `apps/web-admin` 与应用包名、业务容器镜像坐标及 Git 仓库坐标。
 - **实例品牌（Instance Brand，终端呈现归属）**：沿用 [`ateng-solid-admin-web/CONTEXT.md`](../../ateng-solid-admin-web/CONTEXT.md) 既定术语，收敛运行态展示文案、应用全称、品牌短名、登录标语/副标语、页脚文本、品牌主色令牌与 Logo/Favicon 资产；坚持静态构建/配置期单点生效，**不在内核中引入数据库持久化或后台页面运行时动态换标**。
 
 ### 2.2 内置双轨交付机制（集中品牌单源 + 内置零依赖脱壳引擎）
 
-- **Track 1（代码自身重构：集中式品牌单源）**：重构前端品牌、存储键与主色配置为单一配置边界（通过 Vite HTML 插件向入口同步标题、描述与防闪烁存储键），消除测试断言与页面中的硬编码；后端种子数据与测试夹具剥离强品牌耦合口令耦合，使框架本身即使不运行脱壳脚本也具备“一处修改、全端换标”的可维护性。
-- **Track 2（仓库内置一键脱壳引擎）**：在根仓内置**外层 Bash 薄壳 + 零第三方依赖 Node 22+ ESM 核心引擎**，通过 CLI 参数、声明式 JSON 清单（`--config`）与交互向导（`--interactive`）驱动改写；未安装 Node 的纯后端宿主由 Bash 薄壳给出一次性 Docker 兜底命令。遵循 [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) 唯一真源治理模式，按端插件化适配器（`root`/`server`/`admin-web`，预留未来 `mp`/`app`/`desktop`/`portal-web`）统一维护于根仓，经 `scripts/workspace.sh` 单向分发单仓可执行入口至各子仓并由 CI 校验防漂移。
+- **Track 1（代码自身重构：集中式品牌单源）**：重构自研前端品牌、存储键与主色配置为单一配置边界（通过 Vite HTML 插件向入口同步标题、描述与防闪烁存储键），VBen 端收口品牌与默认偏好至 `apps/web-solid/src/preferences.ts` 与 `.env`，消除测试断言与页面中的硬编码；后端种子数据与测试夹具剥离强品牌耦合口令耦合，使框架本身即使不运行脱壳脚本也具备“一处修改、全端换标”的可维护性。
+- **Track 2（仓库内置一键脱壳引擎）**：在根仓内置**外层 Bash 薄壳 + 零第三方依赖 Node 22+ ESM 核心引擎**，通过 CLI 参数、声明式 JSON 清单（`--config`）与交互向导（`--interactive`）驱动改写；未安装 Node 的纯后端宿主由 Bash 薄壳给出一次性 Docker 兜底命令。遵循 [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) 唯一真源治理模式，按端插件化适配器（`root`/`server`/`admin-web`/`admin-web-vben`，预留未来 `mp`/`app`/`desktop`/`portal-web`）统一维护于根仓，经 `scripts/workspace.sh` 单向分发单仓可执行入口至各子仓并由 CI 校验防漂移。
 
-### 2.3 双档改造深度与三种目标仓库拓扑
+### 2.3 双档改造深度、三种仓库拓扑与架构形态裁剪（Stack Profile Pruning）
 
 | 维度 | 选项 | 适用场景与核心行为 |
 | :--- | :--- | :--- |
-| **改造深度** | **`full`**（默认，全量白标脱壳） | 同时改写**实例品牌**与**项目身份**（Maven 坐标、Java 根包、模块目录、`Solid*` 类前缀、配置/环境变量/Redis/存储前缀、DB 名、种子参数及脚本坐标） |
-| | **`brand`**（轻度换标） | 仅改写**实例品牌**、应用显示名、Redis/DB 命名与种子默认口令，保留 Java 根包与 Maven 模块结构 |
-| **仓库拓扑** | **`polyrepo`**（默认保持） | 保持根仓与各子仓独立 Git 仓库结构，同步重命名子仓目录并重写工作区同步脚本中的远端映射 |
-| | **`monorepo`**（扁平合并单仓） | 合并为单一 Git 仓库（子工程保留 `<slug>-server/` 与 `<slug>-admin-web/`），清理嵌套 `.git`/`.github`/重复 `.githooks`/重复 `docs/agents` 副本，移除根忽略条目并生成按路径触发的单仓聚合 CI |
-| | **`single`**（单仓独立改造） | 支持仅克隆 `ateng-solid-server` 或 `ateng-solid-admin-web` 时就地完成对应端的独立脱壳 |
+| **改造深度** | **`full`**（默认，全量白标脱壳） | 同时改写**实例品牌**与**项目身份**（Maven 坐标、Java 根包、后端模块与类前缀、VBen `apps/web-admin` 与内部包名、配置/环境变量/Redis/存储前缀、DB 名、种子参数、容器业务镜像及脚本坐标） |
+| | **`brand`**（轻度换标） | 仅改写**实例品牌**、应用显示名、Redis/DB 命名与种子默认口令，保留 Java 根包与 Maven 模块结构（仍支持显式架构形态裁剪） |
+| **仓库拓扑** | **`polyrepo`**（默认保持） | 保持根仓与各子仓独立 Git 仓库结构，同步重命名保留的子仓目录并重写工作区同步脚本中的远端映射 |
+| | **`monorepo`**（扁平合并单仓） | 合并为单一 Git 仓库（子工程保留 `<slug>-server/` 与保留的管理端目录），清理嵌套 `.git`/`.github`/重复 `.githooks`/重复 `docs/agents` 副本，移除根忽略条目并生成按路径触发的单仓聚合 CI |
+| | **`single`**（单仓独立改造） | 支持仅克隆 `ateng-solid-server`（支持 `--server-mode monolith\|cloud\|both`）、`ateng-solid-admin-web` 或 `ateng-solid-admin-web-vben` 时就地完成独立脱壳 |
+| **后端形态**（`serverMode`） | **`monolith` / `cloud` / `both` / `none`** | 非交互 CLI / 清单缺省为 `both`（兼容既有调用防误删）；`--interactive` 与 `project-customize` Skill 必问并默认推荐 `monolith`（禁止 `none + none`） |
+| **管理端形态**（`adminWebVariant`） | **`admin-web` / `admin-web-vben` / `both` / `none`** | 非交互 CLI / 清单缺省为 `both`；交互向导与 AI Skill 必问并默认推荐 `admin-web`。单选 `admin-web-vben` 时目录与仓名收敛为 `<slug>-admin-web`（保留端口 `28001`） |
+
+**架构形态裁剪核心边界**：
+1. **纯单体（`monolith`）**：保留 `common`/`system-api`/`security`/`system`/`auth`/`bootstrap` 6 模块与 17 条 ArchUnit 守卫；彻底删除 `ateng-solid-cloud/`、`pom.xml` 中 `ateng-cloud-bom` 与 `<ateng-cloud.version>`、`scripts/cloud.sh`、`deploy/nacos/`、`deploy/compose/compose.cloud.yaml`，同步将 `Dockerfile` 与 `release.yml` 收口为单体 1 枚制品/镜像。
+2. **纯微服务（`cloud`）**：完整保留 5 共享核 + `cloud` 三壳（`gateway`/`auth`/`system`）及 `scripts/cloud.sh` / `deploy/nacos/`；剥离单体运行资产（删除 `bootstrap/src/main`、`repackage` 打包目标、`scripts/server.sh`、`deploy/compose/compose.yaml` 与 `release.yml` 单体项，收口为 3 枚制品/镜像），并将 `ateng-solid-bootstrap` 瘦身重命名为无生产产物的纯测试验证模块 **`<slug>-core-tests`**（保留 `build-info` 元数据、极简测试启动类、45+ 离线集成测试与 17 条共享核 ArchUnit 守卫）。
+3. **跨仓资产联动**：裁掉自研版 `admin-web` 时同步删除根仓 `.agents/skills/solid-admin-ux`；根仓全栈 `deploy/compose/` 仅在前后端均保留时留存并精准裁剪，单端留存（含 `none`）时直接清理；`e2e/` 在 `full` 模式默认整目录删除（传入 `--keep-e2e` 时保留并裁剪），同步精简 `scripts/<slug>.sh` 与根仓 `ci.yml`；`--dry-run` 预演强制列出所有待物理删除目录。
 
 ### 2.4 Detach-first 一次性脱壳与刻意稳定边界
 
@@ -76,6 +87,8 @@
 | **纯 Git Bash（`sed` / `awk`）实现全量替换引擎** | Windows Git Bash 默认缺少 `jq`，难以安全解析/输出 JSON 配置与 AI 报告；`sed -i` 在跨平台、中文字符、词边界保护及性能上脆弱且缺乏原生单测生态，改为“Bash 薄壳入口 + 零依赖 Node 22+ ESM 内核”更稳健 |
 | **强约束脱壳后仍兼容上游 `git merge` 同步升级** | `full` 档位会重命名 Maven 模块目录、Java 根包与大量文件名，强行保留 merge 兼容只能停留在浅层换标或引入脆弱的代码生成补丁层，违背企业级二开白标彻底接管的诉求 |
 | **将数据库 `sys_*` 表前缀与 `--solid-*` CSS 变量一并重写** | 重写 17 张核心系统表与全部 Flyway SQL/Mapper XML/H2 测试及全站数十个组件的 CSS 类名风险收益比极低，且 `sys_*` 本就代表系统管理域通用惯例 |
+| **纯 Cloud 场景直接物理删除 `bootstrap` 目录** | `ateng-solid-bootstrap` 承载 45+ 核心业务离线集成测试与 17 条共享核 ArchUnit 守卫，直接删除会使纯微服务工程失去共享核回归保护网；改为剥离单体生产源码/打包与运行脚本、瘦身为 `<slug>-core-tests` 纯测试模块 |
+| **将容器基础运行镜像（`openjdk21-jre` / `nginx-unprivileged`）组织名一并替换** | 通用 JRE/Nginx 基础运行镜像托管于公共镜像仓，若随项目替换组织名会导致下游 `docker build` 直接拉取失败；将其划入只读保护区并通过构建参数开放按需覆写 |
 | **原样保留上游 `AGENTS.md` 与 `docs/agents/` 仅替换项目名** | 无法清除底座建单、`-SNAPSHOT`/`yalc` 强制规范与 `-R atengk/ateng-solid` 坐标，会导致二开用户的 AI Agent 持续误判并阻塞正常业务开发 |
 | **在本期引入数据库持久化与管理后台动态换标页面** | 违背 [`ateng-solid-admin-web/CONTEXT.md`](../../ateng-solid-admin-web/CONTEXT.md) 确立的“实例品牌静态归属”与“租户视角切标禁令”，会向系统域与前端注入额外存储、缓存与上传复杂度 |
 
@@ -83,7 +96,8 @@
 
 ## 4. 对上下游与未来多端的影响
 
-- **根工作区**：新增定制引擎、单元测试、一次性引导 Skill 与工作区同步检查；[`CONTEXT-MAP.md`](../../CONTEXT-MAP.md) 纳入脱壳边界与双态治理约束律。
-- **后端（`ateng-solid-server`）**：剥离种子口令与测试夹具中的品牌硬编码，通过同步分发的单仓脚本即可独立完成全量白标脱壳并通过 `ArchitectureGuardTest` 守卫。
-- **前端（`ateng-solid-admin-web`）**：重构建立实例品牌单一真源，所有页面、HTML 入口、浏览器存储键与组件单测统一切换消费配置真源，彻底消除分散硬编码。
-- **远期多端扩展（`mp`、`app`、`desktop`、`portal-web`）**：任何新增端仓库接入工作区时，必须在根仓定制引擎注册对应端适配器与双态 AI 上下文模板，并纳入 `workspace.sh` 同步防漂移矩阵。
+- **根工作区**：新增定制引擎、单元测试、一次性引导 Skill 与工作区同步检查；[`CONTEXT-MAP.md`](../../CONTEXT-MAP.md) 纳入脱壳边界、架构形态裁剪与双态治理约束律；同步联动 `deploy/compose/` 与 `e2e/` 裁剪。
+- **后端（`ateng-solid-server`）**：剥离种子口令与测试夹具中的品牌硬编码，覆盖 `security` 共享护栏、`cloud` 三壳、`deploy/` 及 `bootstrap` ➔ `<slug>-core-tests` 形态裁剪，通过同步分发的单仓脚本独立脱壳并通过全部 ArchUnit 守卫。
+- **自研前端（`ateng-solid-admin-web`）**：重构建立实例品牌单一真源，所有页面、HTML 入口、浏览器存储键与组件单测统一切换消费配置真源，彻底消除分散硬编码，并补齐 `deploy/` 脱壳。
+- **VBen 生态端（`ateng-solid-admin-web-vben`）**：纳入 `workspace.sh sync-tools/check-tools` 分发矩阵；严格保护 `@vben/*`、`packages/`、`internal/`、`scripts/vsh/`、`NOTICE` 不变，对 `apps/web-solid` ➔ `apps/web-admin`、包名、`pnpm-lock.yaml` importer 键、透明自适应 `favicon.svg`、命名空间与安全键、AI 文档及 `deploy/` 执行独立脱壳。
+- **远期多端扩展（`mp`、`app`、`desktop`、`portal-web`）**：任何新增端仓库接入工作区时，必须在根仓定制引擎注册对应端适配器、形态裁剪规则与双态 AI 上下文模板，并纳入 `workspace.sh` 同步防漂移矩阵。

@@ -10,16 +10,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { toPosix, walkFiles } from './fs-ops.mjs';
 
-const FOUNDATION_ANCHORS = [
-  'ateng-boot-bom',
-  'io.github.atengk.boot.',
-  'ateng.boot.',
-  '@atengk/core',
-  '@atengk/vue',
-  '@atengk/element-plus',
-  'AtengTable',
-  'ATENG_PRO_LAYOUT_KEY',
+const SERVER_BOOT_ANCHORS = ['ateng-boot-bom', 'io.github.atengk.boot.', 'ateng.boot.'];
+const SERVER_CLOUD_ANCHORS = ['ateng-cloud-bom', 'io.github.atengk.cloud.', 'ateng.cloud.'];
+const ADMIN_WEB_ANCHORS = ['@atengk/core', '@atengk/vue', '@atengk/element-plus', 'AtengTable', 'ATENG_PRO_LAYOUT_KEY'];
+const ADMIN_WEB_VBEN_ANCHORS = ['@vben/preferences', '@vben/layouts', '@vben/request'];
+const ALL_FOUNDATION_ANCHORS = [
+  ...SERVER_BOOT_ANCHORS,
+  ...SERVER_CLOUD_ANCHORS,
+  ...ADMIN_WEB_ANCHORS,
+  ...ADMIN_WEB_VBEN_ANCHORS,
 ];
+const PROTECTED_BASE_IMAGE_REGEX =
+  /(?:ghcr\.io|registry\.cn-chengdu\.aliyuncs\.com)\/atengk\/(?:openjdk21-jre|nginx-unprivileged)[^\s)"'`<>]*/g;
 
 const CODE_AND_BUILD_EXTS = new Set([
   '.java',
@@ -99,23 +101,45 @@ export function checkGitClean(repoDirs, force = false) {
 /**
  * 探测上游底座未锁版联调依赖（-SNAPSHOT / file:.yalc / link: / .tgz）。
  *
- * @param {{ serverDir?: string, adminWebDir?: string }} targets 端目录集合
+ * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string }} targets 端目录集合
  * @param {boolean} [allowPrerelease] 是否放行未锁版底座
+ * @param {{ serverMode?: string, adminWebVariant?: string }} [profile] 拟保留架构形态
  * @returns {{ blocked: boolean, bypassed: boolean, hits: Array<{ file: string, reason: string }> }} 检查结果
  */
-export function checkPrereleaseFoundation(targets, allowPrerelease = false) {
+export function checkPrereleaseFoundation(targets, allowPrerelease = false, profile = {}) {
   const hits = [];
-  if (targets.serverDir && fs.existsSync(targets.serverDir)) {
-    const pomFiles = walkFiles(targets.serverDir).filter(f => path.basename(f) === 'pom.xml');
+  const serverMode = profile.serverMode || 'both';
+  const keepServer = serverMode !== 'none';
+  const keepCloud = serverMode === 'cloud' || serverMode === 'both';
+  const adminWebVariant = profile.adminWebVariant || 'both';
+  const keepAdminWeb = adminWebVariant === 'admin-web' || adminWebVariant === 'both';
+  const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
+
+  if (keepServer && targets.serverDir && fs.existsSync(targets.serverDir)) {
+    const pomFiles = walkFiles(targets.serverDir).filter(f => {
+      if (path.basename(f) !== 'pom.xml') return false;
+      const posix = toPosix(f);
+      if (!keepCloud && posix.includes('/ateng-solid-cloud/')) {
+        return false;
+      }
+      return true;
+    });
     for (const pom of pomFiles) {
       const content = fs.readFileSync(pom, 'utf8');
-      if (/<ateng-(?:boot|cloud)\.version>[^<]*-SNAPSHOT<\/ateng-(?:boot|cloud)\.version>/.test(content)) {
+      if (/<ateng-boot\.version>[^<]*-SNAPSHOT<\/ateng-boot\.version>/.test(content)) {
         hits.push({
           file: toPosix(pom),
-          reason: '检测到 <ateng-boot.version>/<ateng-cloud.version> 仍为 -SNAPSHOT 联调版本',
+          reason: '检测到 <ateng-boot.version> 仍为 -SNAPSHOT 联调版本',
         });
       }
-      if (/<artifactId>ateng-(?:boot|cloud)-[a-z0-9-]+<\/artifactId>\s*<version>[^<]*-SNAPSHOT<\/version>/.test(content)) {
+      if (keepCloud && /<ateng-cloud\.version>[^<]*-SNAPSHOT<\/ateng-cloud\.version>/.test(content)) {
+        hits.push({
+          file: toPosix(pom),
+          reason: '检测到 <ateng-cloud.version> 仍为 -SNAPSHOT 联调版本',
+        });
+      }
+      const subMatch = content.match(/<artifactId>ateng-(boot|cloud)-[a-z0-9-]+<\/artifactId>\s*<version>[^<]*-SNAPSHOT<\/version>/);
+      if (subMatch && (subMatch[1] === 'boot' || keepCloud)) {
         hits.push({
           file: toPosix(pom),
           reason: '检测到底座子模块直接依赖 -SNAPSHOT 版本',
@@ -124,7 +148,7 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false) {
     }
   }
 
-  if (targets.adminWebDir && fs.existsSync(targets.adminWebDir)) {
+  if (keepAdminWeb && targets.adminWebDir && fs.existsSync(targets.adminWebDir)) {
     const pkgPath = path.join(targets.adminWebDir, 'package.json');
     if (fs.existsSync(pkgPath)) {
       const content = fs.readFileSync(pkgPath, 'utf8');
@@ -132,6 +156,23 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false) {
         hits.push({
           file: toPosix(pkgPath),
           reason: '检测到前端 package.json 包含本地联调依赖（file:.yalc / link: / .tgz）',
+        });
+      }
+    }
+  }
+
+  if (keepAdminWebVben && targets.adminWebVbenDir && fs.existsSync(targets.adminWebVbenDir)) {
+    const pkgCandidates = [
+      path.join(targets.adminWebVbenDir, 'package.json'),
+      ...walkFiles(path.join(targets.adminWebVbenDir, 'apps')).filter(f => path.basename(f) === 'package.json'),
+    ];
+    for (const pkgPath of pkgCandidates) {
+      if (!fs.existsSync(pkgPath)) continue;
+      const content = fs.readFileSync(pkgPath, 'utf8');
+      if (/file:\.yalc\/|file:\.\.\/|link:|yalc:|file:[^"]*\.tgz/.test(content)) {
+        hits.push({
+          file: toPosix(pkgPath),
+          reason: '检测到 VBen 前端 package.json 包含本地联调依赖（file:.yalc / link: / .tgz）',
         });
       }
     }
@@ -147,14 +188,8 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false) {
   };
 }
 
-/**
- * 统计代码与构建文件中上游底座关键标识频次，用于改造前后完整性比对。
- *
- * @param {string[]} scanDirs 待扫描目录列表
- * @returns {Record<string, number>} 各底座锚点出现总次数
- */
-export function captureFoundationSnapshot(scanDirs) {
-  const counts = Object.fromEntries(FOUNDATION_ANCHORS.map(k => [k, 0]));
+function countAnchorsInDir(dir, anchors, counts, { skipSubDirs = [] } = {}) {
+  if (!dir || !fs.existsSync(dir)) return;
   const ignoreDirs = new Set([
     '.git',
     'node_modules',
@@ -162,27 +197,82 @@ export function captureFoundationSnapshot(scanDirs) {
     'dist',
     '.yalc',
     '.idea',
+    '.turbo',
     'docs',
     'logs',
     'tmp',
     '.agents',
   ]);
-
-  for (const dir of scanDirs) {
-    if (!dir || !fs.existsSync(dir)) continue;
-    for (const file of walkFiles(dir, ignoreDirs)) {
-      const posix = toPosix(file);
-      if (posix.includes('/scripts/customize/')) continue;
-      if (!CODE_AND_BUILD_EXTS.has(path.extname(file).toLowerCase())) continue;
-      const content = fs.readFileSync(file, 'utf8');
-      for (const anchor of FOUNDATION_ANCHORS) {
-        let idx = content.indexOf(anchor);
-        while (idx !== -1) {
-          counts[anchor] += 1;
-          idx = content.indexOf(anchor, idx + anchor.length);
-        }
+  for (const file of walkFiles(dir, ignoreDirs)) {
+    const posix = toPosix(file);
+    const base = path.basename(posix);
+    if (
+      posix.includes('/scripts/customize/') ||
+      base === 'application-local.yml' ||
+      base === 'application-cloud-local.yml' ||
+      base === '.env.local'
+    ) {
+      continue;
+    }
+    if (skipSubDirs.some(sub => posix.includes(sub))) {
+      continue;
+    }
+    const ext = path.extname(file).toLowerCase();
+    if (!CODE_AND_BUILD_EXTS.has(ext)) continue;
+    let content = fs.readFileSync(file, 'utf8');
+    if (ext === '.xml') {
+      content = content.replace(/<!--[\s\S]*?-->/g, '');
+    }
+    for (const anchor of anchors) {
+      let idx = content.indexOf(anchor);
+      while (idx !== -1) {
+        counts[anchor] += 1;
+        idx = content.indexOf(anchor, idx + anchor.length);
       }
     }
+  }
+}
+
+/**
+ * 统计代码与构建文件中上游底座关键标识频次，用于改造前后完整性比对。
+ * 支持传入路径数组（全量锚点）或分端目标对象（按拟保留形态精准采样，防止合法裁剪误报）。
+ *
+ * @param {string[]|{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, serverMode?: string, keepServer?: boolean, keepCloud?: boolean, keepAdminWeb?: boolean, keepAdminWebVben?: boolean }} scanSpec 待扫描目录列表或分端目标
+ * @returns {Record<string, number>} 各底座锚点出现总次数
+ */
+export function captureFoundationSnapshot(scanSpec) {
+  if (Array.isArray(scanSpec)) {
+    const counts = Object.fromEntries(ALL_FOUNDATION_ANCHORS.map(k => [k, 0]));
+    for (const dir of scanSpec) {
+      countAnchorsInDir(dir, ALL_FOUNDATION_ANCHORS, counts);
+    }
+    return counts;
+  }
+
+  const counts = {};
+  const initKeys = keys => {
+    for (const k of keys) {
+      counts[k] = counts[k] ?? 0;
+    }
+  };
+  const keepServer = scanSpec.keepServer !== false && Boolean(scanSpec.serverDir);
+  const keepCloud = scanSpec.keepCloud !== undefined ? scanSpec.keepCloud : scanSpec.serverMode === 'cloud' || scanSpec.serverMode === 'both';
+  const keepAdminWeb = scanSpec.keepAdminWeb !== false && Boolean(scanSpec.adminWebDir);
+  const keepAdminWebVben = Boolean(scanSpec.keepAdminWebVben) && Boolean(scanSpec.adminWebVbenDir);
+
+  if (keepServer) {
+    const srvAnchors = keepCloud ? [...SERVER_BOOT_ANCHORS, ...SERVER_CLOUD_ANCHORS] : [...SERVER_BOOT_ANCHORS];
+    initKeys(srvAnchors);
+    const skipSubs = keepCloud ? [] : ['/ateng-solid-cloud/', '/deploy/nacos/'];
+    countAnchorsInDir(scanSpec.serverDir, srvAnchors, counts, { skipSubDirs: skipSubs });
+  }
+  if (keepAdminWeb) {
+    initKeys(ADMIN_WEB_ANCHORS);
+    countAnchorsInDir(scanSpec.adminWebDir, ADMIN_WEB_ANCHORS, counts);
+  }
+  if (keepAdminWebVben) {
+    initKeys(ADMIN_WEB_VBEN_ANCHORS);
+    countAnchorsInDir(path.join(scanSpec.adminWebVbenDir, 'apps'), ADMIN_WEB_VBEN_ANCHORS, counts);
   }
   return counts;
 }
@@ -196,7 +286,7 @@ export function captureFoundationSnapshot(scanDirs) {
  */
 export function verifyFoundationIntegrity(before, after) {
   const diffs = [];
-  for (const anchor of FOUNDATION_ANCHORS) {
+  for (const anchor of Object.keys(before)) {
     const b = before[anchor] ?? 0;
     const a = after[anchor] ?? 0;
     if (a < b) {
@@ -214,11 +304,21 @@ function shouldScanTextFile(filePath, keepCustomizer, mode = 'full') {
   const base = path.basename(posix);
   if (
     base === 'LICENSE' ||
+    base === 'NOTICE' ||
+    base === 'cspell.json' ||
     base === 'pnpm-lock.yaml' ||
     base === 'yalc.lock' ||
     base === 'application-local.yml' ||
+    base === 'application-cloud-local.yml' ||
     base === '.env.local' ||
     posix.endsWith('.iml')
+  ) {
+    return false;
+  }
+  if (
+    /\/(?:packages\/(?:@core|effects|icons|locales|styles|types|utils|constants|stores|preferences)|internal|scripts\/vsh)\//.test(
+      posix,
+    )
   ) {
     return false;
   }
@@ -245,7 +345,19 @@ function shouldScanTextFile(filePath, keepCustomizer, mode = 'full') {
  */
 export function scanResiduals(scanDirs, identity, options = {}) {
   const hits = [];
-  const ignoreDirs = new Set(['.git', 'node_modules', 'target', 'dist', '.yalc', '.idea', 'logs', 'tmp']);
+  const ignoreDirs = new Set([
+    '.git',
+    'node_modules',
+    'target',
+    'dist',
+    '.yalc',
+    '.idea',
+    '.turbo',
+    'logs',
+    'tmp',
+    'playwright-report',
+    'test-results',
+  ]);
   const keepCustomizer = Boolean(options.keepCustomizer);
 
   const fullChecks = [
@@ -255,8 +367,13 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     /io\/github\/atengk\/solid\b/g,
     /\bateng\.solid\b/g,
     /atengk\/ateng-solid\b/g,
+    /\bAteng Solid\b/g,
+    /@ateng-solid\/web-solid\b/g,
+    /\bapps\/web-solid\b/g,
+    /\bsolid-vben-/g,
+    /\bateng-solid-vben-storage-key\b/g,
     /\bSOLID_[A-Z0-9_]+\b/g,
-    /\b(?:SolidApplication|SolidConstants|SolidTenantProperties|SolidAuthProperties|SolidSystemProperties|SolidDataPermissionHandler|SolidUserRolePermissionLoader|SolidOperateLogStorageProvider|SolidOperateLogStorageProviderTest|SolidDataPermissionHandlerTest)\b/g,
+    /\b(?:SolidApplication|SolidConstants|SolidTenantProperties|SolidAuthProperties|SolidSystemProperties|SolidDataPermissionHandler|SolidUserRolePermissionLoader|SolidOperateLogStorageProvider|SolidOperateLogStorageProviderTest|SolidDataPermissionHandlerTest|SolidSecurityAutoConfiguration|SolidSecurityWebMvcConfigurer|SolidSecuritySpiTest|SolidCloudGatewayApplication|SolidCloudAuthApplication|SolidCloudSystemApplication)\b/g,
     /Ateng@Test2026/g,
   ];
   const commonChecks = identity.initPassword !== 'Ateng@2026' ? [/Ateng@2026/g] : [];
@@ -272,7 +389,7 @@ export function scanResiduals(scanDirs, identity, options = {}) {
       if (!shouldScanTextFile(file, keepCustomizer, identity.mode)) continue;
       const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
       for (let idx = 0; idx < lines.length; idx += 1) {
-        const lineText = lines[idx];
+        const lineText = lines[idx].replace(PROTECTED_BASE_IMAGE_REGEX, '');
         for (const regex of checks) {
           regex.lastIndex = 0;
           const m = regex.exec(lineText);

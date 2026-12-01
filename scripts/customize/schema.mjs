@@ -8,9 +8,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const SCHEMA_VERSION = '1.0';
+export const SCHEMA_VERSION = '1.1';
+export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1'];
 export const VALID_MODES = ['full', 'brand'];
 export const VALID_TOPOLOGIES = ['polyrepo', 'monorepo', 'single'];
+export const VALID_SERVER_MODES = ['monolith', 'cloud', 'both', 'none'];
+export const VALID_ADMIN_WEB_VARIANTS = ['admin-web', 'admin-web-vben', 'both', 'none'];
 
 const SLUG_REGEX = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 const JAVA_SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/;
@@ -151,14 +154,31 @@ export function validateJavaPackage(pkg, mode) {
 }
 
 /**
+ * 校验仓库/模块短名格式与保留标识冲突。
+ *
+ * @param {string} slug 待校验短名
+ * @param {string} label 参数名称
+ * @param {string[]} errors 错误收集数组
+ */
+function validateSlugField(slug, label, errors) {
+  if (!SLUG_REGEX.test(slug) || slug.includes('--')) {
+    errors.push(`${label} 格式非法（须为 3~32 位小写字母数字及单连字符）: ${slug}`);
+  }
+  if (RESERVED_SLUGS.has(slug) || slug.includes('ateng-solid')) {
+    errors.push(`${label} 禁止包含或使用保留标识: ${slug}`);
+  }
+}
+
+/**
  * 归一化并校验完整输入清单。
  *
  * @param {Record<string, any>} rawInput 原始 Manifest 或 CLI 合并参数
- * @param {object} [context] 运行上下文（hasServer/hasAdminWeb/baseDir）
+ * @param {object} [context] 运行上下文（contextMode/hasServer/hasAdminWeb/hasAdminWebVben/baseDir）
  * @returns {{ valid: boolean, errors: string[], config: object }} 校验与归一化结果
  */
 export function validateAndNormalizeInput(rawInput, context = {}) {
   const errors = [];
+  const contextMode = context.contextMode || 'workspace';
   const hasServer = context.hasServer !== false;
   const baseDir = context.baseDir || process.cwd();
   const overrides = rawInput.overrides && typeof rawInput.overrides === 'object' ? rawInput.overrides : {};
@@ -171,6 +191,10 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     return fallback;
   };
 
+  if (rawInput.schemaVersion !== undefined && !SUPPORTED_SCHEMA_VERSIONS.includes(String(rawInput.schemaVersion))) {
+    errors.push(`不支持的 schemaVersion: ${rawInput.schemaVersion}（支持: ${SUPPORTED_SCHEMA_VERSIONS.join(' / ')}）`);
+  }
+
   const mode = String(pick('mode', 'full')).trim();
   if (!VALID_MODES.includes(mode)) {
     errors.push(`mode 必须为 ${VALID_MODES.join(' / ')} 之一（当前: ${mode}）`);
@@ -181,23 +205,68 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     errors.push(`topology 必须为 ${VALID_TOPOLOGIES.join(' / ')} 之一（当前: ${topology}）`);
   }
 
+  let defaultServerMode = 'both';
+  let defaultAdminWebVariant = 'both';
+  if (contextMode === 'single-server') {
+    defaultServerMode = 'both';
+    defaultAdminWebVariant = 'none';
+  } else if (contextMode === 'single-admin-web') {
+    defaultServerMode = 'none';
+    defaultAdminWebVariant = 'admin-web';
+  } else if (contextMode === 'single-admin-web-vben') {
+    defaultServerMode = 'none';
+    defaultAdminWebVariant = 'admin-web-vben';
+  }
+
+  const serverMode = String(pick('serverMode', defaultServerMode)).trim();
+  if (!VALID_SERVER_MODES.includes(serverMode)) {
+    errors.push(`serverMode 必须为 ${VALID_SERVER_MODES.join(' / ')} 之一（当前: ${serverMode}）`);
+  }
+
+  const adminWebVariant = String(pick('adminWebVariant', defaultAdminWebVariant)).trim();
+  if (!VALID_ADMIN_WEB_VARIANTS.includes(adminWebVariant)) {
+    errors.push(`adminWebVariant 必须为 ${VALID_ADMIN_WEB_VARIANTS.join(' / ')} 之一（当前: ${adminWebVariant}）`);
+  }
+
+  if (contextMode === 'workspace' && serverMode === 'none' && adminWebVariant === 'none') {
+    errors.push('serverMode 与 adminWebVariant 不能同时为 none（工作区至少需保留一端）');
+  }
+  if (contextMode === 'single-server') {
+    if (serverMode === 'none') {
+      errors.push('后端单仓模式下 serverMode 不能为 none（须为 monolith / cloud / both）');
+    }
+    if (adminWebVariant !== 'none') {
+      errors.push('后端单仓模式下不支持指定前端变体 adminWebVariant');
+    }
+  } else if (contextMode === 'single-admin-web') {
+    if (serverMode !== 'none') {
+      errors.push('自研前端单仓模式下不支持指定后端形态 serverMode');
+    }
+    if (adminWebVariant !== 'admin-web') {
+      errors.push('自研前端单仓模式下 adminWebVariant 必须为 admin-web');
+    }
+  } else if (contextMode === 'single-admin-web-vben') {
+    if (serverMode !== 'none') {
+      errors.push('VBen 前端单仓模式下不支持指定后端形态 serverMode');
+    }
+    if (adminWebVariant !== 'admin-web-vben') {
+      errors.push('VBen 前端单仓模式下 adminWebVariant 必须为 admin-web-vben');
+    }
+  }
+
   const projectSlug = String(pick('projectSlug', '')).trim();
   if (!projectSlug) {
     errors.push('projectSlug 为必填项（小写 kebab-case，如 acme-erp）');
   } else {
-    if (!SLUG_REGEX.test(projectSlug) || projectSlug.includes('--')) {
-      errors.push(`projectSlug 格式非法（须为 3~32 位小写字母数字及单连字符）: ${projectSlug}`);
-    }
-    if (RESERVED_SLUGS.has(projectSlug) || projectSlug.includes('ateng-solid')) {
-      errors.push(`projectSlug 禁止包含或使用保留标识: ${projectSlug}`);
-    }
+    validateSlugField(projectSlug, 'projectSlug', errors);
   }
 
   const rawJavaPackage = pick('javaPackage', '');
   let javaPackage = typeof rawJavaPackage === 'string' ? rawJavaPackage.trim() : '';
-  if (mode === 'brand' && !javaPackage) {
+  const needsServerJavaPackage = mode === 'full' && serverMode !== 'none' && hasServer;
+  if (mode === 'brand' && serverMode !== 'none' && !javaPackage) {
     javaPackage = 'io.github.atengk.solid';
-  } else if (mode === 'full' && hasServer) {
+  } else if (needsServerJavaPackage) {
     errors.push(...validateJavaPackage(javaPackage, mode));
   } else if (javaPackage) {
     errors.push(...validateJavaPackage(javaPackage, mode));
@@ -211,6 +280,24 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   const appTitle = String(pick('appTitle', '')).trim();
   if (!appTitle || appTitle.length > 64) {
     errors.push('appTitle 必须为 1~64 字符的非空字符串');
+  }
+
+  const adminWebRepoNameOverride = String(pick('adminWebRepoName', '')).trim();
+  if (adminWebRepoNameOverride) {
+    validateSlugField(adminWebRepoNameOverride, 'adminWebRepoName', errors);
+  }
+
+  const adminWebVbenRepoNameOverride = String(pick('adminWebVbenRepoName', '')).trim();
+  if (adminWebVbenRepoNameOverride) {
+    validateSlugField(adminWebVbenRepoNameOverride, 'adminWebVbenRepoName', errors);
+  }
+
+  if (mode === 'full' && adminWebVariant === 'both') {
+    const resolvedWebName = adminWebRepoNameOverride || `${projectSlug}-admin-web`;
+    const resolvedVbenName = adminWebVbenRepoNameOverride || `${projectSlug}-admin-web-vben`;
+    if (resolvedWebName === resolvedVbenName) {
+      errors.push(`双管理端并存时 adminWebRepoName 与 adminWebVbenRepoName 不能重名: ${resolvedWebName}`);
+    }
   }
 
   const primaryColor = String(pick('primaryColor', '')).trim();
@@ -275,6 +362,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     schemaVersion: SCHEMA_VERSION,
     mode,
     topology,
+    serverMode,
+    adminWebVariant,
     projectSlug,
     javaPackage,
     brandShortName,
@@ -283,6 +372,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
       groupId: String(pick('groupId', '')).trim(),
       artifactPrefix: String(pick('artifactPrefix', '')).trim(),
       modulePrefix: String(pick('modulePrefix', '')).trim(),
+      adminWebRepoName: adminWebRepoNameOverride,
+      adminWebVbenRepoName: adminWebVbenRepoNameOverride,
       classPrefix: classPrefixOverride,
       configPrefix: configPrefixOverride,
       envPrefix: envPrefixOverride,
@@ -307,6 +398,7 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
       replaceAuthor: Boolean(pick('replaceAuthor', false)),
       keepUpstreamDocs: Boolean(pick('keepUpstreamDocs', false)),
       keepCustomizer: Boolean(pick('keepCustomizer', false)),
+      keepE2e: Boolean(pick('keepE2e', false)),
       allowPrerelease: Boolean(pick('allowPrerelease', false)),
       verify: Boolean(pick('verify', false)),
       force: Boolean(pick('force', false)),
@@ -330,6 +422,8 @@ export function generateExampleConfig() {
     schemaVersion: SCHEMA_VERSION,
     mode: 'full',
     topology: 'polyrepo',
+    serverMode: 'monolith',
+    adminWebVariant: 'admin-web',
     projectSlug: 'acme-erp',
     javaPackage: 'com.acme.erp',
     brandShortName: 'Acme ERP',
@@ -338,6 +432,8 @@ export function generateExampleConfig() {
       groupId: '',
       artifactPrefix: '',
       modulePrefix: '',
+      adminWebRepoName: '',
+      adminWebVbenRepoName: '',
       classPrefix: '',
       configPrefix: '',
       envPrefix: '',
@@ -362,6 +458,7 @@ export function generateExampleConfig() {
       replaceAuthor: false,
       keepUpstreamDocs: false,
       keepCustomizer: false,
+      keepE2e: false,
       allowPrerelease: false,
       verify: false,
       force: false,

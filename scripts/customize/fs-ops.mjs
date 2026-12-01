@@ -276,7 +276,10 @@ function buildProtectionPatterns(replaceAuthor = false) {
     /\bATENG_PRO_LAYOUT_KEY\b/g,
     /\batengUiScopedHash\b/g,
     /\bAteng[A-Z][A-Za-z0-9]*\b/g,
-    // 4. 上游底座产品与仓库 URL
+    // 4. VBen 生态内部框架包命名空间
+    /@vben(?:-core)?\/[a-z0-9-]+/g,
+    // 5. 上游底座产品、仓库 URL 与通用容器基础运行镜像（只读保护，确保下游 docker build 开箱拉取）
+    /(?:ghcr\.io|registry\.cn-chengdu\.aliyuncs\.com)\/atengk\/(?:openjdk21-jre|nginx-unprivileged)[^\s)"'`<>]*/g,
     /https:\/\/github\.com\/atengk\/ateng-(?:boot|cloud|ui)[^\s)"'`<>]*/g,
     /\batengk\/ateng-(?:boot|cloud|ui)\b/g,
     /\bateng-(?:boot|cloud|ui)(?:-[a-z0-9-]+)*/g,
@@ -541,13 +544,25 @@ export function cleanupCustomizerTools(context, id, ops) {
     return;
   }
   const serverFinalDir =
-    context.mode === 'workspace' && context.serverDir ? path.join(context.rootDir, id.serverRepoName) : context.serverDir;
+    context.mode === 'workspace'
+      ? id.keepServer && context.serverDir
+        ? path.join(context.rootDir, id.serverRepoName)
+        : ''
+      : context.serverDir;
   const webFinalDir =
-    context.mode === 'workspace' && context.adminWebDir
-      ? path.join(context.rootDir, id.adminWebRepoName)
+    context.mode === 'workspace'
+      ? id.keepAdminWeb && context.adminWebDir
+        ? path.join(context.rootDir, id.adminWebRepoName)
+        : ''
       : context.adminWebDir;
+  const vbenFinalDir =
+    context.mode === 'workspace'
+      ? id.keepAdminWebVben && context.adminWebVbenDir
+        ? path.join(context.rootDir, id.adminWebVbenRepoName)
+        : ''
+      : context.adminWebVbenDir;
 
-  const targets = [context.rootDir, serverFinalDir, webFinalDir].filter(Boolean);
+  const targets = [context.rootDir, serverFinalDir, webFinalDir, vbenFinalDir].filter(Boolean);
   for (const base of targets) {
     ops.deleteFile(path.join(base, 'scripts', 'customize.sh'));
     ops.deleteDir(path.join(base, 'scripts', 'customize'));

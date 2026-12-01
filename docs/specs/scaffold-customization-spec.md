@@ -1,24 +1,24 @@
-# 脚手架脱壳定制与 AI Agent 二开交接设计规格
+# 脚手架脱壳定制、架构形态裁剪与 AI Agent 二开交接设计规格
 
-> 本文档为 [`ADR-0008`](../adr/0008-scaffold-customization-and-agent-handoff.md) 的工程落地施工蓝图，定义集中式品牌单源重构（Track 1）、零依赖内置脱壳引擎与端适配器（Track 2）、AI Agent 原生交接与双态治理切换及全链路门禁验收矩阵。
+> 本文档为 [`ADR-0008`](../adr/0008-scaffold-customization-and-agent-handoff.md) 的工程落地施工蓝图（`v1.1` 增量纳入 `serverMode × adminWebVariant` 架构形态裁剪、`security`/`cloud` 三壳、VBen 生态端及容器交付脱壳），定义集中式品牌单源重构（Track 1）、零依赖内置脱壳与形态裁剪引擎（Track 2）、AI Agent 原生交接与双态治理切换及全链路门禁验收矩阵。
 
 ---
 
 ## 1. 架构全景与领域边界
 
-### 1.1 双轨交付与三层隔离拓扑
+### 1.1 双轨交付、形态裁剪与三层隔离拓扑
 
 ```mermaid
 flowchart LR
-    INPUT["五项核心输入或 JSON 清单 / 交互向导"] --> DERIVE["参数校验与 15+ 标识派生"]
-    DERIVE --> PRE["前置防呆: Git 洁净度 + 底座锁版检查"]
+    INPUT["五项核心输入 + serverMode × adminWebVariant"] --> DERIVE["参数校验与全栈标识派生"]
+    DERIVE --> PRE["前置防呆: Git 洁净度 + 拟保留底座锁版检查"]
     PRE --> T1["Track 1: 实例品牌单一真源同步"]
-    PRE --> T2["Track 2: 项目身份骨架脱壳 (Adapters)"]
+    PRE --> T2["Track 2: 项目身份脱壳 + 形态裁剪 (Adapters)"]
     PRE --> AI["AI 治理双态切换: 上游维护态 -> 下游二开态"]
-    T1 --> GUARD["双红线自检: 底座完整性 + 残留零漏网"]
+    T1 --> GUARD["双红线自检: 保留域底座完整性 + 残留零漏网"]
     T2 --> GUARD
     AI --> GUARD
-    GUARD --> VERIFY["可选 --verify: mvn test + 前端四合一"]
+    GUARD --> VERIFY["可选 --verify: mvn test + 保留前端四合一"]
     VERIFY --> CLEAN["full 态自清理一次性定制器与引导 Skill"]
 ```
 
@@ -26,19 +26,25 @@ flowchart LR
 
 | 概念层级 | 归属载体 | 定制可改范围 | 代表标识 |
 | :--- | :--- | :--- | :--- |
-| **上游通用底座（Upstream Foundation）** | `ateng-boot`、`ateng-cloud`、`ateng-ui` | **绝对只读，零篡改** | `io.github.atengk:ateng-boot-bom`、`io.github.atengk.boot.*`、`ateng.boot.*`、`@atengk/*`、`Ateng*` |
-| **项目身份（Project Identity）** | 构建配置、包目录、环境变量、仓库脚本 | 仅 `full` 模式全量改写（`brand` 模式仅改库名/Redis/应用名） | `projectSlug`、Maven 坐标、Java 根包、`Solid*` 业务类、`ateng.solid.*`、`SOLID_*`、浏览器存储前缀 |
+| **上游通用底座（Upstream Foundation）** | `ateng-boot`、`ateng-cloud`、`ateng-ui`、VBen 内核、通用基础运行镜像 | **绝对只读，零篡改** | `io.github.atengk:ateng-boot-bom`、`io.github.atengk.boot.*`、`io.github.atengk.cloud.*`、`@atengk/*`、`Ateng*`、`@vben/*`、`@vben-core/*`、`openjdk21-jre`、`nginx-unprivileged` |
+| **项目身份（Project Identity）** | 构建配置、包目录、环境变量、仓库脚本 | 仅 `full` 模式全量改写（`brand` 模式仅改库名/Redis/应用名） | `projectSlug`、Maven 坐标、Java 根包、`Solid*` 业务类、`ateng.solid.*`、`SOLID_*`、浏览器存储前缀、VBen `apps/web-admin` 与内部包名、业务镜像坐标 |
 | **实例品牌（Instance Brand）** | 前端界面入口、登录品牌区、视觉令牌、种子文案 | `full` 与 `brand` 均支持单源改写（仅限开发/构建/部署期静态配置） | `brandShortName`、`appTitle`、标语、页脚、Logo/Favicon、主色、`initPassword` |
 
-### 1.3 双档改造深度与三种拓扑
+### 1.3 双档改造深度、三种拓扑与架构形态裁剪
 
 | 维度 | 取值 | 适用场景与核心差异 |
 | :--- | :--- | :--- |
-| **改造深度（`mode`）** | `full`（默认） | 全量白标脱壳：改写**实例品牌** + **项目身份**（Maven 坐标、5 模块目录、Java 根包与类前缀、配置与环境变量前缀、种子口令、工作区脚本及 AI 双态文档），验收后自清理定制工具 |
-| | `brand` | 轻度换标：改写**实例品牌**、应用名、Redis 前缀、DB 名与种子初始口令；保留 Java 根包、Maven 模块名与 `Solid*` 类名，默认保留定制器便于持续微调 |
-| **目标拓扑（`topology`）** | `polyrepo`（默认） | 保持根仓与各子仓独立 Git 仓库；按新 `projectSlug` 重命名子仓目录并重写工作区同步地址 |
-| | `monorepo` | 将根仓与子仓扁平合并为单一 Git 仓库（子工程保留 `<slug>-server/` 与 `<slug>-admin-web/`），清理嵌套 `.git`、重复副本并生成聚合 CI |
-| | `single` | 仅针对单独检出的服务端或前端单一子仓库就地执行脱壳（复用根仓同步分发的单仓可执行入口） |
+| **改造深度（`mode`）** | `full`（默认） | 全量白标脱壳：改写**实例品牌** + **项目身份**（Maven 坐标、模块目录、Java 根包与类前缀、VBen 应用包名与命名空间、配置与环境变量前缀、种子口令、工作区脚本、容器业务镜像及 AI 双态文档），验收后自清理定制工具 |
+| | `brand` | 轻度换标：改写**实例品牌**、应用名、Redis 前缀、DB 名与种子初始口令；保留 Java 根包、Maven 模块名与 `Solid*` 类名，默认保留定制器；仍支持按显式参数执行形态裁剪 |
+| **目标拓扑（`topology`）** | `polyrepo`（默认） | 保持根仓与留存子仓独立 Git 仓库；按新 `projectSlug` 重命名保留子仓目录并重写工作区同步地址 |
+| | `monorepo` | 将根仓与保留子仓扁平合并为单一 Git 仓库，清理嵌套 `.git`、重复副本并生成按保留端过滤路径的聚合 CI |
+| | `single` | 仅针对单独检出的 `server`（支持 `--server-mode monolith\|cloud\|both`）、`admin-web` 或 `admin-web-vben` 单仓就地脱壳 |
+| **后端形态（`serverMode`）** | `both`（非交互缺省） / `monolith`（交互推荐） / `cloud` / `none` | `monolith` 保留 6 模块删 Cloud；`cloud` 保留 5 共享核 + Cloud 三壳 + `<slug>-core-tests` 纯测试模块；`none` 移除后端（禁与 `adminWebVariant=none` 组合） |
+| **管理端形态（`adminWebVariant`）** | `both`（非交互缺省） / `admin-web`（交互推荐） / `admin-web-vben` / `none` | 单选 `admin-web-vben` 时仓名收敛为 `<slug>-admin-web`（保留端口 `28001`）；裁掉自研版时自动移除 `solid-admin-ux` Skill；`none` 移除全部前端 |
+
+**根工作区 `deploy/` 与 `e2e/` 联动规则**：
+- **`deploy/compose/`**：仅当前后端均保留时留存并按所选形态裁剪重写（删除未选 compose、剔除未选前端 service、同步镜像与环境变量前缀）；仅单端留存（含 `none`）时直接移除根仓 `deploy/compose/`。
+- **`e2e/`**：`full` 模式默认整目录删除（传入 `--keep-e2e` 时保留并按形态裁剪）；同步从 `scripts/<slug>.sh` 与根仓 `ci.yml` 移除 `test` 子命令与 E2E Job。
 
 ---
 
@@ -70,14 +76,18 @@ flowchart LR
 | `brandShortName` | 实例品牌 | 核心必填 | 1~32 字符非空显示短名（用于侧栏组合标与登录面板） | `"Acme ERP"` |
 | `appTitle` | 实例品牌 | 核心必填 | 1~64 字符非空应用全称（用于浏览器标题与环境变量） | `"星辰 ERP 管理后台"` |
 | `topology` | 工程拓扑 | 核心（默认 `polyrepo`） | 枚举：`polyrepo` / `monorepo` / `single` | `"polyrepo"` |
+| `serverMode` | 架构形态 | 裁剪维度（非交互缺省 `both`） | 枚举：`monolith` / `cloud` / `both` / `none`（交互推荐 `monolith`） | `"monolith"` |
+| `adminWebVariant` | 架构形态 | 裁剪维度（非交互缺省 `both`） | 枚举：`admin-web` / `admin-web-vben` / `both` / `none`（交互推荐 `admin-web`） | `"admin-web"` |
 
-完整 Manifest JSON Schema 附加可选覆写字段：
+完整 Manifest JSON Schema 附加可选覆写字段（`schemaVersion` 支持 `"1.0"` 与 `"1.1"`）：
 
 ```json
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.1",
   "mode": "full",
   "topology": "polyrepo",
+  "serverMode": "monolith",
+  "adminWebVariant": "admin-web",
   "projectSlug": "acme-erp",
   "javaPackage": "com.acme.erp",
   "brandShortName": "Acme ERP",
@@ -86,6 +96,8 @@ flowchart LR
     "groupId": "com.acme",
     "artifactPrefix": "acme-erp",
     "modulePrefix": "acme-erp",
+    "adminWebRepoName": "",
+    "adminWebVbenRepoName": "",
     "classPrefix": "AcmeErp",
     "configPrefix": "acme.erp",
     "envPrefix": "ACME_ERP",
@@ -110,6 +122,7 @@ flowchart LR
     "replaceAuthor": false,
     "keepUpstreamDocs": false,
     "keepCustomizer": false,
+    "keepE2e": false,
     "allowPrerelease": false,
     "verify": false,
     "force": false
@@ -117,17 +130,20 @@ flowchart LR
 }
 ```
 
-### 2.3 15+ 工程标识确定性派生规则
+### 2.3 全栈工程标识确定性派生规则
 
-以 `projectSlug = "acme-erp"`、`javaPackage = "com.acme.erp"` 为例（`slugCompact` 为去除首段组织词或全部 `-` 转驼峰/蛇形规则如下）：
+以 `projectSlug = "acme-erp"`、`javaPackage = "com.acme.erp"` 为例：
 
 | 派生标识 | 派生公式 | `acme-erp` 示例输出 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `groupId` | 取 `javaPackage` 前 2 段（不足 2 段取全量） | `com.acme` | Maven `<groupId>` |
 | `artifactPrefix` | `projectSlug` | `acme-erp` | 服务/前端工程目录与 `artifactId` 前缀 |
 | `serverRepoName` | `${artifactPrefix}-server` | `acme-erp-server` | 后端仓库与根 POM `artifactId` |
-| `adminWebRepoName` | `${artifactPrefix}-admin-web` | `acme-erp-admin-web` | 前端仓库与 `package.json` `name` |
-| `moduleNames` | `${artifactPrefix}-{common,system-api,system,auth,bootstrap}` | `acme-erp-common` 等 5 模块 | 后端 Maven 子模块目录与 `artifactId` |
+| `adminWebRepoName` | `overrides.adminWebRepoName \|\| ${artifactPrefix}-admin-web` | `acme-erp-admin-web` | 自研前端仓库与 `package.json` `name` |
+| `adminWebVbenRepoName` | 单选 VBen 时收敛为 `${adminWebRepoName}`；双选时 `${artifactPrefix}-admin-web-vben` | `acme-erp-admin-web`（单选）/ `acme-erp-admin-web-vben`（双选） | VBen 生态版仓库与 `package.json` `name` |
+| `vbenAppDir` / `vbenAppPkgName` | `apps/web-admin` / `@${projectSlug}/web-admin` | `apps/web-admin` / `@acme-erp/web-admin` | VBen 内部唯一应用目录与包名（同步改 `pnpm-lock.yaml`） |
+| `vbenNamespace` | `both` 时 `${storagePrefix}-vben`；单选时 `${storagePrefix}` | `acme-erp` / `acme-erp-vben` | VBen `VITE_APP_NAMESPACE` 与存储键前缀 |
+| `moduleNames` | `${artifactPrefix}-{common,system-api,security,system,auth,bootstrap,core-tests,cloud,cloud-gateway,cloud-auth,cloud-system}` | `acme-erp-*` | 全量后端 Maven 子模块（`core-tests` 仅纯 Cloud 裁剪启用） |
 | `classPrefix` | `projectSlug` 按 `-` 转 `PascalCase` | `AcmeErp` | 替换业务类前缀 `Solid*`（如 `AcmeErpApplication`） |
 | `configPrefix` | `projectSlug` 按 `-` 转 `.` 小写 | `acme.erp` | 替换 `@ConfigurationProperties(prefix = "ateng.solid.*")` |
 | `envPrefix` | `projectSlug` 按 `-` 转 `_` 全大写 | `ACME_ERP` | 替换全部 `SOLID_*` 环境变量前缀 |
@@ -219,42 +235,40 @@ Track 1 先于脱壳引擎对现行仓库做架构收口，使“改一处配置
 
 ```text
 scripts/
-├── workspace.sh                  # 新增 customize / sync-tools / check-tools 子命令
-├── customize.sh                  # 根仓 Bash 薄壳入口（Node 版本检测 + 容器兜底）
+├── workspace.sh                       # customize / sync-tools / check-tools（含 VBen 仓同步）
+├── customize.sh                       # 根仓 Bash 薄壳入口（Node 版本检测 + 容器兜底）
 └── customize/
-    ├── index.mjs                 # CLI 解析、参数校验、工作流编排与 JSON 报告输出
-    ├── schema.mjs                # Manifest Schema 校验与 --init-config 样例生成
-    ├── derive.mjs                # 核心 5 参数到 15+ 标识的确定性派生
-    ├── guards.mjs                # 前置门禁 + 事后底座完整性比对 & 残留零漏网扫描
-    ├── fs-ops.mjs                # 原子文件读写、目录重命名、跨端包迁移、单仓同步自封装
+    ├── index.mjs                      # CLI 解析、形态裁剪校验、工作流编排与 JSON 报告输出
+    ├── schema.mjs                     # Manifest Schema（v1.1 形态裁剪）与 --init-config 样例
+    ├── derive.mjs                     # 全栈标识（含 Cloud/Security/VBen）确定性派生
+    ├── guards.mjs                     # 按保留范围采样的前置锁版门禁 & 事后双红线自检
+    ├── fs-ops.mjs                     # 原子文件读写、包迁移、基础镜像/VBen 哨兵保护
     ├── adapters/
-    │   ├── root.mjs              # 根仓脚本、.gitignore、.github、README/AI 双态文档与 Monorepo 合并
-    │   ├── server.mjs            # 后端 Maven/Java/YAML/SQL/脚本/单仓 AI 文档脱壳
-    │   └── admin-web.mjs         # 前端 package.json/brand.ts/favicon/tokens/env/单仓 AI 文档脱壳
-    ├── templates/                # 下游二开态 AI 治理文档与 Monorepo 聚合 CI 模板
-    └── tests/                    # node --test 离线单元测试（派生、边界防误伤、适配器、守卫）
+    │   ├── root.mjs                   # 根仓裁剪、Polyrepo/Monorepo 拓扑收敛、compose/e2e 清理
+    │   ├── server.mjs                 # 后端（含 security/cloud/deploy）脱壳及 monolith/cloud 裁剪
+    │   ├── admin-web.mjs              # 自研前端 + deploy 脱壳
+    │   └── admin-web-vben.mjs         # VBen 前端 + apps/web-admin + lockfile + deploy 脱壳
+    ├── templates/
+    │   ├── downstream-docs.mjs        # 形态感知的下游 AI 治理文档与 Monorepo 聚合 CI 模板
+    │   └── runtime-and-deploy.mjs     # 根仓专属：按形态瘦身的运行时脚本与根 compose/update.sh 模板
+    └── tests/                         # node --test 离线单测（含形态裁剪与 VBen 全组合测试）
 ```
 
-**单向分发机制**：`scripts/workspace.sh sync-tools`（集成进 `sync-rules` 或独立执行，并由 `check-rules` 与 [ci.yml](../../.github/workflows/ci.yml) 校验防漂移）将单仓可独立运行的 `scripts/customize/` 精简包与 `scripts/customize.sh` 同步至 `ateng-solid-server/scripts/` 与 `ateng-solid-admin-web/scripts/`（仅包含通用内核与自身端适配器）。未来新增 `mp`/`app`/`desktop`/`portal-web` 时，只需在 `adapters/` 下注册对应端适配器并加入同步列表。
+**单向分发机制**：`scripts/workspace.sh sync-tools` 将单仓可独立运行的 `scripts/customize/` 精简包与 `scripts/customize.sh` 同步至 `ateng-solid-server`、`ateng-solid-admin-web` 与 `ateng-solid-admin-web-vben`（仅包含通用内核与自身端适配器；`templates/runtime-and-deploy.mjs` 仅供根仓按需动态导入）。
 
-### 4.2 精确改造矩阵（分端、分档位）
+### 4.2 精确改造与形态裁剪矩阵
 
 | 作用域 | 改造目标 | `brand` 模式 | `full` 模式 |
 | :--- | :--- | :---: | :---: |
-| **Root** | `scripts/solid.sh` 重命名为 `scripts/${artifactPrefix}.sh` 并刷新子仓目录/日志/PID 文件名 | 不改名（仅提示） | 改名并重写 |
-| **Root** | `scripts/workspace.sh` 子仓目录名、仓库 URL、`--pull` 与规则校验路径 | 仅替换 URL（如指定） | 全量更新（Monorepo 精简为单仓初始化） |
-| **Root** | `.cliff.toml`、`.github/*`（`CODEOWNERS`、`config.yml`、`ci.yml`、`release.yml`） | 仅更新仓库坐标（如指定） | 更新坐标与工作流报告标题；Monorepo 重写聚合 CI |
-| **Root** | `README.md` 与原厂过程文档（`docs/specs/`、`docs/prototypes/`、`docs/adr/`） | 保留结构仅刷新品牌与地址 | 清理原厂过程文档（除非 `--keep-upstream-docs`）并生成干净二开 `README.md` |
-| **Server** | 根与 5 子模块 `pom.xml` 坐标、URL、模块名及 5 个模块目录名（`ateng-solid-*` -> `${artifactPrefix}-*`） | 仅改 `<description>` | 全量重命名目录、`<groupId>`、`<artifactId>`、`<module>` 及 `<url>` |
-| **Server** | Java 源与测试根目录迁移（`io/github/atengk/solid` -> 目标 `javaPackage` 路径） | 不动 | 全量物理迁移目录并更新 `package`/`import` |
-| **Server** | 8 个业务类与 2 个单测类重命名：`SolidApplication`、`SolidConstants`、`SolidTenantProperties`、`SolidAuthProperties`、`SolidSystemProperties`、`SolidDataPermissionHandler`、`SolidUserRolePermissionLoader`、`SolidOperateLogStorageProvider`、`SolidOperateLogStorageProviderTest`、`SolidDataPermissionHandlerTest` | 不动 | 按 `${classPrefix}*` 统一重命名类文件名、类名与全仓引用 |
-| **Server** | 配置前缀 `@ConfigurationProperties(prefix = "ateng.solid.*")` 与 `@ConfigurationPropertiesScan` | 不动 | 替换为 `${configPrefix}` 与目标 `javaPackage` |
-| **Server** | `application*.yml`（`spring.application.name`、Hikari 池名、枚举 `scan-packages`、`logging.level`、Redis 前缀、DB 名、测试密钥） | 改 `spring.application.name`、Redis 前缀、DB 名 | 全量更新（含配置前缀 `ateng.solid.*` -> `${configPrefix}.*` 与 30+ `SOLID_*` 环境变量前缀 -> `${envPrefix}_*`） |
-| **Server** | `scripts/server.sh`（默认 JAR 匹配 `${artifactPrefix}-bootstrap-*.jar`、日志/PID/环境变量前缀 `SOLID_*`） | 不动 | 同步为 `${artifactPrefix}` 与 `${envPrefix}_*` |
-| **Server** | `V1.0.1__system_init_seed.sql`（默认密码/可选租户与部门/超管账号）与测试桩口令 | 改写初始密码等种子项 | 改写种子项与全部测试桩口令/Test DB 名 |
-| **Admin Web** | `package.json` `name` 与 `description`、`.env.*` 中的 `VITE_APP_TITLE` | 改写 `description` 与 `VITE_APP_TITLE` | 改写 `name`、`description` 与 `VITE_APP_TITLE` |
-| **Admin Web** | `src/config/brand.ts`（品牌短名、全称、标语、页脚、Logo 模式、存储前缀）、`public/favicon.svg`、`tokens.css` 品牌主色 | 全量更新（`storagePrefix` 可选保持或改） | 全量更新并重写 `storagePrefix` 为 `${storagePrefix}` |
-| **Admin Web** | `.cliff.toml`、`.github/*`、单仓 `README.md` | 更新仓库坐标（如指定） | 全量重写坐标与标题 |
+| **Root** | `scripts/solid.sh` 重命名与按保留形态瘦身（`monolith`/`cloud`/`admin-web`/`vben`/`keepE2e`） | 发生裁剪时按保留形态瘦身 | 全量改名并按保留形态瘦身 |
+| **Root** | `scripts/workspace.sh`、`REPOS` 数组、`.gitignore`、`.github/workflows/ci.yml`（移除未选端及未保留 `e2e` Job） | 仅清理被删子仓与地址 | 全量更新并裁剪（Monorepo 精简为单仓初始化） |
+| **Root** | `deploy/compose/` 与 `e2e/` | 按保留形态裁剪根 `deploy/compose/` | 双保留时裁剪 `deploy/compose/`，单端时整目录移除；`e2e/` 默认删除（支持 `--keep-e2e`） |
+| **Root** | `.agents/skills/solid-admin-ux`、`README.md` 与原厂过程文档 | 裁掉自研版时删 `solid-admin-ux` | 裁掉自研版时删 `solid-admin-ux`；清理原厂过程文档并刷新 AI 文档 |
+| **Server** | `common` / `system-api` / `security` / `system` / `auth` / `bootstrap` / `cloud` 目录与 `pom.xml`、`AutoConfiguration.imports` | 按 `serverMode` 执行裁剪；改 `<description>` 与 `coreTests` | 全量重命名目录、`groupId`、`artifactId`、Java 包、16 类 `Solid*` 前缀与 `ateng.solid` YAML 块 |
+| **Server · `monolith`** | 删 `ateng-solid-cloud/`、`scripts/cloud.sh`、`deploy/nacos/`、`compose.cloud.yaml`、根 `pom.xml` `ateng-cloud-bom` | 同左 | 同左 + 裁剪 `Dockerfile` 与 `release.yml`（1 枚 JAR / 1 枚镜像） |
+| **Server · `cloud`** | 删 `scripts/server.sh`、`compose.yaml`、`bootstrap/src/main` 与 `repackage`（保留 `build-info`）；将 `bootstrap` 移入 `src/test` 并重命名为 `<coreTests>` | 同左 | 同左 + `Dockerfile` 默认入口改 gateway、`release.yml` 收口为 3 枚 JAR / 3 枚镜像 |
+| **Admin Web** | 自研版 `package.json`、`brand.ts`、`favicon.svg`、`tokens.css`、`deploy/` 与单仓 AI 文档 | 全量换标与主色 | 全量脱壳并重写 `storagePrefix`、`deploy/` 业务镜像与坐标 |
+| **Admin Web VBen** | VBen 版 `.env*`、`preferences.ts`、透明自适应 `favicon.svg`/`logo.svg`、`apps/web-solid` ➔ `apps/web-admin`、`pnpm-lock.yaml` importer、`deploy/`、AI 文档 | 仅换标题、品牌名、主色、Logo 与测试断言 | 全量脱壳（含 `@<slug>/web-admin`、`vbenNamespace`、存储键、仓储收敛规则） |
 
 ### 4.3 强保护白名单与刻意不动边界
 
@@ -263,11 +277,9 @@ scripts/
 2. **Java 上游包名与注解保护**：`io\.github\.atengk\.(boot|cloud)\b`；
 3. **YAML 上游配置前缀保护**：`ateng\.boot\b`、`ateng\.cloud\b`、`ateng:\s*\n\s*(boot|cloud):`；
 4. **前端上游依赖与组件保护**：`@atengk/(core|vue|element-plus)`、`vendor-ateng-ui`、`.yalc/@atengk`、`Ateng[A-Z][A-Za-z0-9]*`、`ATENG_PRO_LAYOUT_KEY`、`atengUiScopedHash`；
-5. **刻意不动边界**：
-   - 数据库物理表前缀 `sys_*`（如 `sys_user`、`sys_role`、`sys_tenant` 等 17 张系统表）保持原名不动；
-   - 前端 CSS 自定义属性 `--solid-*` 与组件私有类名 `.solid-*` 保持原名不动（仅变更主色 Hex 值）；
-   - 存量源码中的 `@author Ateng` 与 `@since` 默认保留（仅显式传入 `--replace-author` 时覆盖 `@author`）；
-   - 本地隐私配置文件 `application-local.yml` 与 `.env.local` **默认不自动覆写其中真实连接串**（仅在 `--config` 显式要求且原文件不存在或仅含变量前缀调整时按最小变更处理，避免破坏本机调试环境；安全起见由报告提示开发者手工核对环境变量前缀变更）。
+5. **VBen 内核与生态保护**：`@vben/*`、`@vben-core/*`、`packages/`、`internal/`、`scripts/vsh/`、`NOTICE`、`cspell.json`；
+6. **容器通用基础运行镜像保护**：`(?:ghcr\.io|registry\.cn-chengdu\.aliyuncs\.com)/atengk/(?:openjdk21-jre|nginx-unprivileged)` 及其后续 Tag，100% 保留以确保下游 `docker build` 开箱成功；
+7. **刻意不动边界**：数据库 `sys_*` 表前缀、前端 CSS `--solid-*`/`.solid-*` 前缀、存量 `@author Ateng`（未传 `--replace-author` 时）及本地未跟踪隐私文件 `application-local.yml`/`application-cloud-local.yml`/`.env.local`。
 
 ### 4.4 Monorepo 合并态收敛规则（`--topology monorepo`）
 
@@ -389,8 +401,9 @@ scripts/
 
 | 场景编号 | 组合配置 | 关键验证断言 |
 | :---: | :--- | :--- |
-| **E2E-1** | `polyrepo` + `full` + `--allow-prerelease`（模拟无 Logo 冷启动） | ① 双红线自检零告警零残留；② 自清理 `scripts/customize` 与引导 Skill；③ 后端 `mvn clean test`（含 ArchUnit）全绿；④ 前端四合一全绿且 `BrandLogo` 渲染 `monogram`、`favicon.svg` 含新首字母与主色；⑤ AI 文档不含 `atengk/ateng-solid` 与底座建单硬门禁 |
-| **E2E-2** | `monorepo` + `full` + 自定义 SVG Logo + 自定义主色 | ① 子目录收敛为 `<slug>-server/` 与 `<slug>-admin-web/`，无嵌套 `.git`/冗余 `docs/agents` 副本；② 根 `ci.yml` 为按路径触发聚合 CI；③ 后端 `mvn clean test` 与前端四合一全绿 |
-| **E2E-3** | `polyrepo` + `brand` | ① 保留 Java 包名与模块目录不变；② 品牌短名、标题、主色、种子初始密码与 DB/Redis 名称完成更新；③ 保留定制器可供再次运行 |
-| **E2E-4** | `single`（独立检出 `server` 或 `admin-web` 单仓） | ① 仅在单仓内运行 `bash scripts/customize.sh` 即完成该端全量脱壳；② 单仓各自构建与测试全绿 |
-| **E2E-5** | 负例防呆与门禁拦截测试 | ① 脏工作区无 `--force` 拦截；② 含 `-SNAPSHOT` / `file:.yalc` 无 `--allow-prerelease` 拦截；③ 非法 Java 关键字包名（`com.new.erp`）与底座包名（`io.github.atengk.boot.demo`）拦截；④ `--dry-run --json` 零落盘写入且输出合法 JSON |
+| **E2E-1** | `polyrepo` + `full` + `monolith + admin-web` + `--allow-prerelease` | ① 删除 `cloud/`、`nacos/`、`cloud.sh`、`compose.cloud.yaml`、`admin-web-vben/`、`e2e/`；② 双红线自检零告警零残留；③ 后端 `mvn clean test`（6 模块 + ArchUnit）全绿；④ 生成 `<slug>.sh` 通过 `bash -n` |
+| **E2E-2** | `polyrepo` + `full` + `cloud + admin-web-vben` + `--allow-prerelease` | ① 删除 `admin-web/`、`solid-admin-ux`、`server.sh`、`compose.yaml`、`e2e/`；② `bootstrap` 瘦身为 `<slug>-core-tests` 且 `mvn clean test`（含 45+ 集成测试、4 套 ArchUnit 与模板契约测试）全绿；③ VBen 目录收敛为 `<slug>-admin-web`、`apps/web-admin` 且 `pnpm-lock.yaml` 对齐、透明 `favicon.svg` 无 `<rect>` |
+| **E2E-3** | `monorepo` + `full` + `monolith + admin-web-vben` + 自定义主色 | ① 子目录收敛为 `<slug>-server/` 与 `<slug>-admin-web/`，无嵌套 `.git`/冗余 `docs/agents` 副本；② 根 `ci.yml` 仅含后端与 VBen 路径触发任务 |
+| **E2E-4** | `polyrepo` + `brand` + 形态裁剪 | ① 保留 Java 包名与模块前缀不变，删除未选端与多余后端壳；② 品牌短名、标题、主色、种子初始密码与 DB/Redis 名称完成更新；③ 保留定制器可供再次运行 |
+| **E2E-5** | `single`（独立检出 `server` 含 `--server-mode` / `admin-web` / `admin-web-vben` 单仓） | ① 仅在单仓内运行 `bash scripts/customize.sh` 即完成该端全量脱壳与壳裁剪；② 单仓各自构建与测试全绿 |
+| **E2E-6** | 负例防呆与门禁拦截测试 | ① 脏工作区无 `--force` 拦截；② 含 `-SNAPSHOT` / `file:.yalc` 无 `--allow-prerelease` 拦截（且裁剪掉对应端时不被误拦截）；③ 非法包名、`none + none` 拦截；④ `--dry-run --json` 零落盘写入且列出完整拟删目录 |

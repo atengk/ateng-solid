@@ -249,6 +249,7 @@ get_repo_adapter_file() {
   case "$1" in
     ateng-solid-server) printf '%s\n' "scripts/customize/adapters/server.mjs" ;;
     ateng-solid-admin-web) printf '%s\n' "scripts/customize/adapters/admin-web.mjs" ;;
+    ateng-solid-admin-web-vben) printf '%s\n' "scripts/customize/adapters/admin-web-vben.mjs" ;;
     *) printf '%s\n' "" ;;
   esac
 }
