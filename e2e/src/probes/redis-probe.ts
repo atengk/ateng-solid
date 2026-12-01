@@ -1,7 +1,7 @@
 import Redis from 'ioredis';
 
 /**
- * Redis 只读观测探针：基于工作区统一 `key-prefix`（默认 `solid:`）非阻塞扫描与核验缓存/会话状态。
+ * Redis 观测探针：基于工作区统一 `key-prefix`（默认 `solid:`）非阻塞扫描与核验缓存/会话状态，并提供严格受限于 `rate_limit:` 键空间的测后清理。
  *
  * @author Ateng
  * @since 2026-12-01
@@ -111,6 +111,35 @@ export class RedisProbe {
    */
   async ttl(relativeKey: string, usePrefix = true): Promise<number> {
     return this.client.ttl(this.resolveKey(relativeKey, usePrefix));
+  }
+
+  /**
+   * 仅限测后清理：遍历完整 `SCAN` 游标并删除严格匹配 `rate_limit:` 命名空间的临时限流桶键，防止污染后续用例。
+   *
+   * @param pattern   含 `rate_limit:` 的匹配模式（如 `*solid:rate_limit:ip:*:auth:captcha*`）
+   * @param usePrefix 是否自动拼接全局 `key-prefix`（默认 `false`，兼容 Redisson Hash-Tag `{...}` 衍生键）
+   * @return 实际删除的物理 Redis 键数量
+   */
+  async deleteRateLimitKeys(pattern: string, usePrefix = false): Promise<number> {
+    const trimmed = pattern.trim();
+    if (!trimmed || /\s/.test(trimmed) || !trimmed.includes('rate_limit:')) {
+      throw new Error(
+        `拒绝清理非限流命名空间的 Redis 模式 "${pattern}"（必须显式包含 "rate_limit:"）`,
+      );
+    }
+    const match = this.resolveKey(trimmed, usePrefix);
+    let cursor = '0';
+    let deletedCount = 0;
+
+    do {
+      const [nextCursor, batch] = await this.client.scan(cursor, 'MATCH', match, 'COUNT', 200);
+      cursor = nextCursor;
+      if (batch.length > 0) {
+        deletedCount += await this.client.del(...batch);
+      }
+    } while (cursor !== '0');
+
+    return deletedCount;
   }
 
   /**
