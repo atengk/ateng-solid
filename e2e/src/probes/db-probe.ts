@@ -170,6 +170,8 @@ export async function createDbProbe(config: DbConnectionConfig): Promise<DbProbe
       database: parsed.database,
       connectTimeout: DB_TIMEOUT_MS,
       connectionLimit: 4,
+      supportBigNumbers: true,
+      bigNumberStrings: true,
     });
 
     return createProbeAdapter(

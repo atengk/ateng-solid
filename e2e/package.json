@@ -13,6 +13,9 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
     "test:smoke": "playwright test --grep \"@smoke\"",
+    "test:tenant": "playwright test --grep \"@tenant\"",
+    "test:tenant:off": "playwright test --grep \"@tenant-off\"",
+    "test:tenant:on": "playwright test --grep \"@tenant-on\"",
     "test": "playwright test",
     "report": "playwright show-report"
   },

@@ -34,6 +34,40 @@ export interface DictDataResponse {
   status: number;
 }
 
+export interface AuthCaptchaResponse {
+  enabled: boolean;
+  tenantEnabled: boolean;
+  captchaKey?: string;
+}
+
+export interface AdminProfileResponse {
+  userId: string;
+  tenantId: string;
+  tenantName: string;
+  username: string;
+  nickname: string;
+  roles: string[];
+  permissions: string[];
+  tenantEnabled: boolean;
+  passwordNeedsChange: boolean;
+}
+
+export interface RouteMenuResponse {
+  id: string;
+  parentId: string;
+  menuType: string;
+  title: string;
+  path?: string;
+  platformOnly?: boolean;
+  children?: RouteMenuResponse[];
+}
+
+export interface ApiRequestOptions {
+  params?: Record<string, string | number | boolean | undefined>;
+  data?: unknown;
+  headers?: Record<string, string>;
+}
+
 const API_TIMEOUT_MS = 20_000;
 
 export class SolidApiClient {
@@ -68,6 +102,16 @@ export class SolidApiClient {
     return new SolidApiClient(this.request, this.baseUrl, token, tenantId);
   }
 
+  /**
+   * 派生切换工作租户 `X-Tenant-Id` 头的新客户端实例（保持令牌不变）。
+   *
+   * @param tenantId 目标工作租户 ID
+   * @return 新的 {@link SolidApiClient} 实例
+   */
+  withTenant(tenantId: string): SolidApiClient {
+    return new SolidApiClient(this.request, this.baseUrl, this.token, tenantId);
+  }
+
   private buildUrl(endpoint: string, params?: Record<string, string | number | boolean | undefined>): string {
     const cleanPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
     const url = new URL(`${this.baseUrl}${cleanPath}`);
@@ -92,6 +136,29 @@ export class SolidApiClient {
     return headers;
   }
 
+  private async executeEnvelopeFetch<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    endpoint: string,
+    options: ApiRequestOptions = {},
+  ): Promise<{ status: number; envelope: ResultEnvelope<T> }> {
+    const url = this.buildUrl(endpoint, options.params);
+    const response = await this.request.fetch(url, {
+      method,
+      headers: this.buildHeaders(options.headers),
+      data: options.data,
+      timeout: API_TIMEOUT_MS,
+    });
+    const status = response.status();
+    const rawBody = await response.text();
+    let envelope: ResultEnvelope<T>;
+    try {
+      envelope = JSON.parse(rawBody) as ResultEnvelope<T>;
+    } catch {
+      throw new Error(`${method} ${endpoint} 返回非 JSON 响应 (HTTP ${status}): ${rawBody.slice(0, 200)}`);
+    }
+    return { status, envelope };
+  }
+
   /**
    * 发起请求并强制校验 HTTP `200` 与统一信封 `Result<T>.code === 200`，自动解包返回 `data`。
    *
@@ -103,24 +170,109 @@ export class SolidApiClient {
   async call<T>(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     endpoint: string,
-    options: {
-      params?: Record<string, string | number | boolean | undefined>;
-      data?: unknown;
-      headers?: Record<string, string>;
-    } = {},
+    options: ApiRequestOptions = {},
   ): Promise<T> {
-    const url = this.buildUrl(endpoint, options.params);
-    const response = await this.request.fetch(url, {
-      method,
-      headers: this.buildHeaders(options.headers),
-      data: options.data,
-      timeout: API_TIMEOUT_MS,
-    });
-    expect(response.status(), `${method} ${endpoint} 预期 HTTP 200`).toBe(200);
-    const envelope = (await response.json()) as ResultEnvelope<T>;
+    const { status, envelope } = await this.executeEnvelopeFetch<T>(method, endpoint, options);
+    expect(status, `${method} ${endpoint} 预期 HTTP 200`).toBe(200);
     expect(envelope.code, `${method} ${endpoint} 业务返回失败: ${envelope.msg}`).toBe(200);
     expect(envelope.success, `${method} ${endpoint} success 标志应为 true`).toBe(true);
     return envelope.data;
+  }
+
+  /**
+   * 发起负向拦截校验请求，断言返回的业务错误码命中预期集合（兼容 HTTP `200` 与 `401`/`403` 信封）。
+   *
+   * @param method        HTTP 方法
+   * @param endpoint      接口路径
+   * @param expectedCodes 预期命中的业务错误码集合
+   * @param options       请求参数与载荷
+   * @return 完整的错误信封对象
+   */
+  async callExpectBizError<T = unknown>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    endpoint: string,
+    expectedCodes: number[],
+    options: ApiRequestOptions = {},
+  ): Promise<ResultEnvelope<T>> {
+    const { status, envelope } = await this.executeEnvelopeFetch<T>(method, endpoint, options);
+    expect([200, 401, 403], `${method} ${endpoint} 预期受控拦截状态码`).toContain(status);
+    expect(
+      expectedCodes,
+      `${method} ${endpoint} 预期业务码 [${expectedCodes.join(', ')}]，实际收到 code=${envelope.code}, msg=${envelope.msg}`,
+    ).toContain(envelope.code);
+    return envelope;
+  }
+
+  /**
+   * 使用账号密码直接登录获取会话令牌（用于辅助接口验证与权限对照）。
+   */
+  async login(input: {
+    username: string;
+    password: string;
+    tenantCode?: string;
+    headers?: Record<string, string>;
+  }): Promise<AdminLoginResponse> {
+    return this.call<AdminLoginResponse>('POST', '/admin/auth/login', {
+      data: {
+        username: input.username,
+        password: input.password,
+        tenantCode: input.tenantCode,
+      },
+      headers: input.headers,
+    });
+  }
+
+  /**
+   * 采样后端 HTTP `Date` 响应头时间戳（毫秒），用于跨主机/容器时差容错的过期时间计算。
+   *
+   * @return 后端服务器当前 Unix 毫秒时间戳（响应头缺失时回退本地时钟）
+   */
+  async getServerClockMs(): Promise<number> {
+    const response = await this.request.fetch(this.buildUrl('/admin/auth/captcha'), {
+      method: 'GET',
+      headers: this.buildHeaders(),
+      timeout: API_TIMEOUT_MS,
+    });
+    const dateHeader = response.headers()['date'];
+    if (dateHeader) {
+      const parsed = Date.parse(dateHeader);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+    return Date.now();
+  }
+
+  /**
+   * 读取登录前置验证码与多租户开关配置。
+   */
+  async getAuthCaptcha(): Promise<AuthCaptchaResponse> {
+    return this.call<AuthCaptchaResponse>('GET', '/admin/auth/captcha');
+  }
+
+  /**
+   * 读取当前会话身份摘要与权限集合。
+   */
+  async getAuthInfo(): Promise<AdminProfileResponse> {
+    return this.call<AdminProfileResponse>('GET', '/admin/auth/info');
+  }
+
+  /**
+   * 读取当前工作租户视角下的动态路由树。
+   */
+  async getAuthRoutes(): Promise<RouteMenuResponse[]> {
+    const routes = await this.call<RouteMenuResponse[]>('GET', '/admin/auth/routes');
+    return routes ?? [];
+  }
+
+  /**
+   * 按键名读取系统参数值（支持子租户未覆盖时兜底读取平台租户 `0`）。
+   */
+  async getConfigByKey(configKey: string): Promise<string | null> {
+    return this.call<string | null>(
+      'GET',
+      `/admin/system/config/key/${encodeURIComponent(configKey)}`,
+    );
   }
 
   private async deleteBatchByPrefix(endpointPrefix: string, ids: string[]): Promise<void> {
@@ -196,7 +348,7 @@ export class SolidApiClient {
   async createTestUser(input: {
     username: string;
     nickname: string;
-    password: string;
+    password?: string;
     deptId: string;
     roleIds: string[];
     phone?: string;
@@ -209,7 +361,7 @@ export class SolidApiClient {
       data: {
         username: input.username,
         nickname: input.nickname,
-        password: input.password,
+        password: input.password || undefined,
         deptId: input.deptId,
         roleIds: input.roleIds,
         postIds: [],

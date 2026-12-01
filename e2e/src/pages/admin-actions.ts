@@ -188,14 +188,25 @@ export async function verifyAndUpdateProfileThroughUi(
   return avatarEnvelope.data;
 }
 
-async function navigateMenuOrUrl(page: Page, menuLabel: string, routePath: string): Promise<void> {
+/**
+ * 优先点击侧栏导航菜单项进入目标视图；菜单不可见时回退直接导航路由。
+ *
+ * @param page      Playwright 页面实例
+ * @param menuLabel 目标菜单显示文本
+ * @param routePath 兜底直达路由路径
+ */
+export async function navigateMenuOrUrl(
+  page: Page,
+  menuLabel: string,
+  routePath: string,
+): Promise<void> {
   const menuItem = page.getByRole('menuitem', { name: menuLabel, exact: true }).first();
   if (await menuItem.isVisible().catch(() => false)) {
     await menuItem.click();
     return;
   }
   const navButton = page
-    .getByRole('navigation')
+    .locator('aside, nav[aria-label="主导航"], [role="menu"]')
     .getByRole('button', { name: menuLabel, exact: true })
     .first();
   if (await navButton.isVisible().catch(() => false)) {
@@ -205,7 +216,16 @@ async function navigateMenuOrUrl(page: Page, menuLabel: string, routePath: strin
   await page.goto(routePath);
 }
 
-async function filterPageByPlaceholder<T>(
+/**
+ * 通过搜索输入框占位符填充关键词并回车查询，捕获匹配的列表接口响应载荷。
+ *
+ * @param page             Playwright 页面实例
+ * @param placeholder      输入框占位文本
+ * @param keyword          查询关键词
+ * @param endpointFragment 目标列表接口路径片段
+ * @return 解包后的业务响应载荷
+ */
+export async function filterPageByPlaceholder<T>(
   page: Page,
   placeholder: string,
   keyword: string,

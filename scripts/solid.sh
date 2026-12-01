@@ -78,6 +78,10 @@ OPT_TEST_BROWSER=""
 OPT_TEST_ALLOW_REMOTE=false
 OPT_TEST_CAPTCHA=""
 OPT_TEST_CAPTCHA_SET=false
+OPT_TEST_TENANT=""
+OPT_TEST_TENANT_SET=false
+OPT_TEST_SUITE="all"
+OPT_TEST_SUITE_SET=false
 OPT_TEST_WEB_SET=false
 
 if [[ -t 1 ]]; then
@@ -148,10 +152,12 @@ show_help() {
   -f, --follow                logs 子命令持续追踪日志输出
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
-      --smoke                 test 子命令仅执行 @smoke 冒烟分层
+      --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
-      --captcha <true|false>  test 子命令临时切换后端验证码开关重启并测后还原
+      --captcha <true|false>  test 子命令确保后端验证码处于指定状态（已匹配则直接复用，未匹配则临时切换/拉起并在测后还原）
+      --tenant <true|false|matrix>  test 子命令切换多租户开关态（matrix 依次实跑关闭态与开启态，测后自动还原初始运行态）
       --allow-remote          test 子命令允许面向非本地回环地址执行（显式越界确认）
 
 运行时参数透传（start / restart / test 支持）:
@@ -325,6 +331,39 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_CAPTCHA_SET" == "true" && "$OPT_TEST_CAPTCHA" != "true" && "$OPT_TEST_CAPTCHA" != "false" ]]; then
     log_err "--captcha 仅支持 true 或 false（当前: $OPT_TEST_CAPTCHA）"
+    exit 1
+  fi
+
+  if [[ "$OPT_TEST_TENANT_SET" == "true" ]]; then
+    case "$OPT_TEST_TENANT" in
+      true|false|matrix) ;;
+      *)
+        log_err "--tenant 仅支持 true、false 或 matrix（当前: $OPT_TEST_TENANT）"
+        exit 1
+        ;;
+    esac
+  fi
+
+  if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
+    case "$OPT_TEST_SUITE" in
+      all|smoke|tenant) ;;
+      *)
+        log_err "--suite 仅支持 all、smoke 或 tenant（当前: $OPT_TEST_SUITE）"
+        exit 1
+        ;;
+    esac
+  fi
+
+  if [[ "$OPT_TEST_SMOKE" == "true" ]]; then
+    if [[ "$OPT_TEST_SUITE_SET" == "true" && "$OPT_TEST_SUITE" != "smoke" ]]; then
+      log_err "--smoke 与 --suite $OPT_TEST_SUITE 互斥，请仅保留其一"
+      exit 1
+    fi
+    OPT_TEST_SUITE="smoke"
+  fi
+
+  if [[ "$OPT_TEST_ALLOW_REMOTE" == "true" && "$OPT_TEST_TENANT" == "matrix" ]]; then
+    log_err "远端模式下禁止使用 --tenant matrix（禁止脚本重启远端服务），请拆分为 --tenant false 与 --tenant true 执行"
     exit 1
   fi
 
@@ -1514,19 +1553,291 @@ cmd_check() {
   esac
 }
 
-TEST_NEEDS_SERVER_RESTORE=false
+TEST_CLEANUP_MODE=""
+TEST_CLEANUP_REGISTERED=false
+TEST_STARTED_SERVER_MODE=""
+TEST_RESTORE_PREV_MODE=""
 TEST_RESTORE_CAPTCHA=""
+TEST_RESTORE_TENANT=""
+TEST_DETECTED_TENANT="false"
+TEST_BASE_SERVER_ARGS=""
+TEST_BASE_SERVER_ARGS_SET=false
+TEST_STARTED_WEB_TARGETS=()
+
+is_managed_server_running() {
+  local mode="$1"
+  local prefixes=()
+  if [[ "$mode" == "cloud" ]]; then
+    prefixes=("cloud-gateway" "cloud-auth" "cloud-system")
+  else
+    prefixes=("server")
+  fi
+  local prefix pid winpid port_pid
+  for prefix in "${prefixes[@]}"; do
+    pid=""
+    winpid=""
+    port_pid=""
+    if [[ -f "$PID_DIR/${prefix}.pid" ]]; then
+      pid="$(tr -d '[:space:]' < "$PID_DIR/${prefix}.pid" || true)"
+    fi
+    if [[ -f "$PID_DIR/${prefix}.meta" ]]; then
+      winpid="$(meta_get "$PID_DIR/${prefix}.meta" "WINPID" || true)"
+      port_pid="$(meta_get "$PID_DIR/${prefix}.meta" "PORT_PID" || true)"
+    fi
+    if is_pid_alive "$pid" "$winpid" || { [[ -n "$port_pid" ]] && is_pid_alive "" "$port_pid"; }; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+detect_running_server_mode() {
+  local other_mode="cloud"
+  [[ "$OPT_MODE" == "cloud" ]] && other_mode="monolith"
+  if is_managed_server_running "$OPT_MODE"; then
+    printf '%s' "$OPT_MODE"
+  elif is_managed_server_running "$other_mode"; then
+    printf '%s' "$other_mode"
+  fi
+}
+
+probe_server_auth_flags() {
+  local api_base="${1%/}"
+  node -e 'fetch(process.argv[1],{signal:AbortSignal.timeout(3000)}).then((r)=>(r.ok?r.json():null)).then((j)=>{if(j&&j.code===200&&j.data&&typeof j.data.enabled==="boolean"&&typeof j.data.tenantEnabled==="boolean"){process.stdout.write(`${j.data.enabled}|${j.data.tenantEnabled}`);process.exit(0);}process.exit(1);}).catch(()=>process.exit(1));' "${api_base}/admin/auth/captcha" 2>/dev/null
+}
+
+invoke_server_for_mode_with_flags() {
+  local target_mode="$1"
+  local subcmd="$2"
+  local captcha_val="$3"
+  local tenant_val="$4"
+  local prev_mode="$OPT_MODE"
+  local prev_server_args="$OPT_SERVER_ARGS"
+  local prev_server_args_set="$OPT_SERVER_ARGS_SET"
+
+  OPT_MODE="$target_mode"
+  if [[ "$subcmd" == "stop" ]]; then
+    invoke_server stop
+    local stop_rc=$?
+    OPT_MODE="$prev_mode"
+    return "$stop_rc"
+  fi
+
+  local flag_args="--ateng.solid.auth.captcha-enabled=${captcha_val} --ateng.solid.tenant.enabled=${tenant_val} --ateng.boot.mybatis-plus.tenant.enabled=${tenant_val}"
+  if [[ "$TEST_BASE_SERVER_ARGS_SET" == "true" && -n "$TEST_BASE_SERVER_ARGS" ]]; then
+    OPT_SERVER_ARGS="${TEST_BASE_SERVER_ARGS} ${flag_args}"
+  else
+    OPT_SERVER_ARGS="$flag_args"
+  fi
+  OPT_SERVER_ARGS_SET=true
+
+  local rc=0
+  SOLID_AUTH_CAPTCHA_ENABLED="$captcha_val" SOLID_TENANT_ENABLED="$tenant_val" invoke_server "$subcmd" || rc=$?
+
+  OPT_MODE="$prev_mode"
+  OPT_SERVER_ARGS="$prev_server_args"
+  OPT_SERVER_ARGS_SET="$prev_server_args_set"
+  return "$rc"
+}
+
+register_test_cleanup_trap() {
+  if [[ "$TEST_CLEANUP_REGISTERED" != "true" ]]; then
+    TEST_CLEANUP_REGISTERED=true
+    trap cleanup_test_server_state EXIT INT TERM
+  fi
+}
 
 cleanup_test_server_state() {
-  if [[ "$TEST_NEEDS_SERVER_RESTORE" != "true" ]]; then
-    return 0
+  local srv_cleanup_mode="$TEST_CLEANUP_MODE"
+  local started_srv_mode="$TEST_STARTED_SERVER_MODE"
+  local restore_prev_mode="$TEST_RESTORE_PREV_MODE"
+  local web_targets=()
+  if [[ "${#TEST_STARTED_WEB_TARGETS[@]}" -gt 0 ]]; then
+    web_targets=("${TEST_STARTED_WEB_TARGETS[@]}")
   fi
-  TEST_NEEDS_SERVER_RESTORE=false
-  log_info "正在还原后端验证码配置并重启服务 (SOLID_AUTH_CAPTCHA_ENABLED=$TEST_RESTORE_CAPTCHA)..."
-  OPT_BUILD=false
-  SOLID_AUTH_CAPTCHA_ENABLED="$TEST_RESTORE_CAPTCHA" invoke_server restart || {
-    log_warn "还原重启后端服务失败，请手动检查服务状态"
-  }
+
+  TEST_CLEANUP_MODE=""
+  TEST_STARTED_SERVER_MODE=""
+  TEST_RESTORE_PREV_MODE=""
+  TEST_STARTED_WEB_TARGETS=()
+  TEST_CLEANUP_REGISTERED=false
+
+  local web_variant
+  if [[ "${#web_targets[@]}" -gt 0 ]]; then
+    for web_variant in "${web_targets[@]}"; do
+      log_info "正在停止测试临时拉起的前端服务 ($web_variant)..."
+      web_stop "$web_variant" || {
+        log_warn "停止临时前端服务 ($web_variant) 失败，请手动检查服务状态"
+      }
+    done
+  fi
+
+  case "$srv_cleanup_mode" in
+    stop)
+      log_info "正在停止测试临时拉起的后端服务 (${started_srv_mode:-$OPT_MODE})，恢复测试前未运行状态..."
+      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" stop "" "" || {
+        log_warn "停止临时后端服务失败，请手动检查服务状态"
+      }
+      ;;
+    restart)
+      log_info "正在还原后端开关配置并重启服务 (captcha=$TEST_RESTORE_CAPTCHA, tenant=$TEST_RESTORE_TENANT)..."
+      OPT_BUILD=false
+      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" || {
+        log_warn "还原重启后端服务失败，请手动检查服务状态"
+      }
+      ;;
+    restore-mode)
+      log_info "正在停止临时后端 (${started_srv_mode:-$OPT_MODE}) 并还原初始模式 ($restore_prev_mode | captcha=$TEST_RESTORE_CAPTCHA, tenant=$TEST_RESTORE_TENANT)..."
+      OPT_BUILD=false
+      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" stop "" "" || {
+        log_warn "停止临时切换模式后端失败，请手动检查服务状态"
+      }
+      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" || {
+        log_warn "还原初始后端模式 ($restore_prev_mode) 失败，请手动检查服务状态"
+      }
+      ;;
+  esac
+}
+
+run_orchestration_cli() {
+  local e2e_dir="$1"
+  shift
+  local script_path="$e2e_dir/src/core/orchestration.ts"
+  if is_windows && command -v cygpath >/dev/null 2>&1; then
+    script_path="$(cygpath -m "$script_path")"
+  fi
+  node "$script_path" "$@"
+}
+
+prepare_test_server_flags() {
+  local e2e_dir="$1"
+  local srv_port="$2"
+  local api_base="$3"
+  local desired_captcha="$4"
+  local desired_tenant="$5"
+
+  local reachable=false probe_raw="" cur_captcha="" cur_tenant="" running_mode=""
+  if [[ "$OPT_TEST_ALLOW_REMOTE" == "true" ]] || is_port_listening "$srv_port"; then
+    probe_raw="$(probe_server_auth_flags "$api_base" || true)"
+    if [[ "$probe_raw" == *"|"* ]]; then
+      IFS='|' read -r cur_captcha cur_tenant <<< "$probe_raw"
+      reachable=true
+    fi
+  fi
+  if [[ "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
+    running_mode="$(detect_running_server_mode || true)"
+    if [[ "$reachable" != "true" ]] && is_port_listening "$srv_port" && [[ -z "$running_mode" ]]; then
+      log_err "后端端口 $srv_port 已被非脚本纳管进程占用且 /admin/auth/captcha 不可达，无法安全切换"
+      exit 1
+    fi
+  fi
+
+  local plan_args=(
+    "plan-transition"
+    "--reachable=${reachable}"
+    "--allow-remote=${OPT_TEST_ALLOW_REMOTE}"
+    "--target-mode=${OPT_MODE}"
+  )
+  [[ -n "$running_mode" ]] && plan_args+=("--running-mode=${running_mode}")
+  [[ -n "$cur_captcha" ]] && plan_args+=("--captcha=${cur_captcha}")
+  [[ -n "$cur_tenant" ]] && plan_args+=("--tenant=${cur_tenant}")
+  [[ -n "$desired_captcha" ]] && plan_args+=("--desired-captcha=${desired_captcha}")
+  [[ -n "$desired_tenant" ]] && plan_args+=("--desired-tenant=${desired_tenant}")
+
+  local plan_raw
+  plan_raw="$(run_orchestration_cli "$e2e_dir" "${plan_args[@]}")"
+  local action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
+  IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
+
+  case "$action" in
+    error)
+      log_err "${reason:-后端测试环境前置校验失败}"
+      exit 1
+      ;;
+    reuse)
+      TEST_DETECTED_TENANT="${cur_tenant:-false}"
+      if [[ -n "$desired_captcha" || -n "$desired_tenant" || -n "$cur_captcha" ]]; then
+        log_ok "后端端口 $srv_port 当前状态已满足预期 (mode=$OPT_MODE, captcha=${cur_captcha:-默认}, tenant=${cur_tenant:-默认})，直接复用现存服务"
+      fi
+      return 0
+      ;;
+    start)
+      if [[ -z "$TEST_CLEANUP_MODE" ]]; then
+        TEST_CLEANUP_MODE="$restore_mode"
+        TEST_STARTED_SERVER_MODE="$OPT_MODE"
+        TEST_RESTORE_PREV_MODE="$restore_prev_mode"
+        TEST_RESTORE_CAPTCHA="${restore_captcha:-${SOLID_AUTH_CAPTCHA_ENABLED:-true}}"
+        TEST_RESTORE_TENANT="${restore_tenant:-${SOLID_TENANT_ENABLED:-false}}"
+        register_test_cleanup_trap
+      fi
+      if [[ -n "$stop_prev_mode" ]]; then
+        log_info "检测到运行中后端模式为 $stop_prev_mode，与目标模式 $OPT_MODE 互斥，先停止旧模式并切换启动 (captcha=$target_captcha, tenant=$target_tenant)..."
+        invoke_server_for_mode_with_flags "$stop_prev_mode" stop "" ""
+      else
+        log_info "后端端口 $srv_port 未运行，按需临时启动 $OPT_MODE (captcha=$target_captcha, tenant=$target_tenant)..."
+      fi
+      invoke_server_for_mode_with_flags "$OPT_MODE" start "$target_captcha" "$target_tenant"
+      TEST_DETECTED_TENANT="${target_tenant:-false}"
+      ;;
+    restart)
+      if [[ -z "$TEST_CLEANUP_MODE" ]]; then
+        TEST_CLEANUP_MODE="$restore_mode"
+        TEST_STARTED_SERVER_MODE="$OPT_MODE"
+        TEST_RESTORE_CAPTCHA="${restore_captcha:-${SOLID_AUTH_CAPTCHA_ENABLED:-true}}"
+        TEST_RESTORE_TENANT="${restore_tenant:-${SOLID_TENANT_ENABLED:-false}}"
+        register_test_cleanup_trap
+      fi
+      log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
+      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant"
+      TEST_DETECTED_TENANT="${target_tenant:-false}"
+      ;;
+  esac
+}
+
+run_playwright_slice() {
+  local e2e_dir="$1"
+  local label="$2"
+  local grep_mode="$3"
+  local grep_pattern="$4"
+  local strict_tenant="$5"
+
+  local pw_args=()
+  if [[ "$grep_mode" == "grep" && -n "$grep_pattern" ]]; then
+    pw_args+=("--grep" "$grep_pattern")
+  elif [[ "$grep_mode" == "grep-invert" && -n "$grep_pattern" ]]; then
+    pw_args+=("--grep-invert" "$grep_pattern")
+  fi
+  if [[ "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    pw_args+=("${TRAILING_ARGS[@]}")
+  fi
+
+  export E2E_STRICT_TENANT_MODE="$strict_tenant"
+  log_info "开始执行 e2e ($label | mode=$OPT_MODE | target=$E2E_WEB_TARGET | api=$E2E_API_BASE_URL)..."
+  pnpm --dir "$e2e_dir" exec playwright test "${pw_args[@]}"
+}
+
+ensure_test_web_targets_running() {
+  local e2e_web_target="$1"
+  local admin_web_port="$2"
+  local vben_web_port="$3"
+  [[ "$OPT_TEST_ALLOW_REMOTE" == "true" ]] && return 0
+
+  if [[ "$e2e_web_target" == "all" || "$e2e_web_target" == "admin-web" ]]; then
+    if ! is_port_listening "$admin_web_port"; then
+      register_test_cleanup_trap
+      TEST_STARTED_WEB_TARGETS+=("admin-web")
+      log_info "admin-web 端口 $admin_web_port 未运行，按需临时启动..."
+      web_start "admin-web"
+    fi
+  fi
+  if [[ "$e2e_web_target" == "all" || "$e2e_web_target" == "admin-web-vben" ]]; then
+    if ! is_port_listening "$vben_web_port"; then
+      register_test_cleanup_trap
+      TEST_STARTED_WEB_TARGETS+=("admin-web-vben")
+      log_info "admin-web-vben 端口 $vben_web_port 未运行，按需临时启动..."
+      web_start "admin-web-vben"
+    fi
+  fi
 }
 
 cmd_test() {
@@ -1560,14 +1871,6 @@ cmd_test() {
     e2e_web_target="$OPT_WEB_VARIANT"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA_SET" == "true" ]]; then
-    TEST_RESTORE_CAPTCHA="${SOLID_AUTH_CAPTCHA_ENABLED:-true}"
-    TEST_NEEDS_SERVER_RESTORE=true
-    trap cleanup_test_server_state EXIT INT TERM
-    log_info "正在按测试需要切换验证码开关并重启后端 (SOLID_AUTH_CAPTCHA_ENABLED=$OPT_TEST_CAPTCHA)..."
-    SOLID_AUTH_CAPTCHA_ENABLED="$OPT_TEST_CAPTCHA" invoke_server restart
-  fi
-
   local srv_port admin_web_port vben_web_port
   srv_port="$(resolve_server_port)"
   admin_web_port="$(resolve_web_port "admin-web")"
@@ -1578,42 +1881,46 @@ cmd_test() {
   export E2E_VBEN_WEB_URL="${E2E_VBEN_WEB_URL:-http://localhost:${vben_web_port}}"
   export E2E_API_BASE_URL="${E2E_API_BASE_URL:-http://127.0.0.1:${srv_port}}"
   export E2E_ALLOW_REMOTE="$OPT_TEST_ALLOW_REMOTE"
+  export E2E_SERVER_MODE="$OPT_MODE"
   if [[ -n "$OPT_TEST_BROWSER" ]]; then
     export E2E_BROWSER_CHANNEL="$OPT_TEST_BROWSER"
   fi
 
-  if [[ "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
-    if ! is_port_listening "$srv_port"; then
-      log_err "后端服务端口 $srv_port 未监听，请先运行 bash scripts/solid.sh start 或确认目标端口"
-      exit 1
-    fi
+  TEST_BASE_SERVER_ARGS="$OPT_SERVER_ARGS"
+  TEST_BASE_SERVER_ARGS_SET="$OPT_SERVER_ARGS_SET"
 
-    if [[ "$e2e_web_target" == "all" || "$e2e_web_target" == "admin-web" ]]; then
-      if ! is_port_listening "$admin_web_port"; then
-        log_err "admin-web 端口 $admin_web_port 未监听，请先运行 bash scripts/solid.sh start admin-web"
-        exit 1
-      fi
-    fi
-    if [[ "$e2e_web_target" == "all" || "$e2e_web_target" == "admin-web-vben" ]]; then
-      if ! is_port_listening "$vben_web_port"; then
-        log_err "admin-web-vben 端口 $vben_web_port 未监听，请先运行 bash scripts/solid.sh start admin-web-vben"
-        exit 1
-      fi
-    fi
+  ensure_test_web_targets_running "$e2e_web_target" "$admin_web_port" "$vben_web_port"
+
+  local initial_desired_tenant=""
+  if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
+    initial_desired_tenant="$OPT_TEST_TENANT"
+  fi
+  if [[ "$OPT_TEST_TENANT" != "matrix" ]]; then
+    prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$OPT_TEST_CAPTCHA" "$initial_desired_tenant"
+  elif [[ "$OPT_TEST_SUITE" == "smoke" ]]; then
+    prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$OPT_TEST_CAPTCHA" ""
   fi
 
-  local script_name="test"
-  if [[ "$OPT_TEST_SMOKE" == "true" ]]; then
-    script_name="test:smoke"
-  fi
+  local steps_raw=""
+  steps_raw="$(run_orchestration_cli "$e2e_dir" resolve-steps \
+    "--suite=${OPT_TEST_SUITE}" \
+    "--tenant-option=${OPT_TEST_TENANT:-}" \
+    "--detected-tenant=${TEST_DETECTED_TENANT:-false}")"
 
-  log_info "开始执行 e2e ($script_name | target=$e2e_web_target | api=$E2E_API_BASE_URL)..."
-  local test_rc=0
-  if [[ "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
-    pnpm --dir "$e2e_dir" run "$script_name" -- "${TRAILING_ARGS[@]}" || test_rc=$?
-  else
-    pnpm --dir "$e2e_dir" run "$script_name" || test_rc=$?
-  fi
+  local test_rc=0 step_line step_label grep_mode grep_pattern req_tenant strict_flag
+  while IFS= read -r step_line || [[ -n "$step_line" ]]; do
+    [[ -n "$step_line" ]] || continue
+    IFS='|' read -r step_label grep_mode grep_pattern req_tenant <<< "$step_line"
+    if [[ "$OPT_TEST_TENANT" == "matrix" && -n "$req_tenant" ]]; then
+      prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$OPT_TEST_CAPTCHA" "$req_tenant"
+    fi
+    strict_flag="false"
+    [[ "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_TENANT" == "matrix" ]] && strict_flag="true"
+    run_playwright_slice "$e2e_dir" "$step_label" "$grep_mode" "$grep_pattern" "$strict_flag" || {
+      test_rc=$?
+      break
+    }
+  done <<< "$steps_raw"
 
   cleanup_test_server_state
   trap - EXIT INT TERM
@@ -1645,7 +1952,7 @@ parse_args() {
         normalized_args+=("--")
         shift
         ;;
-      -m=*|--mode=*|--web=*|-p=*|--profile=*|--server-port=*|--web-port=*|--port=*|--env-file=*|--jar=*|--jvm-opts=*|--server-args=*|--web-args=*|--timeout=*|--stop-timeout=*|-n=*|--lines=*|--browser=*|--captcha=*)
+      -m=*|--mode=*|--web=*|-p=*|--profile=*|--server-port=*|--web-port=*|--port=*|--env-file=*|--jar=*|--jvm-opts=*|--server-args=*|--web-args=*|--timeout=*|--stop-timeout=*|-n=*|--lines=*|--browser=*|--captcha=*|--tenant=*|--suite=*)
         normalized_args+=("${1%%=*}" "${1#*=}")
         shift
         ;;
@@ -1835,6 +2142,18 @@ parse_args() {
         [[ "$#" -ge 2 ]] || { log_err "--captcha 缺少参数"; exit 1; }
         OPT_TEST_CAPTCHA="$2"
         OPT_TEST_CAPTCHA_SET=true
+        shift 2
+        ;;
+      --tenant)
+        [[ "$#" -ge 2 ]] || { log_err "--tenant 缺少参数"; exit 1; }
+        OPT_TEST_TENANT="$2"
+        OPT_TEST_TENANT_SET=true
+        shift 2
+        ;;
+      --suite)
+        [[ "$#" -ge 2 ]] || { log_err "--suite 缺少参数"; exit 1; }
+        OPT_TEST_SUITE="$2"
+        OPT_TEST_SUITE_SET=true
         shift 2
         ;;
       -h|--help)
