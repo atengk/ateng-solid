@@ -13,12 +13,16 @@ import { assertSafeTargetUrl, E2E_TEST_PREFIX } from './guards';
 
 export type WebVariantTarget = 'all' | 'admin-web' | 'admin-web-vben';
 export type BrowserChannelTarget = 'chrome' | 'msedge' | 'chromium';
+export type E2eServerMode = 'monolith' | 'cloud';
 
 export interface E2eRuntimeConfig {
   webTarget: WebVariantTarget;
+  serverMode: E2eServerMode;
   adminWebUrl: string;
   vbenWebUrl: string;
   apiBaseUrl: string;
+  cloudAuthUrl: string;
+  cloudSystemUrl: string;
   browserChannel: BrowserChannelTarget;
   allowRemote: boolean;
   adminUsername: string;
@@ -174,6 +178,10 @@ function normalizeBrowserChannel(rawChannel: string): BrowserChannelTarget {
   return 'chrome';
 }
 
+function normalizeServerMode(rawMode: string): E2eServerMode {
+  return rawMode.trim().toLowerCase() === 'cloud' ? 'cloud' : 'monolith';
+}
+
 function parseBooleanFlag(rawVal: string, fallback: boolean): boolean {
   if (!rawVal) {
     return fallback;
@@ -233,15 +241,20 @@ export function loadE2eConfig(options: LoadE2eConfigOptions = {}): E2eRuntimeCon
   };
 
   const allowRemote = parseBooleanFlag(pick(['E2E_ALLOW_REMOTE'], []), false);
+  const serverMode = normalizeServerMode(pick(['E2E_SERVER_MODE', 'SOLID_SERVER_MODE'], [], 'monolith'));
   const adminWebUrl = pick(['E2E_ADMIN_WEB_URL'], [], 'http://localhost:28000');
   const vbenWebUrl = pick(['E2E_VBEN_WEB_URL'], [], 'http://localhost:28001');
   const apiBaseUrl = pick(['E2E_API_BASE_URL'], [], 'http://127.0.0.1:28100');
+  const cloudAuthUrl = pick(['E2E_CLOUD_AUTH_URL'], [], 'http://127.0.0.1:28101');
+  const cloudSystemUrl = pick(['E2E_CLOUD_SYSTEM_URL'], [], 'http://127.0.0.1:28102');
 
   // 3. 启动前强制检查目标地址，阻断意外指向生产环境
   if (!options.skipSafetyCheck) {
     assertSafeTargetUrl(adminWebUrl, allowRemote);
     assertSafeTargetUrl(vbenWebUrl, allowRemote);
     assertSafeTargetUrl(apiBaseUrl, allowRemote);
+    assertSafeTargetUrl(cloudAuthUrl, allowRemote);
+    assertSafeTargetUrl(cloudSystemUrl, allowRemote);
   }
 
   const rawPrefix = pick(
@@ -253,9 +266,12 @@ export function loadE2eConfig(options: LoadE2eConfigOptions = {}): E2eRuntimeCon
 
   return {
     webTarget: normalizeWebTarget(pick(['E2E_WEB_TARGET'], [], 'all')),
+    serverMode,
     adminWebUrl,
     vbenWebUrl,
     apiBaseUrl,
+    cloudAuthUrl,
+    cloudSystemUrl,
     browserChannel: normalizeBrowserChannel(
       pick(['E2E_BROWSER_CHANNEL'], [], process.platform === 'win32' ? 'chrome' : 'chromium'),
     ),

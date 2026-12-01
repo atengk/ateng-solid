@@ -15,6 +15,7 @@
 | [`ateng-solid-server`](./ateng-solid-server) | [atengk/ateng-solid-server](https://github.com/atengk/ateng-solid-server) | 后端统一核心服务（5 模块共享业务与安全核 + `bootstrap` 单体壳 + `ateng-solid-cloud/{gateway,auth,system}` 微服务三壳，共 9 个源码模块；含双端口可观测防线与 17+3 项 ArchUnit 守卫） | Java 21 / Spring Boot 3.3 / `ateng-boot` + `ateng-cloud` / Maven（精确版本见 [pom.xml](./ateng-solid-server/pom.xml)） | 首期与 Spec 5 双态落地 |
 | [`ateng-solid-admin-web`](./ateng-solid-admin-web) | [atengk/ateng-solid-admin-web](https://github.com/atengk/ateng-solid-admin-web) | 管理后台 Web 前端（自研极简版） | Node 22+ / pnpm 11+ / Vue 3.5 / Vite / TS / `ateng-ui` + TailwindCSS | 首期落地 |
 | [`ateng-solid-admin-web-vben`](./ateng-solid-admin-web-vben) | [atengk/ateng-solid-admin-web-vben](https://github.com/ateng-solid-admin-web-vben) | 管理后台 Web 前端（VBen 生态版） | Node 22+ / pnpm 11+ / Vue 3.5 / VBen v5 / `antdv-next` + VxeTable | 正式落地 |
+| [`e2e`](./e2e/README.md) | 根工作区内置 | 全栈双驱动闭环黑盒验收工程（浏览器 + `/admin/**` + 只读 DB/Redis 探针） | Node.js / pnpm / Playwright TS / Vitest（精确版本见 [package.json](./e2e/package.json)） | 正式落地 |
 | `ateng-solid-mp` | - | 移动端小程序工程 | 规划中 | 待初始化 |
 | `ateng-solid-app` | - | 移动端跨平台 App (iOS / Android) | 规划中 | 待初始化 |
 | `ateng-solid-desktop` | - | PC 桌面客户端工程 | 规划中 | 待初始化 |
@@ -69,7 +70,7 @@ bash scripts/workspace.sh check-tools
 ```
 
 ### 3.3 全栈运行时管理脚本（`scripts/solid.sh`）
-全工作区提供 [`scripts/solid.sh`](./scripts/solid.sh) 统一编排前后端启动、优雅关闭、状态查看、日志追踪与产物构建（无子命令时默认输出 `--help` 帮助，支持 `web`/`admin` 作为 `admin-web` 别名，支持 `vben` 作为 `admin-web-vben` 别名；支持 `--web <admin-web|vben>` 选择全栈启动的目标前端；检测到 `.yalc/@atengk` 目录时自动追加 `--force` 启动 Vite；后端支持 **`--mode <monolith|cloud>`** 双模式切换，其中默认 `monolith` 调用 [`ateng-solid-server/scripts/server.sh`](./ateng-solid-server/scripts/server.sh)，`cloud` 模式委派 [`ateng-solid-server/scripts/cloud.sh`](./ateng-solid-server/scripts/cloud.sh) 按 `system ➔ auth ➔ gateway` 顺序编排微服务三壳与 `Nacos`，运行时 PID 与日志隔离归集至 `tmp/run/` 与 `logs/`）：
+全工作区提供 [`scripts/solid.sh`](./scripts/solid.sh) 统一编排前后端启动、优雅关闭、状态查看、日志追踪、产物构建与双驱动结合测试（`test` 子命令；无子命令时默认输出 `--help` 帮助，支持 `web`/`admin` 作为 `admin-web` 别名，支持 `vben` 作为 `admin-web-vben` 别名；支持 `--web <admin-web|vben>` 选择全栈启动的目标前端；检测到 `.yalc/@atengk` 目录时自动追加 `--force` 启动 Vite；后端支持 **`--mode <monolith|cloud>`** 双模式切换，其中默认 `monolith` 调用 [`ateng-solid-server/scripts/server.sh`](./ateng-solid-server/scripts/server.sh)，`cloud` 模式委派 [`ateng-solid-server/scripts/cloud.sh`](./ateng-solid-server/scripts/cloud.sh) 按 `system ➔ auth ➔ gateway` 顺序编排微服务三壳与 `Nacos`，运行时 PID 与日志隔离归集至 `tmp/run/` 与 `logs/`）：
 
 ```bash
 # 0. 查看全部支持选项（无参默认行为等同于 --help）
@@ -101,6 +102,11 @@ bash scripts/solid.sh logs server -n 200
 # 5. 重启与优雅停止（仅清理脚本纳管进程，按需追加 --force 清理外部端口占用）
 bash scripts/solid.sh restart server --build
 bash scripts/solid.sh stop
+
+# 6. 全栈双驱动结合测试（支持冒烟、认证双态、多租户双态、Cloud 双态等效与全矩阵回归）
+bash scripts/solid.sh test all --smoke
+bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
+bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 ```
 
 > **运行时参数优先级与防呆约定**：

@@ -15,7 +15,7 @@
 #   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
 #   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
 #   check   [all|server|admin-web|admin-web-vben] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -40,6 +40,7 @@ ACTION=""
 TARGET=""
 
 OPT_MODE="${SOLID_SERVER_MODE:-monolith}"
+OPT_MODE_SET=false
 OPT_WEB_VARIANT="${SOLID_WEB_TARGET:-admin-web}"
 OPT_PROFILE="${SPRING_PROFILES_ACTIVE:-dev}"
 OPT_SERVER_PORT=""
@@ -153,7 +154,7 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
       --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
@@ -351,9 +352,9 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant|auth) ;;
+      all|smoke|tenant|auth|cloud) ;;
       *)
-        log_err "--suite 仅支持 all、smoke、tenant 或 auth（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant、auth 或 cloud（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -367,7 +368,15 @@ validate_runtime_args() {
     OPT_TEST_SUITE="smoke"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" ) ]]; then
+  if [[ "$OPT_TEST_SUITE" == "cloud" ]]; then
+    if [[ "$OPT_MODE_SET" == "true" && "$OPT_MODE" != "cloud" ]]; then
+      log_err "--suite cloud 仅支持 --mode cloud 运行模式（当前显式指定: $OPT_MODE）"
+      exit 1
+    fi
+    OPT_MODE="cloud"
+  fi
+
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" ) ]]; then
     log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
     exit 1
   fi
@@ -1650,6 +1659,24 @@ invoke_server_for_mode_with_flags() {
   local rc=0
   SOLID_AUTH_CAPTCHA_ENABLED="$captcha_val" SOLID_TENANT_ENABLED="$tenant_val" invoke_server "$subcmd" || rc=$?
 
+  if [[ "$rc" -eq 0 && "$target_mode" == "cloud" && ( "$subcmd" == "start" || "$subcmd" == "restart" ) ]]; then
+    local gw_port gw_url wait_i=0 gw_ready=false
+    gw_port="${SOLID_GATEWAY_PORT:-28100}"
+    gw_url="http://127.0.0.1:${gw_port}"
+    log_info "等待 Cloud 网关路由与 Nacos 服务发现就绪 ($gw_url)..."
+    while [[ "$wait_i" -lt 25 ]]; do
+      if probe_server_auth_flags "$gw_url" >/dev/null 2>&1; then
+        gw_ready=true
+        break
+      fi
+      sleep 1
+      wait_i=$((wait_i + 1))
+    done
+    if [[ "$gw_ready" != "true" ]]; then
+      log_warn "Cloud 网关在 25s 内暂未完成 /admin/auth/captcha 链路探通，继续交由测试套件实测"
+    fi
+  fi
+
   OPT_MODE="$prev_mode"
   OPT_SERVER_ARGS="$prev_server_args"
   OPT_SERVER_ARGS_SET="$prev_server_args_set"
@@ -1899,6 +1926,8 @@ cmd_test() {
   export E2E_ADMIN_WEB_URL="${E2E_ADMIN_WEB_URL:-http://localhost:${admin_web_port}}"
   export E2E_VBEN_WEB_URL="${E2E_VBEN_WEB_URL:-http://localhost:${vben_web_port}}"
   export E2E_API_BASE_URL="${E2E_API_BASE_URL:-http://127.0.0.1:${srv_port}}"
+  export E2E_CLOUD_AUTH_URL="${E2E_CLOUD_AUTH_URL:-http://127.0.0.1:${SOLID_AUTH_PORT:-28101}}"
+  export E2E_CLOUD_SYSTEM_URL="${E2E_CLOUD_SYSTEM_URL:-http://127.0.0.1:${SOLID_SYSTEM_PORT:-28102}}"
   export E2E_ALLOW_REMOTE="$OPT_TEST_ALLOW_REMOTE"
   export E2E_SERVER_MODE="$OPT_MODE"
   if [[ -n "$OPT_TEST_BROWSER" ]]; then
@@ -1938,7 +1967,8 @@ cmd_test() {
     "--tenant-option=${OPT_TEST_TENANT:-}" \
     "--detected-tenant=${TEST_DETECTED_TENANT:-false}" \
     "--captcha-option=${OPT_TEST_CAPTCHA:-}" \
-    "--detected-captcha=${TEST_DETECTED_CAPTCHA:-}")"
+    "--detected-captcha=${TEST_DETECTED_CAPTCHA:-}" \
+    "--server-mode=${OPT_MODE}")"
 
   local test_rc=0 step_line step_label grep_mode grep_pattern req_tenant req_captcha strict_flag step_captcha step_tenant
   while IFS= read -r step_line || [[ -n "$step_line" ]]; do
@@ -2037,6 +2067,7 @@ parse_args() {
       -m|--mode)
         [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
         OPT_MODE="$2"
+        OPT_MODE_SET=true
         [[ -n "$OPT_MODE" ]] || { log_err "--mode 缺少参数"; exit 1; }
         shift 2
         ;;

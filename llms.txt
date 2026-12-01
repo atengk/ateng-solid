@@ -30,7 +30,7 @@
 - [VBen 生态版管理后台架构蓝图](./docs/specs/admin-web-vben-blueprint.md): 正式落地参考（M0~M2 已落地 / M3 待演进）——双轨平行管理端定位、`vue-vben-admin` + `antdv-next` 裁剪方案与 `/admin/**` 零侵入适配
 - [VBen 生态版管理后台详细实施规格](./docs/specs/admin-web-vben-spec.md): 正式落地基线（M0~M2 已闭环）——治理文件同步矩阵、HTTP 拦截与多租户/权限/表格适配契约及 M0~M3 工单表
 - [工作区 ADR 看板](./docs/adr/README.md): Polyrepo 同步、`tenant_id BIGINT`、多租户开关、底座共进、可插拔扩展、首期栈映射、观测治理、API 脱敏边界、脚手架脱壳治理（`ADR-0008`）、全端低冲突端口规范（`ADR-0009`）、双轨 VBen 生态版管理端（`ADR-0010`）与根工作区独立双驱动 E2E 结合测试（`ADR-0011`）
-- [e2e 测试上下文](./e2e/CONTEXT.md): 根工作区双驱动闭环验证领域术语（双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离与测试前缀隔离）
+- [e2e 测试门面](./e2e/README.md) | [e2e 测试上下文](./e2e/CONTEXT.md): 根工作区全栈双驱动结合测试工程（依赖真源见 [e2e/package.json](./e2e/package.json)），覆盖 `@smoke`、组织/RBAC/Fesod、认证/字典/审计限流、多租户双态与 Cloud 网关等效/零信任 `403`/Dubbo 跨壳异步登录与操作审计（领域术语：双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离与测试前缀隔离）
 
 ## 已启用独立子仓库 (Active Sub-Repos)
 

@@ -15,8 +15,8 @@
 - **Admin Web VBen 生态版管理后台**（`atengk/ateng-solid-admin-web-vben`，正式落地，默认端口 `28001`，见 [`门面文档`](./ateng-solid-admin-web-vben/README.md) · [`架构蓝图`](./docs/specs/admin-web-vben-blueprint.md) · [`ADR-0010`](./docs/adr/0010-dual-admin-web-vben-architecture.md)）：
   完整落地认证安全、跨租户观察态（含 `100002` 无登出自动恢复）、双向菜单图标兼容、VxeTable + VbenForm 适配与 12 项系统管理模块，已完成后端单体与微服务双态全链路及双管理端并行冒烟验收。
   与自研 `admin-web` 长期平等并存的平行管理端独立子仓。基于 `Vue Vben Admin v5` + `antdv-next` 精简内部 Monorepo（`apps/web-solid`），彻底脱离 `@atengk/*` 并显式豁免 `ateng-ui` 试金石与 `yalc` 门禁，通过纯前端薄适配层零侵入消费后端 `/admin/**` 契约，两套管理端之间零前端源码共享。
-- **[E2E 全栈双驱动结合测试](./e2e/CONTEXT.md)**（`e2e/`，根工作区黑盒验收上下文，见 [`ADR-0011`](./docs/adr/0011-workspace-dual-driven-e2e-testing.md)）：
-  作为纯外部消费端串联浏览器 UI、`/admin/**` 接口直调与数据库/缓存/异步审计核验探针，协同验证单体与微服务双态、自研与 VBen 双管理端以及多租户开关双态；不向任何业务子仓引入共享前端或后端源码依赖。
+- **[E2E 全栈双驱动结合测试](./e2e/README.md)**（`e2e/`，领域词汇表见 [`CONTEXT.md`](./e2e/CONTEXT.md)，架构决策见 [`ADR-0011`](./docs/adr/0011-workspace-dual-driven-e2e-testing.md)）：
+  作为纯外部消费端串联浏览器 UI、`/admin/**` 接口直调与数据库/缓存/异步审计核验探针，协同验证单体与 Cloud 微服务三壳双态（含网关等效、`SA-SAME-TOKEN` 零信任、Dubbo 跨壳审计与网关态多租户透传）、自研与 VBen 双管理端以及多租户/验证码开关双态；不向任何业务子仓引入共享前端或后端源码依赖。
 - **远期多端扩展工程（规划中）**：
   `ateng-solid-mp`（小程序）、`ateng-solid-app`（跨平台 App）、`ateng-solid-desktop`（PC 桌面端）、`ateng-solid-portal-web`（门户官网），各端严格通过各自终端路由前缀（`/app/**`、`/portal/**`、`/open/**`）与独立 `loginType` 接入后端，前端各端之间零代码共享。
 

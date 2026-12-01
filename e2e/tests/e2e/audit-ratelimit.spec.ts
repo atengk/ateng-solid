@@ -1,7 +1,6 @@
 import { expect, request as playwrightRequest } from '@playwright/test';
 import { SolidApiClient } from '../../src/clients/api-client';
 import { DictConfigAuditApiClient } from '../../src/clients/dict-config-audit-api-client';
-import type { MenuTreeNode } from '../../src/clients/rbac-types';
 import {
   assertLoginLogRowValid,
   assertOperLogRowValid,
@@ -19,7 +18,10 @@ import {
   createBusinessConfigThroughUi,
   updateConfigValueThroughUi,
 } from '../../src/pages/dict-config-audit-actions';
-import { initSuperAdminOrgContext, requireMenuNode } from '../../src/pages/org-ui-shared';
+import {
+  collectAuditOperatorMenuIds,
+  initSuperAdminOrgContext,
+} from '../../src/pages/org-ui-shared';
 
 /**
  * 工单 #110（下篇）只读审计日志异步补全脱敏与 `@RateLimiter` 并发限流闭环验证：
@@ -35,25 +37,6 @@ import { initSuperAdminOrgContext, requireMenuNode } from '../../src/pages/org-u
 
 interface OperLogIdRow extends OperLogDbRow {
   id: string;
-}
-
-function collectAuditOperatorMenuIds(menuTree: MenuTreeNode[]): string[] {
-  const ids = new Set<string>();
-  const configDir = requireMenuNode(menuTree, '基础配置');
-  const configMenu = requireMenuNode(menuTree, '系统参数');
-  const auditDir = requireMenuNode(menuTree, '审计安全');
-  const operLogMenu = requireMenuNode(menuTree, '操作日志');
-  const loginLogMenu = requireMenuNode(menuTree, '登录日志');
-
-  for (const node of [configDir, configMenu, auditDir, operLogMenu, loginLogMenu]) {
-    ids.add(node.id);
-    for (const child of node.children ?? []) {
-      if (child.menuType === 'F') {
-        ids.add(child.id);
-      }
-    }
-  }
-  return [...ids];
 }
 
 test.describe('只读审计日志脱敏补全与 @RateLimiter 限流闭环 @audit @ratelimit', () => {

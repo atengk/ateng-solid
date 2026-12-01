@@ -202,3 +202,28 @@ export function requireMenuNode(tree: MenuTreeNode[], title: string): MenuTreeNo
   expect(found, `未在可授权菜单树中找到节点 "${title}"`).toBeTruthy();
   return found!;
 }
+
+/**
+ * 收集具备系统参数变更与只读操作/登录审计查看权限的最小菜单与按钮 ID 列表。
+ *
+ * @param menuTree 角色可授权菜单树
+ * @return 去重后的菜单 ID 数组
+ */
+export function collectAuditOperatorMenuIds(menuTree: MenuTreeNode[]): string[] {
+  const ids = new Set<string>();
+  const configDir = requireMenuNode(menuTree, '基础配置');
+  const configMenu = requireMenuNode(menuTree, '系统参数');
+  const auditDir = requireMenuNode(menuTree, '审计安全');
+  const operLogMenu = requireMenuNode(menuTree, '操作日志');
+  const loginLogMenu = requireMenuNode(menuTree, '登录日志');
+
+  for (const node of [configDir, configMenu, auditDir, operLogMenu, loginLogMenu]) {
+    ids.add(node.id);
+    for (const child of node.children ?? []) {
+      if (child.menuType === 'F') {
+        ids.add(child.id);
+      }
+    }
+  }
+  return [...ids];
+}

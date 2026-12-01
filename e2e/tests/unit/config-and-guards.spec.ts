@@ -96,5 +96,34 @@ describe('e2e config loader and safety guards', () => {
     expect(config.redis.port).toBe(16379);
     expect(config.redis.database).toBe(12);
     expect(config.redis.keyPrefix).toBe('solid:');
+    expect(config.serverMode).toBe('monolith');
+    expect(config.cloudAuthUrl).toBe('http://127.0.0.1:28101');
+    expect(config.cloudSystemUrl).toBe('http://127.0.0.1:28102');
+  });
+
+  it('loads cloud mode and custom internal shell URLs with remote safety guard', () => {
+    const cloudConfig = loadE2eConfig({
+      env: {
+        E2E_SERVER_MODE: 'cloud',
+        E2E_CLOUD_AUTH_URL: 'http://127.0.0.1:28201',
+        E2E_CLOUD_SYSTEM_URL: 'http://localhost:28202',
+      },
+      dotEnvContent: '',
+      localYamlContent: '',
+    });
+    expect(cloudConfig.serverMode).toBe('cloud');
+    expect(cloudConfig.cloudAuthUrl).toBe('http://127.0.0.1:28201');
+    expect(cloudConfig.cloudSystemUrl).toBe('http://localhost:28202');
+
+    expect(() =>
+      loadE2eConfig({
+        env: {
+          E2E_SERVER_MODE: 'cloud',
+          E2E_CLOUD_AUTH_URL: 'http://10.10.1.20:28101',
+        },
+        dotEnvContent: '',
+        localYamlContent: '',
+      }),
+    ).toThrow(/E2E_ALLOW_REMOTE/);
   });
 });

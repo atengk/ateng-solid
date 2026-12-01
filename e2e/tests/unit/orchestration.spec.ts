@@ -224,6 +224,71 @@ describe('matrix test orchestration planner', () => {
       'all (captcha=true);grep;@captcha-on;;true',
     ]);
   });
+
+  it('resolves cloud suite slices and excludes @cloud from monolith all-mode runs', () => {
+    expect(resolveSuiteExecutionSteps('cloud', 'false', false, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'cloud (tenant=false)',
+        grep: '@cloud-base',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('cloud', 'true', false, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'cloud (tenant=true)',
+        grep: '@cloud',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('cloud', 'matrix', false, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'cloud (tenant=false)',
+        grep: '@cloud-base',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'cloud (tenant=true)',
+        grep: '@cloud',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'monolith')).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on|@captcha-on|@cloud',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on|@captcha-on|@cloud-tenant',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on|@cloud',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+  });
 });
 
 describe('scripts/solid.sh test matrix flags', () => {
@@ -273,5 +338,12 @@ describe('scripts/solid.sh test matrix flags', () => {
 
     const captchaWithTenant = runSolidCli(['test', '--suite', 'tenant', '--captcha', 'true']);
     expect(captchaWithTenant.status).not.toBe(0);
+
+    const cloudSuiteWithMonolith = runSolidCli(['test', '--mode', 'monolith', '--suite', 'cloud']);
+    expect(cloudSuiteWithMonolith.status).not.toBe(0);
+    expect(cloudSuiteWithMonolith.output).toContain('仅支持 --mode cloud');
+
+    const captchaWithCloud = runSolidCli(['test', '--suite', 'cloud', '--captcha', 'true']);
+    expect(captchaWithCloud.status).not.toBe(0);
   });
 });

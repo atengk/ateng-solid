@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
  * @since 2026-12-01
  */
 
-export type TestSuiteTier = 'all' | 'smoke' | 'tenant' | 'auth';
+export type TestSuiteTier = 'all' | 'smoke' | 'tenant' | 'auth' | 'cloud';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
 export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
@@ -159,10 +159,16 @@ function buildAllCaptchaOffSteps(
   tenantOption: TenantMatrixOption | undefined,
   detectedTenantEnabled: boolean,
   withCaptchaFlag: boolean,
+  serverMode?: ServerMode,
 ): SuiteExecutionStep[] {
   const captchaField = withCaptchaFlag ? { requireCaptchaEnabled: false } : {};
-  const tenantOffInvert = withCaptchaFlag ? '@tenant-on|@captcha-on' : '@tenant-on';
-  const tenantOnInvert = withCaptchaFlag ? '@tenant-off|@captcha-on' : '@tenant-off';
+  const cloudExcludeSuffix =
+    serverMode === 'monolith' ? '|@cloud' : serverMode === 'cloud' ? '|@cloud-tenant' : '';
+  const tenantOffInvert = (withCaptchaFlag ? '@tenant-on|@captcha-on' : '@tenant-on') + cloudExcludeSuffix;
+  const tenantOnInvert =
+    (withCaptchaFlag ? '@tenant-off|@captcha-on' : '@tenant-off') +
+    (serverMode === 'monolith' ? '|@cloud' : '');
+  const tenantOnMatrixGrep = serverMode === 'cloud' ? '@tenant-on|@cloud' : '@tenant-on';
 
   if (tenantOption === 'matrix') {
     return [
@@ -174,7 +180,7 @@ function buildAllCaptchaOffSteps(
       },
       {
         label: 'all (tenant=true)',
-        grep: '@tenant-on',
+        grep: tenantOnMatrixGrep,
         requireTenantEnabled: true,
         ...captchaField,
       },
@@ -203,11 +209,12 @@ function buildAllCaptchaOffSteps(
 /**
  * 将测试分层、多租户开关与验证码开关组合映射为有序的 Playwright 切片执行步骤。
  *
- * @param suite                  目标测试分层（`all`/`smoke`/`tenant`/`auth`）
+ * @param suite                  目标测试分层（`all`/`smoke`/`tenant`/`auth`/`cloud`）
  * @param tenantOption           显式传入的 `--tenant` 选项（可选）
  * @param detectedTenantEnabled  当前探测到的后端 `tenantEnabled` 状态
  * @param captchaOption          显式传入的 `--captcha` 选项（可选）
  * @param detectedCaptchaEnabled 当前探测到的后端 `captchaEnabled` 状态（可选）
+ * @param serverMode             后端运行模式（`monolith`/`cloud`，缺省保持向后兼容全标签行为）
  * @return 有序测试执行步骤列表
  */
 export function resolveSuiteExecutionSteps(
@@ -216,6 +223,7 @@ export function resolveSuiteExecutionSteps(
   detectedTenantEnabled: boolean,
   captchaOption?: CaptchaMatrixOption,
   detectedCaptchaEnabled?: boolean,
+  serverMode?: ServerMode,
 ): SuiteExecutionStep[] {
   const hasCaptchaContext = captchaOption !== undefined || detectedCaptchaEnabled !== undefined;
   const useCaptcha =
@@ -230,6 +238,36 @@ export function resolveSuiteExecutionSteps(
           ...(hasCaptchaContext ? { requireCaptchaEnabled: false } : {}),
         },
       ];
+    case 'cloud': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      if (tenantOption === 'matrix') {
+        return [
+          {
+            label: 'cloud (tenant=false)',
+            grep: '@cloud-base',
+            requireTenantEnabled: false,
+            ...captchaField,
+          },
+          {
+            label: 'cloud (tenant=true)',
+            grep: '@cloud',
+            requireTenantEnabled: true,
+            ...captchaField,
+          },
+        ];
+      }
+      const useEnabled = resolveTenantEnabledFlag(tenantOption, detectedTenantEnabled);
+      return useEnabled
+        ? [{ label: 'cloud (tenant=true)', grep: '@cloud', requireTenantEnabled: true, ...captchaField }]
+        : [
+            {
+              label: 'cloud (tenant=false)',
+              grep: '@cloud-base',
+              requireTenantEnabled: false,
+              ...captchaField,
+            },
+          ];
+    }
     case 'tenant': {
       const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
       if (tenantOption === 'matrix') {
@@ -274,14 +312,14 @@ export function resolveSuiteExecutionSteps(
     case 'all': {
       if (captchaOption === 'matrix') {
         return [
-          ...buildAllCaptchaOffSteps(tenantOption, detectedTenantEnabled, true),
+          ...buildAllCaptchaOffSteps(tenantOption, detectedTenantEnabled, true, serverMode),
           { label: 'all (captcha=true)', grep: '@captcha-on', requireCaptchaEnabled: true },
         ];
       }
       if (hasCaptchaContext && useCaptcha) {
         return [{ label: 'all (captcha=true)', grep: '@captcha-on', requireCaptchaEnabled: true }];
       }
-      return buildAllCaptchaOffSteps(tenantOption, detectedTenantEnabled, hasCaptchaContext);
+      return buildAllCaptchaOffSteps(tenantOption, detectedTenantEnabled, hasCaptchaContext, serverMode);
     }
   }
 }
@@ -358,12 +396,14 @@ function runCli(argv: string[]): void {
     const tenantOption = parseMatrixArg<TenantMatrixOption>(flags['tenant-option'], matrixValues);
     const captchaOption = parseMatrixArg<CaptchaMatrixOption>(flags['captcha-option'], matrixValues);
     const detectedCaptcha = parseBoolArg(flags['detected-captcha']);
+    const serverMode = parseModeArg(flags['server-mode']);
     const steps = resolveSuiteExecutionSteps(
       suite,
       tenantOption,
       flags['detected-tenant'] === 'true',
       captchaOption,
       detectedCaptcha,
+      serverMode,
     );
     const lines = steps.map((step) => {
       const grepMode = step.grep ? 'grep' : step.grepInvert ? 'grep-invert' : 'none';
