@@ -15,6 +15,7 @@
 #   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
 #   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
 #   check   [all|server|admin-web|admin-web-vben] [选项]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--captcha <true|false>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -71,6 +72,13 @@ OPT_STOP_TIMEOUT=25
 OPT_FOLLOW=false
 OPT_LINES=100
 OPT_ERROR_LOG=false
+OPT_TEST_SMOKE=false
+OPT_TEST_WITH_UNIT=false
+OPT_TEST_BROWSER=""
+OPT_TEST_ALLOW_REMOTE=false
+OPT_TEST_CAPTCHA=""
+OPT_TEST_CAPTCHA_SET=false
+OPT_TEST_WEB_SET=false
 
 if [[ -t 1 ]]; then
   C_RESET="\033[0m"
@@ -107,6 +115,7 @@ show_help() {
   logs    [目标]    查看日志（不传目标默认聚合查看全部运行日志）
   build   [目标]    构建产物（server 打包 Fat JAR；前端执行 pnpm build）
   check   [目标]    轻量巡检（工具链、本地配置文件、依赖安装与端口状态）
+  test    [目标]    执行 e2e 双驱动闭环结合测试（目标支持 all|admin-web|admin-web-vben）
   help              显示本帮助信息
 
 目标别名:
@@ -139,10 +148,16 @@ show_help() {
   -f, --follow                logs 子命令持续追踪日志输出
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
+      --smoke                 test 子命令仅执行 @smoke 冒烟分层
+      --with-unit             test 子命令同步执行 e2e 离线守卫单测
+      --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
+      --captcha <true|false>  test 子命令临时切换后端验证码开关重启并测后还原
+      --allow-remote          test 子命令允许面向非本地回环地址执行（显式越界确认）
 
-运行时参数透传（仅 start / restart 支持）:
+运行时参数透传（start / restart / test 支持）:
   -- <args...>                单端目标（server 或 admin-web）时按原样透传给对应进程，追加在命名参数之后；
-                              目标为 all 时请用 --server-args / --web-args 分别传入。
+                              目标为 all 时请用 --server-args / --web-args 分别传入；
+                              test 子命令支持将 -- 之后参数直接透传给 Playwright。
                               注：端口与 Profile 冲突键（--server.port* / --spring.profiles.active* / Vite --port）
                               请统一使用 --server-port / --web-port / --port / -p。
 EOF
@@ -280,15 +295,36 @@ validate_runtime_args() {
     fi
   fi
 
-  if [[ "$OPT_SERVER_ARGS_SET" == "true" || "$OPT_WEB_ARGS_SET" == "true" || "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+  if [[ "$OPT_SERVER_ARGS_SET" == "true" || "$OPT_WEB_ARGS_SET" == "true" ]]; then
     if [[ "$ACTION" != "start" && "$ACTION" != "restart" ]]; then
-      log_err "仅 start / restart 支持通过 --server-args / --web-args 或 -- 传入运行参数（当前子命令: $ACTION）"
+      log_err "仅 start / restart 支持通过 --server-args / --web-args 传入运行参数（当前子命令: $ACTION）"
       exit 1
     fi
   fi
 
-  if [[ "${#TRAILING_ARGS[@]}" -gt 0 && "$TARGET" == "all" ]]; then
-    log_err "目标为 all 时不支持末尾 -- 透传（前后端参数不互通）；请显式指定单端目标（server / admin-web），或改用 --server-args / --web-args 分别传入"
+  if [[ "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    if [[ "$ACTION" != "start" && "$ACTION" != "restart" && "$ACTION" != "test" ]]; then
+      log_err "仅 start / restart / test 支持通过 -- 传入透传参数（当前子命令: $ACTION）"
+      exit 1
+    fi
+    if [[ "$ACTION" != "test" && "$TARGET" == "all" ]]; then
+      log_err "目标为 all 时不支持末尾 -- 透传（前后端参数不互通）；请显式指定单端目标（server / admin-web），或改用 --server-args / --web-args 分别传入"
+      exit 1
+    fi
+  fi
+
+  if [[ -n "$OPT_TEST_BROWSER" ]]; then
+    case "$OPT_TEST_BROWSER" in
+      chrome|msedge|chromium) ;;
+      *)
+        log_err "不支持的浏览器通道: $OPT_TEST_BROWSER（仅支持 chrome | msedge | chromium）"
+        exit 1
+        ;;
+    esac
+  fi
+
+  if [[ "$OPT_TEST_CAPTCHA_SET" == "true" && "$OPT_TEST_CAPTCHA" != "true" && "$OPT_TEST_CAPTCHA" != "false" ]]; then
+    log_err "--captcha 仅支持 true 或 false（当前: $OPT_TEST_CAPTCHA）"
     exit 1
   fi
 
@@ -1478,6 +1514,112 @@ cmd_check() {
   esac
 }
 
+TEST_NEEDS_SERVER_RESTORE=false
+TEST_RESTORE_CAPTCHA=""
+
+cleanup_test_server_state() {
+  if [[ "$TEST_NEEDS_SERVER_RESTORE" != "true" ]]; then
+    return 0
+  fi
+  TEST_NEEDS_SERVER_RESTORE=false
+  log_info "正在还原后端验证码配置并重启服务 (SOLID_AUTH_CAPTCHA_ENABLED=$TEST_RESTORE_CAPTCHA)..."
+  OPT_BUILD=false
+  SOLID_AUTH_CAPTCHA_ENABLED="$TEST_RESTORE_CAPTCHA" invoke_server restart || {
+    log_warn "还原重启后端服务失败，请手动检查服务状态"
+  }
+}
+
+cmd_test() {
+  if [[ "$TARGET" == "server" ]]; then
+    log_err "test 子命令需要面向前端结合测试，请指定 all、admin-web 或 admin-web-vben"
+    exit 1
+  fi
+
+  local e2e_dir="$ROOT_DIR/e2e"
+  if [[ ! -f "$e2e_dir/package.json" ]]; then
+    log_err "未找到 e2e 测试工程: $e2e_dir/package.json"
+    exit 1
+  fi
+  check_web_toolchain
+  if [[ ! -d "$e2e_dir/node_modules" ]]; then
+    log_err "未检测到 $e2e_dir/node_modules，请先执行 pnpm --dir e2e install"
+    exit 1
+  fi
+
+  log_info "正在执行 e2e TypeScript 静态类型检查..."
+  pnpm --dir "$e2e_dir" run typecheck
+  if [[ "$OPT_TEST_WITH_UNIT" == "true" ]]; then
+    log_info "正在执行 e2e 离线守卫单测..."
+    pnpm --dir "$e2e_dir" run test:unit
+  fi
+
+  local e2e_web_target="all"
+  if [[ "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" ]]; then
+    e2e_web_target="$TARGET"
+  elif [[ "$OPT_TEST_WEB_SET" == "true" ]]; then
+    e2e_web_target="$OPT_WEB_VARIANT"
+  fi
+
+  if [[ "$OPT_TEST_CAPTCHA_SET" == "true" ]]; then
+    TEST_RESTORE_CAPTCHA="${SOLID_AUTH_CAPTCHA_ENABLED:-true}"
+    TEST_NEEDS_SERVER_RESTORE=true
+    trap cleanup_test_server_state EXIT INT TERM
+    log_info "正在按测试需要切换验证码开关并重启后端 (SOLID_AUTH_CAPTCHA_ENABLED=$OPT_TEST_CAPTCHA)..."
+    SOLID_AUTH_CAPTCHA_ENABLED="$OPT_TEST_CAPTCHA" invoke_server restart
+  fi
+
+  local srv_port admin_web_port vben_web_port
+  srv_port="$(resolve_server_port)"
+  admin_web_port="$(resolve_web_port "admin-web")"
+  vben_web_port="$(resolve_web_port "admin-web-vben")"
+
+  export E2E_WEB_TARGET="$e2e_web_target"
+  export E2E_ADMIN_WEB_URL="${E2E_ADMIN_WEB_URL:-http://localhost:${admin_web_port}}"
+  export E2E_VBEN_WEB_URL="${E2E_VBEN_WEB_URL:-http://localhost:${vben_web_port}}"
+  export E2E_API_BASE_URL="${E2E_API_BASE_URL:-http://127.0.0.1:${srv_port}}"
+  export E2E_ALLOW_REMOTE="$OPT_TEST_ALLOW_REMOTE"
+  if [[ -n "$OPT_TEST_BROWSER" ]]; then
+    export E2E_BROWSER_CHANNEL="$OPT_TEST_BROWSER"
+  fi
+
+  if [[ "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
+    if ! is_port_listening "$srv_port"; then
+      log_err "后端服务端口 $srv_port 未监听，请先运行 bash scripts/solid.sh start 或确认目标端口"
+      exit 1
+    fi
+
+    if [[ "$e2e_web_target" == "all" || "$e2e_web_target" == "admin-web" ]]; then
+      if ! is_port_listening "$admin_web_port"; then
+        log_err "admin-web 端口 $admin_web_port 未监听，请先运行 bash scripts/solid.sh start admin-web"
+        exit 1
+      fi
+    fi
+    if [[ "$e2e_web_target" == "all" || "$e2e_web_target" == "admin-web-vben" ]]; then
+      if ! is_port_listening "$vben_web_port"; then
+        log_err "admin-web-vben 端口 $vben_web_port 未监听，请先运行 bash scripts/solid.sh start admin-web-vben"
+        exit 1
+      fi
+    fi
+  fi
+
+  local script_name="test"
+  if [[ "$OPT_TEST_SMOKE" == "true" ]]; then
+    script_name="test:smoke"
+  fi
+
+  log_info "开始执行 e2e ($script_name | target=$e2e_web_target | api=$E2E_API_BASE_URL)..."
+  local test_rc=0
+  if [[ "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    pnpm --dir "$e2e_dir" run "$script_name" -- "${TRAILING_ARGS[@]}" || test_rc=$?
+  else
+    pnpm --dir "$e2e_dir" run "$script_name" || test_rc=$?
+  fi
+
+  cleanup_test_server_state
+  trap - EXIT INT TERM
+  return "$test_rc"
+}
+
 normalize_target() {
   case "$1" in
     all) printf 'all' ;;
@@ -1503,7 +1645,7 @@ parse_args() {
         normalized_args+=("--")
         shift
         ;;
-      -m=*|--mode=*|--web=*|-p=*|--profile=*|--server-port=*|--web-port=*|--port=*|--env-file=*|--jar=*|--jvm-opts=*|--server-args=*|--web-args=*|--timeout=*|--stop-timeout=*|-n=*|--lines=*)
+      -m=*|--mode=*|--web=*|-p=*|--profile=*|--server-port=*|--web-port=*|--port=*|--env-file=*|--jar=*|--jvm-opts=*|--server-args=*|--web-args=*|--timeout=*|--stop-timeout=*|-n=*|--lines=*|--browser=*|--captcha=*)
         normalized_args+=("${1%%=*}" "${1#*=}")
         shift
         ;;
@@ -1530,7 +1672,7 @@ parse_args() {
         done
         break
         ;;
-      start|stop|restart|status|logs|build|check|help)
+      start|stop|restart|status|logs|build|check|test|help)
         if [[ -z "$ACTION" ]]; then
           ACTION="$1"
           shift
@@ -1558,6 +1700,7 @@ parse_args() {
         [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
         OPT_WEB_VARIANT="$2"
         [[ -n "$OPT_WEB_VARIANT" ]] || { log_err "--web 缺少参数"; exit 1; }
+        OPT_TEST_WEB_SET=true
         shift 2
         ;;
       -p|--profile)
@@ -1671,6 +1814,29 @@ parse_args() {
         OPT_ERROR_LOG=true
         shift
         ;;
+      --smoke)
+        OPT_TEST_SMOKE=true
+        shift
+        ;;
+      --with-unit)
+        OPT_TEST_WITH_UNIT=true
+        shift
+        ;;
+      --allow-remote)
+        OPT_TEST_ALLOW_REMOTE=true
+        shift
+        ;;
+      --browser)
+        [[ "$#" -ge 2 ]] || { log_err "--browser 缺少参数"; exit 1; }
+        OPT_TEST_BROWSER="$2"
+        shift 2
+        ;;
+      --captcha)
+        [[ "$#" -ge 2 ]] || { log_err "--captcha 缺少参数"; exit 1; }
+        OPT_TEST_CAPTCHA="$2"
+        OPT_TEST_CAPTCHA_SET=true
+        shift 2
+        ;;
       -h|--help)
         ACTION="help"
         shift
@@ -1706,5 +1872,6 @@ case "$ACTION" in
   logs) cmd_logs ;;
   build) cmd_build ;;
   check) cmd_check ;;
+  test) cmd_test ;;
   help) show_help ;;
 esac

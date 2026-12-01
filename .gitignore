@@ -32,3 +32,11 @@ sandbox/
 !.env.example
 *.log
 logs/
+
+# E2E 测试工程产物与本地凭据
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/.env.local
+e2e/.env.*.local

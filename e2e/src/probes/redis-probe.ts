@@ -1,0 +1,102 @@
+import Redis from 'ioredis';
+
+/**
+ * Redis 只读观测探针：基于工作区统一 `key-prefix`（默认 `solid:`）非阻塞扫描与核验缓存/会话状态。
+ *
+ * @author Ateng
+ * @since 2026-12-01
+ */
+
+export interface RedisProbeConfig {
+  host: string;
+  port: number;
+  password: string;
+  database: number;
+  keyPrefix: string;
+}
+
+export class RedisProbe {
+  private readonly client: Redis;
+  private readonly keyPrefix: string;
+
+  /**
+   * 初始化带超时保护的惰性 Redis 客户端。
+   *
+   * @param config Redis 连接参数与键前缀
+   */
+  constructor(config: RedisProbeConfig) {
+    this.keyPrefix = config.keyPrefix.endsWith(':') ? config.keyPrefix : `${config.keyPrefix}:`;
+    this.client = new Redis({
+      host: config.host,
+      port: config.port,
+      password: config.password || undefined,
+      db: config.database,
+      connectTimeout: 8_000,
+      commandTimeout: 5_000,
+      maxRetriesPerRequest: 2,
+      lazyConnect: true,
+    });
+  }
+
+  /**
+   * 拼接带全局 `key-prefix` 的物理键名（幂等兼容已含前缀的传入值）。
+   *
+   * @param relativeKey 业务相对键名
+   * @return 物理完整键名
+   */
+  buildPhysicalKey(relativeKey: string): string {
+    return relativeKey.startsWith(this.keyPrefix) ? relativeKey : `${this.keyPrefix}${relativeKey}`;
+  }
+
+  private resolveKey(key: string, usePrefix: boolean): string {
+    return usePrefix ? this.buildPhysicalKey(key) : key;
+  }
+
+  /**
+   * 使用非阻塞 `SCAN` 按前缀模式枚举匹配键名。
+   *
+   * @param relativePattern 相对键名通配模式（如 `dict:*` 或完整模式）
+   * @param maxKeys         单次最多返回键数量（默认 `200`）
+   * @param usePrefix       是否自动拼接全局 `key-prefix`（默认 `true`；Sa-Token 等独立键空间传 `false`）
+   * @return 匹配的物理键名列表
+   */
+  async scanKeys(relativePattern: string, maxKeys = 200, usePrefix = true): Promise<string[]> {
+    const match = this.resolveKey(relativePattern, usePrefix);
+    const collected: string[] = [];
+    let cursor = '0';
+
+    do {
+      const [nextCursor, batch] = await this.client.scan(cursor, 'MATCH', match, 'COUNT', 100);
+      cursor = nextCursor;
+      for (const key of batch) {
+        collected.push(key);
+        if (collected.length >= maxKeys) {
+          return collected;
+        }
+      }
+    } while (cursor !== '0');
+
+    return collected;
+  }
+
+  /**
+   * 检查指定键是否存在。
+   *
+   * @param relativeKey 业务键名或原始完整键名
+   * @param usePrefix   是否自动拼接全局 `key-prefix`（默认 `true`；Sa-Token 原生键传 `false`）
+   * @return 存在返回 `true`
+   */
+  async exists(relativeKey: string, usePrefix = true): Promise<boolean> {
+    const count = await this.client.exists(this.resolveKey(relativeKey, usePrefix));
+    return count > 0;
+  }
+
+  /**
+   * 关闭 Redis 连接。
+   */
+  async close(): Promise<void> {
+    await this.client.quit().catch(() => {
+      this.client.disconnect();
+    });
+  }
+}

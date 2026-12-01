@@ -114,6 +114,31 @@ jobs:
           node --test scripts/customize/tests/*.test.mjs
       # === CUSTOMIZE_CI_END ===
 
+  verify-e2e-static:
+    name: E2E 测试套件静态类型检查 (Node 22 / pnpm)
+    runs-on: ubuntu-latest
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.code_changed != 'false'
+    timeout-minutes: 10
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: '12'
+
+      - name: 设置 Node.js 22 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 执行 e2e 静态类型检查
+        run: |
+          pnpm --dir e2e install --frozen-lockfile
+          pnpm --dir e2e run typecheck
+
   lint-workflows:
     name: 工作流规范扫描 (actionlint)
     runs-on: ubuntu-latest
@@ -133,13 +158,13 @@ jobs:
   all-checks-passed:
     name: 质量门禁终审 (All Checks Passed)
     runs-on: ubuntu-latest
-    needs: [detect-changes, validate-pr-title, verify-scripts-and-contracts, lint-workflows]
+    needs: [detect-changes, validate-pr-title, verify-scripts-and-contracts, verify-e2e-static, lint-workflows]
     if: always()
     timeout-minutes: 5
     steps:
       - name: 汇总校验结果
         run: |
-          for res in "${{ needs.validate-pr-title.result }}" "${{ needs.detect-changes.result }}" "${{ needs.verify-scripts-and-contracts.result }}" "${{ needs.lint-workflows.result }}"; do
+          for res in "${{ needs.validate-pr-title.result }}" "${{ needs.detect-changes.result }}" "${{ needs.verify-scripts-and-contracts.result }}" "${{ needs.verify-e2e-static.result }}" "${{ needs.lint-workflows.result }}"; do
             if [ "$res" = "failure" ] || [ "$res" = "cancelled" ]; then
               echo "::error::Workspace CI 质量门禁检查失败！"
               exit 1
@@ -163,6 +188,7 @@ jobs:
               echo "| **脚本与工作流检查** | ⚡ 短路直通 | 仅涉及文档改动 |"
             else
               echo "| **脚本与契约校验** | ${{ needs.verify-scripts-and-contracts.result == 'success' && '✅ 通过' || '❌ 失败' }} | ShellCheck + 契约文件校验 |"
+              echo "| **E2E 静态检查** | ${{ needs.verify-e2e-static.result == 'success' && '✅ 通过' || '❌ 失败' }} | tsc --noEmit |"
               echo "| **Workflow 语法扫描** | ${{ needs.lint-workflows.result == 'success' && '✅ 通过' || '❌ 失败' }} | actionlint 扫描 |"
             fi
           } >> "$GITHUB_STEP_SUMMARY"

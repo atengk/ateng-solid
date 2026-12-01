@@ -1,0 +1,49 @@
+# ADR-0011: 根工作区独立双驱动 E2E 结合测试架构
+
+- **状态**：`Accepted`
+- **日期**：`2026-12-01`
+- **作者**：`Ateng`
+- **关联模块**：`ateng-solid` 根工作区、`e2e/`（[`e2e/CONTEXT.md`](../../e2e/CONTEXT.md)）、[`scripts/solid.sh`](../../scripts/solid.sh)、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/CONTEXT.md)（[`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0003`](./0003-tenant-toggle-auth-boundary-and-seed-strategy.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md)）
+
+---
+
+## 1. 背景与痛点
+
+`ateng-solid` 各子仓已具备高覆盖率的离线测试（后端 3 层单测/H2/MockMvc/ArchUnit 与前端 Vitest），但离线单测无法覆盖真实全栈协同场景：
+1. 跨端运行时契约一致性（真实 HTTP 请求头 `satoken-admin`/`X-Tenant-Id`/`X-Trace-Id`、错误码透传、`Result<T>` 与 Blob 双态下载、表单明文与列表脱敏）；
+2. 真实中间件与异步副作用（MySQL/PostgreSQL `@FieldEncrypt` 落库密文、`Redis` 两级缓存驱逐与在线强退、S3 头像上传清理、Dubbo 跨壳异步 `sys_oper_log`/`sys_login_log` 落库）；
+3. 多维排列组合验证（单体 `bootstrap` vs. `cloud` 三壳、自研 `admin-web` vs. `admin-web-vben`、`tenant.enabled=false` vs. `true`）。
+
+若在 3 个独立子仓分别建设接口与 UI 测试，不仅无法协同启停和切换租户开关，还会在双管理端间产生大量重复的业务断言、测试造数与清理逻辑；而若将测试源码混入任一前端仓，又会触发跨前端耦合认知混淆。
+
+---
+
+## 2. 核心决策
+
+1. **根仓独立黑盒测试上下文（`e2e/`）**：
+   - 在根工作区建立独立工程 `e2e/`（零子仓源码依赖），作为纯外部消费方同时面向浏览器 DOM、`/admin/**` 接口与只读 DB/Redis 观测探针执行**双驱动闭环验证**；
+   - 不打破 [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) 仓库隔离与 [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) 双前端零共享源码红线。
+2. **单引擎全栈闭环技术栈**：
+   - 统一采用 **Node 22 + `@playwright/test`（TypeScript）+ 数据库轻量探针 + `ioredis`**，在单个用例内打通“UI 交互 ➔ 网络请求/响应断言 ➔ `APIRequestContext` 并发与越权直调 ➔ DB/Redis 副作用核验”。
+3. **环境变量验证码开关与专项正反测**：
+   - 在 `ateng-solid-bootstrap` 补齐 `ateng.solid.auth.captcha-enabled: ${SOLID_AUTH_CAPTCHA_ENABLED:true}`（默认保持 `true` 不改生产安全语义），允许批量业务测试以 `SOLID_AUTH_CAPTCHA_ENABLED=false` 高速稳定执行，同时保留 `captcha-enabled=true` 专项验证图形生成、刷新与 `101001` 拦截。
+4. **双轨编排与按需矩阵门禁**：
+   - `e2e/` 支持直连当前已运行服务秒跑单矩阵；同时扩展 [`scripts/solid.sh`](../../scripts/solid.sh) `test` 子命令按需自动切换单体/微服务及多租户开关并在测后还原现场；
+   - 严格遵循 `AGENTS.md` 日常开发不强制跑耗时全量门禁红线，全矩阵结合测试定位为按需/发布前回归验证，而非每次改动强制阻塞。
+
+---
+
+## 3. 备选方案与权衡
+
+| 备选方案 | 放弃原因 |
+| :--- | :--- |
+| **分散在 3 个子仓各自维护 E2E 与接口结合测试** | 单仓 CI 虽可独立触发，但业务断言、多租户构造与清理、双前端等效对照及 Cloud/单体编排在三处重复维护，跨端协同成本高 |
+| **Java RestAssured + TypeScript Playwright 双语言拆分** | API 与 UI 测试割裂为两套上下文，无法在同一用例中自然串联“UI 触发 ➔ HTTP 抓包/越权直调 ➔ DB/Redis 即时断言” |
+| **所有用例强制全程开启图形验证码并依赖 OCR/外挂识别** | 图形识别易受噪点与字体波动影响导致回归抖动；补充环境变量开关并保留专项正反测兼具确定性与覆盖度 |
+
+---
+
+## 4. 后果与影响
+
+- **优点**：双前端共享业务与契约验证矩阵，Cloud/单体与多租户双态可通过统一入口回归，且子仓源码完全零侵入。
+- **代价**：根仓新增 `e2e/` 独立 `package.json` 依赖与测试运行目录，需在根 `.gitignore` 忽略 `e2e/node_modules/`、`e2e/test-results/`、`e2e/playwright-report/` 与 `e2e/.env*.local`；本地非沙箱环境跑测需严格恪守 `e2e_` 前缀隔离与超管保护守卫。

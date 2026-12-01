@@ -1,0 +1,248 @@
+import { expect, test } from '../../src/fixtures/test-fixtures';
+import {
+  loginThroughUi,
+  verifyAndUpdateProfileThroughUi,
+  verifyCoreSystemPagesThroughUi,
+} from '../../src/pages/admin-actions';
+import type { DbProbe } from '../../src/probes/db-probe';
+
+/**
+ * 双端核心冒烟闭环（`@smoke`）：
+ * 串联超管 UI 登录 ➔ 工作台与动态路由 ➔ e2e_ 部门/角色/用户/字典接口联动造数 ➔
+ * 界面精确检索与列表脱敏验证 ➔ 测试账号 UI 登录个人中心真明文保存与头像上传 ➔
+ * DB 密文/异步审计与 Redis 精确令牌/字典缓存及登出驱逐核验 ➔ 后置自动清理。
+ *
+ * @author Ateng
+ * @since 2026-12-01
+ */
+
+async function pollDbRow<T extends Record<string, unknown>>(
+  db: DbProbe,
+  sql: string,
+  params: readonly unknown[],
+  predicate: (row: T | null) => boolean,
+  description: string,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const row = await db.queryOne<T>(sql, params);
+        return predicate(row) ? row : null;
+      },
+      { timeout: 10_000, intervals: [200, 500, 1000], message: description },
+    )
+    .not.toBeNull();
+}
+
+test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
+  test('覆盖登录、工作台、个人中心明文与头像、核心组织权限字典及异步审计 Redis 闭环', async ({
+    browser,
+    page,
+    e2eConfig,
+    targetVariant,
+    invariants,
+    api,
+    db,
+    redis,
+    registerCleanup,
+  }) => {
+    if (!e2eConfig.adminPassword) {
+      throw new Error(
+        '未解析到超级管理员密码，请配置 E2E_ADMIN_PASSWORD 或在本地 application-local.yml 中设置 super-admin-password',
+      );
+    }
+
+    const suffix = `${targetVariant === 'admin-web-vben' ? 'vb' : 'aw'}_${Date.now().toString(36)}`;
+    const deptName = `e2e_dept_${suffix}`;
+    const roleName = `e2e_role_${suffix}`;
+    const roleKey = `e2e_role_${suffix}`;
+    const username = `e2e_user_${suffix}`;
+    const initialNickname = `测试成员_${suffix}`;
+    const updatedNickname = `已更昵称_${suffix}`;
+    const initialPhone = `138${String(Date.now()).slice(-8)}`;
+    const updatedPhone = `139${String(Date.now()).slice(-8)}`;
+    const initialEmail = `e2e_${suffix}@example.com`.toLowerCase();
+    const updatedEmail = `e2e_new_${suffix}@example.com`.toLowerCase();
+    const dictName = `e2e_字典_${suffix}`;
+    const dictType = `e2e_dict_${suffix}`;
+    const testUserPassword = 'E2eSmoke@2026';
+
+    // 1. 超级管理员通过真实 UI 登录并校验特定令牌写入 Redis 与登录审计异步落库
+    const adminLogin = await loginThroughUi(page, targetVariant, {
+      username: e2eConfig.adminUsername,
+      password: e2eConfig.adminPassword,
+      tenantCode: '000000',
+    });
+    const adminApi = api.withAuth(adminLogin.tokenValue, adminLogin.tenantId || '0');
+    registerCleanup(async () => {
+      try {
+        await adminApi.logout();
+      } catch (err) {
+        console.warn('[e2e cleanup] 超管测试会话登出忽略:', err instanceof Error ? err.message : err);
+      }
+    });
+
+    const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
+    expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
+
+    await pollDbRow<{ username: string; status: number }>(
+      db,
+      'SELECT username, status FROM sys_login_log WHERE username = ? AND status = 0 ORDER BY login_time DESC LIMIT 1',
+      [e2eConfig.adminUsername],
+      (row) => row !== null,
+      '等待超管登录审计落库 sys_login_log',
+    );
+
+    // 2. 通过 API 在测试前缀隔离下创建部门、角色、用户与动态字典，并登记 LIFO 清理
+    const deptId = await adminApi.createTestDept({
+      parentId: '100',
+      deptName,
+    });
+    registerCleanup(async () => {
+      await adminApi.deleteDept(deptId);
+    });
+
+    const roleId = await adminApi.createTestRole({
+      roleName,
+      roleKey,
+      menuIds: ['1000', '1100', '1101', '1200', '1201', '1400', '1401', '2000', '2100', '2101'],
+    });
+    registerCleanup(async () => {
+      await adminApi.deleteRoles([roleId]);
+    });
+
+    const genderOptions = await adminApi.getActiveDictDataByType('sys_user_gender');
+    const selectedGender = genderOptions[0]?.dictValue ?? '0';
+
+    const userId = await adminApi.createTestUser({
+      username,
+      nickname: initialNickname,
+      password: testUserPassword,
+      deptId,
+      roleIds: [roleId],
+      phone: initialPhone,
+      email: initialEmail,
+      gender: selectedGender,
+    });
+    registerCleanup(async () => {
+      await adminApi.deleteUsers([userId], [username]);
+    });
+
+    const dictTypeId = await adminApi.createTestDictType({
+      dictName,
+      dictType,
+    });
+    registerCleanup(async () => {
+      await adminApi.deleteDictTypes([dictTypeId]);
+    });
+
+    const dictDataId = await adminApi.createDictData({
+      dictType,
+      dictLabel: '正常项',
+      dictValue: '0',
+      isDefault: 1,
+    });
+    registerCleanup(async () => {
+      await adminApi.deleteDictData([dictDataId]);
+    });
+
+    // 3. 验证数据库联系字段 @FieldEncrypt 密文存储与动态字典两级缓存填充
+    const userRowBefore = await db.queryOne<{ phone: string | null; email: string | null }>(
+      'SELECT phone, email FROM sys_user WHERE id = ? AND deleted = 0',
+      [userId],
+    );
+    expect(userRowBefore).not.toBeNull();
+    expect(userRowBefore?.phone).toBeTruthy();
+    expect(userRowBefore?.phone).not.toBe(initialPhone);
+    expect(userRowBefore?.email).toBeTruthy();
+    expect(userRowBefore?.email).not.toBe(initialEmail);
+
+    const dictItems = await adminApi.getActiveDictDataByType(dictType);
+    expect(dictItems).toHaveLength(1);
+    const dictCacheKeys = await redis.scanKeys(`dict:*${dictType}*`);
+    expect(dictCacheKeys.length, '动态字典查询结果应回填至 Redis 二级缓存').toBeGreaterThan(0);
+
+    // 4. 在超管浏览器上下文精确筛选并验证部门、角色、用户（列表脱敏）与字典管理界面
+    await verifyCoreSystemPagesThroughUi(page, {
+      deptName,
+      roleName,
+      username,
+      dictName,
+      maskedPhonePrefix: initialPhone.slice(0, 3),
+      maskedPhoneSuffix: initialPhone.slice(-4),
+    });
+
+    // 5. 开启独立纯净上下文以测试用户登录个人中心，验证内存真明文保存、头像上传及 Redis 令牌生命周期
+    const testUserContext = await browser.newContext({
+      baseURL: targetVariant === 'admin-web-vben' ? e2eConfig.vbenWebUrl : e2eConfig.adminWebUrl,
+      viewport: { width: 1440, height: 900 },
+    });
+    const testUserPage = await testUserContext.newPage();
+    const detachUserInvariants = invariants.attachToPage(testUserPage);
+
+    try {
+      const userLogin = await loginThroughUi(testUserPage, targetVariant, {
+        username,
+        password: testUserPassword,
+        tenantCode: '000000',
+      });
+      const userTokenExistsBeforeLogout = await redis.exists(
+        `satoken:admin:token:${userLogin.tokenValue}`,
+        false,
+      );
+      expect(userTokenExistsBeforeLogout, '测试用户令牌应写入 Redis').toBe(true);
+
+      const avatarResult = await verifyAndUpdateProfileThroughUi(
+        testUserPage,
+        targetVariant,
+        {
+          nickname: initialNickname,
+          phone: initialPhone,
+          email: initialEmail,
+        },
+        {
+          nickname: updatedNickname,
+          phone: updatedPhone,
+          email: updatedEmail,
+        },
+      );
+
+      // 6. 验证个人中心修改后数据库头像相对键、密文更新、异步审计落库及登出后 Redis 令牌驱逐
+      const userRowAfter = await db.queryOne<{
+        nickname: string;
+        phone: string | null;
+        avatar: string | null;
+      }>('SELECT nickname, phone, avatar FROM sys_user WHERE id = ? AND deleted = 0', [userId]);
+      expect(userRowAfter?.nickname).toBe(updatedNickname);
+      expect(userRowAfter?.phone).toBeTruthy();
+      expect(userRowAfter?.phone).not.toBe(updatedPhone);
+      expect(userRowAfter?.avatar).toBe(avatarResult.objectPath);
+
+      await pollDbRow<{ username: string }>(
+        db,
+        'SELECT username FROM sys_login_log WHERE username = ? AND status = 0 ORDER BY login_time DESC LIMIT 1',
+        [username],
+        (row) => row !== null,
+        '等待测试用户登录审计落库 sys_login_log',
+      );
+
+      await pollDbRow<{ user_name: string | null; module: string }>(
+        db,
+        'SELECT user_name, module FROM sys_oper_log WHERE user_id = ? AND status = 0 ORDER BY operate_time DESC LIMIT 1',
+        [userId],
+        (row) => row?.user_name === username,
+        '等待测试用户操作审计异步落库并补全真实 user_name',
+      );
+
+      await api.withAuth(userLogin.tokenValue, userLogin.tenantId || '0').logout();
+      const userTokenExistsAfterLogout = await redis.exists(
+        `satoken:admin:token:${userLogin.tokenValue}`,
+        false,
+      );
+      expect(userTokenExistsAfterLogout, '登出后 Redis 测试用户令牌应被即时驱逐').toBe(false);
+    } finally {
+      detachUserInvariants();
+      await testUserContext.close();
+    }
+  });
+});
