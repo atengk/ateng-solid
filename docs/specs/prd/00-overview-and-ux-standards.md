@@ -73,9 +73,9 @@
 
 ### 3.2 `AtengTable` 表格卡与分页规范
 - **表格分页卡边界统一**：工具栏、表格主体与底部分页栏整体收纳于独立表面卡片内，采用统一 `8px` 圆角、`1px` 细线边框与 `16px` 四周内边距，彻底消除操作列与分页末字 `0px` 贴边问题，并与分栏侧边卡片（如部门架构树面板）保持视觉一致；
-- **弹性封顶与滚动模式（`ateng-ui#380` 与 `ADR-0005`）**：
-  - 桌面横排态下，全站 12 个业务列表页（8 个单分页表 + 2 个无分页树表 + `user`/`dict` 双栏面板，分栏外层配 `h-full min-h-0`）统一消费 `:auto-height="16"` 与 `auto-height-mode="max"`（`<el-table :max-height>` 语义）：数据少时紧包内容随数据走、不留大片空白；数据超出一屏剩余空间时自动封顶并锁定工具栏、表头与底部分页栏，仅表格数据区内部纵向滑动；
-  - 当视口处于 `<768px` 移动端或 `user`/`dict` 垂直堆叠态时，自动关闭封顶高度（`autoHeight = false`），退回自然流整页滚动，避免小屏上下多层滚动嵌套；
+- **纯 Flex 满高与滚动模式（`ADR-0007` 与 `ateng-ui#392`，替代 `ADR-0005` 表格高度策略；`ateng-ui#380` 底层能力继续保留）**：
+  - 桌面横排态下，全站 12 个业务列表页（8 个单分页表 + 2 个无分页树表 + `user`/`dict` 双栏面板）统一经 `useListTableLayout` 消费 `pageContainerClass`（`h-full min-h-0`）+ `:auto-height="true"` + `auto-height-mode="fill"`（`<el-table height="100%">` 纯 CSS Flex 容器满高，配合 `ateng-ui#392` `<KeepAlive>` `onActivated` `doLayout()` 校准）：无论记录多少均稳定继承父容器剩余高度、零底部错落与 JS 算术偏移，工具栏、表头与底部分页栏（`total > 0` 时）固定锚定且数据区内部纵向滑动，空态自动隐藏分页栏并在满高表体区域居中展示 `AtengEmpty`；`/system/user` 右栏同步附加 `h-full min-h-0` 与左部门树底部齐平，`/system/dict` 右栏顶部选中条追加 `shrink-0` 并在未选中字典类型时渲染 `flex-1` 满高空态卡片；
+  - 当视口处于 `<768px` 移动端或 `user`/`dict` 垂直堆叠态时，自动关闭满高滚动（`autoHeight = false`，撤除容器 `h-full min-h-0` 且 `/system/dict` 右侧空态卡回落 `min-h-[240px]`），退回自然流整页滚动，避免小屏上下多层滚动嵌套；
 - **分页主轴与等宽基线**：默认每页 **`10` 条**，可选 `[10, 20, 50, 100]`，标准布局 `total, sizes, prev, pager, next, jumper`；采用 **总条数置左（`共 N 条`）+ 翻页控制与跳转置右** 的两端分布（与 `AtengPageSkeleton` 骨架对齐），页码、总条数、跳转输入框与数值列强制 `.tabular-nums`；
 - **空态与单页自适应收敛（`ateng-ui#379`）**：
   - `total === 0` 时默认自动隐藏底部分页栏（由 `AtengEmpty` 承担空态与清空筛选引导）；
