@@ -105,7 +105,7 @@ describe('cloud parity and zero-trust rules', () => {
     expect(() =>
       assertGatewayTraceHeaderPresent(
         {
-          'X-Trace-Id': 'trace-cloud-101, trace-cloud-101',
+          'X-Trace-Id': 'trace-cloud-101',
           'Access-Control-Allow-Origin': 'http://localhost:28000',
         },
         'trace-cloud-101',
@@ -113,6 +113,18 @@ describe('cloud parity and zero-trust rules', () => {
         'http://localhost:28000',
       ),
     ).not.toThrow();
+
+    expect(() =>
+      assertGatewayTraceHeaderPresent(
+        {
+          'X-Trace-Id': 'trace-cloud-101, trace-cloud-101',
+          'Access-Control-Allow-Origin': 'http://localhost:28000',
+        },
+        'trace-cloud-101',
+        'GET /admin/auth/info',
+        'http://localhost:28000',
+      ),
+    ).toThrow(/重复|多段/);
 
     expect(() =>
       assertGatewayTraceHeaderPresent(
@@ -133,7 +145,7 @@ describe('cloud parity and zero-trust rules', () => {
         'trace-gw-1',
         'GET /admin/auth/info',
       ),
-    ).toThrow(/一致/);
+    ).toThrow(/重复|多段/);
 
     expect(() =>
       assertGatewayTraceHeaderPresent(

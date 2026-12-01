@@ -90,13 +90,13 @@ export function assertSameTokenRejected(probe: RawHttpProbeResult, endpointLabel
 }
 
 /**
- * 校验经网关转发后的链路追踪头 `X-Trace-Id` 存在性与双向一致性，并核验 `DedupeResponseHeader` 未返回重复 CORS 头。
+ * 校验经网关转发后的链路追踪头 `X-Trace-Id` 严格单值存在性与双向一致性，并核验 `DedupeResponseHeader` 未返回重复 CORS 头。
  *
  * @param headers            HTTP 响应头键值表
  * @param envelopeTraceId    可选 JSON 响应信封中的 `traceId`
  * @param endpointLabel      当前调用端点说明
  * @param requiredCorsOrigin 可选期望网关返回的精确单个 `Access-Control-Allow-Origin` 值
- * @throws {Error} 缺少 `X-Trace-Id`、与信封不一致或存在重复/缺失 CORS 头时抛出
+ * @throws {Error} 缺少 `X-Trace-Id`、存在重复/多段 `X-Trace-Id`、与信封不一致或存在重复/缺失 CORS 头时抛出
  */
 export function assertGatewayTraceHeaderPresent(
   headers: Record<string, string>,
@@ -105,20 +105,15 @@ export function assertGatewayTraceHeaderPresent(
   requiredCorsOrigin?: string,
 ): void {
   const rawTraceHeader = findHeaderIgnoreCase(headers, 'X-Trace-Id');
-  const traceTokens = (rawTraceHeader ?? '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-  if (traceTokens.length === 0) {
+  const headerTraceId = (rawTraceHeader ?? '').trim();
+  if (!headerTraceId) {
     throw new Error(`${endpointLabel} 响应头缺少 X-Trace-Id`);
   }
-  const uniqueTraces = [...new Set(traceTokens)];
-  if (uniqueTraces.length > 1) {
+  if (headerTraceId.includes(',')) {
     throw new Error(
-      `${endpointLabel} 响应头存在不一致的多段 X-Trace-Id (${uniqueTraces.join(', ')})`,
+      `${endpointLabel} 响应头存在重复或多段 X-Trace-Id (${rawTraceHeader})`,
     );
   }
-  const headerTraceId = uniqueTraces[0]!;
   if (envelopeTraceId && envelopeTraceId.trim() !== '' && headerTraceId !== envelopeTraceId.trim()) {
     throw new Error(
       `${endpointLabel} 响应头 X-Trace-Id (${headerTraceId}) 与信封 traceId (${envelopeTraceId}) 不一致`,
