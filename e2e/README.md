@@ -26,7 +26,7 @@
 - **黑盒与零侵入边界**：`e2e` 是独立于 `ateng-solid-server`、`ateng-solid-admin-web` 与 `ateng-solid-admin-web-vben` 的黑盒测试工程，**严禁向任何业务子仓引入共享前端或后端源码依赖**，亦不在被测服务端增设测试专用绕过后门；
 - **运行栈与版本真源**：基于 Node.js 22+ 与 pnpm，精确依赖包版本（`@playwright/test`、`vitest`、`typescript`、`mysql2`、`pg`、`ioredis`、`js-yaml`）均以 [`package.json`](./package.json) 为唯一真源；
 - **领域词汇表**：术语约定（双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离、测试前缀隔离）详见 [`CONTEXT.md`](./CONTEXT.md)；
-- **非强制门禁定位**：仅 [`typecheck`](./package.json)（`tsc --noEmit`）与工作区脚本检查挂入根仓 CI；全矩阵 Playwright 结合测试作为按需验证与发布前基准门禁，通过 [`../scripts/solid.sh`](../scripts/solid.sh) `test` 子命令调度。
+- **非强制门禁定位**：仅 [`typecheck`](./package.json)（`tsc --noEmit`）、离线单元测试（`test:unit`）与工作区脚本检查挂入根仓 CI；全矩阵 Playwright 结合测试作为按需验证与发布前基准门禁，通过 [`../scripts/solid.sh`](../scripts/solid.sh) `test` 子命令调度。
 
 ---
 

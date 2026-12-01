@@ -2,8 +2,8 @@
 
 本文档基于对同级目录 `ateng-boot`、`ateng-cloud`、`ateng-ui` 源码、Git 提交记录及 GitHub Issues 状态核查整理，受 [底层零补丁与跨仓联调规范](../agents/foundation-first-gate.md) 约束：**上层严禁编写临时降级/绕过补丁；经本地 `-SNAPSHOT` / `yalc` 调通且底座改动已提交至底座 `dev` 后，上层可在 `dev` 正常提交并关闭对应业务/缺陷 Issue，合入 `main` 与发版前须待底座发布递进正式版并锁回正式版本号**。
 
-> **最新修订（2026-11-30 · 同步 `ADR-0004` 双阶门禁、`Spec 1~5` `dev` 完结态、统一封版约定与 `B30~B33` 本地快照刷新）**：
-> `Spec 1 ~ Spec 4` 单体前后端与 `Spec 5` 微服务双态并存（`ateng-solid-cloud/*` + `ateng-solid-security`）均已在 `dev` 分支完成编码与全链路验收；按阶段策略，**`dev` 阶段允许携带 `ateng-boot:1.2.1-SNAPSHOT`、`ateng-cloud:1.1.1-SNAPSHOT` 与 `file:.yalc` 本地联调形态提交与关单**，待统一排期按 `boot ➔ cloud / ui ➔ solid` 顺序对底座与各仓正式发版锁回正式版本号后，再合并 `main` 并关闭 [`#37`](https://github.com/atengk/ateng-solid/issues/37)。另：后端已增量推进至 **`B33`**——**`B29`**（[`atengk/ateng-boot#1190`](https://github.com/atengk/ateng-boot/issues/1190) 与 [`atengk/ateng-solid#97`](https://github.com/atengk/ateng-solid/issues/97)）、**`B30`**（[`#1191`](https://github.com/atengk/ateng-boot/issues/1191) `8867941c`）、**`B31`**（[`#1192`](https://github.com/atengk/ateng-boot/issues/1192) `9df24393` Lettuce 跨网保活）、**`B32`**（[`#1193`](https://github.com/atengk/ateng-boot/issues/1193) `9df24393` `SlowRequestFilter` 附件导出免误报）与 **`B33`**（[`#1194`](https://github.com/atengk/ateng-boot/issues/1194) `9df24393` Redisson 限流键空闲过期）均已在上游 `dev` 修复关单并刷新本地 `ateng-boot:1.2.1-SNAPSHOT`（待底座发布 `1.2.1` 正式版锁版），以及 **`C11`**（[`#211`](https://github.com/atengk/ateng-cloud/issues/211) 上游 `dev` 已闭环）；前端增量推进至 **`U21`**。
+> **最新修订（2026-12-01 · 同步 `ADR-0004` 双阶门禁、`Spec 1~5` `dev` 完结态、统一封版约定与 `B34`/`C12` 新增底座跟进项）**：
+> `Spec 1 ~ Spec 4` 单体前后端与 `Spec 5` 微服务双态并存（`ateng-solid-cloud/*` + `ateng-solid-security`）均已在 `dev` 分支完成编码与全链路验收；按阶段策略，**`dev` 阶段允许携带 `ateng-boot:1.2.1-SNAPSHOT`、`ateng-cloud:1.1.1-SNAPSHOT` 与 `file:.yalc` 本地联调形态提交与关单**，待统一排期按 `boot ➔ cloud / ui ➔ solid` 顺序对底座与各仓正式发版锁回正式版本号后，再合并 `main` 并关闭 [`#37`](https://github.com/atengk/ateng-solid/issues/37)。另：后端已增量推进至 **`B33`**——**`B29`**（[`atengk/ateng-boot#1190`](https://github.com/atengk/ateng-boot/issues/1190) 与 [`atengk/ateng-solid#97`](https://github.com/atengk/ateng-solid/issues/97)）、**`B30`**（[`#1191`](https://github.com/atengk/ateng-boot/issues/1191) `8867941c`）、**`B31`**（[`#1192`](https://github.com/atengk/ateng-boot/issues/1192) `9df24393` Lettuce 跨网保活）、**`B32`**（[`#1193`](https://github.com/atengk/ateng-boot/issues/1193) `9df24393` `SlowRequestFilter` 附件导出免误报）与 **`B33`**（[`#1194`](https://github.com/atengk/ateng-boot/issues/1194) `9df24393` Redisson 限流键空闲过期）均已在上游 `dev` 修复关单并刷新本地 `ateng-boot:1.2.1-SNAPSHOT`（待底座发布 `1.2.1` 正式版锁版），以及 **`C11`**（[`#211`](https://github.com/atengk/ateng-cloud/issues/211) 上游 `dev` 已闭环）；E2E 复盘新增 **`B34`**（[`atengk/ateng-boot#1196`](https://github.com/atengk/ateng-boot/issues/1196) 🟠 已建上游 Issue · 待确认改造）与 **`C12`**（[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212) 🟠 已建上游 Issue · 待确认改造）；前端增量推进至 **`U21`**。
 > - **首轮基础底座锁版（`Spec 0` ✅ 解封）**：`ateng-boot:1.2.0`、`ateng-cloud:1.1.0`、`ateng-ui:1.1.0`（`@atengk/{core,vue,element-plus}`）已完成双轴验收并锁版；
 > - **一阶段全部增量增强（`B14~B18` & `U5~U12` · 🟢 上游 `dev` 均已修复 · 🔵 本地联调包已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
 >   - `ateng-boot`：`#1171` (`8e7bef82`)、`#1172` (`0c172a12`)、`#1173` (`11457a6d`)、`#1174` (`e701cc34`)、`#1175` (`900bd9c9`) 均已在上游 `dev` 修复并重新安装本地 `1.2.1-SNAPSHOT`；
@@ -366,6 +366,14 @@
 - **准入纪律**：**严禁在 `ateng-solid-server` 重写自定义 `RateLimiterStore` 或额外挂接切面清理 Redisson 内部键**。
 - **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1194`](https://github.com/atengk/ateng-boot/issues/1194)，`dev` 提交 `9df24393`），已刷新本地 `ateng-boot:1.2.1-SNAPSHOT`，待底座正式发版锁版后勾选
 
+### [B34] 中优先级（🟠 已建上游 Issue · 待确认改造）：`LoginHelper#searchOnlineUserPage` 补齐按登录时间倒序的确定性默认排序与可选置顶能力
+
+- **现状与源码锚点**：`ateng-boot-satoken` 的 `LoginHelper#searchOnlineUserPageInternal`（L3331-L3387）与 `collectOnlineUsers`（L3405-L3438）目前直接按底层存储键遍历顺序（Redis `SCAN` / 哈希桶顺序）切片分页，未对在线会话按 `loginTime` 排序；当活跃会话超过单页条数时，最新登录的当前会话或最近活跃会话可能落入第 2 页以后且顺序不稳定。
+- **期望底座能力（100% 向后兼容）**：在 `onlineSessionMaxScanLimit` 安全采样上限约束下，支持按 `loginTime` 倒序排列（空值置后，辅以确定性次级键）并在 `OnlineUserQuery` 提供可选排序策略及 `prioritizeTokenValue` 置顶第 1 页首位的能力，原有调用方零改动向后兼容。
+- **关联议题**：[`atengk/ateng-boot#1196`](https://github.com/atengk/ateng-boot/issues/1196)
+- **准入纪律**：**严禁在 `ateng-solid-server` `OnlineSessionService` 中绕过底座分页接口自行拉取全量令牌做业务侧重排**。
+- **核实状态**：- [ ] 已建上游 Issue（[`atengk/ateng-boot#1196`](https://github.com/atengk/ateng-boot/issues/1196)），待底座开发并刷新正式版/联调包后按排期接回并勾选
+
 ---
 
 ## 2. `ateng-cloud`（正式基线 `1.1.0` · 🔵 本地联调 `1.1.1-SNAPSHOT` 对齐 `ateng-boot:1.2.1-SNAPSHOT`）
@@ -425,6 +433,14 @@
   3. **`ateng-cloud-dubbo`**：`AtengDubboConfigBeanCustomizer` 保持最低优先级（不覆写显式声明），在遵循原生 `dubbo.application.register-mode` / `dubbo.protocol.name` 前提下协同对齐 `ApplicationConfig#registerMode`、`ApplicationConfig#protocol` 与 `RegistryConfig#registerMode`；新增 `DubboNacosCoexistenceDiagnostics` 对同应用名、激活 `instance`/`all` 模式且过滤防线失效的场景输出清晰启动 `WARN`；同步更新四模块文档与 ADR。
 - **上层现状与准入纪律**：当前 `ateng-solid-server` `Spec 5` 继续保留 `cloud-auth` / `cloud-system` 及 `deploy/nacos/*.yaml` 的显式配置 `dubbo.{application,registry}.register-mode: interface` 与 `dubbo.application.protocol: tri`（网关侧同步享受底座默认 `true` 的 `NonHttpDubboServiceInstanceListSupplier` 纵深防线，零修改自动兼容）；严禁在上层自写定制 `ServiceInstanceListSupplier` 覆盖底座负载均衡链。
 - **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#211`](https://github.com/atengk/ateng-cloud/issues/211)，`dev` 提交 `b3ca98f`，阶梯二 14 工程离线全绿），已通过隔离打包安装至本地 `ateng-cloud:1.1.1-SNAPSHOT` 并完成 `ateng-solid-cloud` 微服务三壳回归验证；待底座正式发版锁版后勾选
+
+### [C12] 中优先级（🟠 已建上游 Issue · 待确认改造）：消除 `GatewayTraceFilter` 转发响应头 `X-Trace-Id` 与下游双写重复叠加
+
+- **现状与源码锚点**：`ateng-cloud-gateway` `GatewayTraceFilter#filter`（L44-50）在调用 `chain.filter(...)` 前预写 `X-Trace-Id` 响应头，且 `beforeCommit` 仅在 `!containsKey(X_TRACE_ID)` 时写入；当下游服务同样写入 `X-Trace-Id` 时，`NettyRoutingFilter` 合并下游响应头产生双段同值 `X-Trace-Id`（`<traceId>, <traceId>`）且未能归一去重。
+- **期望底座能力（100% 向后兼容）**：调整 `GatewayTraceFilter#filter` 确保正常转发（含下游已写 `X-Trace-Id`）及网关短路异常响应路径均在响应提交前以 `headers.set(X_TRACE_ID, traceId)` 归一输出单值 `X-Trace-Id`，并补充单元回归测试。
+- **关联议题**：[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212)（关联上层跟进验收单 `atengk/ateng-solid#113`）
+- **准入纪律**：**严禁在 `ateng-solid-cloud-gateway` 中通过修改 `DedupeResponseHeader` 配置掩盖底座 `GatewayTraceFilter` 双写问题**。
+- **核实状态**：- [ ] 已建上游 Issue（[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212)），待底座修复并刷新本地快照/正式版后评估收紧 E2E `X-Trace-Id` 单值校验并勾选
 
 ---
 

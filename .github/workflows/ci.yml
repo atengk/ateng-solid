@@ -115,7 +115,7 @@ jobs:
       # === CUSTOMIZE_CI_END ===
 
   verify-e2e-static:
-    name: E2E 测试套件静态类型检查 (Node 22 / pnpm)
+    name: E2E 测试套件静态类型检查与离线单测 (Node 22 / pnpm)
     runs-on: ubuntu-latest
     needs: [detect-changes]
     if: needs.detect-changes.outputs.code_changed != 'false'
@@ -134,10 +134,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: 执行 e2e 静态类型检查
+      - name: 执行 e2e 静态类型检查与离线单测
         run: |
           pnpm --dir e2e install --frozen-lockfile
           pnpm --dir e2e run typecheck
+          pnpm --dir e2e run test:unit
 
   lint-workflows:
     name: 工作流规范扫描 (actionlint)
@@ -188,7 +189,7 @@ jobs:
               echo "| **脚本与工作流检查** | ⚡ 短路直通 | 仅涉及文档改动 |"
             else
               echo "| **脚本与契约校验** | ${{ needs.verify-scripts-and-contracts.result == 'success' && '✅ 通过' || '❌ 失败' }} | ShellCheck + 契约文件校验 |"
-              echo "| **E2E 静态检查** | ${{ needs.verify-e2e-static.result == 'success' && '✅ 通过' || '❌ 失败' }} | tsc --noEmit |"
+              echo "| **E2E 静态检查与离线单测** | ${{ needs.verify-e2e-static.result == 'success' && '✅ 通过' || '❌ 失败' }} | tsc --noEmit + test:unit |"
               echo "| **Workflow 语法扫描** | ${{ needs.lint-workflows.result == 'success' && '✅ 通过' || '❌ 失败' }} | actionlint 扫描 |"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
