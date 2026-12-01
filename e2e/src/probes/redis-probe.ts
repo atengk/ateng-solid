@@ -103,6 +103,17 @@ export class RedisProbe {
   }
 
   /**
+   * 查询指定键的剩余生存时间（秒）：`-2` 表示不存在，`-1` 表示永不过期。
+   *
+   * @param relativeKey 业务键名或原始完整键名
+   * @param usePrefix   是否自动拼接全局 `key-prefix`（默认 `true`）
+   * @return 剩余 TTL 秒数
+   */
+  async ttl(relativeKey: string, usePrefix = true): Promise<number> {
+    return this.client.ttl(this.resolveKey(relativeKey, usePrefix));
+  }
+
+  /**
    * 关闭 Redis 连接。
    */
   async close(): Promise<void> {

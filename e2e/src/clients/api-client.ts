@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { assertProtectedAccountSafe, assertTestPrefix } from '../core/guards';
 
 /**
@@ -94,7 +94,13 @@ export interface RouteMenuResponse {
 export interface ApiRequestOptions {
   params?: Record<string, string | number | boolean | undefined>;
   data?: unknown;
+  multipart?: Parameters<APIRequestContext['fetch']>[1] extends infer O
+    ? O extends { multipart?: infer M }
+      ? M
+      : never
+    : never;
   headers?: Record<string, string>;
+  timeoutMs?: number;
 }
 
 const API_TIMEOUT_MS = 20_000;
@@ -165,18 +171,34 @@ export class SolidApiClient {
     return headers;
   }
 
+  /**
+   * 发起底层受控 HTTP 请求（自动拼接基准 URL、查询参数并注入 `satoken-admin` / `X-Tenant-Id`），供扩展客户端复用。
+   *
+   * @param method   HTTP 方法
+   * @param endpoint 接口路径
+   * @param options  可选查询参数、载荷、multipart 表单与超时
+   * @return Playwright 原始 {@link APIResponse}
+   */
+  async fetchRaw(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    endpoint: string,
+    options: ApiRequestOptions = {},
+  ): Promise<APIResponse> {
+    return this.request.fetch(this.buildUrl(endpoint, options.params), {
+      method,
+      headers: this.buildHeaders(options.headers),
+      data: options.data,
+      multipart: options.multipart,
+      timeout: options.timeoutMs ?? API_TIMEOUT_MS,
+    });
+  }
+
   private async executeEnvelopeFetch<T>(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     endpoint: string,
     options: ApiRequestOptions = {},
   ): Promise<{ status: number; envelope: ResultEnvelope<T> }> {
-    const url = this.buildUrl(endpoint, options.params);
-    const response = await this.request.fetch(url, {
-      method,
-      headers: this.buildHeaders(options.headers),
-      data: options.data,
-      timeout: API_TIMEOUT_MS,
-    });
+    const response = await this.fetchRaw(method, endpoint, options);
     const status = response.status();
     const rawBody = await response.text();
     let envelope: ResultEnvelope<T>;
@@ -209,7 +231,7 @@ export class SolidApiClient {
   }
 
   /**
-   * 发起负向拦截校验请求，断言返回的业务错误码命中预期集合（兼容 HTTP `200` 与 `401`/`403` 信封）。
+   * 发起负向拦截校验请求，断言返回的业务错误码命中预期集合（兼容 HTTP `200` 与常见 `4xx` 信封）。
    *
    * @param method        HTTP 方法
    * @param endpoint      接口路径
@@ -224,7 +246,7 @@ export class SolidApiClient {
     options: ApiRequestOptions = {},
   ): Promise<ResultEnvelope<T>> {
     const { status, envelope } = await this.executeEnvelopeFetch<T>(method, endpoint, options);
-    expect([200, 401, 403], `${method} ${endpoint} 预期受控拦截状态码`).toContain(status);
+    expect([200, 401, 403, ...expectedCodes], `${method} ${endpoint} 预期受控拦截状态码`).toContain(status);
     expect(
       expectedCodes,
       `${method} ${endpoint} 预期业务码 [${expectedCodes.join(', ')}]，实际收到 code=${envelope.code}, msg=${envelope.msg}`,
@@ -257,11 +279,7 @@ export class SolidApiClient {
    * @return 后端服务器当前 Unix 毫秒时间戳（响应头缺失时回退本地时钟）
    */
   async getServerClockMs(): Promise<number> {
-    const response = await this.request.fetch(this.buildUrl('/admin/auth/captcha'), {
-      method: 'GET',
-      headers: this.buildHeaders(),
-      timeout: API_TIMEOUT_MS,
-    });
+    const response = await this.fetchRaw('GET', '/admin/auth/captcha');
     const dateHeader = response.headers()['date'];
     if (dateHeader) {
       const parsed = Date.parse(dateHeader);
