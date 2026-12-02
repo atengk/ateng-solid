@@ -2,29 +2,20 @@
 
 本文档基于对同级目录 `ateng-boot`、`ateng-cloud`、`ateng-ui` 源码、Git 提交记录及 GitHub Issues 状态核查整理，受 [底层零补丁与跨仓联调规范](../agents/foundation-first-gate.md) 约束：**上层严禁编写临时降级/绕过补丁；经本地 `-SNAPSHOT` / `yalc` 调通且底座改动已提交至底座 `dev` 后，上层可在 `dev` 正常提交并关闭对应业务/缺陷 Issue，合入 `main` 与发版前须待底座发布递进正式版并锁回正式版本号**。
 
-> **最新修订（2026-12-01 · 同步 `ADR-0004` 双阶门禁、`Spec 1~5` `dev` 完结态、统一封版约定与 `B34`/`C12` 本地快照刷新）**：
-> `Spec 1 ~ Spec 4` 单体前后端与 `Spec 5` 微服务双态并存（`ateng-solid-cloud/*` + `ateng-solid-security`）均已在 `dev` 分支完成编码与全链路验收；按阶段策略，**`dev` 阶段允许携带 `ateng-boot:1.2.1-SNAPSHOT`、`ateng-cloud:1.1.1-SNAPSHOT` 与 `file:.yalc` 本地联调形态提交与关单**，待统一排期按 `boot ➔ cloud / ui ➔ solid` 顺序对底座与各仓正式发版锁回正式版本号后，再合并 `main` 并关闭 [`#37`](https://github.com/atengk/ateng-solid/issues/37)。另：后端已增量推进至 **`B34`**（[`#1196`](https://github.com/atengk/ateng-boot/issues/1196) `21b0655a` 已在上游 `dev` 闭环并刷新本地 `ateng-boot:1.2.1-SNAPSHOT`，上层 `OnlineSessionService` 已接入 `prioritizeTokenValue(currentToken)`）与 **`C12`**（[`#212`](https://github.com/atengk/ateng-cloud/issues/212) `a59261c` 已在上游 `dev` 闭环并刷新本地 `ateng-cloud:1.1.1-SNAPSHOT`，待底座正式发版锁版）；前端增量推进至 **`U22`**（**`U22`** [`atengk/ateng-ui#392`](https://github.com/atengk/ateng-ui/issues/392) 🟢 上游 `dev` 已闭环 `d883692` · 🔵 本地 `yalc` 已刷新 · ⏳ 合入 `main` 前待发版锁版）。
+> **最新修订（2026-12-02 · 底层三仓发版上线 & 上层正式锁版收口）**：
+> `ateng-boot v1.2.1`（`8143c724`）、`ateng-ui v1.1.1`（`699d219`）与 `ateng-cloud v1.1.1`（`d8d98c5`）均已正式发布至 Maven Central / npmjs。上层 [`ateng-solid-server`](../../ateng-solid-server/pom.xml) 已正式锁定 `<ateng-boot.version>1.2.1</ateng-boot.version>` 与 `<ateng-cloud.version>1.1.1</ateng-cloud.version>`，[`ateng-solid-admin-web`](../../ateng-solid-admin-web/package.json) 已正式锁定 `@atengk/{core,vue,element-plus}@^1.1.1` 并清理全部本地 `file:.yalc` / `-SNAPSHOT` 联调依赖。本清单全部增量增强项（`B14~B34`、`C7~C12`、`U5~U22`）已正式锁版完结，待四仓推送前全量门禁通过后合入 `main` 发布 `v1.0.0` 并关闭 [`#37`](https://github.com/atengk/ateng-solid/issues/37)。
+>
+> <details>
+> <summary>历史阶段推进记录（2026-11-23 ~ 2026-12-01 底座迭代与本地联调归档）</summary>
+>
 > - **首轮基础底座锁版（`Spec 0` ✅ 解封）**：`ateng-boot:1.2.0`、`ateng-cloud:1.1.0`、`ateng-ui:1.1.0`（`@atengk/{core,vue,element-plus}`）已完成双轴验收并锁版；
-> - **一阶段全部增量增强（`B14~B18` & `U5~U12` · 🟢 上游 `dev` 均已修复 · 🔵 本地联调包已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
->   - `ateng-boot`：`#1171` (`8e7bef82`)、`#1172` (`0c172a12`)、`#1173` (`11457a6d`)、`#1174` (`e701cc34`)、`#1175` (`900bd9c9`) 均已在上游 `dev` 修复并重新安装本地 `1.2.1-SNAPSHOT`；
->   - `ateng-ui`：`#369`–`#372` (`36da58c`)、`#373` (`758b4c2`)、`#374` (`cdab8c3`)、`#375` (`3434c86`)、`#376` (`3cb4d48`) 均已关单并经 `pnpm pack + yalc` 更新本地 `@atengk/element-plus`；
->   - 上述 13 项均可在 `dev` 携带 `1.2.1-SNAPSHOT` / `file:.yalc` 直接完成编码、本地全量验证、提交与关单；**合入 `main` 与正式发版前须待底座发布递进正式版（`1.2.1` / `1.1.1`）并还原锁版（由 `main` `pre-commit`、`pre-push`、`main` CI 与 `release.yml` 硬拦截守护）**。
-> - **全功能走查后继增强（2026-11-27 · `B20`/`B21`/`U13~U17` 上游 Issue 均已闭环，本地快照/yalc 联调就绪）**：
->   - `ateng-boot`：**`B20`**（[`#1177`](https://github.com/atengk/ateng-boot/issues/1177)，提交 `fc329ec2`，已安装本地 `1.2.1-SNAPSHOT`，关联 [`atengk/ateng-solid#47`](https://github.com/atengk/ateng-solid/issues/47)）；**`B21`**（[`#1178`](https://github.com/atengk/ateng-boot/issues/1178) 已关闭，提交 `a8e656c2`，`dev` `Java CI` 全绿且已刷新本地 `1.2.1-SNAPSHOT` 完成 `ateng-solid-server` 联调，合入 `main` 前待发版锁版）；
->   - `ateng-ui`：**`U13`**（[`#377`](https://github.com/atengk/ateng-ui/issues/377)）、**`U14`**（[`#378`](https://github.com/atengk/ateng-ui/issues/378)），均于上游 `dev` 提交 `a9616d0` 闭环并经 `pnpm pack + yalc` 更新本地 `@atengk/element-plus`（分别关联 [`atengk/ateng-solid#53`](https://github.com/atengk/ateng-solid/issues/53) 与 [`atengk/ateng-solid#50`](https://github.com/atengk/ateng-solid/issues/50)）；**`U15`**（[`#379`](https://github.com/atengk/ateng-ui/issues/379)，上游提交 `ee55b3b` / `d255cd8` 已关单并经 `pnpm pack + yalc` 更新本地 `@atengk/element-plus`，关联 `admin-web` [ADR-0004](../../ateng-solid-admin-web/docs/adr/0004-dual-card-table-and-adaptive-pagination.md)）；**`U16`**（[`#380`](https://github.com/atengk/ateng-ui/issues/380)，上游提交 `19f79a7` / `1365732` 已关单并经 `pnpm pack + yalc` 更新本地 `@atengk/element-plus`，关联 `admin-web` [ADR-0005](../../ateng-solid-admin-web/docs/adr/0005-tiered-query-collapse-and-max-auto-height-table.md)）；**`U17`**（[`#381`](https://github.com/atengk/ateng-ui/issues/381)，上游提交 `934135a` 已关单并经 `pnpm pack + yalc` 更新本地 `@atengk/element-plus`，关联 [`atengk/ateng-solid#57`](https://github.com/atengk/ateng-solid/issues/57)）；**`U18`**（[`#388`](https://github.com/atengk/ateng-ui/issues/388)，上游已关闭，提交 `8d4c1d1`，`dev` `Frontend CI` 全绿并经 `pnpm pack + yalc` 更新本地 `@atengk/element-plus` 联调就绪，待 npm 发版后还原锁版）。
-> - **API 传输层安全与分页边界后继增强（2026-11-27 · `B22`/`B23`/`U19` 与 `C7`/`C8` 上游 `dev` 均已闭环、本地 `1.2.1-SNAPSHOT` / `1.1.1-SNAPSHOT` / `yalc` 已刷新并通过全量回归，业务暂不启用）**：
->   - `ateng-boot`：**`B22`**（[`#1179`](https://github.com/atengk/ateng-boot/issues/1179) 已关闭，提交 `fbbe6de6` + 关联 [`#1181`](https://github.com/atengk/ateng-boot/issues/1181) `cf9434d3` / [`#1182`](https://github.com/atengk/ateng-boot/issues/1182) `2ed346f2`，API 传输层混合加解密与 `@ApiSign` 协同及 SPA 会话密钥回包模式，默认关闭）；**`B23`**（[`#1180`](https://github.com/atengk/ateng-boot/issues/1180) 已关闭，提交 `df84ad72`，`LoginHelper.searchOnlineUserPage` 页码偏移 `int` 溢出修复）；均已随 `b8e9ec70` 安装本地 `1.2.1-SNAPSHOT` 并通过 `ateng-solid-server` 全量离线回归，待发版锁回正式版；
->   - `ateng-cloud`：**`C7`**（[`#207`](https://github.com/atengk/ateng-cloud/issues/207) 已关闭，提交 `97232a6`，网关响应式边缘 API 加解密过滤器）、**`C8`**（[`#208`](https://github.com/atengk/ateng-cloud/issues/208) 已关闭，提交 `d44b578`，`GatewaySignGuardFilter` 对齐统一规范签协议、多算法与响应式 Redis Nonce），待发版锁回正式版；
->   - `ateng-ui`：**`U19`**（[`#389`](https://github.com/atengk/ateng-ui/issues/389) 已关闭，提交 `53b1aa50`，`@atengk/core` `DefaultRequestSigner` 对齐标准 HMAC-SHA256 统一规范签协议并新增 `RequestCipher`，默认向后兼容；已随 `53b1aa5` 经 `pnpm pack + yalc` 接入 `ateng-solid-admin-web` 并通过四合一门禁，待发版锁回正式版）。
-> - **E2E 全功能复核与体验对齐后继增强（2026-11-28 ~ 2026-12-01 · `U20`~`U22` 上游 `dev` 已闭环、本地 `yalc` 已刷新并接入上层，⏳ 合入 `main` 前待发版锁版）**：
->   - `ateng-ui`：**`U20`**（[`#390`](https://github.com/atengk/ateng-ui/issues/390) 已关闭，提交 `603d884`，`AtengTable` 插槽模式支持强类型 `defaultHiddenColumns` 默认隐藏列契约，经 `pnpm pack + yalc` 更新本地 `@atengk/element-plus` 并落地 [`atengk/ateng-solid#70`](https://github.com/atengk/ateng-solid/issues/70)）。
->   - `ateng-ui`：**`U21`**（[`#391`](https://github.com/atengk/ateng-ui/issues/391) 已关闭，提交 `449794d`，`dev` `Frontend CI` 全绿，`AtengTable` 改为通过渲染函数直传默认插槽给 `ElTable` 以保持 `instance.parent.store`，修复树形表格插槽模式下顶层叶子行缺失 `.el-table__placeholder` 导致首列缩进不对齐的问题；已通过 `pnpm pack + yalc` 刷新本地 `@atengk/element-plus`）。
->   - `ateng-ui`：**`U22`**（[`#392`](https://github.com/atengk/ateng-ui/issues/392) 已关闭，提交 `d883692`，`dev` `Frontend CI #46632211197` 全绿，`AtengTable` 新增三层顶偏重算、`<KeepAlive>` 失活保护与 `onActivated` 校准、`updateLayout()` 及 `autoHeightMode="fill"` 纯 CSS Flex 容器满高模式；已通过 `pnpm pack + yalc --replace` 刷新本地 `@atengk/element-plus` 并完成 `admin-web` 全站 12 页 `'fill'` 升级与容器链接入）。
-> - **Actuator 可观测接入与双端口治理后继增强（2026-11-28 · `B24`/`B25`/`B26` 上游 `dev` 均已闭环关单 · 🔵 本地 `1.2.1-SNAPSHOT` 已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
->   - `ateng-boot`：**`B24`**（[`#1185`](https://github.com/atengk/ateng-boot/issues/1185) 已关闭，提交 `e8ad545f`，`dev` `Java CI` Run `46083186239` 全绿，修复 `AtengHealthAutoConfiguration` 与 `AtengStorageAutoConfiguration` 同名 `storageHealthIndicator` 自动装配顺序竞态）；**`B25`**（[`#1186`](https://github.com/atengk/ateng-boot/issues/1186) 已关闭，提交 `dbb4b194`，`dev` `Java CI` Run `46091977598` 全绿，新增 `AtengManagementContextSecurityConfiguration` 支持独立管理端口子上下文自动挂载 `ActuatorEndpointSecurityFilter` 及 `base-path=/` 兼容）；**`B26`**（[`#1187`](https://github.com/atengk/ateng-boot/issues/1187) 已关闭，提交 `7b2b45cb`，`dev` `Java CI` Run `46098642859` 全绿，为 `PreStopEndpoint` 注册默认 `PathMapper` 映射至 `/actuator/pre-stop` 并兼容 `TraceFilter` 双向控制面豁免）。
-> - **Spec 5 微服务双底座前置与防线增强（2026-11-29 · `B27`/`B28` 与 `C9~C11` 上游 `dev` 均已闭环关单 · 🔵 本地双 `-SNAPSHOT` 已刷新 · ⏳ 合入 `main` 前待发版锁版）**：
->   - `ateng-boot`：**`B27`**（[`#1188`](https://github.com/atengk/ateng-boot/issues/1188) 已关闭，提交 `34c72c5a`，`ateng-boot-satoken` 新增全局 HTTP `Same-Token` 零信任入站开关 `global-check` 与防绕过豁免匹配）、**`B28`**（[`#1189`](https://github.com/atengk/ateng-boot/issues/1189) 已关闭，提交 `1ba45356`，`ateng-boot-observability` 抽出容器无关评估核并新增 WebFlux `ReactiveActuatorEndpointSecurityFilter` 实现单双 Netty 端口对称防护），均通过 `dev` `Java CI` Run `46205060781` Java 17/21 全绿门禁并刷新至本地 `ateng-boot:1.2.1-SNAPSHOT`；
->   - `ateng-cloud`：**`C7`**（[`#207`](https://github.com/atengk/ateng-cloud/issues/207) 已关闭，`97232a6`）、**`C8`**（[`#208`](https://github.com/atengk/ateng-cloud/issues/208) 已关闭，`d44b578`）、**`C9`**（[`#209`](https://github.com/atengk/ateng-cloud/issues/209) 已关闭，提交 `500c123`，网关零自定义前缀分布式 `SaTokenDao` Redis 自动装配）、**`C10`**（[`#210`](https://github.com/atengk/ateng-cloud/issues/210) 已关闭，提交 `500c123`，`GatewayPanoramaEndpoint` 收敛至 `AtengGatewayActuatorAutoConfiguration` 并移除主业务端口旁路路由）与 **`C11`**（[`#211`](https://github.com/atengk/ateng-cloud/issues/211) 已关闭，提交 `b3ca98f`，`nacos`/`gateway`/`traffic`/`dubbo` 四模块负载均衡自动过滤非 HTTP Dubbo 应用级实例并补齐注册模式协同防线，阶梯二 14 工程离线全绿），均已基于 `ateng-boot:1.2.1-SNAPSHOT` 安装至本地 `ateng-cloud:1.1.1-SNAPSHOT` 并通过 `ateng-solid-cloud` 三壳回归验证（注：远端 `dev` `Java CI` 尚待上游 `ateng-boot:1.2.1` 正式发版解锁）。
+> - **一阶段增量增强（`B14~B18` & `U5~U12`）**：`ateng-boot` `#1171`~`#1175` 与 `ateng-ui` `#369`~`#376` 于上游 `dev` 修复并通过本地 `1.2.1-SNAPSHOT` / `yalc` 联调验收；
+> - **全功能走查后继增强（`B20~B21` & `U13~U18`）**：`ateng-boot` `#1177`~`#1178` 与 `ateng-ui` `#377`~`#388` 闭环并完成联调；
+> - **API 传输层安全与分页边界（`B22~B23`、`C7~C8`、`U19`）**：`ateng-boot` `#1179`/`#1181`/`#1182`/`#1180`、`ateng-cloud` `#207`~`#208`、`ateng-ui` `#389` 闭环验证（传输加密默认关闭 Opt-in）；
+> - **E2E 复核与体验对齐（`U20~U22`）**：`ateng-ui` `#390`~`#392` 闭环并完成 `admin-web` 全站 `'fill'` 容器链升级；
+> - **可观测、微服务防线与最终收敛（`B24~B34` & `C9~C12`）**：`ateng-boot` `#1185`~`#1196` 与 `ateng-cloud` `#209`~`#212` 全部闭环并完成 `Spec 5` 三壳全链路验证。
+>
+> </details>
 
 ---
 
@@ -33,15 +24,15 @@
 | 上层阶段 | 依赖底座项 | 当前状态 | 规划期/本地联调可推进工作 | 正式提交合入解锁条件 |
 | :--- | :--- | :---: | :--- | :--- |
 | **第一阶段 PRD & HTML 原型** | 已完成 `#2`/`#3` 调研 | 🟢 **已完结待签收** | 按 `atengk/ateng-solid#1` 路线图已完成全套 PRD、总装原型与跨仓 1:1 终审 | 已完结 |
-| **Spec 1**（公共原语/事件/骨架/令牌） | `ateng-boot-core:1.2.0`（含 **B9** `#1163`）；**增量**：**B16** (`#1173`)、**U9** (`#373`)、**U10** (`#374`) | 🟢 **`dev` 已完结** / ⏳ **随 `Spec 5` 统一封版** | 公共原语、`system-api` 契约、双模配置（`DENY_ALL`）、17 表 DDL/种子（含 `V1.0.2`）、ArchUnit 硬守卫与前端无 `theme-pro` 令牌/三单例/Vitest 基线 | `Spec 5` 完成后随 `ateng-boot` / `ateng-ui` 递进正式版统一锁版合 `main` |
-| **Spec 2**（认证会话/动态路由/方案 A 壳） | **B1** (`#1076`)、**B2** (`#1077`)、**B4** (`#1079`)、**B5** (`flyway`/`#1094`)、**B9** (`#1163`)、**B10** (`#1164`)、**B12** (`#1166`)、**U0** (`#362~#364`)、**U1** (`#365`)；**增量**：**U5** (`#369`)、**U12** (`#376`) | 🟢 **`dev` 已完结** / ⏳ **随 `Spec 5` 统一封版** | 认证中心、验证码、防爆破 `101004`、不透明句柄、超管引导器、租户运行时拦截、动态路由与方案 A `AdminLayout`（本地通过 `yalc` 接入 `#369`/`#376`） | `Spec 5` 完成后随 `ateng-ui` 递进正式版统一锁版合 `main` |
-| **Spec 3**（RBAC/数据权限/可开关多租户/导入） | **B2** (`#1077`)、**B3** (`#1078`)、**B7** (`#1093`)、**B8** (`#1134`)、**B9** (`#1163`)、**B10** (`#1164`)、**B13** (`#1167`)、**U0** (`#362~#364`)；**增量**：**B14** (`#1171`)、**B16** (`#1173`)、**B17** (`#1174`)、**U6~U8** (`#370~#372`)、**U11** (`#375`) | 🟢 **`dev` 已完结** / ⏳ **随 `Spec 5` 统一封版** | 5 级 `@DataScope`、组织与 RBAC、可开关多租户与套餐裁剪、500 行三段式 Fesod 并发导入与批注回写（本地通过 `1.2.1-SNAPSHOT` 与 `yalc` 联调验证） | `Spec 5` 完成后随 `ateng-boot` / `ateng-ui` 递进正式版统一锁版合 `main` |
-| **Spec 4**（枚举/字典/参数/头像/审计/观测） | **B5** (`#1094`)、**B8** (`#1134`)、**B9** (`#1163`)、**B11** (`#1165`)、**U0** (`#362`)、**U4** (`#367`)；**增量**：**B15** (`#1172`)、**B18~B26**、**U11~U20** | 🟢 **`dev` 已完结** / ⏳ **随 `Spec 5` 统一封版** | 7 项静态枚举接管、字典/参数多租户缓存、操作/登录只读审计、S3/RustFS（含 `local` `#1172` 回退）预签名 `inline` 头像直链、独立管理面端口与 `TwoLevel` 自适应降级 | `Spec 5` 完成后随 `ateng-boot` / `ateng-ui` 递进正式版统一锁版合 `main` |
-| **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C11** (`#198~#211`) | 🟢 **`dev` 编码与全链路验收已完结** / ⏳ **随主干统一发版锁版** | 5 模块共享核（含 `ateng-solid-security` 零持久层安全薄模块）+ `cloud-{gateway,auth,system}` 三壳、双层 ArchUnit、`scripts/cloud.sh`、`deploy/nacos/` 与本地 8 场景全链路实测（`#79`/`#80`~`#86` 完结） | 待底座发版按 `boot ➔ cloud ➔ solid-server` 顺序统一锁版合 `main` 并关单 `#37` |
+| **Spec 1**（公共原语/事件/骨架/令牌） | `ateng-boot-core:1.2.1`（含 **B9** `#1163`、**B16** `#1173`）；`ateng-ui:1.1.1`（**U9** `#373`、**U10** `#374`） | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 公共原语、`system-api` 契约、双模配置（`DENY_ALL`）、17 表 DDL/种子（含 `V1.0.2`）、ArchUnit 硬守卫与前端无 `theme-pro` 令牌/三单例/Vitest 基线 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
+| **Spec 2**（认证会话/动态路由/方案 A 壳） | **B1** (`#1076`)、**B2** (`#1077`)、**B4** (`#1079`)、**B5** (`flyway`/`#1094`)、**B9** (`#1163`)、**B10** (`#1164`)、**B12** (`#1166`)、**U0** (`#362~#364`)、**U1** (`#365`)、**U5** (`#369`)、**U12** (`#376`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 认证中心、验证码、防爆破 `101004`、不透明句柄、超管引导器、租户运行时拦截、动态路由与方案 A `AdminLayout` | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
+| **Spec 3**（RBAC/数据权限/可开关多租户/导入） | **B2** (`#1077`)、**B3** (`#1078`)、**B7** (`#1093`)、**B8** (`#1134`)、**B9** (`#1163`)、**B10** (`#1164`)、**B13** (`#1167`)、**B14** (`#1171`)、**B16** (`#1173`)、**B17** (`#1174`)、**U0** (`#362~#364`)、**U6~U8** (`#370~#372`)、**U11** (`#375`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 级 `@DataScope`、组织与 RBAC、可开关多租户与套餐裁剪、500 行三段式 Fesod 并发导入与批注回写 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
+| **Spec 4**（枚举/字典/参数/头像/审计/观测） | **B5** (`#1094`)、**B8** (`#1134`)、**B9** (`#1163`)、**B11** (`#1165`)、**B15** (`#1172`)、**B18~B26**、**U0** (`#362`)、**U4** (`#367`)、**U11~U22** | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 7 项静态枚举接管、字典/参数多租户缓存、操作/登录只读审计、S3/RustFS（含 `local` `#1172` 回退）预签名 `inline` 头像直链、独立管理面端口与 `TwoLevel` 自适应降级 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
+| **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C12** (`#198~#212`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 模块共享核（含 `ateng-solid-security` 零持久层安全薄模块）+ `cloud-{gateway,auth,system}` 三壳、双层 ArchUnit、`scripts/cloud.sh`、`deploy/nacos/` 与本地 8 场景全链路实测（`#79`/`#80`~`#86` 完结） | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 
 ---
 
-## 1. `ateng-boot`（`1.2.0` 基线 · `dev` 当前 `1.2.1-SNAPSHOT`）
+## 1. `ateng-boot`（`1.2.1` 正式锁版）
 
 ### [B1] 高优先级：Sa-Token 注解鉴权与多账号路由 (`loginType`) 自动联动
 
@@ -166,76 +157,76 @@
 
 ---
 
-### [B14] 高优先级（上游 `dev` 已闭环 · 本地 `1.2.1-SNAPSHOT` 联调中 · 正式合入待发版锁版）：`ExcelUtil.readWithResult` 强制执行 `maxSyncRows` 安全上限防御
+### [B14] 高优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`ExcelUtil.readWithResult` 强制执行 `maxSyncRows` 安全上限防御
 
 - **现状与源码锚点**：`ateng-boot-excel` 中 `ExcelUtil.read`（`ExcelUtil.java:940`）与 `ExcelUtil.readWithValidation`（`ExcelUtil.java:1221`）均校验 `maxSyncRows`（默认 `100_000`）；但 `ExcelUtil.readWithResult`（`ExcelUtil.java:1314-1342`）在无流式消费器（`dataConsumer = null`）全量驻留内存聚合法定数据与错误行时，完全未检查 `maxSyncRows`，存在大文件触发 OOM 的风险。
 - **目标通用改造**：在 `BatchValidationListener`（非流式全量聚合场景）与 `ExcelUtil.readWithResult` 中纳管 `maxSyncRows` 上限检查，超过即 Fail-Fast 抛出 `BusinessException(400, ...)`，100% 向后兼容。
 - **准入纪律**：**严禁在上层放弃 `ExcelUtil.readWithResult` 或自写全量计数监听器绕过**；`dev` 阶段消费 `1.2.1-SNAPSHOT` 联调提交，合入 `main` 与发版前须待底座发布正式版并还原锁版。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1171`](https://github.com/atengk/ateng-boot/issues/1171)，`dev` 提交 `8e7bef82`），本地已接入 `1.2.1-SNAPSHOT` 联调，待发布正式版后锁版勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1171`](https://github.com/atengk/ateng-boot/issues/1171)，提交 `8e7bef82`）
 
 ---
 
-### [B15] 中优先级（上游 `dev` 已闭环 · 本地 `1.2.1-SNAPSHOT` 联调中 · 正式合入待发版锁版）：本地存储预签名只读下载端点与 Sa-Token 可选白名单协同开关
+### [B15] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：本地存储预签名只读下载端点与 Sa-Token 可选白名单协同开关
 
 - **现状与源码锚点**：`ateng-boot-storage` 自动装配了 `LocalStorageDownloadController`（默认 `/storage/local/download`，内置 HMAC-SHA256 签名与 `expires` 时效防盗链）；但当宿主启用 `ateng-boot-satoken` 全局拦截（`check-login=true`、`includes=["/**"]`）时，浏览器 `<img>` / `<el-avatar>` 直接加载预签名链接会因无法携带自定义 Token 头返回 `401`。
 - **实际落地通用改造**：`LocalStorageProperties` 新增细粒度开关 `download-endpoint-enabled` / `upload-endpoint-enabled`（默认 `true`）与 `whitelist-presigned-download` / `whitelist-presigned-upload`（默认 `false`），在 `ateng-boot-storage` 中通过 `LocalStorageSaTokenWhitelistConfiguration`（类加载隔离）按需注册精确路径白名单。
 - **准入纪律**：**严禁在业务配置硬编码绕过内部下载端点或自写冗余转发代理控制器**；`dev` 阶段消费 `1.2.1-SNAPSHOT` 联调提交，合入 `main` 与发版前须待底座发布正式版并还原锁版。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1172`](https://github.com/atengk/ateng-boot/issues/1172)，`dev` 提交 `0c172a12`），本地已接入 `1.2.1-SNAPSHOT` 联调，待发布正式版后锁版勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1172`](https://github.com/atengk/ateng-boot/issues/1172)，提交 `0c172a12`）
 
 ---
 
-### [B16] 高优先级（上游 `dev` 已闭环 · 本地 `1.2.1-SNAPSHOT` 已更新 · 正式合入待发版锁版）：`AtengDataPermissionInnerInterceptor` 自动对 `OrExpression` 加括号与 Fail-Closed 可配失败策略
+### [B16] 高优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`AtengDataPermissionInnerInterceptor` 自动对 `OrExpression` 加括号与 Fail-Closed 可配失败策略
 
 - **现状与源码锚点**：`AtengDataPermissionInnerInterceptor.java:108-114` 原先存在两处数据权限安全防卫缺口：① 透传返回 `DataPermissionHandler` 生成的裸 `OrExpression`；② 捕获处理器异常后直接 `return null`（Fail-Open）。
 - **实际落地通用改造**：新增 `DataPermissionFailureStrategy` 枚举与 `ateng.boot.mybatis-plus.data-permission.failure-strategy`（默认 `DENY_ALL`，支持 `THROW`/`FAIL_OPEN`）；写时复制包裹顶层及嵌套 `OrExpression`，并显式透传 `BusinessException`。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1173`](https://github.com/atengk/ateng-boot/issues/1173)，`dev` 提交 `11457a6d`），已更新本地 `1.2.1-SNAPSHOT`，待发布正式版后锁版勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1173`](https://github.com/atengk/ateng-boot/issues/1173)，提交 `11457a6d`）
 
 ---
 
-### [B17] 中优先级（上游 `dev` 已闭环 · 本地 `1.2.1-SNAPSHOT` 已更新 · 正式合入待发版锁版）：`ExcelUtil.readWithResult` 支持按次覆写 `maxSyncRows` 重载并完善 `ExcelReaderBuilder` 行号保留
+### [B17] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`ExcelUtil.readWithResult` 支持按次覆写 `maxSyncRows` 重载并完善 `ExcelReaderBuilder` 行号保留
 
 - **现状与源码锚点**：`ExcelUtil.java:1239-1341` 缺少按单次调用覆写 `maxSyncRows` 的重载；`ExcelReaderBuilder` 聚合监听器丢失 `validRowRecords`。
 - **实际落地通用改造**：`ExcelUtil.readWithResult` 新增 4 个无歧义 `int maxSyncRows` 重载；`ExcelReaderBuilder` 与 `ExcelMultiSheetResult` 同步保留 1-based `ExcelRowData` 物理行号视图。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1174`](https://github.com/atengk/ateng-boot/issues/1174)，`dev` 提交 `e701cc34`），已更新本地 `1.2.1-SNAPSHOT`，待发布正式版后锁版勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1174`](https://github.com/atengk/ateng-boot/issues/1174)，提交 `e701cc34`）
 
 ---
 
-### [B18] 高优先级（上游 `dev` 已修复 · 本地 `1.2.1-SNAPSHOT` 已更新 · 正式合入待发版锁版）：`OperateTypeEnum` 实现 `IBaseEnum<Integer>` 契约
+### [B18] 高优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`OperateTypeEnum` 实现 `IBaseEnum<Integer>` 契约
 
 - **现状与源码锚点**：
   - `ateng-boot-core/src/main/java/io/github/atengk/boot/core/audit/OperateTypeEnum.java:19` 原未实现 `IBaseEnum<Integer>`（缺少 `getLabel()`）；
   - `EnumDictionaryRegistry.java:168,207` 扫描过滤与注册校验均要求 `IBaseEnum.class.isAssignableFrom(clazz)`，此前导致 `scan-packages: [io.github.atengk.boot.core.audit]` 无法注册 `operateType`。
 - **实际落地通用改造**：上游提交 `900bd9c9` 已让 `OperateTypeEnum` 实现 `IBaseEnum<Integer>` 并新增 `getLabel()` 返回 `description`（完整保留 `getCode()`、`getDescription()`、`of(...)`、`@JsonCreator` 向后兼容），并补齐 Core/Web/Sample 单测；本地已重新安装 `1.2.1-SNAPSHOT` 并解锁通过 `ateng-solid-server` 全量离线测试与 `operateType` 静态枚举全量验证。
-- **核实状态**：- [ ] 上游 `dev` 已提交修复（[`atengk/ateng-boot#1175`](https://github.com/atengk/ateng-boot/issues/1175)，`dev` 提交 `900bd9c9`），已更新本地 `1.2.1-SNAPSHOT`，待上游推送并发布正式版后锁版勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1175`](https://github.com/atengk/ateng-boot/issues/1175)，提交 `900bd9c9`）
 
 ---
 
-### [B19] 中/高优先级（上游 `dev` 已修复 · 关联 `atengk/ateng-solid#38`）：`AtengSaTokenAutoConfiguration` 与 `SaBeanInject` 初始化顺序竞态导致 `TokenProperties` 被覆盖
+### [B19] 中/高优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`** · 关联 `atengk/ateng-solid#38`）：`AtengSaTokenAutoConfiguration` 与 `SaBeanInject` 初始化顺序竞态导致 `TokenProperties` 被覆盖
 
 - **现状与源码锚点**：`AtengSaTokenAutoConfiguration.@PostConstruct initFirewallStrategy()` 将 `ateng.boot.satoken.token.timeout`（`24h`）与 `active-timeout` 写入 `SaManager.getConfig()` 后，后初始化的 `sa-token-spring-boot3-starter` `SaBeanInject` 构造函数调用 `SaManager.setConfig(SaBeanRegister.getSaTokenConfig())`，将全局配置覆盖回 Sa-Token 默认 `2592000s`（30 天）与 `-1`。
 - **准入纪律**：**严禁在上层 `ateng-solid-server` 编写自定义 `SaTokenConfig` Bean 或后置补丁绕过**；已在上游 `dev` 通用修复并可随 `dev` 提交闭环 `#38`，合入 `main` 前锁回正式版。
-- **核实状态**：- [ ] 上游 `dev` 已提交修复（[`atengk/ateng-boot#1176`](https://github.com/atengk/ateng-boot/issues/1176)，`dev` 提交 `193a7713`），已更新本地 `1.2.1-SNAPSHOT` 并完成 [`atengk/ateng-solid#38`](https://github.com/atengk/ateng-solid/issues/38) 端到端回归验证（`/admin/auth/online/page` 返回 `tokenTimeout=86388` / 页面显示 `23小时59分`），待上游推送并发布正式版后锁版勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1176`](https://github.com/atengk/ateng-boot/issues/1176)，提交 `193a7713`；关联 [`atengk/ateng-solid#38`](https://github.com/atengk/ateng-solid/issues/38) 端到端回归已验证）
 
 ---
 
-### [B20] 中优先级（上游 `dev` 已闭环 · 本地 `1.2.1-SNAPSHOT` 已更新 · 正式合入待发版锁版）：`OperateLogAspect` 支持请求路由模板采集或路径参数脱敏配置
+### [B20] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`OperateLogAspect` 支持请求路由模板采集或路径参数脱敏配置
 
 - **现状与源码锚点**：`ateng-boot-web` 的 `OperateLogAspect.java:132,208` 原固定采集 `request.getRequestURI()` 并写入 `OperateLogModel.requestUrl`。
 - **实际落地通用改造**：上游提交 `fc329ec2` 新增 `OperateLogUrlStrategy`（`DEFAULT` / `RAW_URI` / `BEST_MATCHING_PATTERN`），并在 `@OperateLog` 与 `WebProperties.OperateLogProperties` 增加 `urlStrategy` 与 `templateUrls` 配置能力（100% 向后兼容 `RAW_URI` 默认行为）；配合既有 `excludeParams` 即可同时脱敏路径路由与敏感参数。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1177`](https://github.com/atengk/ateng-boot/issues/1177)，提交 `fc329ec2`），已更新本地 `1.2.1-SNAPSHOT` 并由 [`atengk/ateng-solid#47`](https://github.com/atengk/ateng-solid/issues/47) 消费联调，待上游发布正式版并锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1177`](https://github.com/atengk/ateng-boot/issues/1177)，提交 `fc329ec2`，关联 [`atengk/ateng-solid#47`](https://github.com/atengk/ateng-solid/issues/47)）
 
 ---
 
-### [B21] 低/中优先级（🟢 上游 `dev` 已修复 `a8e656c2` · 🔵 本地 `1.2.1-SNAPSHOT` 联调通过 · ⏳ `main` 锁版待发版）：`GlobalExceptionHandler` 细分拦截非体积超限的 `MultipartException`
+### [B21] 低/中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`GlobalExceptionHandler` 细分拦截非体积超限的 `MultipartException`
 
 - **现状与源码锚点**：`ateng-boot-web` `dev` 分支已在 `GlobalExceptionHandler.java` 补充 `@ExceptionHandler(MultipartException.class)`（提交 `a8e656c2`），严格保留 `MissingServletRequestPartException`（`400`）与 `MaxUploadSizeExceededException`（`413`）高优先级处理与 `GlobalExceptionCustomizer` SPI 优先介入，并将客户端畸形格式（`INVALID_FORMAT`）、传输中断（`CLIENT_DISCONNECTED`）与分片数量超限（`FILE_COUNT_EXCEEDED`）映射为 `400`，仅服务端临时目录/IO 故障维持 `500`。
 - **上层联调验证**：已通过本地 `ateng-boot` 仓 `dev`（提交 `a8e656c2`）编译安装最新 `1.2.1-SNAPSHOT`，并在 `ateng-solid-server` 的 `AuthSecurityEdgeMockMvcTest`（`/admin/auth/profile/avatar`）与 `SysUserExcelImportIntegrationTest`（`/admin/system/user/import`）补充非 multipart JSON 请求 `400`（`文件上传请求格式不合法或内容解析失败`）及缺失分片 `400` 联调断言；全模块离线测试 `153/153` 全部通过。
 - **准入纪律**：**严禁在 `ateng-solid-server` 通过上层 `GlobalExceptionCustomizer` 对 `MultipartException` 兜底打补丁**；`ateng-solid-server` 内其余 14 处 `IllegalStateException` / `IllegalArgumentException` 抛出点经核查均属于启动期校验、服务端配置/JDK 能力缺失、内部事务不变式守卫或已在 `BoundedDualModeCache` 内部捕获自愈，维持既有异常语义。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1178`](https://github.com/atengk/ateng-boot/issues/1178)，`dev` 提交 `a8e656c2`，远端 `Java CI` `#1169` / `45902095474` JDK 17 & 21 全绿通过），本地 `1.2.1-SNAPSHOT` 跨仓联调已通过；待上游合入 `main`、发布正式版并在 `ateng-solid-server` 锁版后勾选最终闭环
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1178`](https://github.com/atengk/ateng-boot/issues/1178)，提交 `a8e656c2`，远端 `Java CI` `#1169` / `45902095474` JDK 17 & 21 全绿通过）
 
 ---
 
-### [B22] 中优先级（上游 `dev` 已闭环 · 本地 `1.2.1-SNAPSHOT` 已验证，默认关闭 Opt-in）：`ateng-boot-web` 新增 API 传输层混合加解密能力（`@ApiEncrypt`/`@ApiDecrypt`）并与 `@ApiSign` 协同
+### [B22] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**，默认关闭 Opt-in）：`ateng-boot-web` 新增 API 传输层混合加解密能力（`@ApiEncrypt`/`@ApiDecrypt`）并与 `@ApiSign` 协同
 
 - **现状与源码锚点**：`ateng-boot-encrypt` 仅面向配置文件提供 `ENC(...)` 解密；`ateng-boot-web` 原有 `@ApiSign`（`ApiSignAspect` / `SignCanonicalUtil`）已补齐传输层混合加解密，且配置总开关 `ateng.boot.web.crypto.enabled` 默认 `false`（100% 向后兼容）。
 - **上游实际落地**：
@@ -244,20 +235,20 @@
   3. 关联 [`atengk/ateng-boot#1182`](https://github.com/atengk/ateng-boot/issues/1182)（`dev` 提交 `2ed346f2`，远端 `Java CI` Run `45953469035` Java 17/21 全通过）：`WebProperties.XssProperties.excludeHeaders` 默认白名单补充 `X-Encrypt-Key`、`X-Encrypt-Iv`、`X-Key-Id`、`X-Encrypt-Alg`。
 - **上层兼容性实测**：已基于 `ateng-boot` `dev`（提交 `b8e9ec70`）干净归档编译安装最新 `1.2.1-SNAPSHOT`，`ateng-solid-server` 保持默认关闭状态执行全 6 模块离线回归（271 项共执行 258 项、0 失败 / 0 错误，13 项 `@Tag("local")` 自动跳过）。
 - **准入纪律**：**严禁在 `ateng-solid-server` 自写全局 `RequestBodyAdvice` / `ResponseBodyAdvice` 临时补丁实现传输层加解密**。
-- **核实状态**：- [ ] 上游 Issue 均已修复关闭（`#1179` / `#1181` / `#1182`）且本地 `1.2.1-SNAPSHOT` 全量离线回归通过；当前保持默认关闭，待上游合入正式版并在 `ateng-solid-server` 锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（`#1179` / `#1181` / `#1182` 已闭环，上层当前保持默认关闭）
 
 ---
 
-### [B23] 中优先级（上游 `dev` 已闭环 · 本地 `1.2.1-SNAPSHOT` 已验证，保留前置剪枝形成双保险）：`LoginHelper.searchOnlineUserPage` 页码偏移 `int` 乘法溢出引发 `IndexOutOfBoundsException`
+### [B23] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**，保留前置剪枝形成双保险）：`LoginHelper.searchOnlineUserPage` 页码偏移 `int` 乘法溢出引发 `IndexOutOfBoundsException`
 
 - **现状与源码锚点**：`ateng-boot-satoken` 的 `LoginHelper#searchOnlineUserPage` 原使用 `int start = (page - 1) * actualSize;` 计算分页偏移，传入超大页码（如 `page = 21474838`、`size = 100`）时会溢出为负数绕过 `start >= total` 判断。上游已通过 `long startOffset = (long) (actualPage - 1) * actualSize;` 修复该缺陷。
 - **应用层保留策略**：`ateng-solid-auth` `OnlineSessionService` 中的快速剪枝守卫继续保留（可提前拦截越界分页、减少无意义的底座扫描，与底座修复形成双重防线，零兼容冲突）。
 - **准入纪律**：**严禁在上层重写完整在线会话检索逻辑替换 `LoginHelper`**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1180`](https://github.com/atengk/ateng-boot/issues/1180)，`dev` 提交 `df84ad72`，远端 `Java CI` Run `45946922865` Java 17/21 全通过），本地 `1.2.1-SNAPSHOT` 回归已通过；待合入正式版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1180`](https://github.com/atengk/ateng-boot/issues/1180)，提交 `df84ad72`，远端 `Java CI` Run `45946922865` Java 17/21 全通过）
 
 ---
 
-### [B24] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已验证 · ⏳ 合入 `main` 前待发版锁版）：`AtengHealthAutoConfiguration` 与 `AtengStorageAutoConfiguration` 同名 `StorageHealthIndicator` 自动装配顺序竞态
+### [B24] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`AtengHealthAutoConfiguration` 与 `AtengStorageAutoConfiguration` 同名 `StorageHealthIndicator` 自动装配顺序竞态
 
 - **现状与源码锚点**：
   - `ateng-boot-storage` 的 `AtengStorageAutoConfiguration`（L48–51）标注了 `@AutoConfigureBefore(value = AtengAsyncAutoConfiguration.class, name = "...AtengSaTokenAutoConfiguration")`，并在内嵌 `StorageHealthIndicatorConfiguration`（L278–284）中以 `@ConditionalOnMissingBean(name = "storageHealthIndicator")` 注册同步阻塞版 `io.github.atengk.boot.storage.health.StorageHealthIndicator`；
@@ -267,11 +258,11 @@
   2. `AtengStorageAutoConfiguration` 补充 `@AutoConfigureAfter(name = "io.github.atengk.boot.observability.autoconfigure.AtengHealthAutoConfiguration")`，并将 `storageHealthIndicator` 的条件强化为 `@ConditionalOnMissingBean(value = StorageHealthIndicator.class, type = "io.github.atengk.boot.observability.health.StorageHealthIndicator", name = "storageHealthIndicator")`（确保独立使用 `ateng-boot-storage` 时零类加载异常，共存或存在自定义 Bean 名防假死探针时均可靠让位）；
   3. 补齐 `AtengHealthAutoConfigurationTest` 与 `AtengStorageAutoConfigurationTest` 对抗性单测并完成 `ateng-boot` 阶梯二回归（21 模块全部通过，含 `ateng-boot-storage` 258 项、`ateng-boot-observability` 138 项、`ateng-boot-sample-storage` 35 项、`ateng-boot-sample-observability` 14 项），已通过隔离副本刷新本地 `1.2.1-SNAPSHOT`（未修改底座 `pom.xml` 正式版号）。
 - **准入纪律**：**严禁在 `ateng-solid-server` 通过上层 Bean 覆写或关闭组件探针补丁绕过顺序竞态**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1185`](https://github.com/atengk/ateng-boot/issues/1185)，`dev` 提交 `e8ad545f`，远端 `Java CI` Run `46083186239` Java 17/21 全通过），本地阶梯二 21 模块与 `1.2.1-SNAPSHOT` 刷新已验证且 `ateng-solid-server` 全 6 模块离线回归通过（272 项共执行 259 项、0 失败 / 0 错误，13 项 `@Tag("local")` 自动跳过）；待底座合入正式版、上层锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1185`](https://github.com/atengk/ateng-boot/issues/1185)，提交 `e8ad545f`，远端 `Java CI` Run `46083186239` Java 17/21 全通过）
 
 ---
 
-### [B25] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已验证 · ⏳ 合入 `main` 前待发版锁版）：独立管理端口子上下文自动挂载 `ActuatorEndpointSecurityFilter` 及 `base-path=/` 兼容
+### [B25] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：独立管理端口子上下文自动挂载 `ActuatorEndpointSecurityFilter` 及 `base-path=/` 兼容
 
 - **现状与源码锚点**：
   - Spring Boot 3.3 在 `management.server.port != server.port`（双端口物理隔离部署）下会创建独立的子 `ServletWebServerApplicationContext`（`ManagementContextType.CHILD`）；原有 `AtengSecurityAutoConfiguration` 仅将 `ActuatorEndpointSecurityFilter` 挂载至主上下文，独立管理端口缺少应用层纵深防御（Token / Basic Auth / CIDR 白名单 / 404 隐身 / `ActuatorAccessDeniedEvent` 审计）支撑；
@@ -282,11 +273,11 @@
   3. 增强 `ActuatorEndpointSecurityFilter.normalizeBasePath` 兼容根路径 `"/"`（归一化为空串 `""`，使 `base-path=/` 下白名单放行且 `/` 根索引及高危端点受保护）；
   4. 补齐 `ObservabilityPropertiesTest`、`ActuatorEndpointSecurityFilterTest` 与 `AtengManagementContextSecurityConfigurationTest`（真实随机双端口端到端集成测试）并更新 `ateng-boot-observability/README.md`。
 - **准入纪律**：**严禁在 `ateng-solid-server` 通过自建管理上下文 `FilterRegistrationBean` 补丁绕过底座安全桥接**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1186`](https://github.com/atengk/ateng-boot/issues/1186)，`dev` 提交 `dbb4b194`，远端 `Java CI` Run `46091977598` Java 17/21 全通过），本地阶梯二 20 模块回归（`ateng-boot-observability` 158/158、`ateng-boot-sample-observability` 14/14，0 失败 / 0 错误）与 `1.2.1-SNAPSHOT` 刷新已验证且 `ateng-solid-server` 全 6 模块离线回归通过；待底座合入正式版、上层锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1186`](https://github.com/atengk/ateng-boot/issues/1186)，提交 `dbb4b194`，远端 `Java CI` Run `46091977598` Java 17/21 全通过）
 
 ---
 
-### [B26] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已验证 · ⏳ 合入 `main` 前待发版锁版）：为 `PreStopEndpoint` 注册默认 `PathMapper` 映射至 `/actuator/pre-stop` 并兼容 `TraceFilter` 双向豁免
+### [B26] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：为 `PreStopEndpoint` 注册默认 `PathMapper` 映射至 `/actuator/pre-stop` 并兼容 `TraceFilter` 双向豁免
 
 - **现状与源码锚点**：
   - `ateng-boot-web` `PreStopEndpoint`（L18）标注 `@Endpoint(id = "preStop")`，Spring Boot 3.3 `PathMapper.getRootPath` 默认直接返回 `EndpointId.toString()`，导致实际挂载路径为 `/actuator/preStop`；
@@ -297,9 +288,9 @@
   3. `TraceFilter` 同步新增 `/actuator/preStop` 控制面路径豁免，双向兼容两种路径形态；
   4. 在 `AtengGracefulShutdownAutoConfigurationTest` 与 `TraceFilterTest` 补齐正反顺序装配、原生 `path-mapping` 保留、用户覆盖让位与双向豁免单测。
 - **准入纪律**：**严禁在 `ateng-solid-server` YAML 中硬编码 `path-mapping` 补丁绕过底座端点路径失配缺陷**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1187`](https://github.com/atengk/ateng-boot/issues/1187)，`dev` 提交 `7b2b45cb`，远端 `Java CI` Run `46098642859` Java 17/21 全通过），本地阶梯二 21 模块回归（0 失败 / 0 错误）与隔离副本刷新 `ateng-boot-web:1.2.1-SNAPSHOT` 已验证并打通 `ObservabilityDualPortIntegrationTest`；待底座合入正式版、上层锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1187`](https://github.com/atengk/ateng-boot/issues/1187)，提交 `7b2b45cb`，远端 `Java CI` Run `46098642859` Java 17/21 全通过）
 
-### [B27] P0（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已验证 · ⏳ 合入 `main` 前待发版锁版）：`ateng-boot-satoken` 新增全局 HTTP `Same-Token` 入站零信任开关（对应 `G2`）
+### [B27] P0（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`ateng-boot-satoken` 新增全局 HTTP `Same-Token` 入站零信任开关（对应 `G2`）
 
 - **现状与源码锚点**：`ateng-boot-satoken` 此前仅提供 `@CheckSameToken` 方法/类级 AOP 切面（`SaCheckSameTokenAspect`），微服务拆壳在关闭边缘重复登录校验但仅保留网关转发同源信任链路时，共享业务 Controller 默认未全贴 `@CheckSameToken`。
 - **实际落地通用改造（100% 向后兼容）**：
@@ -308,9 +299,9 @@
   3. 新增 Servlet `SameTokenGlobalFilter`（`ORDER = HIGHEST_PRECEDENCE + 50` 位于 `TraceFilter` 与 `ActuatorEndpointSecurityFilter` 之后），执行连续斜杠归并并拦截 `..`、`;`、`\` 及大小写 `%2e`/`%2f`/`%5c` 路径绕过变体，失败返回统一 HTTP 200 + `Result(403)`；
   4. 在 `AtengSaTokenAutoConfiguration` 注册条件装配并在 `SameTokenGlobalFilterTest`、`SaTokenPropertiesTest` 与 `SampleSaTokenGlobalSameTokenIntegrationTest` 实测通过。
 - **准入纪律**：**严禁在上层共享业务 `Controller` 硬贴 `@CheckSameToken` 或自行手写全局 Same-Token Filter 补丁**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1188`](https://github.com/atengk/ateng-boot/issues/1188)，`dev` 提交 `34c72c5a`，远端 `Java CI` Run `46205060781` Java 17/21 全通过），`ateng-boot-satoken`（209 项）/ `ateng-boot-sample-satoken`（61 通过 / 1 既有条件跳过）验收并通过隔离副本刷新 `ateng-boot:1.2.1-SNAPSHOT`；待底座合入正式版、上层锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1188`](https://github.com/atengk/ateng-boot/issues/1188)，提交 `34c72c5a`，远端 `Java CI` Run `46205060781` Java 17/21 全通过）
 
-### [B28] P1（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已验证 · ⏳ 合入 `main` 前待发版锁版）：`ateng-boot-observability` 补齐 WebFlux 响应式 Actuator 安全守卫与双端口原生覆盖（对应 `G3`）
+### [B28] P1（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`ateng-boot-observability` 补齐 WebFlux 响应式 Actuator 安全守卫与双端口原生覆盖（对应 `G3`）
 
 - **现状与源码锚点**：`AtengSecurityAutoConfiguration` 与 `AtengManagementContextSecurityConfiguration` 此前仅在 `@ConditionalOnWebApplication(SERVLET)` 下激活，WebFlux 响应式网关无法享受 `lockdown-enabled`、`stealth-mode`（404 隐身）、`allowed-ip-ranges` CIDR 白名单、Proxy 防伪造与 `X-Actuator-Token` / Basic Auth 防护。
 - **实际落地通用改造（100% 向后兼容）**：
@@ -318,9 +309,9 @@
   2. `ateng-boot-observability/pom.xml` 以 `<optional>true</optional>` 引入 `spring-boot-starter-webflux` 严格隔离依赖；新增 `AtengReactiveSecurityAutoConfiguration` 在 `REACTIVE` 下自动装配；
   3. 验证 Spring Boot WebFlux `ReactiveManagementChildContextConfiguration` 借助 `WebHttpHandlerBuilder.applicationContext` 原生按序继承父上下文 `WebFilter` 实现独立管理端口单次保护（零重复过滤），保留 `AtengManagementContextSecurityConfiguration` 专用于 Servlet 子容器；
   4. 新增 `ReactiveActuatorEndpointSecurityFilterTest`、`AtengReactiveSecurityAutoConfigurationTest` 及真实双 Netty 容器集成测试 `AtengReactiveDualPortSecurityIntegrationTest` 全绿通过。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1189`](https://github.com/atengk/ateng-boot/issues/1189)，`dev` 提交 `1ba45356`，远端 `Java CI` Run `46205060781` Java 17/21 全通过），`ateng-boot-observability`（168 项）/ `ateng-boot-sample-observability`（14 项）全部零失败通过并刷新至 `ateng-boot:1.2.1-SNAPSHOT`；待底座合入正式版、上层锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1189`](https://github.com/atengk/ateng-boot/issues/1189)，提交 `1ba45356`，远端 `Java CI` Run `46205060781` Java 17/21 全通过）
 
-### [B29] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版 · 关联 `ateng-solid-server` `ADR-0009`）：`ateng-boot-flyway` 增强 `{vendor}` 迁移目录方言解析（显式覆写、H2 兼容模式推导、别名映射与国产库识别）
+### [B29] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`** · 关联 `ateng-solid-server` `ADR-0009`）：`ateng-boot-flyway` 增强 `{vendor}` 迁移目录方言解析（显式覆写、H2 兼容模式推导、别名映射与国产库识别）
 
 - **现状与源码锚点**：`ateng-boot-flyway` `FlywayConfigurationSupport.resolveLocations` 目前仅通过 Spring Boot `DatabaseDriver.fromJdbcUrl(url).getId()` 替换 `{vendor}`，存在四处通用缺口：① H2 即使声明 `MODE=MySQL` / `MODE=PostgreSQL` 也恒返回 `h2`；② 缺少方言别名映射机制（如 `mariadb -> mysql`、`kingbase -> postgresql`）；③ 常见国产库（达梦/人大金仓/OpenGauss/OceanBase 等）被 `DatabaseDriver` 识别为 `UNKNOWN` 导致 `{vendor}` 未被替换；④ 缺少全局与数据源级显式 `vendor` 覆写开关。
 - **实际落地通用改造（100% 向后兼容）**：
@@ -328,18 +319,18 @@
   2. 扩展 `FlywayConfigurationSupport` 按“目标/全局显式覆写 ➔ H2 `MODE=` 推导（可开关）➔ `DatabaseDriver` + 常见国产库 URL 前缀识别 ➔ 大小写不敏感 `aliases` 映射”优先级解析 `{vendor}`，并在数据源 URL 提取时通过代理穿透适配 H2 `DatabaseMetaData.getURL()` 剥离 `;MODE=` 细节，对无法识别且仍含 `{vendor}` 的路径提供脱敏告警；
   3. 新增 `FlywayVendorResolutionTest` 与 sample 验证用例，覆盖 `override`、H2 双模、别名映射与国产库识别。
 - **准入纪律**：**严禁在 `ateng-solid-server` 自写自定义 `FlywayConfigurationCustomizer` 或配置切换补丁绕过 `{vendor}` 方言解析短板**；已在获准后于 `ateng-boot` `dev` 完成改造并刷新本地 `1.2.1-SNAPSHOT` 联调验证，合入 `main` 前锁回正式版本号。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1190`](https://github.com/atengk/ateng-boot/issues/1190)，`dev` 提交 `19bd70e3`，远端 `Java CI` Run [`46262656439`](https://github.com/atengk/ateng-boot/actions/runs/46262656439) Java 17/21 全通过），本地 `ateng-boot-flyway:1.2.1-SNAPSHOT` 已刷新并联动 `ateng-solid-server`（`dev` 提交 `4cacacbf`，[`atengk/ateng-solid#97`](https://github.com/atengk/ateng-solid/issues/97) 已关闭）完成全模块 341 项离线测试与 PostgreSQL 18.6 临时隔离库实测全绿（`ateng-solid-server` `dev` `Java CI` Run [`46265982790`](https://github.com/atengk/ateng-solid-server/actions/runs/46265982790) 仅因未发布 `-SNAPSHOT` 依赖预期暂红）；待底座正式发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1190`](https://github.com/atengk/ateng-boot/issues/1190)，提交 `19bd70e3`，远端 `Java CI` Run [`46262656439`](https://github.com/atengk/ateng-boot/actions/runs/46262656439) Java 17/21 全通过；联动 [`atengk/ateng-solid#97`](https://github.com/atengk/ateng-solid/issues/97) 已闭环）
 
-### [B30] 低/中优先级（🟢 上游 `dev` 已修复 · 🔵 本地 `1.2.1-SNAPSHOT` 已刷新 · 合入 `main` 前待发版锁版 · 关联 `#1190` / `B29`）：`ateng-boot-flyway` `DynamicDatasourceFlywayTargetResolver#mergeMigrationConfig` 合并物理租户配置时遗漏 `vendor` 字段
+### [B30] 低/中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`** · 关联 `#1190` / `B29`）：`ateng-boot-flyway` `DynamicDatasourceFlywayTargetResolver#mergeMigrationConfig` 合并物理租户配置时遗漏 `vendor` 字段
 
 - **现状与源码锚点**：`ateng-boot-flyway` 中 `DynamicDatasourceFlywayTargetResolver#mergeMigrationConfig`（`DynamicDatasourceFlywayTargetResolver.java:409-450`）在合并 `TenantMigrationProperties`（`base`）与单租户覆写 `DataSourceMigrationProperties`（`override`）时，拷贝了 `locations`、`table`、`schemas`、`defaultSchema`、`placeholders` 等字段，但遗漏了随 `B29`（`#1190`）在 `DataSourceMigrationProperties`（`AtengFlywayProperties.java:337-340`）新增并由 `TenantMigrationProperties` 继承的 `vendor` 字段；导致 L3 SaaS 物理多租户场景下，依赖 JDBC URL 自动探测 `{vendor}` 虽不受影响，但显式配置 `ateng.boot.flyway.tenant.vendor` 或单租户 `ateng.boot.flyway.datasources.<tenantDsKey>.vendor` 覆写方言时会静默失效。
 - **实际落地通用改造（100% 向后兼容）**：
   1. 在 `DynamicDatasourceFlywayTargetResolver#mergeMigrationConfig` 补充 `merged.setVendor(firstNonBlank(override != null ? override.getVendor() : null, base.getVendor()));`；
   2. 补充单元测试覆盖：仅配置 `tenant.vendor` 生效、单租户 `datasources.<tenantDsKey>.vendor` 优先覆写 `tenant.vendor`、两者均为空时保持回退 JDBC URL 自动探测。
 - **准入纪律**：**严禁在 `ateng-solid-server` 自写 `FlywayConfigurationCustomizer` 或绕过补丁拦截租户目标配置**（多数据源协同边界详见 [database-and-flyway-spec.md](../../ateng-solid-server/docs/specs/database-and-flyway-spec.md) `§5.4`）。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1191`](https://github.com/atengk/ateng-boot/issues/1191)，`dev` 提交 `8867941c`，远端 `Java CI` Run [`46332657434`](https://github.com/atengk/ateng-boot/actions/runs/46332657434) Java 17/21 全通过），已刷新本地 `ateng-boot:1.2.1-SNAPSHOT`，待底座正式发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1191`](https://github.com/atengk/ateng-boot/issues/1191)，提交 `8867941c`，远端 `Java CI` Run [`46332657434`](https://github.com/atengk/ateng-boot/actions/runs/46332657434) Java 17/21 全通过）
 
-### [B31] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已刷新 · 合入 `main` 前待发版锁版 · 关联 [`atengk/ateng-solid#103`](https://github.com/atengk/ateng-solid/issues/103)）：`ateng-boot-redis` 为 Lettuce 客户端补齐跨网 TCP KeepAlive 与空闲连接校验配置
+### [B31] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`** · 关联 [`atengk/ateng-solid#103`](https://github.com/atengk/ateng-solid/issues/103)）：`ateng-boot-redis` 为 Lettuce 客户端补齐跨网 TCP KeepAlive 与空闲连接校验配置
 
 - **现状与源码锚点**：`AtengRedisAutoConfiguration` 原仅对 Redisson 装配了 `pingConnectionInterval = 30s`，对 Lettuce 客户端（支撑 `StringRedisTemplate` / `RedisTemplate` / `TwoLevelCacheManager` / Sa-Token Redis DAO）未做保活与空闲巡检定制，跨网访问外部 Redis 时空闲连接被切断易触发断连重建导致的尾延迟。
 - **实际落地通用改造（100% 向后兼容）**：
@@ -347,27 +338,27 @@
   2. 在 `AtengRedisAutoConfiguration` 注册 `@ConditionalOnMissingBean` 保护的 `LettuceClientConfigurationBuilderCustomizer`，基于原生 `ClientOptions` 增量 `mutate()` 注入 `SocketOptions.KeepAliveOptions`，并在引入 `commons-pool2` 时装配 `GenericObjectPoolConfig`；
   3. 补充条件装配单测与 Sample 集成测试（`ateng-solid-server` 默认继承生效，无需额外配置；注：微服务网关 `ateng-solid-cloud-gateway` 未引入 `ateng-boot-redis`，待网关实测有需求再按需跟进）。
 - **准入纪律**：**严禁在 `ateng-solid-bootstrap` 或 `ateng-solid-cloud-*` 编写自定义 `LettuceClientConfigurationBuilderCustomizer` 补丁绕过**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1192`](https://github.com/atengk/ateng-boot/issues/1192)，`dev` 提交 `9df24393`），已刷新本地 `ateng-boot:1.2.1-SNAPSHOT`，待底座正式发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1192`](https://github.com/atengk/ateng-boot/issues/1192)，提交 `9df24393`）
 
-### [B32] 低/中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已刷新 · 合入 `main` 前待发版锁版 · 关联 [`atengk/ateng-solid#103`](https://github.com/atengk/ateng-solid/issues/103)）：`ateng-boot-web` `SlowRequestFilter` 扩展识别附件下载与 Excel/CSV 等导出流响应以防误报
+### [B32] 低/中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`** · 关联 [`atengk/ateng-solid#103`](https://github.com/atengk/ateng-solid/issues/103)）：`ateng-boot-web` `SlowRequestFilter` 扩展识别附件下载与 Excel/CSV 等导出流响应以防误报
 
 - **现状与源码锚点**：`ateng-boot-web` `SlowRequestFilter#shouldSkip`（`SlowRequestFilter.java:145-202`）原仅跳过 `application/octet-stream`，未识别 `Content-Disposition: attachment` 及 `.xlsx`/`.xls`/`.csv`/`.pdf`/`.zip` 等导出响应，导致 `POST /admin/system/user/export` 等合法大导出超过 `3s` 阈值即触发 `[SLOW_REQUEST]` 告警。
 - **实际落地通用改造（100% 向后兼容）**：
   1. 在 `SlowRequestFilter#shouldSkip` 与 `PayloadLoggingFilter#isBinaryOrMultipart` 联动扩展识别 `Content-Disposition: attachment` 与常见导出/下载 MIME，而校验失败回落 `application/json` 响应仍照常保留慢请求统计；
   2. 在 `WebProperties.SlowRequestProperties` 提供 `skipDownloadResponses`（默认 `true`）与自定义 `skipContentTypes` 并补齐单测（`ateng-solid-server` 默认继承生效）。
 - **准入纪律**：**严禁在 `ateng-solid-server` 的 `application.yml` 中硬编码业务导出路径至 `exclude-urls` 打临时补丁绕过**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1193`](https://github.com/atengk/ateng-boot/issues/1193)，`dev` 提交 `9df24393`），已刷新本地 `ateng-boot:1.2.1-SNAPSHOT`，待底座正式发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1193`](https://github.com/atengk/ateng-boot/issues/1193)，提交 `9df24393`）
 
-### [B33] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已刷新 · 合入 `main` 前待发版锁版 · 关联 [`atengk/ateng-solid#103`](https://github.com/atengk/ateng-solid/issues/103)）：`ateng-boot-web` `RedissonRateLimiterStore` 与 `ateng-boot-redis` `RedisRateLimiterClient` 补齐限流键空闲 TTL 回收机制
+### [B33] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`** · 关联 [`atengk/ateng-solid#103`](https://github.com/atengk/ateng-solid/issues/103)）：`ateng-boot-web` `RedissonRateLimiterStore` 与 `ateng-boot-redis` `RedisRateLimiterClient` 补齐限流键空闲 TTL 回收机制
 
 - **现状与源码锚点**：`ateng-boot-web` `RedissonRateLimiterStore#tryAcquire` 与 `ateng-boot-redis` `RedisRateLimiterClient` 原均未给 `RRateLimiter` 键族设置空闲过期时间，导致 `@RateLimiter` 在 `LimitType.IP` / `LimitType.USER` 下生成的 `{solid:rate_limit:...}:{permits,value}` 键全部 `ttl = -1` 永久驻留 Redis。
 - **实际落地通用改造（100% 向后兼容）**：
   1. 在 `RedissonRateLimiterStore` 与 `RedisRateLimiterClient` 执行 `tryAcquire`（子键建出）之后异步刷新 `RRateLimiter` 键族空闲 TTL（默认自适应 `max(window * 2, minIdleTtl)`，`minIdleTtl = 60s`），并对异步过期异常做非致命日志隔离；
   2. 在 `RateLimiterProperties`（`idleTtl`/`minIdleTtl`）与 `RedisProperties.RateLimitProperties` 暴露可配参数并补齐单元/Sample 集成测试（`ateng-solid-server` 默认继承生效）。
 - **准入纪律**：**严禁在 `ateng-solid-server` 重写自定义 `RateLimiterStore` 或额外挂接切面清理 Redisson 内部键**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1194`](https://github.com/atengk/ateng-boot/issues/1194)，`dev` 提交 `9df24393`），已刷新本地 `ateng-boot:1.2.1-SNAPSHOT`，待底座正式发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1194`](https://github.com/atengk/ateng-boot/issues/1194)，提交 `9df24393`）
 
-### [B34] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.2.1-SNAPSHOT` 已刷新 · ⏳ 合入 `main` 前待发版锁版）：`LoginHelper#searchOnlineUserPage` 补齐按登录时间倒序的确定性默认排序与可选置顶能力
+### [B34] 中优先级（`ateng-boot v1.2.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**）：`LoginHelper#searchOnlineUserPage` 补齐按登录时间倒序的确定性默认排序与可选置顶能力
 
 - **现状与源码锚点**：`ateng-boot-satoken` 的 `LoginHelper#searchOnlineUserPageInternal` 与 `collectOnlineUsers` 原先直接按底层存储键遍历顺序（Redis `SCAN` / 哈希桶顺序）切片分页，未对在线会话按 `loginTime` 排序；当活跃会话超过单页条数时，最新登录的当前会话或最近活跃会话可能落入第 2 页以后且顺序不稳定。
 - **实际落地通用改造（100% 向后兼容）**：
@@ -377,13 +368,13 @@
   4. `ateng-solid-auth` `OnlineSessionService#page` 已接入 `.prioritizeTokenValue(currentToken)`，使当前登录会话稳定置顶第 1 页首位。
 - **关联议题**：[`atengk/ateng-boot#1196`](https://github.com/atengk/ateng-boot/issues/1196)
 - **准入纪律**：**严禁在 `ateng-solid-server` `OnlineSessionService` 中绕过底座分页接口自行拉取全量令牌做业务侧重排**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-boot#1196`](https://github.com/atengk/ateng-boot/issues/1196)，`dev` 提交 `21b0655a`），本地 `ateng-boot:1.2.1-SNAPSHOT` 已刷新且 `OnlineSessionService` 已接入 `prioritizeTokenValue(currentToken)`；待底座正式发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1196`](https://github.com/atengk/ateng-boot/issues/1196)，提交 `21b0655a`，`OnlineSessionService` 已接入 `prioritizeTokenValue(currentToken)`）
 
 ---
 
-## 2. `ateng-cloud`（正式基线 `1.1.0` · 🔵 本地联调 `1.1.1-SNAPSHOT` 对齐 `ateng-boot:1.2.1-SNAPSHOT`）
+## 2. `ateng-cloud`（`1.1.1` 正式锁版 · 对齐 `ateng-boot:1.2.1`）
 
-> 经核查，`ateng-cloud` 已于 `2026-11-23` 正式发布 **`v1.1.0`**（提交 `a8b9fe4`）至 Maven Central，锁定 `<ateng-boot.version>1.2.0</ateng-boot.version>`，以下全部 8 个关联 Issue 均已闭环发版：
+> 经核查，`ateng-cloud` 已于 `2026-11-23` 发布 `v1.1.0`（`a8b9fe4`）至 Maven Central 并完成以下基础 8 项，随后已发布 **`v1.1.1`**（`d8d98c5`，对齐 `<ateng-boot.version>1.2.1</ateng-boot.version>`）收口全部 **`C7` ~ `C12`**，`ateng-solid-server` 已正式锁版 `1.1.1`：
 
 - **BOM 基线升级对齐**：- [x] `v1.1.0` 已发布（[`atengk/ateng-cloud#198`](https://github.com/atengk/ateng-cloud/issues/198)，已对齐 `ateng-boot:1.2.0`）
 - **`SaTokenGatewayFilter` 多账号与 `LoginUser` 协议修复**：- [x] `v1.1.0` 已发布（[`atengk/ateng-cloud#199`](https://github.com/atengk/ateng-cloud/issues/199)）
@@ -394,19 +385,19 @@
 - **[C5] `AtengDubboExceptionFilter` 剥离非白名单 `cause` 开关**：- [x] `v1.1.0` 已发布（[`atengk/ateng-cloud#204`](https://github.com/atengk/ateng-cloud/issues/204)）
 - **[C6] `AtengSentinelEnvironmentPostProcessor` 尊重总开关及限流口径对齐**：- [x] `v1.1.0` 已发布（[`atengk/ateng-cloud#205`](https://github.com/atengk/ateng-cloud/issues/205)）
 
-### [C7] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`ateng-cloud-gateway` 新增响应式边缘 API 加解密过滤器（`GatewayCryptoFilter`）
+### [C7] 中优先级（`ateng-cloud v1.1.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**）：`ateng-cloud-gateway` 新增响应式边缘 API 加解密过滤器（`GatewayCryptoFilter`）
 
 - **现状与源码锚点**：`ateng-cloud-gateway` 尚无响应式 HTTP 请求体解密与响应体加密全局过滤器；公网网关边缘统一加解密可避免在微服务东西向重复加解密。
 - **目标通用改造（默认关闭 Opt-in，100% 向后兼容）**：新增 `AtengGatewayCryptoProperties`（`ateng.cloud.gateway.crypto.*`，默认 `enabled: false`）、`GatewayCryptoFilter`（定义在 `ORDER_SIGN_GUARD` 之后、`ORDER_SA_TOKEN` 之前的 **Encrypt-then-Sign** 协同顺序，释放 Netty 堆外 `PooledDataBuffer` 并跳过 `multipart/*` / `text/event-stream`）及可插拔 `GatewayCryptoKeyProvider` SPI，协议与 `ateng-boot-web` 混合加密契约一致。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#207`](https://github.com/atengk/ateng-cloud/issues/207)，`dev` 提交 `97232a6`），已纳入本地 `ateng-cloud:1.1.1-SNAPSHOT`；待底座正式发版锁 `ateng-boot:1.2.1` 后勾选
+- **核实状态**：- [x] 已随 `ateng-cloud v1.1.1`（`d8d98c5`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**（[`atengk/ateng-cloud#207`](https://github.com/atengk/ateng-cloud/issues/207)，提交 `97232a6`；当前保持默认关闭）
 
-### [C8] 中/高优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`GatewaySignGuardFilter` 升级对齐统一规范签协议、多算法与响应式 Redis Nonce
+### [C8] 中/高优先级（`ateng-cloud v1.1.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**）：`GatewaySignGuardFilter` 升级对齐统一规范签协议、多算法与响应式 Redis Nonce
 
 - **现状与源码锚点**：`GatewaySignGuardFilter#buildCanonicalString` 当前待签串缺失 HTTP Method 与 URI（存在跨接口重放风险）、与 `ateng-boot-web` `SignCanonicalUtil` 规范不兼容、仅硬编码 `HmacSHA256` 无响应加签，且 `GatewayNonceValidator` 为同步接口并缺开箱非阻塞 Redis 实现。
 - **目标通用改造（向后兼容旧模式）**：支持对齐 `Method\nURI\nTimestamp\nNonce\nSortedQueryString\nBodySha256` 的 `STANDARD` 规范模式与旧版兼容模式、抽象 `HMAC_SHA256`/`RSA`/`SM2` 验签与可选响应加签、新增 `ReactiveGatewayNonceValidator` 及基于 `ReactiveStringRedisTemplate` 的条件装配实现。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#208`](https://github.com/atengk/ateng-cloud/issues/208)，`dev` 提交 `d44b578`），已纳入本地 `ateng-cloud:1.1.1-SNAPSHOT`；待底座正式发版锁 `ateng-boot:1.2.1` 后勾选
+- **核实状态**：- [x] 已随 `ateng-cloud v1.1.1`（`d8d98c5`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**（[`atengk/ateng-cloud#208`](https://github.com/atengk/ateng-cloud/issues/208)，提交 `d44b578`）
 
-### [C9] P0（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`ateng-cloud-gateway` 补齐分布式 `SaTokenDao` Redis 自动装配（对应 `G1`）
+### [C9] P0（`ateng-cloud v1.1.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**）：`ateng-cloud-gateway` 补齐分布式 `SaTokenDao` Redis 自动装配（对应 `G1`）
 
 - **现状与源码锚点**：`ateng-cloud-gateway` 仅依赖 `sa-token-reactor-spring-boot3-starter`，未引入或装配分布式 Redis 版 `SaTokenDao`，运行期退化为单机内存 `SaTokenDaoDefaultImpl`，与下游 `ateng-boot-satoken` 的 `SaTokenRedisDao` 会话及 `SaSameUtil` 令牌无法跨进程互通。
 - **实际落地通用改造（100% 向后兼容）**：
@@ -414,9 +405,9 @@
   2. 新增 `GatewaySaTokenRedisDao`（同步 `StringRedisTemplate`）与 `ReactiveGatewaySaTokenRedisDao`（纯 `ReactiveStringRedisTemplate` 回退实现，内置有界超时并精确映射 `getExpire` 的 `Duration.ZERO` ➔ `NEVER_EXPIRE`），严格对齐“零自定义 Key 前缀 + 纯净 JSON 协议”；
   3. 新增 `AtengGatewaySaTokenRedisAutoConfiguration` 按 `用户自定义 SaTokenDao > GatewaySaTokenRedisDao（不存在自定义 SaTokenDao 且存在 StringRedisTemplate） > ReactiveGatewaySaTokenRedisDao（不存在 SaTokenDao 与 StringRedisTemplate）` 条件装配，不增删强制依赖。
 - **准入纪律**：**严禁在 `ateng-solid` 网关壳自写自定义 `SaTokenDao` 绕过补丁**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#209`](https://github.com/atengk/ateng-cloud/issues/209)，`dev` 提交 `500c123`；对齐 `ateng-boot:1.2.1-SNAPSHOT` 本地 `481` 项全绿；远端 `dev` `Java CI` Run `46205098115` 仅既有 `#207`/`#208` 依赖未发布 `1.2.1` 编译暂红），已安装至本地 `ateng-cloud:1.1.1-SNAPSHOT`；待 `ateng-boot:1.2.1` 发布后锁版转绿并正式发版勾选
+- **核实状态**：- [x] 已随 `ateng-cloud v1.1.1`（`d8d98c5`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**（[`atengk/ateng-cloud#209`](https://github.com/atengk/ateng-cloud/issues/209)，提交 `500c123`）
 
-### [C10] P1 安全（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`GatewayPanoramaEndpoint` 收敛至独立 Actuator 装配并移除主端口旁路路由（对应 `G4`）
+### [C10] P1 安全（`ateng-cloud v1.1.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**）：`GatewayPanoramaEndpoint` 收敛至独立 Actuator 装配并移除主端口旁路路由（对应 `G4`）
 
 - **现状与源码锚点**：`AtengGatewayAutoConfiguration` 此前注册 `atengGatewayHyphenatedRouter` 在主业务路由端口直接暴露 `GET /actuator/ateng-gateway`，绕过 `management.server.port` 物理端口隔离与 `management.endpoints.web.exposure.include` 管控，且命中 `/actuator/**` 免登录白名单。
 - **实际落地通用改造**：
@@ -424,9 +415,9 @@
   2. 将 `GatewayPanoramaEndpoint` 从主自动配置抽离至独立 `AtengGatewayActuatorAutoConfiguration`，彻底移除主业务端口旁路 `RouterFunction`；
   3. 当 `hyphenated-path=true` 且用户未显式覆盖 `management.endpoints.web.path-mapping.atengGateway` 时，经 Actuator 原生 `PathMapper` 受控重映射至 `/actuator/ateng-gateway`，完全受 `management.server.port` 与 `exposure.include` 管辖。
 - **准入纪律**：**网关只读诊断端点严禁通过业务 `RouterFunction` 旁路暴露**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#210`](https://github.com/atengk/ateng-cloud/issues/210)，`dev` 提交 `500c123`；对齐 `ateng-boot:1.2.1-SNAPSHOT` 本地 `481` 项全绿；远端 `dev` `Java CI` Run `46205098115` 本项零报错、仅既有 `#207`/`#208` 暂红），已安装至本地 `ateng-cloud:1.1.1-SNAPSHOT`；待 `ateng-boot:1.2.1` 发布后锁版转绿并正式发版勾选
+- **核实状态**：- [x] 已随 `ateng-cloud v1.1.1`（`d8d98c5`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**（[`atengk/ateng-cloud#210`](https://github.com/atengk/ateng-cloud/issues/210)，提交 `500c123`）
 
-### [C11] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已纳入 · ⏳ 合入 `main` 前待发版锁版）：`ateng-cloud-nacos` / `gateway` / `traffic` / `dubbo` 负载均衡自动过滤 Nacos 同名服务下非 HTTP 的 Dubbo 应用级实例并补齐注册模式协同防线
+### [C11] 中优先级（`ateng-cloud v1.1.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**）：`ateng-cloud-nacos` / `gateway` / `traffic` / `dubbo` 负载均衡自动过滤 Nacos 同名服务下非 HTTP 的 Dubbo 应用级实例并补齐注册模式协同防线
 
 - **现状与源码锚点**：
   - `ateng-cloud-dubbo` 中 `AtengDubboApplicationProperties` 默认 `registerMode = "instance"`，当同进程同时启用 Spring Cloud Nacos Discovery（元数据含 `preserved.register.source=SPRING_CLOUD`）与 Dubbo Triple（如默认 `50051` 或 `ADR-0009` `30102`）且共用同名服务名时，Nacos 同名实例池会混入携带 `dubbo.endpoints` / `dubbo.metadata-service.url-params` / `dubbo.metadata.revision` 等元数据的纯 Dubbo 实例；
@@ -437,21 +428,21 @@
   2. **`ateng-cloud-gateway` 与 `ateng-cloud-traffic`**：`GrayLoadBalancerClientConfiguration` 与同源 `AtengTrafficLoadBalancerClientConfiguration` 均演进为 `DiscoveryClient ➔ Caching ➔ NonHttpDubboServiceInstanceListSupplier ➔ Gray/TrafficTag ➔ ZonePreference ➔ NacosWarmupLoadBalancer`，并通过类加载动态探测与静态 Helper 隔离可选 `ateng-cloud-nacos` 依赖；
   3. **`ateng-cloud-dubbo`**：`AtengDubboConfigBeanCustomizer` 保持最低优先级（不覆写显式声明），在遵循原生 `dubbo.application.register-mode` / `dubbo.protocol.name` 前提下协同对齐 `ApplicationConfig#registerMode`、`ApplicationConfig#protocol` 与 `RegistryConfig#registerMode`；新增 `DubboNacosCoexistenceDiagnostics` 对同应用名、激活 `instance`/`all` 模式且过滤防线失效的场景输出清晰启动 `WARN`；同步更新四模块文档与 ADR。
 - **上层现状与准入纪律**：当前 `ateng-solid-server` `Spec 5` 继续保留 `cloud-auth` / `cloud-system` 及 `deploy/nacos/*.yaml` 的显式配置 `dubbo.{application,registry}.register-mode: interface` 与 `dubbo.application.protocol: tri`（网关侧同步享受底座默认 `true` 的 `NonHttpDubboServiceInstanceListSupplier` 纵深防线，零修改自动兼容）；严禁在上层自写定制 `ServiceInstanceListSupplier` 覆盖底座负载均衡链。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#211`](https://github.com/atengk/ateng-cloud/issues/211)，`dev` 提交 `b3ca98f`，阶梯二 14 工程离线全绿），已通过隔离打包安装至本地 `ateng-cloud:1.1.1-SNAPSHOT` 并完成 `ateng-solid-cloud` 微服务三壳回归验证；待底座正式发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-cloud v1.1.1`（`d8d98c5`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**（[`atengk/ateng-cloud#211`](https://github.com/atengk/ateng-cloud/issues/211)，提交 `b3ca98f`）
 
-### [C12] 中优先级（🟢 上游 `dev` 已闭环 · 🔵 本地 `1.1.1-SNAPSHOT` 已刷新 · ⏳ 合入 `main` 前待发版锁版）：消除 `GatewayTraceFilter` 转发响应头 `X-Trace-Id` 与下游双写重复叠加
+### [C12] 中优先级（`ateng-cloud v1.1.1` 已发布 ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**）：消除 `GatewayTraceFilter` 转发响应头 `X-Trace-Id` 与下游双写重复叠加
 
 - **现状与源码锚点**：`ateng-cloud-gateway` `GatewayTraceFilter#filter` 原在调用 `chain.filter(...)` 前预写 `X-Trace-Id` 响应头，且 `beforeCommit` 仅在 `!containsKey(X_TRACE_ID)` 时写入；当下游服务同样写入 `X-Trace-Id` 时，`NettyRoutingFilter` 合并下游响应头产生双段同值 `X-Trace-Id`（`<traceId>, <traceId>`）且未能归一去重。
 - **实际落地通用改造（100% 向后兼容）**：上游提交 `a59261c` 已移除转发前响应头预写并在 `beforeCommit` 中以 `headers.set(X_TRACE_ID, traceId)` 无条件单值归一输出，同步补充 `GatewayTraceFilterTest` 与 `SampleGatewayHttpBoundaryE2EIntegrationTest` 真实 Netty 代理与短路异常单值回归用例。
 - **关联议题**：[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212)（关联上层跟进验收单 `atengk/ateng-solid#113`）
 - **准入纪律**：**严禁在 `ateng-solid-cloud-gateway` 中通过修改 `DedupeResponseHeader` 配置掩盖底座 `GatewayTraceFilter` 双写问题**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212)，`dev` 提交 `a59261c`），本地 `ateng-cloud:1.1.1-SNAPSHOT` 已刷新并在 `#113` Cloud 三壳全量业务矩阵实跑验证通过，已收紧 `e2e/src/core/cloud-parity-rules.ts` `X-Trace-Id` 严格单值校验；待底座正式发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-cloud v1.1.1`（`d8d98c5`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**（[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212)，提交 `a59261c`）
 
 ---
 
-## 3. `ateng-ui`（`1.1.0` 基线 · `dev` 当前接入 `file:.yalc` 本地联调）
+## 3. `ateng-ui`（`1.1.1` 正式锁版）
 
-> 经核查，`ateng-ui` 已于 `2026-11-23` 正式发布 `@atengk/core@1.1.0`、`@atengk/vue@1.1.0`、`@atengk/element-plus@1.1.0` 至官方 npm（标签 `v1.1.0`，提交 `c0be02b`），以下基础增强均已在 `1.1.0` 发布；后续增量（`U5~U20`）当前在 `dev` 分支通过 `file:.yalc/@atengk/*` 本地联调验证，**合入 `main` 锁版升级 `@atengk/*` npm 版本时须同步更新 `ateng-solid-admin-web/pnpm-workspace.yaml` 中的 `minimumReleaseAgeExclude`（当前仍固定 `@1.1.0`）**：
+> 经核查，`ateng-ui` 已于 `2026-11-23` 发布 `v1.1.0`（`c0be02b`），随后正式发布 **`v1.1.1`**（`699d219`，19 个 `@atengk/*@1.1.1` 包已全部发布至 npmjs）；[`ateng-solid-admin-web`](../../ateng-solid-admin-web/package.json) 已将 `@atengk/core`、`@atengk/vue`、`@atengk/element-plus` 正式锁版为 **`^1.1.1`**，同步清理全部 `file:.yalc` 本地联调包并更新 [`ateng-solid-admin-web/pnpm-workspace.yaml`](../../ateng-solid-admin-web/pnpm-workspace.yaml) 中的 `minimumReleaseAgeExclude`（`@1.1.0 || 1.1.1`）：
 
 ### [U0] `ateng-ui` 核心对齐与隔离修复
 
@@ -487,83 +478,83 @@
 
 ---
 
-### [U5] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 联调中 · 正式合入待发版锁版）：`AtengProLayout` `'mix'` 模式 `headerRight` 补充 `#headerActions` / `#user` 默认兜底
+### [U5] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengProLayout` `'mix'` 模式 `headerRight` 补充 `#headerActions` / `#user` 默认兜底
 
 - **现状与源码锚点**：`AtengProLayout.vue` 在 `'side'`（lines 473–480）与 `'top'`（lines 553–560）模式下均于 `#headerRight` 内提供 `#headerActions` 与 `#user` 默认兜底插槽，但 `'mix'` 模式（lines 625–627）仅渲染 `<slot name="headerRight" />`，导致切至 `'mix'` 模式时顶栏右侧操作区与用户信息消失。
 - **目标通用改造**：在 `'mix'` 模式补齐与 `'side'`/`'top'` 完全一致的 `#headerActions` 与 `#user` 默认兜底，100% 向后兼容。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#369`](https://github.com/atengk/ateng-ui/issues/369)，`dev` 提交 `36da58c`），本地已通过 `pnpm pack + yalc` 接入验证，待 npm 发版后还原锁版勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#369`](https://github.com/atengk/ateng-ui/issues/369)，提交 `36da58c`）
 
 ---
 
-### [U6] 低/中优先级（上游 `dev` 已闭环 · 本地 `yalc` 联调中 · 正式合入待发版锁版）：`AtengDrawer` `#footer` 插槽透传 `{ confirm, cancel, loading }` 作用域参数
+### [U6] 低/中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengDrawer` `#footer` 插槽透传 `{ confirm, cancel, loading }` 作用域参数
 
 - **现状与源码锚点**：`AtengDialog.vue:310` 向 `#footer` 透传 `{ confirm, cancel, loading }` 作用域参数，而 `AtengDrawer.vue:247` 与 `drawer/types.ts:156` 未透传任何作用域参数，不对称导致自定义抽屉页脚无法直接联动 `formRef` 校验与 `beforeConfirm` loading 锁。
 - **目标通用改造**：新增 `AtengDrawerFooterScope` 并在 `AtengDrawer.vue` 透传 `{ confirm: handleConfirm, cancel: handleCancel, loading: isLoading }`，100% 向后兼容。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#370`](https://github.com/atengk/ateng-ui/issues/370)，`dev` 提交 `36da58c`），本地已通过 `pnpm pack + yalc` 接入验证，待 npm 发版后还原锁版勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#370`](https://github.com/atengk/ateng-ui/issues/370)，提交 `36da58c`）
 
 ---
 
-### [U7] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 联调中 · 正式合入待发版锁版）：`AtengIconSelect` 实现 `types.ts` 已声明的 `#icon` 与 `#footer` 插槽透传
+### [U7] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengIconSelect` 实现 `types.ts` 已声明的 `#icon` 与 `#footer` 插槽透传
 
 - **现状与源码锚点**：`icon-select/types.ts:148-157` 已公开声明 `icon` 与 `footer` 作用域插槽，但 `AtengIconSelect.vue` 与 `IconPanel.vue` 仅实现了 `#prefix`，`#icon` 与 `#footer` 均未透传及渲染。
 - **目标通用改造**：在 `IconPanel.vue` 补齐 `<slot name="icon">` 与 `<slot name="footer">` 渲染并在 `AtengIconSelect.vue` 两个模式中透传，保持默认视图兜底。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#371`](https://github.com/atengk/ateng-ui/issues/371)，`dev` 提交 `36da58c`），本地已通过 `pnpm pack + yalc` 接入验证，待 npm 发版后还原锁版勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#371`](https://github.com/atengk/ateng-ui/issues/371)，提交 `36da58c`）
 
 ---
 
-### [U8] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 联调中 · 正式合入待发版锁版）：`AtengExcelExport` 直传 `Blob` 时优先解析 `Content-Disposition` 服务端文件名
+### [U8] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengExcelExport` 直传 `Blob` 时优先解析 `Content-Disposition` 服务端文件名
 
 - **现状与源码锚点**：`AtengExcelExport.vue:106-111` 在未传 `props.filename` 时直接回退 `export_${Date.now()}.xlsx`，未像同库 `@atengk/vue` `useExcel` 一样优先读取 `@atengk/core` `getBlobDisposition` + `parseContentDispositionFilename` 提取的服务端文件名。
 - **目标通用改造**：在 `AtengExcelExport.vue` 接入 `props.filename || parseContentDispositionFilename(getBlobDisposition(result)) || 'export_' + Date.now() + '.xlsx'`，100% 向后兼容。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#372`](https://github.com/atengk/ateng-ui/issues/372)，`dev` 提交 `36da58c`），本地已通过 `pnpm pack + yalc` 接入验证，待 npm 发版后还原锁版勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#372`](https://github.com/atengk/ateng-ui/issues/372)，提交 `36da58c`）
 
 ---
 
-### [U9] 高优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 正式合入待发版锁版）：补齐 `@atengk/element-plus` `.vue.d.ts` 与 `GlobalComponents` 声明并修正查询/表格组件泛型约束
+### [U9] 高优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：补齐 `@atengk/element-plus` `.vue.d.ts` 与 `GlobalComponents` 声明并修正查询/表格组件泛型约束
 
 - **实际落地通用改造**：升级 `vite-plugin-dts@^4.3.0`，1:1 生成 43 个 `.vue.d.ts` 并导出 39 组 78 项 `GlobalComponents`；放宽 `AtengTable`/`AtengQueryForm`/`AtengDescriptions` 泛型至 `T extends object`，修正 `QueryFormPagination` 零 `any` 契约并引入 `vue-tsc` 门禁。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#373`](https://github.com/atengk/ateng-ui/issues/373)，`dev` 提交 `758b4c2`），已通过 `pnpm pack + yalc` 更新本地联调包，待 npm 发版后还原锁版勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#373`](https://github.com/atengk/ateng-ui/issues/373)，提交 `758b4c2`）
 
 ---
 
-### [U10] 高优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 正式合入待发版锁版）：将 `AtengLoadingBar`、`AtengLoading` 与 `html.is-theme-switching` 基础样式下沉至 `dist/index.css`
+### [U10] 高优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：将 `AtengLoadingBar`、`AtengLoading` 与 `html.is-theme-switching` 基础样式下沉至 `dist/index.css`
 
 - **实际落地通用改造**：抽离 `_loading-base.scss` 与 `_theme-switch.scss` 共用 partial 由 `index.scss`（`dist/index.css`）与 `theme-pro.css` 共同复用（零 `!important`），补齐 `--el-color-primary-rgb` 等 CSS Fallback 与 `:root.dark` / `.dark` 兼容。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#374`](https://github.com/atengk/ateng-ui/issues/374)，`dev` 提交 `cdab8c3`），已通过 `pnpm pack + yalc` 更新本地联调包，待 npm 发版后还原锁版勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#374`](https://github.com/atengk/ateng-ui/issues/374)，提交 `cdab8c3`）
 
 ---
 
-### [U11] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 正式合入待发版锁版）：修复 `AtengQueryForm` 嵌套防双发、`AtengExcelFeedback` 文件名解析与 `AtengDictTag` 空 `tagType` 告警
+### [U11] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：修复 `AtengQueryForm` 嵌套防双发、`AtengExcelFeedback` 文件名解析与 `AtengDictTag` 空 `tagType` 告警
 
 - **实际落地通用改造**：`AtengQueryForm` 支持 `tableContext.loading` 回退、嵌套防双发与重置重入守卫；`AtengExcelFeedback` 对齐显式参数 > `Content-Disposition` > 默认名三级优先级；`AtengDictTag` 经 `resolveElTagType` 将空串/非法 `tagType` 归一化为 `undefined`。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#375`](https://github.com/atengk/ateng-ui/issues/375)，`dev` 提交 `3434c86`），已通过 `pnpm pack + yalc` 更新本地联调包，待 npm 发版后还原锁版勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#375`](https://github.com/atengk/ateng-ui/issues/375)，提交 `3434c86`）
 
 ---
 
-### [U12] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 正式合入待发版锁版）：完善 `AtengProLayout` 与 `AtengTabsNav` 未接线属性及定制扩展性
+### [U12] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：完善 `AtengProLayout` 与 `AtengTabsNav` 未接线属性及定制扩展性
 
 - **实际落地通用改造**：`AtengProLayout` 接入 `fixedHeader`/`fixedAside`/`tabsHeight`/`contentPadding`/`escExit` 并全量转发 `update:modelValue`/`batchClose` 与 4 插槽；`AtengTabsNav` 替换 Emoji 为可定制 SVG（`menuIcons`/`#menuIcon`），新增 `@batch-close`/`emitCloseOnBatch` 及 `iconResolver`/`#tabIcon`。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#376`](https://github.com/atengk/ateng-ui/issues/376)，`dev` 提交 `3cb4d48`），已通过 `pnpm pack + yalc` 更新本地联调包，待 npm 发版后还原锁版勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#376`](https://github.com/atengk/ateng-ui/issues/376)，提交 `3cb4d48`）
 
 ---
 
-### [U13] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 正式合入待发版锁版）：修复 `AtengTabsNav` `role="tablist"` 作用域与嵌套 ARIA 角色违规
+### [U13] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：修复 `AtengTabsNav` `role="tablist"` 作用域与嵌套 ARIA 角色违规
 
 - **现状与源码锚点**：`AtengTabsNav.vue:151` 原将 `role="tablist"` 置于最外层容器，且 `TabsNavItem.vue:79-127` 在 `contextMenu=true` 时导致 `ElDropdown` / `role="tab"` / 关闭按钮触发 ARIA 违规。
 - **实际落地通用改造**：上游提交 `a9616d0` 已收口 `role="tablist"` 至 `.at-tabs-nav__track` 并修正 `TabsNavItem` 的 `ElDropdown` / 语义按钮结构，100% 保持视觉与插槽兼容。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#377`](https://github.com/atengk/ateng-ui/issues/377)，提交 `a9616d0`），已通过 `pnpm pack + yalc` 更新本地 `@atengk/element-plus`，待 npm 发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#377`](https://github.com/atengk/ateng-ui/issues/377)，提交 `a9616d0`）
 
 ---
 
-### [U14] 低/中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 正式合入待发版锁版）：`AtengExcelFeedback` 透传底层 `AtengDialog` 的 `open`/`opened`/`closed` 生命周期事件
+### [U14] 低/中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengExcelFeedback` 透传底层 `AtengDialog` 的 `open`/`opened`/`closed` 生命周期事件
 
 - **现状与源码锚点**：`AtengExcelFeedback.vue:275-287` 与 `excel-feedback/types.ts:113-119` 原未透传底层 `AtengDialog` 的 `open`、`opened`、`closed` 事件。
 - **实际落地通用改造**：上游提交 `a9616d0` 已在 `AtengExcelFeedbackEmits` 补全并透传 `open`/`opened`/`closed` 事件，由 [`atengk/ateng-solid#50`](https://github.com/atengk/ateng-solid/issues/50) 接回 `UserImportDialog` 消费。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#378`](https://github.com/atengk/ateng-ui/issues/378)，提交 `a9616d0`），已通过 `pnpm pack + yalc` 更新本地 `@atengk/element-plus`，待 npm 发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#378`](https://github.com/atengk/ateng-ui/issues/378)，提交 `a9616d0`）
 
 ---
 
-### [U15] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 合入 `main` 前待发版锁版）：优化 `AtengTable` 双卡表面容器与分页栏自适应布局能力
+### [U15] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：优化 `AtengTable` 双卡表面容器与分页栏自适应布局能力
 
 - **现状与源码锚点**：
   - `AtengTable.vue`（原 L974-L1242, L1245-L1336 `.at-table` / `.at-table__pagination`）原设白底且 `padding: 0`、无圆角边框，分页仅 `padding: 12px 0 0 0; justify-content: flex-end;` 且缺 `flex-wrap` / `tabular-nums` 与单页/空态自适应；
@@ -573,34 +564,34 @@
   1. `AtengTable` 与 `AtengQueryForm` 新增 `surface?: 'card' | 'plain'`（默认 `'card'`）与 `--at-table-card-radius`、`--at-table-card-border`、`--at-table-surface-padding`、`--at-table-query-gap`、`--at-query-form-*` CSS 变量，工具栏+表格+分页收敛至 `.at-table__surface` 独立卡且全屏模式自动去重框；
   2. 新增 `paginationAlign`（默认 `'between'`：`共 N 条` 置左、其余控制置右）、`responsivePagination`（`<640px`/`<480px` 自适应降级与 `flex-wrap: wrap`）、`hidePaginationOnEmpty`（`total === 0` 自动隐藏）、`hideJumperOnSinglePage`（单页收敛 `jumper`），同步对齐 `AtengExcelFeedback` 的 `tabular-nums` 与换行；
   3. 上层 `admin-web` 已在 `tokens.css` / `main.css` 对接细边框/圆角/`12px` 间距与分页视觉令牌，并移除 `dict` 页面的局部 `pagination-layout` 覆盖。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#379`](https://github.com/atengk/ateng-ui/issues/379)，提交 `ee55b3b` / `d255cd8`），已通过 `pnpm pack + yalc` 更新本地 `@atengk/element-plus`，待 npm 发版锁版后勾选（关联 `admin-web` [ADR-0004](../../ateng-solid-admin-web/docs/adr/0004-dual-card-table-and-adaptive-pagination.md) 与 [00-overview-and-ux-standards.md](./prd/00-overview-and-ux-standards.md) §3.1–§3.2）
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#379`](https://github.com/atengk/ateng-ui/issues/379)，提交 `ee55b3b` / `d255cd8`；关联 `admin-web` [ADR-0004](../../ateng-solid-admin-web/docs/adr/0004-dual-card-table-and-adaptive-pagination.md) 与 [00-overview-and-ux-standards.md](./prd/00-overview-and-ux-standards.md) §3.1–§3.2）
 
 ---
 
-### [U16] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 合入 `main` 前待发版锁版）：`AtengTable` 扩展 `autoHeightMode?: 'fixed' | 'max'` 弹性封顶滚动能力
+### [U16] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengTable` 扩展 `autoHeightMode?: 'fixed' | 'max'` 弹性封顶滚动能力
 
 - **现状与源码锚点**：
   - `@atengk/element-plus` `AtengTable` 原 `autoHeight?: boolean | number` 仅向 `<el-table>` 绑定固定 `:height="tableHeight"`（少数据或空态下仍会强制撑满视口并留下大片空白），而关闭 `autoHeight` 时大量数据（每页 50/100 条或全展开树表）会触发外层页面容器滚动导致表头与分页栏滚出视口；
-  - `useTableAutoHeight` 计算可用高度时原未计入 `.at-table__surface` 底部 `borderBottomWidth`，当上层传入精确底部预留值（如 `:auto-height="16"`）时易产生 `1~2px` 外层滚动条溢出。
+  - `useTableLayout` 计算可用高度时原未计入 `.at-table__surface` 底部 `borderBottomWidth`，当上层传入精确底部预留值（如 `:auto-height="16"`）时易产生 `1~2px` 外层滚动条溢出。
 - **实际落地通用改造**：上游提交 `19f79a7` / `1365732` 已实现并关单（100% 向后兼容）：
   1. 在 `AtengTableProps` 新增 `autoHeightMode?: TableAutoHeightMode`（`'fixed' | 'max'`，默认 `'fixed'` 保留现有 `:height` 撑满行为）；`'max'` 模式下向 `<el-table>` 互斥绑定 `:max-height="tableHeight"`（`height: undefined`），实现“少数据随内容收缩、超出视口自动封顶并在表格体内部滚动锁定表头与分页栏”；
   2. 在 `useTableLayout` 计入 `.at-table__surface` 底部边框宽度、修正 `:auto-height="0"` 边界并补齐 `#query`/`toolbar`/`pagination`/`expand-change` 联动重算与单测覆盖；
   3. 上层 `admin-web` 已新增 `src/composables/useListTableLayout.ts` 并完成全站 12 个业务页（13 张表）接入与 `ListTableLayout.spec.ts` 全绿验收。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#380`](https://github.com/atengk/ateng-ui/issues/380)，提交 `19f79a7` / `1365732`），已通过 `pnpm pack + yalc` 更新本地 `@atengk/element-plus` 并完成上层全量改造与四合一校验，待 npm 发版锁版后勾选（注：`admin-web` 后续按 [ADR-0007](../../ateng-solid-admin-web/docs/adr/0007-viewport-filled-fixed-height-table.md) 先切回 `'fixed'`，并已随 **`U22`** [`#392`](https://github.com/atengk/ateng-ui/issues/392) 进一步升级至纯 Flex `'fill'` 模式，`#380` 通用能力在底层继续保留；关联 [ADR-0005](../../ateng-solid-admin-web/docs/adr/0005-tiered-query-collapse-and-max-auto-height-table.md) 与 [00-overview-and-ux-standards.md](./prd/00-overview-and-ux-standards.md) §3.1–§3.2）
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#380`](https://github.com/atengk/ateng-ui/issues/380)，提交 `19f79a7` / `1365732`；注：`admin-web` 已随 `U22` 升级至 `'fill'` 模式，`#380` 通用能力继续保留，关联 [ADR-0005](../../ateng-solid-admin-web/docs/adr/0005-tiered-query-collapse-and-max-auto-height-table.md) 与 [ADR-0007](../../ateng-solid-admin-web/docs/adr/0007-viewport-filled-fixed-height-table.md)）
 
 ---
 
-### [U17] 低/中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 合入 `main` 前待发版锁版）：`AtengDictTag` 异步加载期间避免首帧直出原始编码值并实现字典套件同步缓存水合
+### [U17] 低/中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengDictTag` 异步加载期间避免首帧直出原始编码值并实现字典套件同步缓存水合
 
 - **现状与源码锚点**：`@atengk/element-plus` `AtengDictTag.vue` 在 `isLoading === true` 且 `dictItems` 尚未加载完成时，`matchingItems` 原回退构造 `{ label: String(value), value }`，且 `setup()` 未先同步读取 `DictManager.getCache(dictCode)`，导致冷缓存表格/详情组件首帧或微任务期先输出原始码值（如 `"0"`），异步请求返回后再跳变为映射标签。
 - **实际落地通用改造**：上游提交 `934135a`（`feat(element-plus): 优化 AtengDictTag 冷加载占位策略并实现字典套件同步缓存水合`）已实现并关单：
   1. 命中 `DictManager.getCache(dictCode)` 时在 `setup()` 同步初始化选项；区分异步加载中与加载完成未命中，支持 `loadingMode?: 'placeholder' | 'raw'` 与 `#loading` 插槽；
-  2. 上层 `admin-web` 已通过 `pnpm pack + yalc` 更新本地 `.yalc/@atengk/element-plus`，并结合 `withDictPreload` 与 `useDetailDialogState().detailReady` 骨架门控确保列表与编辑弹窗/抽屉零首帧跳变（关联 [`atengk/ateng-solid#57`](https://github.com/atengk/ateng-solid/issues/57)）。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#381`](https://github.com/atengk/ateng-ui/issues/381)，提交 `934135a`），已通过 `pnpm pack + yalc` 更新本地 `@atengk/element-plus` 并完成实机联调，待 npm 发版锁版后勾选
+  2. 上层 `admin-web` 已结合 `withDictPreload` 与 `useDetailDialogState().detailReady` 骨架门控确保列表与编辑弹窗/抽屉零首帧跳变（关联 [`atengk/ateng-solid#57`](https://github.com/atengk/ateng-solid/issues/57)）。
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#381`](https://github.com/atengk/ateng-ui/issues/381)，提交 `934135a`）
 
 ---
 
-### [U18] 低/中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 合入 `main` 前待发版锁版）：修复 `AtengQueryForm` 查询加载双图标、补齐防闪烁/刷新旋转与 `ElSwitch` 无 Preflight 护栏
+### [U18] 低/中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：修复 `AtengQueryForm` 查询加载双图标、补齐防闪烁/刷新旋转与 `ElSwitch` 无 Preflight 护栏
 
 - **现状与源码锚点**：
   - `@atengk/element-plus` `AtengQueryForm.vue`（原 L356–L383）将查询/重置 SVG 图标放入 `<el-button>` 默认插槽而非 `#icon` / `:icon`，导致 `:loading="true"` 时与转圈图标并排渲染；且缺少查询 Loading 防闪烁开关与加载期重置按钮禁用保护；
@@ -611,25 +602,25 @@
   2. `AtengQueryFormProps` 新增 Opt-in 防闪烁配置 `loadingDelay`（默认 `0` 保持兼容）与 `loadingMinDuration`（默认 `300`），复用 `@atengk/vue` `useAntiFlicker`；上层 `admin-web` 通过 `useListTableLayout.ts` 统一注入 `QUERY_FORM_LOADING_DELAY = 150`；
   3. `AtengTable.vue` 为 `.at-table__tool-btn.is-loading svg` 补齐 `at-table-spin` 旋转动画并适配 `prefers-reduced-motion`；
   4. 新增 `styles/_switch-base.scss` 在 `index.scss`（`dist/index.css`）与 `theme-pro/_switches.scss`（`dist/theme-pro.css`）共同注入 `.el-switch__core .el-switch__inner { box-sizing: border-box; }`，并从上层 `admin-web/src/styles/main.css` 移除冗余过渡 rule。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#388`](https://github.com/atengk/ateng-ui/issues/388)，提交 `8d4c1d1`），已通过 `pnpm pack + yalc` 更新本地 `@atengk/element-plus` 并完成实机/单测联调，待 npm 发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#388`](https://github.com/atengk/ateng-ui/issues/388)，提交 `8d4c1d1`）
 
 ---
 
-### [U19] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已接入验证通过，当前管理端暂不启用）：`@atengk/core` 升级 `DefaultRequestSigner` 对齐标准 HMAC-SHA256 统一规范签协议并新增 `RequestCipher`
+### [U19] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**，当前管理端暂不启用）：`@atengk/core` 升级 `DefaultRequestSigner` 对齐标准 HMAC-SHA256 统一规范签协议并新增 `RequestCipher`
 
 - **上游实际落地**：[`atengk/ateng-ui#389`](https://github.com/atengk/ateng-ui/issues/389) 已于 `dev` 提交 `53b1aa50` 闭环关闭（远端 CI Run `45953618302` Node 20/22 全通过）：
   1. `DefaultRequestSigner` 默认保持 `canonicalPreset: 'legacy'` 兼容，显式启用 `'standard'` 时使用 WebCrypto `HMAC-SHA256`、`X-App-Id` 与 6 行入站 / 3 行出站标准规范签协议；
   2. 新增基于原生 WebCrypto（`AES-256-GCM + RSA-OAEP-SHA256`）且支持 `CipherAdapter` 国密扩展的 `RequestCipher`，并在 `createHttpClient` 中确立按明文去重、`FormData`/`Blob` 等二进制自动跳过及 **Encrypt-then-Sign** 的拦截流水线。
-- **上层兼容性实测**：已通过 `pnpm pack + yalc` 将新版 `@atengk/core` 与 `@atengk/element-plus`（`53b1aa5`）接入 `ateng-solid-admin-web`，四合一门禁 `typecheck` / `lint` / `test`（22 个测试文件 115 条用例）/ `build` 全部通过。
-- **后续接入技术边界（当前暂不接入）**：
+- **上层兼容性实测**：`ateng-solid-admin-web` 已正式锁版 `@atengk/*@^1.1.1` 并保持默认安全配置通过四合一门禁。
+- **后续接入技术边界（当前暂不启用）**：
   1. 当前仅单向请求加密（前端持 `serverPublicKey` 对接服务端 `@ApiDecrypt`）完全就绪；`RequestCipherOptions`（`cipher-types.ts`）目前仍面向静态 `clientPrivateKey` 响应解密，尚无纯 SPA 会话密钥回包模式（对应 `ateng-boot#1181` `REQUEST_SESSION_KEY`）与无体 `GET` 密钥握手，若后续需要纯 SPA 双向加解密须先向 `ateng-ui` 建单补齐；
   2. 未来在 `ateng-solid-admin-web/src/utils/http.ts` 开启 `signer`/`cipher` 时，需同步复核 `transformResponse` 元数据绑定钩子与 `@atengk/core` 安全管道未解析原始响应文本校验顺序的协同。
 - **准入纪律**：**严禁在 `ateng-solid-admin-web` 自写 Axios 加密/签名魔改拦截器替代底座插件**。
-- **核实状态**：- [ ] 上游 Issue 已关闭（[`atengk/ateng-ui#389`](https://github.com/atengk/ateng-ui/issues/389)，`dev` 提交 `53b1aa50`）且本地 `yalc` 联调门禁全绿；当前管理端保持默认配置暂不启用，待 npm 发版锁回正式版后再按排期勾选推进
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#389`](https://github.com/atengk/ateng-ui/issues/389)，提交 `53b1aa50`；当前管理端保持默认配置暂不启用）
 
 ---
 
-### [U20] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 合入 `main` 前待发版锁版）：`AtengTable` 支持插槽模式强类型 `defaultHiddenColumns` 默认隐藏列契约
+### [U20] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengTable` 支持插槽模式强类型 `defaultHiddenColumns` 默认隐藏列契约
 
 - **现状与源码锚点**：
   - `AtengTable`（`packages/element-plus/src/components/table/AtengTable.vue` `parseColumnVNodes`）在 `<el-table-column>` 默认插槽模式下已支持解析列并在「列设置」与 `localStorage`（`storageKey`）中持久化列显隐及排序；
@@ -637,23 +628,23 @@
 - **实际落地通用改造（100% 向后兼容）**：上游提交 `603d884` 已合入 `dev` 并关单：
   1. `AtengTableProps` 新增可选属性 `defaultHiddenColumns?: readonly TableColumnKey<T>[]`（默认 `undefined`，键名沿用既有 `prop || label || String(type)` 规则），与 `:columns` 配置模式及 `<el-table-column>` 插槽模式共同兼容；
   2. 统一列默认显隐判定（`col.visible === false || defaultHiddenSet.has(key)`），保持 `localStorage[storageKey]` 已保存偏好 > 列默认显隐 > `true` 的优先级，并在点击「重置」时按 `defaultHiddenColumns` 还原默认显隐状态；
-  3. 存在默认隐藏列时列设置顶部全选框正确呈现半选（`indeterminate`）并响应 `defaultHiddenColumns` 变更；上层 `admin-web` 已通过 `pnpm pack + yalc` 刷新本地 `@atengk/element-plus` 并落地 `atengk/ateng-solid#70` 6 页列宽收口。
+  3. 存在默认隐藏列时列设置顶部全选框正确呈现半选（`indeterminate`）并响应 `defaultHiddenColumns` 变更；上层 `admin-web` 已落地 `atengk/ateng-solid#70` 6 页列宽收口。
 - **准入纪律**：**严禁在 `ateng-solid-admin-web` 通过 `as any`、`@ts-expect-error` 或强塞无类型 `visible` 属性绕过**。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#390`](https://github.com/atengk/ateng-ui/issues/390)，`dev` 提交 `603d884`），已通过 `pnpm pack + yalc` 刷新本地 `@atengk/element-plus` 并完成上层 `#70` 联调与离线四合一校验，待 npm 发版锁版后勾选
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#390`](https://github.com/atengk/ateng-ui/issues/390)，提交 `603d884`）
 
-### [U21] 中优先级（上游 `dev` 已闭环 · 本地 `yalc` 已更新 · 合入 `main` 前待发版锁版）：`AtengTable` 插槽模式保持 `ElTable` 直系父子上下文以对齐树形表格叶子节点缩进
+### [U21] 中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengTable` 插槽模式保持 `ElTable` 直系父子上下文以对齐树形表格叶子节点缩进
 
 - **涉及组件 / 模块**：`ateng-ui`（`@atengk/element-plus` 的 `AtengTable` 组件）
 - **当前需求场景**：`ateng-solid-admin-web` 部门管理（`src/views/system/dept/index.vue`）与菜单管理（`src/views/system/menu/index.vue`）均通过 `<AtengTable row-key="id">` 配合 `<el-table-column>` 默认插槽渲染树形表格；当数据同时包含含子节点行与顶层叶子行时，同级顶层叶子行首列文本未与父节点的折叠箭头宽度对齐。
 - **底座现状与缺口**：Element Plus 的 `ElTableColumn` 依赖 `instance.parent.store` 判定当前表格是否处于树形模式并决定是否为叶子行渲染 `.el-table__placeholder`（20px 占位）；此前 `AtengTable.vue` 通过 `<component :is="renderFilteredSlotColumns" />` 在 `ElTable` 与插槽 `<el-table-column>` 之间插入了一层函数式包装组件，导致 `instance.parent` 丢失 `store`，从而仅在 `:columns` 配置模式下对齐、插槽模式下顶层叶子行向左偏移 20px。
 - **期望底座能力**：`AtengTable` 使用带 `withScopeId` 的渲染函数直接构造 `ElTable` VNode，并将筛选后的默认插槽列直接挂载为 `ElTable` 的 `default` 插槽子节点，保证插槽 `<el-table-column>` 始终以 `ElTable` 为直接父级、稳定继承树形列状态与 `.el-table__placeholder` 占位（上游提交 `449794d` 已合入 `dev` 且 `Frontend CI` `#46455697212` 全绿）。
 - **关联议题**：[`atengk/ateng-ui#391`](https://github.com/atengk/ateng-ui/issues/391)
-- **上层清理条件**：`@atengk/element-plus` 正式发版并锁版回写 `ateng-solid-admin-web/package.json` 后移除本地 `yalc` 覆盖即可，业务页面零临时补丁。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#391`](https://github.com/atengk/ateng-ui/issues/391)，`dev` 提交 `449794d`，`Frontend CI` 全绿），已通过 `pnpm pack + yalc` 更新本地 `@atengk/element-plus` 并完成上层组件测试，待 npm 发版锁版后勾选
+- **上层清理条件**：`@atengk/element-plus` 已正式发布 `1.1.1` 并锁版回写 `ateng-solid-admin-web/package.json`，业务页面零临时补丁。
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#391`](https://github.com/atengk/ateng-ui/issues/391)，提交 `449794d`，`Frontend CI` 全绿）
 
 ---
 
-### [U22] 低/中优先级（🟢 上游 `dev` 已闭环 `d883692` · 🔵 本地 `yalc` 已刷新 · ⏳ 合入 `main` 前待发版锁版）：`AtengTable` `autoHeight` 支持顶偏动态重算、`<KeepAlive>` 激活校准与纯 CSS Flex 容器满高模式（`'fill'`）
+### [U22] 低/中优先级（`ateng-ui v1.1.1` 已发布 ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**）：`AtengTable` `autoHeight` 支持顶偏动态重算、`<KeepAlive>` 激活校准与纯 CSS Flex 容器满高模式（`'fill'`）
 
 - **涉及组件 / 模块**：`ateng-ui`（`@atengk/element-plus` 的 `AtengTable` 与 `useTableLayout`）
 - **当前需求场景**：`ateng-solid-admin-web` 全站 12 个系统列表页（13 张 `<AtengTable>`）按 [ADR-0007](../../ateng-solid-admin-web/docs/adr/0007-viewport-filled-fixed-height-table.md) 要求桌面横排统一铺满视口、分栏左右底边齐平，需同时解决动态横幅/页签偏移重算、`<KeepAlive>` 失活缩放误算与纯 Flex 容器满高能力。
@@ -661,10 +652,10 @@
   1. 新增三层顶偏重算监听（弱注入 `ATENG_PRO_LAYOUT_KEY` / `PAGE_CONTAINER_INJECTION_KEY`、前置兄弟 `ResizeObserver` 与父级 `MutationObserver`）及微任务合并调度，并在 `AtengTableExpose` 暴露 `updateLayout()` 手动校准；
   2. 新增不可见态守卫（`onDeactivated`、`!el.isConnected` 与祖先 `display: none`，兼容全屏 `position: fixed`）冻结上次有效高度，在 `onActivated` 时重同步并触发 `ElTable.doLayout()`；
   3. 扩展 `TableAutoHeightMode` 支持 `'fill'` 纯 CSS Flex 容器满高模式（挂载 `.at-table--auto-height-fill` 绑定 `height="100%"`、悬浮 `.at-table__batch-bar`、`--at-table-fill-min-height` 底线并停用多余 JS 视口高度监听）；
-  4. 上层 `admin-web` 已通过 `pnpm pack + yalc --replace` 刷新本地 `@atengk/element-plus`，将 `useListTableLayout` 升级至 `'fill'` 与 `pageContainerClass` 并打通全站 12 页 `h-full min-h-0` 容器链。
+  4. 上层 `admin-web` 已将 `useListTableLayout` 升级至 `'fill'` 与 `pageContainerClass` 并打通全站 12 页 `h-full min-h-0` 容器链。
 - **关联议题**：[`atengk/ateng-ui#392`](https://github.com/atengk/ateng-ui/issues/392)
-- **上层清理条件**：`@atengk/element-plus` 发布正式 npm 版并锁回 `ateng-solid-admin-web/package.json` 后移除本地 `yalc` 覆盖即可，业务代码零临时绕过补丁。
-- **核实状态**：- [ ] 上游 Issue 已修复关闭（[`atengk/ateng-ui#392`](https://github.com/atengk/ateng-ui/issues/392)，`dev` 提交 `d883692`，`Frontend CI #46632211197` 全绿），已通过 `pnpm pack + yalc --replace` 刷新本地 `@atengk/element-plus` 并完成上层全站 `'fill'` 升级与定向单测，待 npm 发版锁版后勾选
+- **上层清理条件**：`@atengk/element-plus` 已正式发布 `1.1.1` 并锁版回写 `ateng-solid-admin-web/package.json`，业务代码零临时绕过补丁。
+- **核实状态**：- [x] 已随 `ateng-ui v1.1.1`（`699d219`）正式发布至 npm ➔ **`ateng-solid-admin-web` 已正式锁版 `^1.1.1`**（[`atengk/ateng-ui#392`](https://github.com/atengk/ateng-ui/issues/392)，提交 `d883692`，`Frontend CI #46632211197` 全绿）
 
 ---
 

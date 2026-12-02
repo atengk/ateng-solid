@@ -135,7 +135,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
 ```
 
-   - **经网关双端等效**：`admin-web` & `admin-web-vben` 经网关 `/admin/**` 登录、加载动态路由、枚举、核心四模块 UI 与用户脱敏/明文，显式携带白名单 `Origin` 核验 `DedupeResponseHeader` 单值 `Access-Control-Allow-Origin` 去重、响应头 `X-Trace-Id` 多段同值一致且与信封 `traceId` 一致，匿名访问受保护接口在网关即拦截 `401`；
+   - **经网关双端等效**：`admin-web` & `admin-web-vben` 经网关 `/admin/**` 登录、加载动态路由、枚举、核心四模块 UI 与用户脱敏/明文，显式携带白名单 `Origin` 核验 `DedupeResponseHeader` 单值 `Access-Control-Allow-Origin` 去重、响应头 `X-Trace-Id` 严格单值（零逗号拼接，对应 `ateng-cloud#212`）且与信封 `traceId` 一致，匿名访问受保护接口在网关即拦截 `401`；
    - **绕过网关零信任 `403`**：独立上下文直击内部 `cloud-auth`（`/admin/auth/{captcha,info,login}`）与 `cloud-system`（`/admin/system/enums/commonStatus`、`/admin/system/user/page`、`/storage/local/download`），即使携带合法 `satoken-admin` 但缺 `SA-SAME-TOKEN` 仍被 `B27 SameTokenGlobalFilter` 拦截返回可控 JSON `code=403`（零堆栈泄露）；
    - **Dubbo 跨壳异步审计**：经网关触发 `101002` 失败登录与正常登录（`cloud-auth` ➔ `CloudDomainEventPublisher` ➔ Dubbo Triple `RemoteAuditLogDubboFacade` ➔ `cloud-system`）、以及个人中心修改（`PUT /admin/auth/profile` ➔ `SolidOperateLogStorageProvider` ➔ Dubbo ➔ `cloud-system`）和系统参数敏感更新，轮询 `sys_login_log` / `sys_oper_log` 验证真实操作人、浏览器/OS 与 `[EXCLUDED]` 脱敏，并在只读页面核验一致；
    - **网关态多租户透传**：验证 `allow-header: false` 下普通租户伪造 `X-Tenant-Id: 0` 被锁定原租户且访平台接口被拒 `403`、停用租户触发 `101005`/`401` 强退且 Redis 令牌覆写 `"-5"` 或清除、超管切入不可用租户透传命中 `100002` 且不断线。
