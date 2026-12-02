@@ -54,7 +54,7 @@ jobs:
       code_changed: ${{ steps.filter.outputs.code }}
     steps:
       - name: 检出源码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 分析改动文件类型
         uses: dorny/paths-filter@v3
@@ -78,7 +78,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: 检出源码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 校验工作区脚本与 Git Hooks 语法 (Bash & ShellCheck)
         run: |
@@ -122,7 +122,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: 检出源码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
@@ -148,7 +148,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: 检出源码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 运行 actionlint 扫描工作流
         run: |
