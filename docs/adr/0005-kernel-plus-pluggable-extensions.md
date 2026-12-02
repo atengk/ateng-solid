@@ -2,7 +2,9 @@
 
 - **状态**：`Accepted`
 - **日期**：2026-11-20
-- **修订**：2026-12-02（第二阶段演进升级：由纯装配期插拔升级为“装配期裁剪 + 运行期开关”双层可选全链路规范，对齐 `atengk/ateng-solid#121`）
+- **修订**：
+  - `2026-12-02`（第二阶段演进升级：由纯装配期插拔升级为“装配期裁剪 + 运行期开关”双层可选全链路规范，对齐 `atengk/ateng-solid#121`）
+  - `2026-12-03`（蓝图收敛细化：刷新 Wave 1/2 扩展清单并移除 `ext-datasource`，收敛 `login-config` 登录前最小暴露面、Fail-Open Cloud 并集、菜单三前缀识别与历史授权保留、Cloud 按扩展显式独立路由）
 - **作者**：Ateng
 - **影响范围**：`ateng-solid` 全端内核与二期扩展域（`ateng-solid-server`、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`scripts/customize`）
 
@@ -23,7 +25,7 @@
    - **前端**：在单一 Vite SPA 内定义轻量 `SolidFeatureModule` 契约，扩展特性内聚于 `src/modules/<feature>/`（自包含 `api`/`views`/`stores`/`routes`），由核心通过 `import.meta.glob` 自动扫描注册并受开关/后端下发菜单驱动，**增删目录或关闭开关即可插拔**，由 Vite Tree-shaking 自动剔除未启用产物。
 2. **内核与扩展归属界限**：
    - **最小稳定内核（不可插拔）**：管理端认证会话（账密登录/验证码/个人中心/在线会话）、可开关多租户与套餐、部门/岗位/角色/菜单/用户与 `@DataScope`、静态枚举/动态字典/系统参数、登录与操作审计、前端基础布局壳与动态路由框架；
-   - **官方可插拔扩展（二期按需装配）**：第三方登录（`ext-social`）、站内信与 WebSocket/SSE（`ext-realtime`）、定时任务调度控制台（`ext-job`）、多数据源（`ext-datasource`）等；
+   - **官方可插拔扩展（二期按需装配）**：Wave 1 落地文件与附件中心（`ext-file`）、通知公告与站内信/可选 SSE（`ext-notice`）、开发期文档开关（`ext-openapi`），Wave 2 演进轻量任务（`ext-job-local`）、分布式任务控制台桥接（`ext-job-snail`）、验证码登录（`ext-auth-otp`）与社交 OAuth2 登录（`ext-auth-social`），明确不纳入 `ext-datasource`；
    - **行业二开扩展（`biz-*`）**：全部业务领域实现。
 3. **内核预留 4 项轻量插拔 SPI（零改源码接入）**：
    - **认证策略 SPI (`AuthGrantHandler`)**：核心 `auth` 内置 `password` 处理器并按 `grantType` 自动路由全部容器 Bean，后续扩展短信/社交登录零修改 `auth` 源码；
@@ -40,15 +42,15 @@
 结合第二阶段实践要求（装配期自由勾选裁剪、运行期按需启用、严禁强行使用），在既有装配期插拔模型上增量锁定以下 **9 项全链路规范契约**（对齐 `atengk/ateng-solid#121`）：
 
 1. **双层可选（Opt-in Pluggability）**：开发者在装配期可增删 Maven 模块与前端扩展目录，并在 `customize.sh --mode full` 执行物理裁剪；运行期全部官方扩展的总开关 `ateng.solid.ext.<id>.enabled` 在代码与默认配置中**统一默认为 `false`**（关闭时跳过装配 Controller、独立 Flyway 迁移、定时任务与实时端点；本仓 `dev` 联调按需显式置 `true`）。
-2. **极简能力探测接缝与向后兼容**：
-   - 新增匿名只读接口 `GET /admin/auth/login-config`（聚合 `tenantEnabled`、`captchaEnabled`、`enabledExtensions`、`enabledGrantTypes` 及允许公开的登录扩展元数据），驱动双轨前端登录页扩展插槽；
+2. **极简能力探测接缝与最小暴露面**：
+   - 新增匿名只读接口 `GET /admin/auth/login-config`，仅暴露登录前最小能力面（`tenantEnabled`、`captchaEnabled`、`enabledGrantTypes` 及仅显式标记 `exposeBeforeLogin=true` 的登录扩展元数据，不暴露后台非登录扩展清单），驱动双轨前端登录页扩展插槽；
    - 既有 `GET /admin/auth/captcha` 保持 100% 向后兼容；
-   - `GET /admin/auth/info`（`AdminProfileVO`）增量新增 `enabledExtensions: List<String>`（空集合兜底 `[]`），驱动顶栏与个人中心插槽。
-3. **`SolidExtensionDescriptor` 单源 SPI 与 Cloud 跨壳并集聚合**：在 `ateng-solid-common` 定义 `SolidExtensionDescriptor`（仅当 `ateng.solid.ext.<id>.enabled=true` 时注册 Bean），在 `ateng-solid-system-api` 暴露 `system` 侧已启用扩展查询；单体态直接内存收集，Cloud 态由 `ateng-solid-cloud-auth` 收集本壳并经 Dubbo（附短缓存）与 `ateng-solid-cloud-system` 求并集。
+   - `GET /admin/auth/info`（`AdminProfileVO`）增量新增 `enabledExtensions: List<String>`（空集合兜底 `[]`），多租户下结合登录人归属租户（`ownerTenantId`）套餐与运行态边界（如 `ext-openapi` 仅单体态返回）收敛，驱动顶栏与个人中心插槽。
+3. **`SolidExtensionDescriptor` 单源 SPI 与 Cloud 跨壳并集聚合**：在 `ateng-solid-common` 定义 `SolidExtensionDescriptor`（含 `default boolean exposeBeforeLogin() { return false; }`，仅当 `ateng.solid.ext.<id>.enabled=true` 时注册 Bean），在 `ateng-solid-system-api` 暴露 `system` 侧已启用扩展查询；单体态直接内存收集，Cloud 态由 `ateng-solid-cloud-auth` 收集本壳并经 Dubbo 与 `ateng-solid-cloud-system` 求并集，采用 Fail-Open 降级（拉取失败仅记 `WARN` 并返回本壳集合、不缓存失败结果、不阻断登录；成功结果按短 TTL 本地缓存）。
 4. **同库多扩展独立多方言 Flyway 迁移（零补丁原则）**：遵循 [ADR-0004](./0004-foundation-driven-framework-coevolution.md)，将同库多模块独立迁移（`FlywayModuleRegistration` SPI + 独立历史表 `flyway_schema_history_ext_<id>` + 自动复用 `{vendor}` 方言解析与 `ProductionSafetyGuard`）正式登记为 `ateng-boot-flyway` 底座通用增强（见 [底层基础设施待增强清单](../specs/foundation-enhancements-checklist.md) `B35`）；每个有库扩展自持 `classpath:db/migration/ext_<id>/{vendor}/`，独立历史表自动登记至多租户 `ignore-tables`。
-5. **扩展确定性种子号段、菜单隔离与空目录剪枝**：在 `< 100,000` 保留号段中划定 **`50000 ~ 89999`** 归官方扩展确定性种子专用（每扩展分配 `1000` 连续 ID，统一覆盖菜单、字典与参数种子，集中登记于 [contracts.md](../agents/contracts.md)；`90000 ~ 99999` 预留给行业二开 `biz-*`）；扩展通过自身独立 Flyway 幂等写入 `sys_menu`（零改动内核 `sys_menu` 表结构、严禁写入内核 `V1.0.1__system_init_seed.sql`），按语义挂入已有内核一级目录或自带 `/ext/<id>` 一级目录；运行期按 `component` 前缀 `ext/<id>/` 与 `perms` 前缀 `ext:<id>:` 过滤停用扩展，并对无任何可见子菜单的 `M` 空目录执行递归剪枝。
-6. **后端模块拓扑、错误码分段与 Cloud 归口三壳**：统一命名 `ateng-solid-ext-<id>`、根包 `io.github.atengk.solid.ext.<id>..`，仅向内依赖 `common`、`system-api` 及对应按需底座并纳入 `ArchitectureGuardTest` 规则 16 防污染守卫；6 位业务错误码划定 **`110000 ~ 199999`** 归官方扩展域（每扩展 `1000` 码段），**`200000+`** 预留给行业二开；Cloud 态默认归口挂载至 `ateng-solid-cloud-auth`（无库认证 SPI）与 `ateng-solid-cloud-system`（有库持久化与管理控制台），维持精简三壳拓扑（放宽或动态化 `CloudSystemArchitectureGuardTest` 的 `EXPECTED_DUBBO_FACADE_COUNT` 硬断言），仅高资源隔离或独立引擎诉求才破例单拆微服务壳。
-7. **匿名白名单双端显式登记红线**：扩展若包含匿名端点（如 `/admin/auth/login-config`、OAuth 回调、SSE 握手等），必须同时完成下游 `@Anonymous`/白名单 SPI、`cloud-gateway` `exclude-paths`（含 Nacos 模板）以及 `extensions-manifest.mjs` 清单的同步登记。
+5. **扩展确定性种子号段、菜单三前缀隔离、管理态隐藏与历史授权保护**：在 `< 100,000` 保留号段中划定 **`50000 ~ 89999`** 归官方扩展确定性种子专用（每扩展分配 `1000` 连续 ID，统一覆盖菜单、字典与参数种子，集中登记于 [contracts.md](../agents/contracts.md)；`90000 ~ 99999` 预留给行业二开 `biz-*`）；扩展通过自身独立 Flyway 幂等写入 `sys_menu`（零改动内核 `sys_menu` 表结构、严禁写入内核 `V1.0.1__system_init_seed.sql`），按语义挂入已有内核一级目录或自带 `/ext/<id>` 一级目录；菜单归属采用 **`path` 前缀 `/ext/<id>`、`component` 前缀 `ext/<id>/` 与 `perms` 前缀 `ext:<id>:` 三前缀联合判定**，运行期（`RemotePermissionServiceImpl`）与管理态三树（菜单管理、套餐勾选树、角色授权树）一致隐藏停用扩展节点并对无任何可见子菜单的 `M` 空目录执行递归剪枝；**套餐与角色写操作落库时自动合并保留库中既有且归属“当前停用扩展”的绑定 ID**（不计入 `menuShrunk`、不触发跨租户清理），保证停用隐身、重开无损恢复。
+6. **后端模块拓扑、错误码分段与 Cloud 归口三壳**：统一命名 `ateng-solid-ext-<id>`、根包 `io.github.atengk.solid.ext.<id>..`，仅向内依赖 `common`、`system-api` 及对应按需底座并纳入 `ArchitectureGuardTest` 规则 16 防污染守卫；6 位业务错误码划定 **`110000 ~ 199999`** 归官方扩展域（每扩展 `1000` 码段），**`200000+`** 预留给行业二开；Cloud 态默认归口挂载至 `ateng-solid-cloud-auth`（无库认证 SPI）与 `ateng-solid-cloud-system`（有库持久化与管理控制台），维持精简三壳拓扑（放宽或动态化 `CloudSystemArchitectureGuardTest` 的 `EXPECTED_DUBBO_FACADE_COUNT` 硬断言），仅高资源隔离或独立引擎诉求才破例单拆微服务壳；`cloud-gateway` 不设笼统 `/admin/ext/**` 通配路由，改为每扩展显式声明独立路由条目（如 `solid-ext-file`、`solid-ext-notice-stream`、`solid-ext-notice`）并统一纳入 `extensions-manifest.mjs` `gatewayRouteIds` 管理。
+7. **匿名白名单与网关独立路由显式登记红线**：扩展若包含匿名端点（如 `/admin/auth/login-config`、OAuth 回调等），必须同时完成下游 `@Anonymous`/白名单 SPI、`cloud-gateway` `exclude-paths`（含 Nacos 模板）以及 `extensions-manifest.mjs` 清单的同步登记；所有扩展网关路由须在 `gateway-routes.json` 与 `extensions-manifest.mjs` `gatewayRouteIds` 显式对齐。
 8. **双轨前端对称扩展契约**：严守 [ADR-0010](./0010-dual-admin-web-vben-architecture.md) 零跨端共享包，自研端与 VBen 端扩展均独立内聚于 `src/modules/ext-<id>/`（VBen 位于 `apps/web-solid/src/modules/ext-<id>/`），严禁核心代码或 barrel 文件静态 `import` 具体扩展；动态页面路径统一 **`ext/<id>/<page>/index`**（补齐双端 `../modules/*/views/**/*.vue` 扫描，并修复 VBen `normalizeComponentPath` 硬剥 `^/views` 与模块语言包扫描接缝）；仅在登录页（`login-extra`）、顶栏（`header-right`）、个人中心（`profile-tab`）3 处核心壳挂接轻量异步 `SolidSlotRegistry`。
 9. **`customize.sh` 声明式扩展裁剪边界**：新增纳入 `scripts/workspace.sh` `CUSTOMIZE_COMMON_FILES` 同步的声明式清单 `extensions-manifest.mjs`（升级至 `SCHEMA_VERSION = '1.2'`，向下兼容 `1.1`），改造 `guards.mjs` `captureFoundationSnapshot` 在采集前跳过待删扩展目录防误杀；仅 `--mode full` 支持物理删除扩展模块源码，`--mode brand` 保持框架结构可升级性、仅支持调整运行期 `enabled` 默认值（配套详细联动修订见 [ADR-0008](./0008-scaffold-customization-and-agent-handoff.md) 与 [contracts.md](../agents/contracts.md)）。
 

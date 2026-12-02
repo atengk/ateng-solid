@@ -1,7 +1,7 @@
 # ADR-0008: 脚手架脱壳定制双轨模型、架构形态裁剪与 AI Agent 二开交接治理
 
-- **状态**：`Accepted`（`2026-12-02` 增量修订：补齐 `serverMode` × `adminWebVariant` 架构形态裁剪、Cloud 三壳与 VBen 脱壳边界、容器基础运行镜像只读保护，以及 `SCHEMA_VERSION = '1.2'` 声明式扩展模块裁剪 `extensions-manifest.mjs` 与底座快照防误杀守卫）
-- **日期**：`2026-11-29`（修订：`2026-12-02`）
+- **状态**：`Accepted`（`2026-12-02` 增量修订：补齐 `serverMode` × `adminWebVariant` 架构形态裁剪、Cloud 三壳与 VBen 脱壳边界、容器基础运行镜像只读保护，以及 `SCHEMA_VERSION = '1.2'` 声明式扩展模块裁剪 `extensions-manifest.mjs` 与底座快照防误杀守卫；`2026-12-03` 补充 `--extensions` 非交互/交互默认策略及 `gatewayRouteIds` 联动裁剪口径）
+- **日期**：`2026-11-29`（修订：`2026-12-03`）
 - **作者**：`Ateng`
 - **关联模块**：`ateng-solid` 根工作区、`ateng-solid-server`（含 `security` 与 `cloud` 三壳）、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`deploy/`、`e2e/`、未来多端扩展仓（[`scaffold-customization-spec.md`](../specs/scaffold-customization-spec.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ateng-solid-admin-web/CONTEXT.md`](../../ateng-solid-admin-web/CONTEXT.md)）
 
@@ -56,8 +56,8 @@
 3. **跨仓资产联动**：裁掉自研版 `admin-web` 时同步删除根仓 `.agents/skills/solid-admin-ux`；根仓全栈 `deploy/compose/` 仅在前后端均保留时留存并精准裁剪，单端留存（含 `none`）时直接清理；`e2e/` 在 `full` 模式默认整目录删除（传入 `--keep-e2e` 时保留并裁剪），同步精简 `scripts/<slug>.sh` 与根仓 `ci.yml`；`--dry-run` 预演强制列出所有待物理删除目录。
 
 **扩展模块声明式裁剪边界（Extension Pruning，`SCHEMA_VERSION = '1.2'`）**：
-1. **单源清单与跨仓同步**：在根仓 `scripts/customize/` 新增声明式清单 `extensions-manifest.mjs` 并纳入 `scripts/workspace.sh` `CUSTOMIZE_COMMON_FILES` 单向同步，配置 Schema 升级至 `SCHEMA_VERSION = '1.2'`（向下兼容 `1.1`），集中声明每个 `ext-<id>` 对应的后端模块（`ateng-solid-ext-<id>`）、启动壳可选依赖与网关匿名白名单（含 Nacos 模板）、双轨前端 `src/modules/ext-<id>/` 目录以及 `deploy/compose/.env.example` 运行期开关项；
-2. **`full` 与 `brand` 档位边界**：仅 `--mode full` 支持按勾选结果物理删除未选用扩展模块源码、依赖、白名单与 Compose 开关项；`--mode brand` 保持框架代码结构可升级性，仅支持调整运行期 `ateng.solid.ext.<id>.enabled` 默认值；
+1. **单源清单与跨仓同步**：在根仓 `scripts/customize/` 新增声明式清单 `extensions-manifest.mjs` 并纳入 `scripts/workspace.sh` `CUSTOMIZE_COMMON_FILES` 单向同步，配置 Schema 升级至 `SCHEMA_VERSION = '1.2'`（向下兼容 `1.1`），集中声明每个 `ext-<id>` 对应的后端模块（`ateng-solid-ext-<id>`）、启动壳可选依赖与网关独立路由（`gatewayRouteIds`）及匿名白名单（含 Nacos 模板）、双轨前端 `src/modules/ext-<id>/` 目录以及 `deploy/compose/.env.example` 运行期开关项；
+2. **`full` / `brand` 档位与默认裁剪策略**：仅 `--mode full` 支持按勾选结果物理删除未选用扩展模块源码、依赖、白名单、独立网关路由与 Compose 开关项；`--mode brand` 保持框架代码结构可升级性，仅支持调整运行期 `ateng.solid.ext.<id>.enabled` 默认值。延续 `serverMode` / `adminWebVariant` 一贯原则：**非交互 CLI 未传 `--extensions` 或消费 `SCHEMA_VERSION = '1.1'` 旧清单时缺省保留全部官方扩展（`all` 防误删）**，而 **`--interactive` 交互向导与 `project-customize` Skill 必问勾选且默认全不选（`none`，极简纯内核起步）**；
 3. **底座快照防误杀守卫**：改造 `guards.mjs` `captureFoundationSnapshot`，在采集上游底座引用基线快照前先排除待裁剪扩展目录及其专属扩展底座依赖（如裁剪 `ext-openapi` 时的 `ateng-boot-openapi`、`ext-notice` 时的 `ateng-boot-realtime` 等），避免正常裁剪扩展时触发“上游底座引用被篡改”误报。
 
 ### 2.4 Detach-first 一次性脱壳与刻意稳定边界

@@ -50,7 +50,7 @@
 
 ### 4.1 多端对称路由
 - 管理端独占 `/admin/**`（`loginType = "admin"`，请求头 `satoken-admin`），按服务域对称划分以兼容未来 `ateng-cloud-gateway`：
-  - `/admin/auth/**`：认证中心（登录、注销、验证码、个人信息、在线会话；含轻量匿名只读 `GET /admin/auth/login-config` 返回 `tenantEnabled`/`captchaEnabled`/`enabledExtensions`/`enabledGrantTypes`，既有 `GET /admin/auth/captcha` 保持 100% 向后兼容；`GET /admin/auth/info` 即 `AdminProfileVO` 增量返回 `enabledExtensions: string[]` 默认 `[]`）
+  - `/admin/auth/**`：认证中心（登录、注销、验证码、个人信息、在线会话；含轻量匿名只读 `GET /admin/auth/login-config` 仅暴露登录前最小能力面 `tenantEnabled`/`captchaEnabled`/`enabledGrantTypes` 及 `exposeBeforeLogin=true` 登录扩展元数据，不暴露后台非登录扩展清单；既有 `GET /admin/auth/captcha` 保持 100% 向后兼容；`GET /admin/auth/info` 即 `AdminProfileVO` 增量返回登录后生效的 `enabledExtensions: string[]` 默认 `[]`，多租户下受归属租户套餐与运行态边界约束）
   - `/admin/system/**`：系统管理（租户、套餐、用户、角色、菜单、部门、岗位、字典、参数、枚举、日志）
   - `/admin/ext/**`：官方可插拔扩展域（按 `/admin/ext/<id>/**` 挂载，如 `/admin/ext/file/**`、`/admin/ext/notice/**`，遵循 `ateng.solid.ext.<id>.enabled` 默认 `false` 的双层可选开关）
 - 预留端前缀：`/portal/**`、`/app/**`、`/open/**`。
@@ -70,7 +70,7 @@
 - **权限标识**：统一小写 `<域>:<资源>:<动作>`（如 `system:user:list`/`create`/`update`/`delete`/`export`/`import`），禁同义异名后缀。
 - **超管角色**：统一收敛为 `super_admin`（全权限 `*:*:*`）；普通租户管理员使用 `tenant_admin` 等业务编码，严禁以 `"admin"` 作为免检超管绕过权限或租户边界。
 - **菜单节点字段**：`id`、`parentId`、`menuType`（`M` 目录 / `C` 菜单 / `F` 按钮）、`title`、`name`、`path`、`component`、`redirect`、`perms`、`icon`、`sort`、`visible`、`status`、`keepAlive`、`isExternal`；按钮权限码以扁平字符串数组独立返回供 `AuthManager` / `v-permission` 消费。
-- **扩展确定性种子号段与菜单隔离**：`< 100,000` 保留号段中划定 **`50000 ~ 89999`** 归官方可插拔扩展确定性种子专用（每扩展分配 `1000` 连续 ID，已分配：`51000 ~ 51999` `ext-file`、`52000 ~ 52999` `ext-notice`），**`90000 ~ 99999`** 预留给行业二开 `biz-*`。扩展通过各自独立 Flyway（`db/migration/ext_<id>/{vendor}/`）幂等写入 `sys_menu` 等种子（严禁改动内核 `V1.0.1__system_init_seed.sql` 或 `sys_menu` 表结构）；前端视图路径统一 **`ext/<id>/<page>/index`**、权限码统一 **`ext:<id>:<action>`**，运行期按已启用扩展集合过滤并递归剪枝无可见子菜单的空 `M` 目录。
+- **扩展确定性种子号段与菜单隔离**：`< 100,000` 保留号段中划定 **`50000 ~ 89999`** 归官方可插拔扩展确定性种子专用（每扩展分配 `1000` 连续 ID，已分配：`51000 ~ 51999` `ext-file`、`52000 ~ 52999` `ext-notice`），**`90000 ~ 99999`** 预留给行业二开 `biz-*`。扩展通过各自独立 Flyway（`db/migration/ext_<id>/{vendor}/`）幂等写入 `sys_menu` 等种子（严禁改动内核 `V1.0.1__system_init_seed.sql` 或 `sys_menu` 表结构）；菜单归属采用 `path` 前缀 `/ext/<id>`、`component` 前缀 `ext/<id>/` 与 `perms` 前缀 `ext:<id>:` 三前缀联合判定，前端视图路径统一 **`ext/<id>/<page>/index`**、权限码统一 **`ext:<id>:<action>`**，运行期与管理态三树（菜单管理、套餐、角色授权）一致隐藏停用扩展并递归剪枝无可见子菜单的空 `M` 目录，套餐/角色写操作保存时自动合并保留库中既有且归属停用扩展的绑定 ID（防误删历史授权）。
 
 ---
 
