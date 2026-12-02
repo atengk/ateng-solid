@@ -105,7 +105,7 @@ function createFullStackFixture(opts = {}) {
   writeTextFile(path.join(root, 'deploy', 'compose', 'compose.yaml'), 'services:\n  server:\n    image: ateng-solid-server\n');
   writeTextFile(path.join(root, 'deploy', 'compose', 'compose.cloud.yaml'), 'services:\n  gateway:\n    image: ateng-solid-cloud-gateway\n');
   writeTextFile(path.join(root, 'deploy', 'compose', '.env.example'), 'SOLID_SERVER_PORT=28100\n');
-  writeTextFile(path.join(root, 'deploy', 'compose', 'update.sh'), '#!/usr/bin/env bash\necho update\n');
+  writeTextFile(path.join(root, 'deploy', 'compose', 'deploy.sh'), '#!/usr/bin/env bash\necho deploy\n');
 
   // e2e fixture
   writeTextFile(path.join(root, 'e2e', 'package.json'), '{"name":"@ateng-solid/e2e"}\n');
@@ -358,7 +358,7 @@ test('E2E-1: monolith + admin-web prunes cloud, vben and e2e cleanly', async () 
     assert.ok(fs.existsSync(shPath));
     assertBashSyntaxOk(shPath);
     assertBashSyntaxOk(path.join(root, 'scripts', 'workspace.sh'));
-    assertBashSyntaxOk(path.join(root, 'deploy', 'compose', 'update.sh'));
+    assertBashSyntaxOk(path.join(root, 'deploy', 'compose', 'deploy.sh'));
     const shText = fs.readFileSync(shPath, 'utf8');
     assert.ok(!shText.includes('cmd_test()'));
     assert.ok(!shText.includes('CLOUD_SCRIPT'));
@@ -414,7 +414,7 @@ test('E2E-2: cloud + admin-web-vben converges single vben name and retains core-
     assert.ok(composeCloud.includes('NOVA_CLOUD_WEB_PORT:-28001'));
 
     assertBashSyntaxOk(path.join(root, 'scripts', 'nova-cloud.sh'));
-    assertBashSyntaxOk(path.join(root, 'deploy', 'compose', 'update.sh'));
+    assertBashSyntaxOk(path.join(root, 'deploy', 'compose', 'deploy.sh'));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -435,6 +435,7 @@ test('E2E-3 & E2E-4: both+both --keep-e2e and monorepo monolith+vben both pass g
     assert.ok(fs.existsSync(path.join(f3.root, 'omni-hub-admin-web-vben')));
     assert.ok(fs.existsSync(path.join(f3.root, 'e2e', 'tests', 'e2e', 'cloud-parity.spec.ts')));
     assertBashSyntaxOk(path.join(f3.root, 'scripts', 'omni-hub.sh'));
+    assertBashSyntaxOk(path.join(f3.root, 'deploy', 'compose', 'deploy.sh'));
   } finally {
     fs.rmSync(f3.root, { recursive: true, force: true });
   }

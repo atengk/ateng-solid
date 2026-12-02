@@ -1,7 +1,7 @@
 # ==============================================================================
 # ateng-solid 全栈聚合 Docker Compose 编排（Cloud 微服务三壳 + 双前端管理台）
 # 按需备用形态：不捆绑 Nacos/数据库/Redis/S3，与单体 compose.yaml 二选一启动
-# 启动命令：docker compose -f compose.cloud.yaml up -d 或 bash update.sh --mode cloud
+# 启动命令：docker compose -f compose.cloud.yaml up -d 或 bash deploy.sh switch cloud
 # ==============================================================================
 services:
   system:

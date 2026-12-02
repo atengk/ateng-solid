@@ -101,26 +101,32 @@ flowchart TB
 - [`deploy/compose/compose.yaml`](./deploy/compose/compose.yaml)：默认单体 `server` + 双前端（`admin-web` `28000`、`admin-web-vben` `28001`），前端通过容器内网 `http://server:28100` 反向代理后端，默认拉取阿里云 ACR 成都镜像源（`registry.cn-chengdu.aliyuncs.com/atengk/...`），也可将 `.env` 中 `IMAGE_REGISTRY` 切换为 `ghcr.io`。
 - [`deploy/compose/compose.cloud.yaml`](./deploy/compose/compose.cloud.yaml)：Cloud 微服务三壳（`system` -> `auth` -> `gateway`）+ 双前端备用编排（前端反向代理 `http://gateway:28100`）。
 - [`deploy/compose/.env.example`](./deploy/compose/.env.example)：全栈环境变量模板（`DEPLOY_MODE=monolith|cloud`、镜像坐标、JVM 堆限额与中间件连接串）。
-- [`deploy/compose/update.sh`](./deploy/compose/update.sh)：无感滚动更新脚本（支持全量或单服务更新与悬空镜像清理）。
+- [`deploy/compose/deploy.sh`](./deploy/compose/deploy.sh)：容器全生命周期管理脚本（支持 `start` / `stop` / `restart` / `down` / `update` / `switch` / `status` / `logs` / `pull` / `prune`，跨模式切换自动清理对端占用并自愈残缺容器）。
 
 ```bash
 # 1. 服务器首次初始化（以 /data/ateng-solid 为例）
 mkdir -p /data/ateng-solid
-cp deploy/compose/{compose.yaml,compose.cloud.yaml,.env.example,update.sh} /data/ateng-solid/
-chmod +x /data/ateng-solid/update.sh
+cp deploy/compose/{compose.yaml,compose.cloud.yaml,.env.example,deploy.sh} /data/ateng-solid/
+chmod +x /data/ateng-solid/deploy.sh
 cd /data/ateng-solid && cp .env.example .env  # 按实际中间件地址、加密密钥与可选初始化密码修改 .env
 
-# 2. 首次启动 / 全量更新（按 .env 中 DEPLOY_MODE 自动选择单体或 Cloud 编排）
-./update.sh
+# 2. 首次启动 / 查看状态 / 全量更新（按 .env 中 DEPLOY_MODE 自动选择单体或 Cloud 编排）
+./deploy.sh start
+./deploy.sh status
+./deploy.sh update
 
 # 3. 单独热更新指定端（更新单个前端不影响后端；更新 backend 自动适配当前部署模式）
-./update.sh backend
-./update.sh admin-web
-./update.sh admin-web-vben
+./deploy.sh update backend
+./deploy.sh update admin-web
+./deploy.sh update admin-web-vben
+
+# 4. 临时或持久化切换部署模式（默认不改 .env；追加 --persist 可持久化写回 DEPLOY_MODE）
+./deploy.sh switch cloud
+./deploy.sh switch monolith
 ```
 
-- **首次启动管理员初始化**：若 `.env` 留空 `SOLID_INIT_SUPER_ADMIN_PASSWORD`，服务端首次初始化时自动生成 16 位强随机口令并打印于启动日志（可通过 `docker logs ateng-solid-server` 查看），默认账号、租户与验证码行为详见下方「[首次登录：默认账号、密码与租户](#首次登录默认账号密码与租户)」。
-- **发版自动更新闭环**：三个业务子仓（`server` / `admin-web` / `admin-web-vben`）的 `.github/workflows/release.yml` 在正式标签发布并确认镜像已同步阿里云 ACR 后，将通过非阻断 `deploy-server` 作业读取仓库 `SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`（Secrets）与可选 `DEPLOY_DIR`（Variable，默认 `/data/ateng-solid`），自动远程执行 `${DEPLOY_DIR}/update.sh <backend|admin-web|admin-web-vben>` 完成单端热更新。
+- **首次启动管理员初始化**：若 `.env` 留空 `SOLID_INIT_SUPER_ADMIN_PASSWORD`，服务端首次初始化时自动生成 16 位强随机口令并打印于启动日志（可通过 `./deploy.sh logs server` 查看），默认账号、租户与验证码行为详见下方「[首次登录：默认账号、密码与租户](#首次登录默认账号密码与租户)」。
+- **发版自动更新闭环**：三个业务子仓（`server` / `admin-web` / `admin-web-vben`）的 `.github/workflows/release.yml` 在正式标签发布并确认镜像已同步阿里云 ACR 后，将通过非阻断 `deploy-server` 作业读取仓库 `SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`（Secrets）与可选 `DEPLOY_DIR`（Variable，默认 `/data/ateng-solid`），自动远程执行 `${DEPLOY_DIR}/deploy.sh update <backend|admin-web|admin-web-vben>`（并向后兼容旧版 `update.sh`）完成单端热更新。
 
 ### 方式二：本地源码初始化与全栈联调（二次开发）
 

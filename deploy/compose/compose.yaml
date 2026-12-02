@@ -1,7 +1,7 @@
 # ==============================================================================
 # ateng-solid 全栈聚合 Docker Compose 编排（单体 server + 双前端管理台）
 # 面向云服务器单目录部署（默认拉取阿里云 ACR 成都镜像源，不捆绑数据库/Redis/Nacos/S3）
-# 启动命令：docker compose up -d 或 bash update.sh
+# 启动命令：docker compose up -d 或 bash deploy.sh start / bash deploy.sh update
 # ==============================================================================
 services:
   server:

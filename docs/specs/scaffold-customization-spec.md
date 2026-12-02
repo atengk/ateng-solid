@@ -250,7 +250,7 @@ scripts/
     │   └── admin-web-vben.mjs         # VBen 前端 + apps/web-admin + lockfile + deploy 脱壳
     ├── templates/
     │   ├── downstream-docs.mjs        # 形态感知的下游 AI 治理文档与 Monorepo 聚合 CI 模板
-    │   └── runtime-and-deploy.mjs     # 根仓专属：按形态瘦身的运行时脚本与根 compose/update.sh 模板
+    │   └── runtime-and-deploy.mjs     # 根仓专属：按形态瘦身的运行时脚本与根 compose/deploy.sh 模板
     └── tests/                         # node --test 离线单测（含形态裁剪与 VBen 全组合测试）
 ```
 

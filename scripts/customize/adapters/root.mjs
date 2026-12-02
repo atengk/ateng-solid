@@ -26,7 +26,7 @@ import {
   renderRootComposeCloudYaml,
   renderRootComposeYaml,
   renderRootDeployEnvExample,
-  renderRootDeployUpdateSh,
+  renderRootDeploySh,
   renderWorkspaceRuntimeSh,
 } from '../templates/runtime-and-deploy.mjs';
 
@@ -210,7 +210,8 @@ function updateRootDeployCompose(rootDir, id, ops) {
       ops.writeText(path.join(composeDir, 'compose.cloud.yaml'), renderRootComposeCloudYaml(id));
     }
     ops.writeText(path.join(composeDir, '.env.example'), renderRootDeployEnvExample(id));
-    ops.writeText(path.join(composeDir, 'update.sh'), renderRootDeployUpdateSh(id));
+    ops.deleteFile(path.join(composeDir, 'update.sh'));
+    ops.writeText(path.join(composeDir, 'deploy.sh'), renderRootDeploySh(id));
   }
 }
 

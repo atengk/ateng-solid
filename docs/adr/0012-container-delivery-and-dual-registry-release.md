@@ -65,8 +65,8 @@
 - **单目录聚合编排**：在根工作区 [`deploy/compose/`](../../deploy/compose/compose.yaml) 收敛全栈聚合编排（保持根目录零部署文件，遵循单应用交付边界不捆绑中间件）：
   - [`compose.yaml`](../../deploy/compose/compose.yaml)：面向单体 + 双前端（`server` + `admin-web` + `admin-web-vben`），默认拉取阿里云 ACR 成都镜像源，双前端通过容器内网 `http://server:28100` 反向代理后端；为 4G 云主机预设保守 `JAVA_TOOL_OPTIONS`（`-Xms256m -Xmx512m`）、具名日志卷与滚动日志上限。
   - [`compose.cloud.yaml`](../../deploy/compose/compose.cloud.yaml)：提供 Cloud 微服务三壳（`system` -> `auth` -> `gateway`）+ 双前端的备用编排，双前端指向 `http://gateway:28100`，与单体编排按 `DEPLOY_MODE`（`monolith | cloud`）二选一运行。
-  - [`update.sh`](../../deploy/compose/update.sh)：统一封装拉取镜像、健康等待、按单服务（`backend`/`server`/`system`/`auth`/`gateway`/`admin-web`/`admin-web-vben`）或全量（`all`）滚动重建及悬空镜像清理；更新单个前端容器时使用 `--no-deps` 不影响后端进程，更新 `backend` 时自动适配服务器当前 `DEPLOY_MODE`。
-- **发版联动 SSH 自动更新**：在三仓 `.github/workflows/release.yml` 的 `mirror-acr-images` 显式输出 `outputs.synced`，并在其后新增非阻断 `deploy-server` 作业：仅当正式发版（`is_prerelease != 'true'`）且 `mirror-acr-images.outputs.synced == 'true'` 时，读取仓库 Secrets（`SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`）与可选 Variable（`DEPLOY_DIR`，默认 `/data/ateng-solid`），通过系统原生 `ssh` 在远端执行 `${DEPLOY_DIR}/update.sh <backend|admin-web|admin-web-vben>`。
+  - [`deploy.sh`](../../deploy/compose/deploy.sh)：容器全生命周期管理脚本，统一提供 `start` / `stop` / `restart` / `down` / `update` / `switch` / `status` / `logs` / `pull` / `prune` 子命令；更新单个前端容器时使用 `--no-deps` 不影响后端进程，切换或更新后端时自动停止对端残留容器释放 `28100` 端口并自动移除无网卡残缺容器以便干净重建，同时支持不修改 `.env` 的临时 `switch` 验证。
+- **发版联动 SSH 自动更新**：在三仓 `.github/workflows/release.yml` 的 `mirror-acr-images` 显式输出 `outputs.synced`，并在其后新增非阻断 `deploy-server` 作业：仅当正式发版（`is_prerelease != 'true'`）且 `mirror-acr-images.outputs.synced == 'true'` 时，读取仓库 Secrets（`SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`）与可选 Variable（`DEPLOY_DIR`，默认 `/data/ateng-solid`），通过系统原生 `ssh` 在远端优先执行 `${DEPLOY_DIR}/deploy.sh update <backend|admin-web|admin-web-vben>`（并向后兼容旧版 `${DEPLOY_DIR}/update.sh <target>`）。
 
 ---
 
@@ -88,4 +88,4 @@
 - **使用前提与约束**：
   - `dev` 联调期若后端 `pom.xml` 仍引用未发布的 `-SNAPSHOT` 底座或自研前端仍引用本地 `.yalc` 包，容器内无法访问宿主机本地 Maven 仓，源码构建仅面向依赖已锁定正式版的分支或正式发版标签；
   - 开启阿里云 ACR 自动同步前，需在目标仓库 GitHub Settings 配置 `ACR_REGISTRY`、`ACR_NAMESPACE`（Variables）与 `ACR_USERNAME`、`ACR_PASSWORD`（Secrets），并在 ACR 控制台提前创建对应公开镜像仓库；
-  - 启用发版后服务器自动更新前，需在目标子仓配置 `SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`（Secrets）与可选 `DEPLOY_DIR`（Variable，默认 `/data/ateng-solid`），并在服务器对应目录部署 `deploy/compose/*`、完成 `.env` 配置及赋予 `update.sh` 可执行权限。
+  - 启用发版后服务器自动更新前，需在目标子仓配置 `SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`（Secrets）与可选 `DEPLOY_DIR`（Variable，默认 `/data/ateng-solid`），并在服务器对应目录部署 `deploy/compose/*`、完成 `.env` 配置及赋予 `deploy.sh` 可执行权限。

@@ -2010,7 +2010,7 @@ export function renderRootComposeYaml(id) {
 
   return `# ==============================================================================
 # ${slugTitle} 全栈聚合 Docker Compose 编排（单体后端 + 已选管理端）
-# 启动命令：docker compose up -d 或 bash update.sh
+# 启动命令：docker compose up -d 或 bash deploy.sh start / bash deploy.sh update
 # ==============================================================================
 services:
   server:
@@ -2056,7 +2056,7 @@ export function renderRootComposeCloudYaml(id) {
   const ep = id.envPrefix;
   const imageNs = isFull ? id.acrNamespace : 'atengk';
   const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
-  const updateCmd = id.serverMode === 'cloud' ? 'bash update.sh' : 'bash update.sh --mode cloud';
+  const updateCmd = id.serverMode === 'cloud' ? 'bash deploy.sh start' : 'bash deploy.sh switch cloud';
   const webServices = getDeployFrontendEntries(id)
     .map(entry => renderComposeWebService(entry, 'gateway', '${CLOUD_API_UPSTREAM:-http://gateway:28100}'))
     .join('\n\n');
@@ -2293,63 +2293,310 @@ ${nacosBlock}
 }
 
 /**
- * 生成按架构选型裁剪后的根 deploy/compose/update.sh。
+ * 生成按架构选型裁剪后的根 deploy/compose/deploy.sh。
  *
  * @param {object} id 派生标识对象
- * @returns {string} update.sh 内容
+ * @returns {string} deploy.sh 内容
  */
-export function renderRootDeployUpdateSh(id) {
+export function renderRootDeploySh(id) {
   const isFull = id.mode === 'full';
   const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
   const webEntries = getDeployFrontendEntries(id);
   const webServiceNames = webEntries.map(e => e.serviceName);
+  const webContainerNames = webEntries.map(e => e.repoName);
+  const supportsSwitch = id.serverMode === 'both';
   const defaultMode = id.serverMode === 'cloud' ? 'cloud' : 'monolith';
 
   const modeCases = [];
   if (id.keepMonolith) {
-    modeCases.push('  monolith)\n    COMPOSE_FILE="compose.yaml"\n    ;;');
+    modeCases.push("    monolith) printf 'compose.yaml' ;;");
   }
   if (id.keepCloud) {
-    modeCases.push('  cloud)\n    COMPOSE_FILE="compose.cloud.yaml"\n    ;;');
+    modeCases.push("    cloud) printf 'compose.cloud.yaml' ;;");
   }
 
-  const targetHelp = ['  all                 更新当前模式全部服务（默认）'];
+  const targetHelp = ['  all                 当前模式全部服务（后端 + 已选管理端）'];
   if (id.serverMode === 'both') {
-    targetHelp.push('  backend | server    更新后端（monolith 更新 server；cloud 按序更新 system -> auth -> gateway）');
+    targetHelp.push('  backend | server    后端服务（monolith -> server；cloud -> system auth gateway）');
   } else if (id.serverMode === 'cloud') {
-    targetHelp.push('  backend | server    更新微服务后端（system -> auth -> gateway）');
+    targetHelp.push('  backend | server    微服务后端（system -> auth -> gateway）');
   } else {
-    targetHelp.push('  backend | server    更新单体后端 server');
+    targetHelp.push('  backend | server    单体后端 server');
   }
   if (id.keepCloud) {
-    targetHelp.push(`  system              仅更新 ${id.moduleNames.cloudSystem}`);
-    targetHelp.push(`  auth                仅更新 ${id.moduleNames.cloudAuth}`);
-    targetHelp.push(`  gateway             仅更新 ${id.moduleNames.cloudGateway}`);
+    targetHelp.push(`  system              仅 ${id.moduleNames.cloudSystem}（仅 cloud 模式）`);
+    targetHelp.push(`  auth                仅 ${id.moduleNames.cloudAuth}（仅 cloud 模式）`);
+    targetHelp.push(`  gateway             仅 ${id.moduleNames.cloudGateway}（仅 cloud 模式）`);
   }
   for (const name of webServiceNames) {
-    targetHelp.push(`  ${name.padEnd(18)}  仅更新 ${name} 管理端容器`);
+    targetHelp.push(`  ${name.padEnd(18)}  仅 ${name} 管理端容器`);
   }
 
   const backendCase =
     id.serverMode === 'monolith'
-      ? '    SERVICES=(server)'
+      ? '      SERVICES=(server)'
       : id.serverMode === 'cloud'
-        ? '    SERVICES=(system auth gateway)'
-        : `    if [[ "\${MODE}" == "monolith" ]]; then\n      SERVICES=(server)\n    else\n      SERVICES=(system auth gateway)\n    fi`;
+        ? '      SERVICES=(system auth gateway)'
+        : `      if [[ "\${MODE}" == "monolith" ]]; then\n        SERVICES=(server)\n      else\n        SERVICES=(system auth gateway)\n      fi`;
 
   const cloudShellCase = id.keepCloud
-    ? `  system|auth|gateway)
-    ${
-      id.serverMode === 'both'
-        ? 'if [[ "${MODE}" != "cloud" ]]; then\n      log_err "目标 ${TARGET} 仅适用于 cloud 模式"\n      exit 1\n    fi\n    '
-        : ''
-    }SERVICES=("\${TARGET}")
+    ? `    system|auth|gateway)
+      ${
+        supportsSwitch
+          ? 'if [[ "${MODE}" != "cloud" ]]; then\n        log_err "目标 ${TARGET} 仅适用于 cloud 模式（请切换 cloud 模式或传入 --mode cloud）"\n        exit 1\n      fi\n      '
+          : ''
+      }SERVICES=("\${TARGET}")
+      ;;`
+    : '';
+
+  const detectActiveModeFn = supportsSwitch
+    ? `detect_active_mode() {
+  local mono_up=false cloud_up=false
+  if is_compose_service_running "compose.yaml" server; then
+    mono_up=true
+  fi
+  if is_compose_service_running "compose.cloud.yaml" system auth gateway; then
+    cloud_up=true
+  fi
+
+  if [[ "\${mono_up}" == true && "\${cloud_up}" == true ]]; then
+    printf 'mixed'
+    return 0
+  fi
+  if [[ "\${cloud_up}" == true ]]; then
+    printf 'cloud'
+    return 0
+  fi
+  if [[ "\${mono_up}" == true ]]; then
+    printf 'monolith'
+    return 0
+  fi
+
+  local cid upstream=""
+  for cname in ${webContainerNames.join(' ')}; do
+    cid="$(docker ps -q --filter "name=^/\${cname}$" --filter "status=running" 2>/dev/null || true)"
+    if [[ -n "\${cid}" ]]; then
+      upstream="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "\${cid}" 2>/dev/null | grep -E '^API_UPSTREAM=' | head -n 1 || true)"
+      if [[ "\${upstream}" == *"gateway:"* ]]; then
+        printf 'cloud'
+        return 0
+      elif [[ "\${upstream}" == *"server:"* ]]; then
+        printf 'monolith'
+        return 0
+      fi
+    fi
+  done
+
+  printf 'stopped'
+}`
+    : id.serverMode === 'cloud'
+      ? `detect_active_mode() {
+  if is_compose_service_running "compose.cloud.yaml" system auth gateway; then
+    printf 'cloud'
+    return 0
+  fi
+  local cid
+  for cname in ${webContainerNames.join(' ')}; do
+    cid="$(docker ps -q --filter "name=^/\${cname}$" --filter "status=running" 2>/dev/null || true)"
+    if [[ -n "\${cid}" ]]; then
+      printf 'cloud'
+      return 0
+    fi
+  done
+  printf 'stopped'
+}`
+      : `detect_active_mode() {
+  if is_compose_service_running "compose.yaml" server; then
+    printf 'monolith'
+    return 0
+  fi
+  local cid
+  for cname in ${webContainerNames.join(' ')}; do
+    cid="$(docker ps -q --filter "name=^/\${cname}$" --filter "status=running" 2>/dev/null || true)"
+    if [[ -n "\${cid}" ]]; then
+      printf 'monolith'
+      return 0
+    fi
+  done
+  printf 'stopped'
+}`;
+
+  const switchHelpers = supportsSwitch
+    ? `persist_deploy_mode() {
+  local target_mode="$1"
+  local env_file="\${SCRIPT_DIR}/.env"
+  local tmp_file mode_perm
+  tmp_file="$(mktemp "\${SCRIPT_DIR}/.env.tmp.XXXXXX")"
+  trap 'rm -f "\${tmp_file}"' RETURN
+
+  mode_perm="$(stat -c '%a' "\${env_file}" 2>/dev/null || echo 600)"
+  if grep -qE '^[[:space:]]*DEPLOY_MODE=' "\${env_file}"; then
+    awk -v m="\${target_mode}" '
+      {
+        sub(/\\r$/, "")
+        if ($0 ~ /^[[:space:]]*DEPLOY_MODE=/) {
+          print "DEPLOY_MODE=" m
+        } else {
+          print $0
+        }
+      }
+    ' "\${env_file}" > "\${tmp_file}"
+  else
+    {
+      tr -d '\\r' < "\${env_file}"
+      printf '\\nDEPLOY_MODE=%s\\n' "\${target_mode}"
+    } > "\${tmp_file}"
+  fi
+  chmod "\${mode_perm}" "\${tmp_file}" 2>/dev/null || chmod 600 "\${tmp_file}"
+  mv "\${tmp_file}" "\${env_file}"
+  trap - RETURN
+  log_ok "已持久化更新 \${env_file} 中的 DEPLOY_MODE=\${target_mode}"
+}
+
+stop_opposite_mode_backend() {
+  case "\${TARGET}" in
+    all|backend|server|gateway)
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+
+  local opposite_file=""
+  local opposite_services=()
+  if [[ "\${MODE}" == "cloud" ]]; then
+    opposite_file="compose.yaml"
+    opposite_services=(server)
+  else
+    opposite_file="compose.cloud.yaml"
+    opposite_services=(gateway auth system)
+  fi
+
+  [[ -f "\${opposite_file}" ]] || return 0
+
+  local existing_ids
+  existing_ids="$(docker compose -f "\${opposite_file}" ps -aq "\${opposite_services[@]}" 2>/dev/null || true)"
+  if [[ -n "\${existing_ids}" ]]; then
+    log_info "检测到对端模式残留容器，正在停止并清理以释放共享端口 28100..."
+    docker compose -f "\${opposite_file}" rm -sf "\${opposite_services[@]}"
+    if [[ "\${TARGET}" != "all" ]]; then
+      log_warn "跨模式单端操作后前端 API_UPSTREAM 仍可能指向旧后端，建议执行 ./deploy.sh switch \${MODE} 或 ./deploy.sh update all --mode \${MODE}"
+    fi
+  fi
+}
+
+`
+    : 'stop_opposite_mode_backend() {\n  return 0\n}\n\n';
+
+  const switchHelpLine = supportsSwitch
+    ? `  switch  <monolith|cloud>\n                      安全切换部署模式（释放 28100 端口并联动重建前端上游；\n                      默认仅切换运行态不改 .env，传 --persist 才持久化）`
+    : '';
+  const switchOptionsHelp = supportsSwitch
+    ? `  --mode <模式>       显式指定部署模式：monolith | cloud\n  --pull              switch 时先拉取目标模式最新镜像\n  --persist           switch 时同步将 DEPLOY_MODE 写回 .env\n`
+    : '';
+  const switchExamples = supportsSwitch
+    ? `\n  ./deploy.sh switch cloud --pull\n  ./deploy.sh switch monolith --persist\n  ./deploy.sh logs -f -n 200 gateway`
+    : `\n  ./deploy.sh logs -f -n 200 ${id.serverMode === 'cloud' ? 'gateway' : 'server'}`;
+
+  const switchOptParse = supportsSwitch
+    ? `    --mode)
+      [[ $# -ge 2 ]] || { log_err "--mode 缺少参数值"; exit 1; }
+      MODE="$2"; MODE_SET=true; shift 2 ;;
+    --mode=*)
+      MODE="\${1#*=}"; MODE_SET=true; shift ;;
+    --persist)
+      PERSIST=true; shift ;;
+    --pull)
+      SWITCH_PULL=true; shift ;;`
+    : '';
+
+  const allowedActions = supportsSwitch
+    ? 'start|stop|restart|down|update|switch|status|logs|pull|prune'
+    : 'start|stop|restart|down|update|status|logs|pull|prune';
+
+  const modeResolveBlock = supportsSwitch
+    ? `if [[ "\${ACTION}" == "switch" ]]; then
+  if [[ "\${TARGET_SET}" == false ]]; then
+    log_err "switch 命令必须指定目标模式：monolith 或 cloud"
+    exit 1
+  fi
+  if [[ "\${TARGET}" != "monolith" && "\${TARGET}" != "cloud" ]]; then
+    log_err "switch 仅支持切换为 monolith 或 cloud，收到：\${TARGET}"
+    exit 1
+  fi
+  if [[ "\${MODE_SET}" == true && "\${MODE}" != "\${TARGET}" ]]; then
+    log_err "switch 目标模式 (\${TARGET}) 与 --mode (\${MODE}) 冲突"
+    exit 1
+  fi
+  MODE="\${TARGET}"
+  TARGET="all"
+else
+  if [[ "\${MODE_SET}" == false ]]; then
+    case "\${ACTION}" in
+      stop|restart|status|logs)
+        if [[ "\${ACTION}" == "logs" && ( "\${TARGET}" == "system" || "\${TARGET}" == "auth" || "\${TARGET}" == "gateway" ) ]]; then
+          MODE="cloud"
+        elif [[ "\${ACTIVE_MODE}" == "monolith" || "\${ACTIVE_MODE}" == "cloud" ]]; then
+          MODE="\${ACTIVE_MODE}"
+        else
+          MODE="\${DEFAULT_MODE}"
+        fi
+        ;;
+      *)
+        MODE="\${DEFAULT_MODE}"
+        ;;
+    esac
+  fi
+fi`
+    : `MODE="\${DEFAULT_MODE}"`;
+
+  const switchCaseBlock = supportsSwitch
+    ? `
+  switch)
+    log_info "部署目录：\${SCRIPT_DIR} | 切换模式：\${ACTIVE_MODE} -> \${MODE} (\${COMPOSE_FILE}) | 持久化(.env)：\${PERSIST}"
+    if [[ "\${SWITCH_PULL}" == true ]]; then
+      log_info "[1/3] 拉取 \${MODE} 模式最新镜像..."
+      docker compose -f "\${COMPOSE_FILE}" pull
+    else
+      log_info "[1/3] 复用本地缓存镜像（如需更新请追加 --pull）..."
+    fi
+    log_info "[2/3] 清理对端模式后端容器并重建 \${MODE} 全栈..."
+    stop_opposite_mode_backend
+    cleanup_detached_network_containers
+    docker compose -f "\${COMPOSE_FILE}" up -d --remove-orphans --wait --wait-timeout "\${WAIT_TIMEOUT}"
+    if [[ "\${PERSIST}" == true ]]; then
+      persist_deploy_mode "\${MODE}"
+    else
+      log_info "提示：未修改 .env 中的 DEPLOY_MODE=\${DEFAULT_MODE}（仅临时运行 \${MODE} 模式；如需持久化请传 --persist）"
+    fi
+    log_ok "[3/3] 已切换至 \${MODE} 模式并全部健康就绪："
+    docker compose -f "\${COMPOSE_FILE}" ps
     ;;`
+    : '';
+
+  const statusOppositeBlock = supportsSwitch
+    ? `    opp_file=""
+    opp_services=()
+    if [[ "\${MODE}" == "cloud" ]]; then
+      opp_file="compose.yaml"
+      opp_services=(server)
+    else
+      opp_file="compose.cloud.yaml"
+      opp_services=(gateway auth system)
+    fi
+    if [[ -f "\${opp_file}" ]]; then
+      opp_ids="$(docker compose -f "\${opp_file}" ps -aq "\${opp_services[@]}" 2>/dev/null || true)"
+      if [[ -n "\${opp_ids}" ]]; then
+        printf "\\n"
+        log_warn "检测到对端模式 (\${opp_file}) 存在以下残留容器："
+        docker compose -f "\${opp_file}" ps "\${opp_services[@]}"
+      fi
+    fi`
     : '';
 
   return `#!/usr/bin/env bash
 # ==============================================================================
-# ${slugTitle} 容器服务无感更新脚本（可独立放置于服务器部署目录运行）
+# ${slugTitle} 全栈容器全生命周期管理脚本（可独立放置于服务器部署目录运行）
 #
 # @author ${id.options.replaceAuthor ? id.authorName : 'Ateng'}
 # @since 2026-12-02
@@ -2359,28 +2606,55 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 
+ACTION=""
 TARGET="all"
 TARGET_SET=false
 MODE=""
+MODE_SET=false
 WAIT_TIMEOUT=180
 NO_PRUNE=false
+PERSIST=false
+SWITCH_PULL=false
+REMOVE_VOLUMES=false
+FOLLOW=false
+LOG_LINES=100
 
 log_info() { printf "[INFO] %s\\n" "$1"; }
 log_ok() { printf "[OK] %s\\n" "$1"; }
+log_warn() { printf "[WARN] %s\\n" "$1"; }
 log_err() { printf "[ERROR] %s\\n" "$1" >&2; }
 
 show_help() {
   cat <<'EOF'
-用法: ./update.sh [目标] [选项]
+用法: ./deploy.sh <命令> [目标|模式] [选项]
 
-目标:
+生命周期命令:
+  start   [目标]      启动目标服务（不拉取镜像）
+  stop    [目标]      停止目标服务（保留容器与数据卷）
+  restart [目标]      重启目标服务并等待健康就绪
+  down                停止并移除应用容器与网络（默认保留数据卷）
+  update  [目标]      拉取最新镜像、滚动重建并等待健康（默认清理悬空镜像）
+${switchHelpLine ? switchHelpLine + '\n' : ''}  status  [目标]      显示默认/活跃模式及容器运行状态
+  logs    [目标]      查看服务日志（默认最近 100 行）
+  pull    [目标]      仅拉取目标镜像
+  prune               清理悬空镜像缓存 (docker image prune -f)
+  help                显示本帮助信息
+
+目标 (默认 all):
 ${targetHelp.join('\n')}
 
-选项:
-  ${id.serverMode === 'both' ? '--mode <模式>       指定部署模式：monolith | cloud（默认读取 .env 中的 DEPLOY_MODE）' : ''}
-  --wait-timeout <秒> 等待容器健康就绪超时秒数（默认 180）
-  --no-prune          跳过更新后的悬空镜像清理
+常用选项:
+${switchOptionsHelp}  --wait-timeout <秒> 等待容器健康就绪超时秒数（默认 180）
+  --no-prune          update 时跳过悬空镜像清理
+  --volumes, -v       down 时一并删除持久化命名卷（谨慎使用）
+  -f, --follow        logs 时持续跟踪日志输出
+  -n, --lines <行数>  logs 输出行数（默认 100）
   -h, --help          显示本帮助信息
+
+示例:
+  ./deploy.sh status
+  ./deploy.sh start
+  ./deploy.sh update backend${switchExamples}
 EOF
 }
 
@@ -2394,94 +2668,294 @@ read_env_value() {
   printf '%s' "\${line}"
 }
 
+compose_file_for_mode() {
+  case "$1" in
+${modeCases.join('\n')}
+    *) return 1 ;;
+  esac
+}
+
+is_compose_service_running() {
+  local file="$1"
+  shift
+  [[ -f "\${file}" ]] || return 1
+  local cids cid status
+  cids="$(docker compose -f "\${file}" ps -q "$@" 2>/dev/null || true)"
+  [[ -n "\${cids}" ]] || return 1
+  while IFS= read -r cid; do
+    [[ -n "\${cid}" ]] || continue
+    status="$(docker inspect --format '{{.State.Status}}' "\${cid}" 2>/dev/null || true)"
+    if [[ "\${status}" == "running" || "\${status}" == "restarting" ]]; then
+      return 0
+    fi
+  done <<< "\${cids}"
+  return 1
+}
+
+${detectActiveModeFn}
+
+${switchHelpers}cleanup_detached_network_containers() {
+  local cids=""
+  if [[ "\${TARGET}" == "all" ]]; then
+    cids="$(docker compose -f "\${COMPOSE_FILE}" ps -aq 2>/dev/null || true)"
+  else
+    cids="$(docker compose -f "\${COMPOSE_FILE}" ps -aq "\${SERVICES[@]}" 2>/dev/null || true)"
+  fi
+  [[ -n "\${cids}" ]] || return 0
+
+  local cid meta net_mode net_count cname
+  while IFS= read -r cid; do
+    [[ -n "\${cid}" ]] || continue
+    meta="$(docker inspect --format '{{.HostConfig.NetworkMode}}|{{len .NetworkSettings.Networks}}|{{.Name}}' "\${cid}" 2>/dev/null || true)"
+    IFS='|' read -r net_mode net_count cname <<< "\${meta}"
+    if [[ -n "\${net_mode}" && "\${net_mode}" != "none" && "\${net_mode}" != "host" && "\${net_mode}" != container:* && "\${net_count:-0}" == "0" ]]; then
+      log_info "检测到残缺无网络容器 \${cname#/} (NetworkMode=\${net_mode}, Networks=0)，正在强制移除以便重建..."
+      docker rm -f "\${cid}" >/dev/null
+    fi
+  done <<< "\${cids}"
+}
+
+resolve_services() {
+  SERVICES=()
+  case "\${TARGET}" in
+    all)
+      ;;
+    backend|server)
+${backendCase}
+      ;;
+${cloudShellCase ? cloudShellCase + '\n' : ''}    ${webServiceNames.join('|')})
+      SERVICES=("\${TARGET}")
+      ;;
+    *)
+      log_err "不支持的目标：\${TARGET}"
+      show_help >&2
+      exit 1
+      ;;
+  esac
+}
+
+if [[ $# -eq 0 ]]; then
+  show_help
+  exit 0
+fi
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    ${id.serverMode === 'both' ? '--mode) [[ $# -ge 2 ]] || { log_err "--mode 缺少参数"; exit 1; }; MODE="$2"; shift 2 ;;\n    --mode=*) MODE="${1#*=}"; shift ;;' : ''}
-    --wait-timeout) [[ $# -ge 2 ]] || { log_err "--wait-timeout 缺少参数"; exit 1; }; WAIT_TIMEOUT="$2"; shift 2 ;;
-    --wait-timeout=*) WAIT_TIMEOUT="\${1#*=}"; shift ;;
-    --no-prune) NO_PRUNE=true; shift ;;
-    -h|--help) show_help; exit 0 ;;
-    -*) log_err "未知选项：$1"; show_help >&2; exit 1 ;;
+${switchOptParse ? switchOptParse + '\n' : ''}    --wait-timeout)
+      [[ $# -ge 2 ]] || { log_err "--wait-timeout 缺少参数值"; exit 1; }
+      WAIT_TIMEOUT="$2"; shift 2 ;;
+    --wait-timeout=*)
+      WAIT_TIMEOUT="\${1#*=}"; shift ;;
+    --no-prune)
+      NO_PRUNE=true; shift ;;
+    --volumes|-v)
+      REMOVE_VOLUMES=true; shift ;;
+    -f|--follow)
+      FOLLOW=true; shift ;;
+    -n|--lines)
+      [[ $# -ge 2 ]] || { log_err "$1 缺少行数参数"; exit 1; }
+      LOG_LINES="$2"; shift 2 ;;
+    --lines=*)
+      LOG_LINES="\${1#*=}"; shift ;;
+    -h|--help)
+      show_help; exit 0 ;;
+    -*)
+      log_err "未知选项：$1"; show_help >&2; exit 1 ;;
     *)
-      [[ "\${TARGET_SET}" == true ]] && { log_err "仅支持指定单个目标：$1"; exit 1; }
-      TARGET="$1"; TARGET_SET=true; shift ;;
+      if [[ -z "\${ACTION}" ]]; then
+        ACTION="$1"
+      elif [[ "\${TARGET_SET}" == false ]]; then
+        TARGET="$1"; TARGET_SET=true
+      else
+        log_err "多余的位置参数：$1"; show_help >&2; exit 1
+      fi
+      shift ;;
   esac
 done
+
+case "\${ACTION}" in
+  help|"")
+    show_help; exit 0 ;;
+  ${allowedActions})
+    ;;
+  *)
+    log_err "未知命令：\${ACTION}"; show_help >&2; exit 1 ;;
+esac
 
 if ! [[ "\${WAIT_TIMEOUT}" =~ ^[0-9]+$ ]] || [[ "\${WAIT_TIMEOUT}" -le 0 ]]; then
   log_err "--wait-timeout 必须为正整数秒：\${WAIT_TIMEOUT}"
   exit 1
 fi
 
+if ! [[ "\${LOG_LINES}" =~ ^[0-9]+$ ]] || [[ "\${LOG_LINES}" -le 0 ]]; then
+  log_err "--lines 必须为正整数：\${LOG_LINES}"
+  exit 1
+fi
+
 cd "\${SCRIPT_DIR}"
+
+if [[ "\${ACTION}" == "prune" ]]; then
+  if [[ "\${TARGET_SET}" == true ]]; then
+    log_err "prune 命令不接受目标参数：\${TARGET}"
+    exit 1
+  fi
+  log_info "正在清理悬空 Docker 镜像缓存..."
+  docker image prune -f
+  log_ok "镜像清理完成。"
+  exit 0
+fi
+
 if [[ ! -f ".env" ]]; then
   log_err "未找到 \${SCRIPT_DIR}/.env，请先执行：cp .env.example .env 并填写实际配置"
   exit 1
 fi
 
-if [[ -z "\${MODE}" ]]; then
-  MODE="$(read_env_value "DEPLOY_MODE" ".env")"
-  MODE="\${MODE:-${defaultMode}}"
-fi
+DEFAULT_MODE="$(read_env_value "DEPLOY_MODE" ".env")"
+DEFAULT_MODE="\${DEFAULT_MODE:-${defaultMode}}"
+ACTIVE_MODE="$(detect_active_mode)"
 
-case "\${MODE}" in
-${modeCases.join('\n')}
-  *)
-    log_err "不支持的 DEPLOY_MODE=\${MODE}"
-    exit 1
-    ;;
-esac
+${modeResolveBlock}
+
+if ! COMPOSE_FILE="$(compose_file_for_mode "\${MODE}")"; then
+  log_err "不支持的部署模式：\${MODE}"
+  exit 1
+fi
 
 if [[ ! -f "\${COMPOSE_FILE}" ]]; then
   log_err "未找到编排文件：\${SCRIPT_DIR}/\${COMPOSE_FILE}"
   exit 1
 fi
 
-SERVICES=()
-case "\${TARGET}" in
-  all)
+if [[ "\${ACTION}" == "down" && "\${TARGET_SET}" == true ]]; then
+  log_err "down 命令面向全栈清理，不接受单服务目标参数：\${TARGET}"
+  exit 1
+fi
+
+resolve_services
+
+case "\${ACTION}" in
+  start)
+    log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 动作：start | 目标：\${TARGET}"
+    stop_opposite_mode_backend
+    cleanup_detached_network_containers
+    if [[ "\${TARGET}" == "all" ]]; then
+      docker compose -f "\${COMPOSE_FILE}" up -d --remove-orphans --wait --wait-timeout "\${WAIT_TIMEOUT}"
+    else
+      for svc in "\${SERVICES[@]}"; do
+        log_info "正在启动服务：\${svc}"
+        docker compose -f "\${COMPOSE_FILE}" up -d --no-deps --wait --wait-timeout "\${WAIT_TIMEOUT}" "\${svc}"
+      done
+    fi
+    log_ok "启动完成，当前容器状态："
+    docker compose -f "\${COMPOSE_FILE}" ps
     ;;
-  backend|server)
-${backendCase}
+
+  stop)
+    log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 动作：stop | 目标：\${TARGET}"
+    if [[ "\${TARGET}" == "all" ]]; then
+      docker compose -f "\${COMPOSE_FILE}" stop
+    else
+      docker compose -f "\${COMPOSE_FILE}" stop "\${SERVICES[@]}"
+    fi
+    log_ok "已停止目标服务。"
     ;;
-${cloudShellCase}
-  ${webServiceNames.join('|')})
-    SERVICES=("\${TARGET}")
+
+  restart)
+    log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 动作：restart | 目标：\${TARGET}"
+    stop_opposite_mode_backend
+    cleanup_detached_network_containers
+    if [[ "\${TARGET}" == "all" ]]; then
+      if [[ -n "$(docker compose -f "\${COMPOSE_FILE}" ps -q 2>/dev/null || true)" ]]; then
+        docker compose -f "\${COMPOSE_FILE}" restart
+      fi
+      docker compose -f "\${COMPOSE_FILE}" up -d --no-recreate --remove-orphans --wait --wait-timeout "\${WAIT_TIMEOUT}"
+    else
+      for svc in "\${SERVICES[@]}"; do
+        if [[ -n "$(docker compose -f "\${COMPOSE_FILE}" ps -q "\${svc}" 2>/dev/null || true)" ]]; then
+          log_info "正在重启服务：\${svc}"
+          docker compose -f "\${COMPOSE_FILE}" restart "\${svc}"
+        fi
+        docker compose -f "\${COMPOSE_FILE}" up -d --no-recreate --no-deps --wait --wait-timeout "\${WAIT_TIMEOUT}" "\${svc}"
+      done
+    fi
+    log_ok "重启完成并已健康就绪："
+    docker compose -f "\${COMPOSE_FILE}" ps
     ;;
-  *)
-    log_err "不支持的更新目标：\${TARGET}"
-    show_help >&2
-    exit 1
+
+  down)
+    log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 动作：down | 清理卷：\${REMOVE_VOLUMES}"
+    stop_opposite_mode_backend
+    down_args=(--remove-orphans)
+    if [[ "\${REMOVE_VOLUMES}" == true ]]; then
+      down_args+=(--volumes)
+    fi
+    docker compose -f "\${COMPOSE_FILE}" down "\${down_args[@]}"
+    log_ok "已停止并移除应用容器与默认网络。"
+    ;;
+
+  pull)
+    log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 动作：pull | 目标：\${TARGET}"
+    if [[ "\${TARGET}" == "all" ]]; then
+      docker compose -f "\${COMPOSE_FILE}" pull
+    else
+      docker compose -f "\${COMPOSE_FILE}" pull "\${SERVICES[@]}"
+    fi
+    log_ok "镜像拉取完成。"
+    ;;
+
+  update)
+    log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 动作：update | 目标：\${TARGET}"
+    log_info "[1/3] 拉取最新容器镜像..."
+    if [[ "\${TARGET}" == "all" ]]; then
+      docker compose -f "\${COMPOSE_FILE}" pull
+    else
+      docker compose -f "\${COMPOSE_FILE}" pull "\${SERVICES[@]}"
+    fi
+    stop_opposite_mode_backend
+    cleanup_detached_network_containers
+    log_info "[2/3] 重建并等待目标容器健康就绪..."
+    if [[ "\${TARGET}" == "all" ]]; then
+      docker compose -f "\${COMPOSE_FILE}" up -d --remove-orphans --wait --wait-timeout "\${WAIT_TIMEOUT}"
+    else
+      for svc in "\${SERVICES[@]}"; do
+        log_info "正在更新服务：\${svc}"
+        docker compose -f "\${COMPOSE_FILE}" up -d --no-deps --wait --wait-timeout "\${WAIT_TIMEOUT}" "\${svc}"
+      done
+    fi
+    if [[ "\${NO_PRUNE}" == false ]]; then
+      log_info "[3/3] 清理悬空镜像缓存..."
+      docker image prune -f >/dev/null
+    else
+      log_info "[3/3] 已跳过镜像清理 (--no-prune)"
+    fi
+    log_ok "更新完成，当前容器状态："
+    docker compose -f "\${COMPOSE_FILE}" ps
+    ;;
+${switchCaseBlock}
+  status)
+    printf "部署目录: %s\\n" "\${SCRIPT_DIR}"
+    printf ".env 默认模式 (DEPLOY_MODE): %s\\n" "\${DEFAULT_MODE}"
+    printf "当前实测活跃模式: %s\\n" "\${ACTIVE_MODE}"
+    printf "当前展示编排: %s (%s)\\n\\n" "\${MODE}" "\${COMPOSE_FILE}"
+    if [[ "\${TARGET}" == "all" ]]; then
+      docker compose -f "\${COMPOSE_FILE}" ps
+    else
+      docker compose -f "\${COMPOSE_FILE}" ps "\${SERVICES[@]}"
+    fi
+${statusOppositeBlock}
+    ;;
+
+  logs)
+    log_args=(--tail "\${LOG_LINES}")
+    if [[ "\${FOLLOW}" == true ]]; then
+      log_args+=(-f)
+    fi
+    if [[ "\${TARGET}" == "all" ]]; then
+      docker compose -f "\${COMPOSE_FILE}" logs "\${log_args[@]}"
+    else
+      docker compose -f "\${COMPOSE_FILE}" logs "\${log_args[@]}" "\${SERVICES[@]}"
+    fi
     ;;
 esac
-
-log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 目标：\${TARGET}"
-
-log_info "[1/3] 拉取最新容器镜像..."
-if [[ "\${TARGET}" == "all" ]]; then
-  docker compose -f "\${COMPOSE_FILE}" pull
-else
-  docker compose -f "\${COMPOSE_FILE}" pull "\${SERVICES[@]}"
-fi
-
-log_info "[2/3] 重建并等待目标容器健康就绪..."
-if [[ "\${TARGET}" == "all" ]]; then
-  docker compose -f "\${COMPOSE_FILE}" up -d --remove-orphans --wait --wait-timeout "\${WAIT_TIMEOUT}"
-else
-  for svc in "\${SERVICES[@]}"; do
-    log_info "正在更新服务：\${svc}"
-    docker compose -f "\${COMPOSE_FILE}" up -d --no-deps --wait --wait-timeout "\${WAIT_TIMEOUT}" "\${svc}"
-  done
-fi
-
-if [[ "\${NO_PRUNE}" == false ]]; then
-  log_info "[3/3] 清理悬空镜像缓存..."
-  docker image prune -f >/dev/null
-else
-  log_info "[3/3] 已跳过镜像清理 (--no-prune)"
-fi
-
-log_ok "更新完成，当前容器状态："
-docker compose -f "\${COMPOSE_FILE}" ps
 `;
 }
