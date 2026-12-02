@@ -2020,7 +2020,7 @@ services:
       - path: .env
         required: false
     ports:
-      - "\${BIND_HOST:-0.0.0.0}:\${${ep}_SERVER_PORT:-28100}:28100"
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_SERVER_PORT:-28100}:28100"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -2029,6 +2029,8 @@ services:
       TZ: \${TZ:-Asia/Shanghai}
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${SERVER_JAVA_OPTS:--Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError}
+      ${ep}_SERVER_PORT: "28100"
+      ${ep}_MANAGEMENT_PORT: "29100"
     logging:
       driver: "json-file"
       options:
@@ -2071,8 +2073,8 @@ services:
       - path: .env
         required: false
     ports:
-      - "\${BIND_HOST:-0.0.0.0}:\${${ep}_SYSTEM_PORT:-28102}:28102"
-      - "\${BIND_HOST:-0.0.0.0}:\${${ep}_DUBBO_PORT:-30102}:30102"
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_SYSTEM_PORT:-28102}:28102"
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_DUBBO_PORT:-30102}:30102"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -2081,6 +2083,9 @@ services:
       TZ: \${TZ:-Asia/Shanghai}
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${CLOUD_SYSTEM_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
+      ${ep}_SYSTEM_PORT: "28102"
+      ${ep}_DUBBO_PORT: "30102"
+      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"
     logging:
       driver: "json-file"
       options:
@@ -2095,7 +2100,7 @@ services:
       - path: .env
         required: false
     ports:
-      - "\${BIND_HOST:-0.0.0.0}:\${${ep}_AUTH_PORT:-28101}:28101"
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_AUTH_PORT:-28101}:28101"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -2104,6 +2109,8 @@ services:
       TZ: \${TZ:-Asia/Shanghai}
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${CLOUD_AUTH_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
+      ${ep}_AUTH_PORT: "28101"
+      ${ep}_AUTH_MANAGEMENT_PORT: "29101"
     depends_on:
       system:
         condition: service_healthy
@@ -2121,7 +2128,7 @@ services:
       - path: .env
         required: false
     ports:
-      - "\${BIND_HOST:-0.0.0.0}:\${${ep}_GATEWAY_PORT:-28100}:28100"
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_GATEWAY_PORT:-28100}:28100"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -2130,6 +2137,8 @@ services:
       TZ: \${TZ:-Asia/Shanghai}
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${CLOUD_GATEWAY_JAVA_OPTS:--Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError}
+      ${ep}_GATEWAY_PORT: "28100"
+      ${ep}_GATEWAY_MANAGEMENT_PORT: "29100"
     depends_on:
       system:
         condition: service_healthy
@@ -2187,13 +2196,15 @@ export function renderRootDeployEnvExample(id) {
   const nacosBlock = id.keepCloud
     ? `
 # ------------------------------------------------------------------------------
-# 9. Cloud 微服务模式 Nacos 配置
+# 9. Cloud 微服务模式 Nacos 与网关代理配置
 # ------------------------------------------------------------------------------
 ${ep}_NACOS_SERVER=host.docker.internal:8848
 ${ep}_NACOS_NAMESPACE=
 ${ep}_NACOS_GROUP=DEFAULT_GROUP
 ${ep}_NACOS_USERNAME=
-${ep}_NACOS_PASSWORD=`
+${ep}_NACOS_PASSWORD=
+# 经过双层反代（外层 HTTPS Nginx + 前端容器 Nginx）时改为 2，单层反代保持 1
+${ep}_GATEWAY_TRUSTED_PROXY_COUNT=1`
     : '';
 
   return `# ==============================================================================
@@ -2212,11 +2223,12 @@ SERVER_TAG=latest
 ${webTags}
 
 # ------------------------------------------------------------------------------
-# 2. 时区、绑定地址与宿主机端口映射
+# 2. 时区、绑定地址与宿主机端口映射（后端默认仅本机回环监听）
 # ------------------------------------------------------------------------------
 TZ=Asia/Shanghai
 SPRING_PROFILES_ACTIVE=prod
 BIND_HOST=0.0.0.0
+SERVER_BIND_HOST=127.0.0.1
 ${webPorts}
 ${serverPorts.join('\n')}
 
@@ -2227,6 +2239,8 @@ ${jvmLines.join('\n')}
 
 # ------------------------------------------------------------------------------
 # 4. 数据库与 Flyway 迁移
+# 安全提示：首次建表完成后及多实例扩容前请改为 ${ep}_FLYWAY_ENABLED=false；
+#           跨公网或合规数据库请改用 useSSL=true&allowPublicKeyRetrieval=false
 # ------------------------------------------------------------------------------
 ${ep}_DB_URL=jdbc:mysql://host.docker.internal:3306/${id.dbName}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
 ${ep}_DB_USERNAME=YOUR_DB_USERNAME
@@ -2249,20 +2263,31 @@ ${ep}_AUTH_SESSION_HANDLE_SECRET=YOUR_SESSION_HANDLE_SECRET
 
 # ------------------------------------------------------------------------------
 # 7. 对象存储
+# 外链提示：容器内若用 host.docker.internal 访问 S3，公网浏览器无法解析，生产请填写浏览器可达的 ${ep}_S3_DOMAIN
 # ------------------------------------------------------------------------------
 ${ep}_STORAGE_TYPE=s3
 ${ep}_S3_ENDPOINT=http://host.docker.internal:9000
 ${ep}_S3_BUCKET=YOUR_S3_BUCKET
 ${ep}_S3_ACCESS_KEY=YOUR_S3_ACCESS_KEY
 ${ep}_S3_SECRET_KEY=YOUR_S3_SECRET_KEY
+${ep}_S3_REGION=us-east-1
+${ep}_S3_PATH_STYLE=true
+${ep}_S3_DOMAIN=
 ${ep}_S3_AUTO_CREATE_BUCKET=true
 
 # ------------------------------------------------------------------------------
-# 8. 业务开关与首次初始化
+# 8. 业务开关、可信代理与首次初始化
 # ------------------------------------------------------------------------------
 ${ep}_TENANT_ENABLED=false
 ${ep}_AUTH_CAPTCHA_ENABLED=true
 ${ep}_INIT_SUPER_ADMIN_PASSWORD=
+# 前置 Nginx / 容器反代 / 云 SLB 时务必填写可信代理网段 CIDR（逗号分隔），避免全员共享同一限流/锁定桶
+${ep}_TRUSTED_PROXIES=
+# 可选安全与会话微调（默认值见 application-prod.yml）
+# ${ep}_SATOKEN_ACTIVE_TIMEOUT=30m
+# ${ep}_CORS_ENABLED=false
+# ${ep}_CORS_ALLOWED_ORIGINS=
+# ${ep}_CORS_ALLOW_CREDENTIALS=false
 ${nacosBlock}
 `;
 }

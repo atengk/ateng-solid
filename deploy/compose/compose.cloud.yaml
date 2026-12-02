@@ -1,0 +1,131 @@
+# ==============================================================================
+# ateng-solid 全栈聚合 Docker Compose 编排（Cloud 微服务三壳 + 双前端管理台）
+# 按需备用形态：不捆绑 Nacos/数据库/Redis/S3，与单体 compose.yaml 二选一启动
+# 启动命令：docker compose -f compose.cloud.yaml up -d 或 bash update.sh --mode cloud
+# ==============================================================================
+services:
+  system:
+    image: ${SYSTEM_IMAGE:-${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/${IMAGE_NAMESPACE:-atengk}/ateng-solid-cloud-system:${SERVER_TAG:-latest}}
+    container_name: ateng-solid-cloud-system
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${SERVER_BIND_HOST:-127.0.0.1}:${SOLID_SYSTEM_PORT:-28102}:28102"
+      - "${SERVER_BIND_HOST:-127.0.0.1}:${SOLID_DUBBO_PORT:-30102}:30102"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - system_logs:/opt/app/logs
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      JAVA_TOOL_OPTIONS: ${CLOUD_SYSTEM_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
+      SOLID_SYSTEM_PORT: "28102"
+      SOLID_DUBBO_PORT: "30102"
+      SOLID_SYSTEM_MANAGEMENT_PORT: "29102"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+
+  auth:
+    image: ${AUTH_IMAGE:-${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/${IMAGE_NAMESPACE:-atengk}/ateng-solid-cloud-auth:${SERVER_TAG:-latest}}
+    container_name: ateng-solid-cloud-auth
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${SERVER_BIND_HOST:-127.0.0.1}:${SOLID_AUTH_PORT:-28101}:28101"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - auth_logs:/opt/app/logs
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      JAVA_TOOL_OPTIONS: ${CLOUD_AUTH_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
+      SOLID_AUTH_PORT: "28101"
+      SOLID_AUTH_MANAGEMENT_PORT: "29101"
+    depends_on:
+      system:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+
+  gateway:
+    image: ${GATEWAY_IMAGE:-${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/${IMAGE_NAMESPACE:-atengk}/ateng-solid-cloud-gateway:${SERVER_TAG:-latest}}
+    container_name: ateng-solid-cloud-gateway
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${SERVER_BIND_HOST:-127.0.0.1}:${SOLID_GATEWAY_PORT:-28100}:28100"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - gateway_logs:/opt/app/logs
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      JAVA_TOOL_OPTIONS: ${CLOUD_GATEWAY_JAVA_OPTS:--Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError}
+      SOLID_GATEWAY_PORT: "28100"
+      SOLID_GATEWAY_MANAGEMENT_PORT: "29100"
+    depends_on:
+      system:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+
+  admin-web:
+    image: ${ADMIN_WEB_IMAGE:-${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/${IMAGE_NAMESPACE:-atengk}/ateng-solid-admin-web:${ADMIN_WEB_TAG:-latest}}
+    container_name: ateng-solid-admin-web
+    ports:
+      - "${BIND_HOST:-0.0.0.0}:${ADMIN_WEB_PORT:-28000}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      API_UPSTREAM: ${CLOUD_API_UPSTREAM:-http://gateway:28100}
+    depends_on:
+      gateway:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  admin-web-vben:
+    image: ${ADMIN_WEB_VBEN_IMAGE:-${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/${IMAGE_NAMESPACE:-atengk}/ateng-solid-admin-web-vben:${ADMIN_WEB_VBEN_TAG:-latest}}
+    container_name: ateng-solid-admin-web-vben
+    ports:
+      - "${BIND_HOST:-0.0.0.0}:${ADMIN_WEB_VBEN_PORT:-28001}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      API_UPSTREAM: ${CLOUD_API_UPSTREAM:-http://gateway:28100}
+    depends_on:
+      gateway:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+volumes:
+  system_logs: {}
+  auth_logs: {}
+  gateway_logs: {}
