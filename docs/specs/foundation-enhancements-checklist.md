@@ -29,6 +29,8 @@
 | **Spec 3**（RBAC/数据权限/可开关多租户/导入） | **B2** (`#1077`)、**B3** (`#1078`)、**B7** (`#1093`)、**B8** (`#1134`)、**B9** (`#1163`)、**B10** (`#1164`)、**B13** (`#1167`)、**B14** (`#1171`)、**B16** (`#1173`)、**B17** (`#1174`)、**U0** (`#362~#364`)、**U6~U8** (`#370~#372`)、**U11** (`#375`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 级 `@DataScope`、组织与 RBAC、可开关多租户与套餐裁剪、500 行三段式 Fesod 并发导入与批注回写 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 4**（枚举/字典/参数/头像/审计/观测） | **B5** (`#1094`)、**B8** (`#1134`)、**B9** (`#1163`)、**B11** (`#1165`)、**B15** (`#1172`)、**B18~B26**、**U0** (`#362`)、**U4** (`#367`)、**U11~U22** | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 7 项静态枚举接管、字典/参数多租户缓存、操作/登录只读审计、S3/RustFS（含 `local` `#1172` 回退）预签名 `inline` 头像直链、独立管理面端口与 `TwoLevel` 自适应降级 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C12** (`#198~#212`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 模块共享核（含 `ateng-solid-security` 零持久层安全薄模块）+ `cloud-{gateway,auth,system}` 三壳、双层 ArchUnit、`scripts/cloud.sh`、`deploy/nacos/` 与本地 8 场景全链路实测（`#79`/`#80`~`#86` 完结） | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
+| **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`) | 🟢 **底座 `dev` 已闭环（CI 全绿）** / ⏳ **待 `v1.2.2` 发版锁版** | 4 项底座通用改造已合入 `ateng-boot dev`（`1ecfcf90`）且 GitHub Actions 全绿关单，已解锁 Wave 1 `Spec 6A~6D` 详规编写与经 `-SNAPSHOT` 本地联调 | 合入 `main` 与正式发版前须待 `ateng-boot v1.2.2` 正式版发布并锁回正式版本号 |
+| **第二阶段 Wave 2**（`ext-job-local` / `ext-job-snail` / `ext-auth-otp` / `ext-auth-social`） | **B38**（规划预登记）、**B39**（规划预登记） | ⚪ **规划预登记（待 Wave 2 启动前建单）** | 战略路线图已锁定选型与阻塞边界；其中 `ext-job-snail` 另需在 Wave 2 前置调研 SnailJob 控制台 UI 接入与统一授权 | Wave 2 启动前确认提报 `B38` / `B39` 并完成前置 UI 授权调研后开启详规 |
 
 ---
 
@@ -369,6 +371,61 @@
 - **关联议题**：[`atengk/ateng-boot#1196`](https://github.com/atengk/ateng-boot/issues/1196)
 - **准入纪律**：**严禁在 `ateng-solid-server` `OnlineSessionService` 中绕过底座分页接口自行拉取全量令牌做业务侧重排**。
 - **核实状态**：- [x] 已随 `ateng-boot v1.2.1`（`8143c724`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.2.1`**（[`atengk/ateng-boot#1196`](https://github.com/atengk/ateng-boot/issues/1196)，提交 `21b0655a`，`OnlineSessionService` 已接入 `prioritizeTokenValue(currentToken)`）
+
+### [B35] 高优先级（第二阶段前置 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-flyway` 支持同库多可插拔模块独立迁移注册（`FlywayModuleRegistration` SPI）
+
+- **现状与源码锚点**：核查 `ateng-boot:1.2.1` 源码（`SingleDataSourceFlywayTargetResolver.java:L138-L150`、`AtengFlywayAutoConfiguration.java:L215-L272`、`FlywayConfigurationSupport.java:L143-L148`，详见 [phase2-boot-1.2.1-extension-capabilities.md](./_research/phase2-boot-1.2.1-extension-capabilities.md) §1）确认，`ateng-boot-flyway` 仅支持按数据源路由并向容器注册单一 `@Bean Flyway`，单数据源模式下配置额外 `datasources.<dsKey>` 缺独立 JDBC URL 会直接抛 `FlywayException(TARGET_NOT_FOUND)`；若将多可插拔扩展 SQL 直接混入内核 `spring.flyway.locations`，将引发版本号碰撞、`out-of-order: false` 阻塞及卸载裁剪扩展时 `validate-on-migrate: true` 启动崩溃。
+- **实际落地通用改造（100% 向后兼容 · `ateng-boot dev` 提交 `003ea616`）**：
+  1. **跨模块历史表豁免 SPI**：`ateng-boot-core` 新增 `TenantIgnoreTableProvider`（`Set<String> getIgnoreTables()`），由 `ateng-boot-mybatis-plus` `DefaultTenantLineHandler` 自动聚合，与 `auto-ignore-tenant-history-tables`（默认 `true`）及 `FlywayHistoryTableRegistry` 联动自动豁免独立迁移历史表；
+  2. **模块级迁移 SPI 与两阶段路由**：新增 `FlywayModuleRegistration` SPI、`MigrationTargetKind.MODULE` 与 `ateng.boot.flyway.modules.<name>.*`（含 `explicitEnabled` / `order`），`ModuleTargetResolverSupport` 按 `PRIMARY -> STATIC_DATASOURCE -> MODULE (order asc, name) -> TENANT` 顺序执行，同物理库历史表大小写撞名 Fail-Fast 抛 `CONFIG_INVALID(62009)` 并支持孤儿 YAML 跳过；
+  3. **扩展隔离与安全锁**：`FlywayConfigurationSupport` 屏蔽全局 `JavaMigration`/`Callback`/`Customizer` 并锁死 `cleanDisabled(true)`，复用 `{vendor}` 方言解析与 `ProductionSafetyGuard`；`FlywayTemplate` 新增 `*Module`/`*AllModules` 与 `getManagedHistoryTables()`/`getEnabledHistoryTables()` 门面，`FlywayHealthIndicator` 与 `FlywayMetricsBinder` 同步联动。
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层长期维护自造 Flyway 执行器补丁或放宽内核 `validate-on-migrate`/`out-of-order` 绕过**。
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1198`](https://github.com/atengk/ateng-boot/issues/1198)，提交 `003ea616`，`Java CI #46841646617` Java 17/21 全绿；待 `v1.2.2` 发布正式版并回写锁版后勾选，期间可经 `-SNAPSHOT` 联调解锁 `Spec 6A`）
+
+### [B36] 高优先级（第二阶段 Wave 1 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-realtime` 支持多 `loginType` 与复合 `loginId` 鉴权及会话强退联动
+
+- **现状与源码锚点**：核查 `ateng-boot:1.2.1` 源码（`SaTokenRealtimeAuthProvider.java:L33,L40,L51`、`RealtimeProperties.java:L117`、`RealtimeSaTokenListener.java:L37-L55,L86-L97`，详见 [phase2-boot-1.2.1-extension-capabilities.md](./_research/phase2-boot-1.2.1-extension-capabilities.md) §3）确认，`SaTokenRealtimeAuthProvider` 硬编码调用默认 `StpUtil` 且默认 Cookie/Header 名称为 `"satoken"`；`RealtimeSaTokenListener` 监听注销/踢人事件时忽略 `loginType` 参数，且未将复合 `tenantId_userId` 还原对齐为实时会话用户主键。
+- **实际落地通用改造（100% 向后兼容 · `ateng-boot dev` 提交 `c35ad27a`）**：
+  1. **多 `loginType` 与自定义 `tokenName`**：新增 `ateng.boot.realtime.auth.login-type`、`token-name` 与 `RealtimeStpLogicResolver` / `RealtimeTokenExtractor`（统一 WS/SSE `URL Query -> HTTP Header -> Cookie` 三阶提取）；`RealtimeSaTokenListener` 严格按目标 `loginType` 过滤注销/顶下线/踢出/封禁事件；
+  2. **复合 `loginId` 对称拆分与租户强退**：新增 `RealtimeUserIdentity` / `RealtimeUserIdResolver`（仅当首个 `_` 前缀可解析为合法 `Long` 且后缀非空时拆分 `(userId, tenantId)`）及 `RealtimeTemplate#kickoutUser(userId, tenantId, status)` / `RealtimeClusterPacket` 集群租户精确强退；
+  3. **WS / SSE 统一 CORS 防呆**：移除 `@CrossOrigin` 硬编码，共享 `ateng.boot.realtime.cors.allowed-origins`（配 `[]` 严禁跨域）与 `allow-credentials`（默认 `false`），启用凭证且含无边界通配符时启动 Fail-Fast。
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层长期绕过底座 `SaTokenRealtimeAuthProvider` 自行拼凑半吊子长连接鉴权**。
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1199`](https://github.com/atengk/ateng-boot/issues/1199)，提交 `c35ad27a`，`Java CI #46857130265` Java 17/21 全绿，服务 Wave 1 `ext-notice` 可选 SSE；待 `v1.2.2` 发布正式版并回写锁版后勾选，期间可经 `-SNAPSHOT` 联调）
+
+### [B37] 中/高优先级（第二阶段 Wave 1 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-openapi` 支持多 `loginType` / 自定义 `tokenName` 安全锁头与守卫，并补齐白名单与双关防呆
+
+- **现状与源码锚点**：核查 `ateng-boot:1.2.1` 源码（`SaTokenSecurityCustomizer.java:L38,L85-L97`、`OpenApiGuardFilter.java:L352,L375-L376`、`SaTokenProperties.java:L54-L61,L142-L153`、`ProductionSanityChecker.java:L91-L97`，详见 [phase2-boot-1.2.1-extension-capabilities.md](./_research/phase2-boot-1.2.1-extension-capabilities.md) §6）确认，`SaTokenSecurityCustomizer` 仅读全局默认 `tokenName`（`satoken` 而非 `satoken-admin`），`OpenApiGuardFilter` `SATOKEN` 守卫硬编码 `StpUtil`，`SaTokenProperties` 默认白名单漏掉 `/docs`、`/doc`、`/swagger-ui.html`、`/swagger-ui/**`，且 `ateng.boot.openapi.enabled=false` 未通过 `EnvironmentPostProcessor` 联动关闭原生 `springdoc`。
+- **实际落地通用改造（100% 向后兼容 · `ateng-boot dev` 提交 `1ecfcf90`）**：
+  1. **多 `loginType` / 自定义 `tokenName` 与消重双锁头**：新增 `ateng.boot.openapi.satoken.{enabled,login-type,token-name,auto-whitelist}` 与 `guard.satoken.login-type`；`AtengSaTokenAutoConfiguration.OpenApiConfiguration` 通过 `@ConditionalOnMissingClass` 单向退让消除双锁头；`OpenApiSaTokenSupport` 实现五阶类隔离 `StpLogic` 解析并驱动 `OpenApiGuardFilter`；
+  2. **双关防呆联动**：新增 `OpenApiEnvironmentPostProcessor`（注册于 `spring.factories`），当 `ateng.boot.openapi.enabled=false` 时以 `addFirst` 强制关闭 `springdoc.api-docs.enabled` 与 `springdoc.swagger-ui.enabled`；
+  3. **最小权限动态白名单**：新增 `OpenApiSaTokenWhitelistConfiguration` / `OpenApiSaTokenWhitelistProvider`，仅在开启文档且 `auto-whitelist=true` 时按需放行并严格校验非法路径字符。
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)。
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1201`](https://github.com/atengk/ateng-boot/issues/1201)，提交 `1ecfcf90`，`Java CI #46908831773` Java 17/21 全绿，服务 Wave 1 `ext-openapi`；待 `v1.2.2` 发布正式版并回写锁版后勾选，期间可经 `-SNAPSHOT` 联调）
+
+### [B38] 中优先级（第二阶段 Wave 2 · 规划预登记，待 Wave 2 启动前建单）：`ateng-boot-job-local` 支持集群多节点动态变更同步广播 SPI 与 Redis 默认适配
+
+- **现状与源码锚点**：核查 `ateng-boot:1.2.1` 源码（`LocalJobRegistry.java:L335-L425`，详见 [phase2-boot-1.2.1-extension-capabilities.md](./_research/phase2-boot-1.2.1-extension-capabilities.md) §4）确认，`pause`/`resume`/`updateCron`/`remove` 等动态变更方法仅操作本机内存 `taskMap` 与本地 `ThreadPoolTaskScheduler` 并更新 `JobMetadataRepository`，底座未内置跨节点 Pub/Sub 状态广播，导致多副本集群中其余节点 `CronTrigger` 无法实时感知变更。
+- **目标通用改造（100% 向后兼容）**：新增轻量 `LocalJobClusterSyncProvider` SPI 与基于 Redis `RTopic` 的自动装配实现（无 Redis 时静默降级单机），在动态变更后广播重载通知以保持多副本调度状态实时一致。
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层长期自行魔改本地调度同步补丁**。
+- **核实状态**：- [ ] 规划预登记（关联 `atengk/ateng-solid#122`，服务 Wave 2 `ext-job-local`；暂未对外提单，待 Wave 2 启动前确认并向 `atengk/ateng-boot` 提报通用 Issue）
+
+### [B39] 高优先级（第二阶段 Wave 2 · 规划预登记，待 Wave 2 启动前建单）：`ateng-boot-social` 去重依赖架构重构（剥离 Jackson 3.x / Guava 入侵并适配多 `loginType`）
+
+- **现状与源码锚点**：核查 `ateng-boot:1.2.1` 源码（`ateng-boot-social/pom.xml:L26-L60`、`ateng-boot/pom.xml:L107,L113-L119`、`SocialAuthController.java:L253`、`SocialAuthTemplate.java:L915,L931`，详见 [phase2-boot-1.2.1-extension-capabilities.md](./_research/phase2-boot-1.2.1-extension-capabilities.md) §5）确认，因依赖 `dromara-anduin:2.3.0` 传递拉入 `guava:33.4.0-jre` 与 `tools.jackson.core:jackson-databind:3.2.4`（Jackson 3.x 共存），并全局覆写 `commons-lang3:3.18.0` 与 `jackson-annotations:2.22`；同时内置 `SocialAuthController` 硬编码 `StpUtil`，`SocialAuthTemplate` 默认直接签发会话绕过上层认证中心审计与租户防停用拦截。
+- **目标通用改造（利用未正式启用窗口进行底座彻底瘦身重构）**：
+  1. 移除重型外部聚合依赖及 Jackson 3.x / Guava 传递入侵与全局版本覆写，重构为基于纯 Spring 6 `RestClient` 的轻量主流平台 OAuth2 适配器；
+  2. 原生支持纯换码/第三方用户信息解析模式（不强制直发会话，统一回流上层认证 SPI 签发会话与落审计）与多 `loginType` 扩展。
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)。
+- **核实状态**：- [ ] 规划预登记（关联 `atengk/ateng-solid#122`，服务 Wave 2 `ext-auth-social`；暂未对外提单，待 Wave 2 启动前确认并向 `atengk/ateng-boot` 提报通用 Issue）
+
+### [B40] 高优先级（第二阶段 Wave 1 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-storage` `S3Driver` 支持独立公网 `presignEndpoint` 签名与单文件预签名直传 `contentLength` 锁定
+
+- **现状与源码锚点**：核查 `ateng-boot:1.2.1` 源码（`S3Driver.java:L352-L370,L1221-L1268,L1411-L1418`、`S3StorageProperties.java:L15-L52`，并参照 [phase2-boot-1.2.1-extension-capabilities.md](./_research/phase2-boot-1.2.1-extension-capabilities.md) §2.3）确认：① `S3Presigner` 使用 `endpoint` 计算 AWS SigV4 `Host` 签名，再由 `applyDomain` 直接字符串替换域名为 `domain`，在容器内网 `endpoint` + 公网 `domain` 分离部署场景下浏览器直传会触发 `SignatureDoesNotMatch`；② `S3Driver#getPresignedUploadUrl` 未将 `PresignedUploadRequest` 的精确 `contentLength` / 大小限制签入 `PutObjectRequest`，客户端可借单次预签名 URL 上传超限垃圾对象直至 `confirm` 才清理。
+- **实际落地通用改造（100% 向后兼容 · `ateng-boot dev` 提交 `23c8a553`）**：
+  1. **独立公网 `presignEndpoint`**：`S3StorageProperties` 新增可选 `presignEndpoint`（为空回退 `endpoint`），非空时先校验合法 `http/https` 绝对 URL，`S3Presigner` 面向 `presignEndpoint` 原生计算 SigV4 签名并跳过 `applyDomain` 替换，而 `S3Client` 仍维持内网 `endpoint` 高带宽直连；
+  2. **S3 与 Local 对称 `contentLength` 锁定**：`PresignedUploadRequest` 新增可选 `Long contentLength`，经 `StorageSecurityUtil#validatePresignedUploadConstraints` 校验正数、上限及禁用冲突头；`S3Driver#getPresignedUploadUrl` 将其签入 `PutObjectRequest.Builder#contentLength`（且 `PresignedUrl.headers` 不回显 `Content-Length` 防浏览器 Fetch Forbidden Header 冲突），`LocalDriver` 与 `LocalStorageUploadController` 对称实施精确字节校验（超限 `413` / 不足 `400` 并清理残留文件）。
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层自建 `S3Presigner` 补丁绕过**。
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1200`](https://github.com/atengk/ateng-boot/issues/1200)，提交 `23c8a553`，`Java CI #46860229021` Java 17/21 全绿并含 `local` 真实 S3 PUT 实测，服务 Wave 1 `ext-file`；待 `v1.2.2` 发布正式版并回写锁版后勾选，期间可经 `-SNAPSHOT` 联调）
 
 ---
 

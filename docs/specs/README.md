@@ -5,7 +5,8 @@
 | 文档 | 核心内容 | 适用角色 |
 | :--- | :--- | :--- |
 | [首期 MVP 架构与领域蓝图](./mvp-architecture-and-domain-blueprint.md) | 首期精简技术栈与底座模块范围、二期延后边界、后端基础模块与数据表域归属、前后端联调拓扑（`Spec 5` 演进为 5 模块共享核 + 单体壳 + Cloud 三壳见后端 Spec 5） | 架构师、全端开发、AI Agent |
-| [底层基础设施待增强清单](./foundation-enhancements-checklist.md) | `ateng-boot`（B1–B34）、`ateng-cloud`（C1–C12）与 `ateng-ui`（U0–U22）实测状态、`dev` 闭环核查与发版解锁门禁 | 底座维护者、开发启动前自检 |
+| [第二阶段演进战略与首波可插拔扩展架构蓝图](./phase2-pluggable-extensions-blueprint.md) | 第二阶段战略原则、9 项全链路可插拔扩展规范、Wave 1（`ext-file` / `ext-notice` / `ext-openapi` B1）与 Wave 2（`ext-job-local` / `ext-job-snail` / `ext-auth-otp` / `ext-auth-social`）路线图、远期多端防埋坑契约、Compose/E2E 双态矩阵与底座 `B35`–`B40` 准入门禁 | 架构师、全端开发、AI Agent |
+| [底层基础设施待增强清单](./foundation-enhancements-checklist.md) | `ateng-boot`（B1–B40，其中第二阶段 Wave 1 B35/B36/B37/B40 已在 `ateng-boot dev` 闭环待 `v1.2.2` 锁版，Wave 2 B38/B39 预登记）、`ateng-cloud`（C1–C12）与 `ateng-ui`（U0–U22）实测状态、`dev` 闭环核查与发版解锁门禁 | 底座维护者、开发启动前自检 |
 | [第一阶段编码开工准入检查表](./phase1-coding-readiness-checklist.md) | 跨端 1:1 终审汇总、`V1.0.1` 种子核对表、`Spec 1 ~ Spec 4` 门禁、双模本地联调冒烟规程与编码工单总导航表 | 全端开发、代码评审、AI Agent |
 | [跨端通信协议与数据契约](../agents/contracts.md) | 统一响应信封、6 位分段错误码、雪花 `string` 主键、`tenant_id BIGINT`、`/admin/**` 路由与权限/Excel 协议唯一真源 | 全端开发、代码评审、AI Agent |
 | [编码规范、架构拆解与注释准则](../agents/coding-standards.md) | 公共提取阶梯、大类/大文件拆分线、设计模式选型、事务防 N+1 与文档/逻辑注释规范 | 全端开发、代码评审、AI Agent |
@@ -24,8 +25,8 @@
   - [03 · SaaS 多租户与租户套餐管理 PRD](./prd/03-tenant-and-package.md)
   - [04 · 静态枚举、动态字典、系统参数与审计日志 PRD](./prd/04-enum-dict-config-audit.md)
 - **底座一手调研基线与交互原型套件**：
-  - [`ateng-boot:1.2.0` 一手源码调研与约束报告](./prd/_research/boot-1.2.0-constraints.md) · [`ateng-boot:1.2.1-dev` 工程化约束专项调研](./_research/boot-1.2.1-engineering-constraints.md)
-  - [`ateng-cloud:1.1.0/dev` 与 `ateng-boot:1.2.1-SNAPSHOT` 兼容矩阵与微服务接缝调研](./_research/cloud-1.1.1-and-boot-1.2.1-compatibility-matrix.md)
+  - [`ateng-boot:1.2.0` 一手源码调研与约束报告](./prd/_research/boot-1.2.0-constraints.md) · [`ateng-boot:1.2.1-dev` 工程化约束专项调研](./_research/boot-1.2.1-engineering-constraints.md) · [第二阶段 `ateng-boot 1.2.1` 扩展底座能力调研](./_research/phase2-boot-1.2.1-extension-capabilities.md)
+  - [`ateng-cloud:1.1.0/dev` 与 `ateng-boot:1.2.1-SNAPSHOT` 兼容矩阵与微服务接缝调研](./_research/cloud-1.1.1-and-boot-1.2.1-compatibility-matrix.md) · [第二阶段双轨插拔、脱壳与 Cloud 约束调研](./_research/phase2-pluggable-wiring-and-cloud-constraints.md)
   - [`@atengk/{core,vue,element-plus}@1.1.0` 组件能力调研报告](./prd/_research/ui-1.1.0-capabilities.md) · [`@atengk/element-plus` 布局覆写与 TS 严格模式调研](./_research/ui-1.1.1-layout-and-ts-constraints.md)
   - [第一阶段高保真可交互 HTML 原型套件索引](../prototypes/phase1/README.md)（主总装入口：[`index.html`](../prototypes/phase1/index.html)）
 
