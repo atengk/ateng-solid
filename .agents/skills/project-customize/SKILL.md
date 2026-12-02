@@ -1,0 +1,96 @@
+---
+name: project-customize
+description: >-
+  Guides AI Agents and developers through one-shot white-label customization and
+  stack profile pruning of this open-source scaffold (renaming Project Identity,
+  switching Instance Brand, pruning monolith/cloud server and admin-web/vben
+  frontends, choosing polyrepo/monorepo/single topology, switching AI governance
+  docs from upstream maintainer mode to downstream consumer mode, and verifying builds).
+  Use when the user asks to customize, rebrand, fork, rename, prune unused
+  backend/frontend stacks, or initialize a new project from ateng-solid.
+---
+
+# 脚手架二开定制与形态裁剪引导 Skill (Project Customize)
+
+本 Skill 帮助开发者通过 AI Agent 将本开源脚手架安全改造为目标企业或个人自有项目，并按选定架构形态**精准裁掉未选用的后端/前端工程与模块**（完成后在 `full` 模式下默认自清理）。
+
+---
+
+## 执行纪律（严禁绕过）
+
+1. **绝不手工全局搜索替换与手动删目录**：必须调用内置确定性引擎（`scripts/customize/index.mjs`），以防误伤 `ateng-boot`、`ateng-cloud`、`@atengk/*`、`@vben/*` 上游底座或容器基础运行镜像，或遗漏 `Cloud` / `VBen` 关联脚本、Compose 编排、Pom 依赖与 `pnpm-lock.yaml`。
+2. **绝不在项目工作区内创建临时文件**：生成的 JSON 清单与中间检查产物统一写入会话 Scratch 临时目录或系统临时目录。
+3. **非交互调用**：始终使用 `--config <file>` + `--dry-run --json` 或显式 CLI 参数，严禁不带参数触发阻塞式交互。
+4. **先预演、获确认、再落盘**：必须先展示派生标识表、**待保留架构形态**与**拟物理删除的目录/模块高危清单**，并得到用户显式批准，方可移除 `--dry-run` 正式执行。
+
+---
+
+## 五步标准操作流程
+
+### 第 1 步：采集核心参数、架构形态与可选项
+
+向用户一次性确认以下信息（给出清晰推荐默认值）：
+
+- **必填核心参数**：
+  1. `projectSlug`：项目代号（小写 `kebab-case`，如 `acme-erp`）
+  2. `serverMode`：后端形态（必问，交互推荐 `monolith`）：
+     - `monolith`（仅保留单体 6 模块，删除 `cloud/`、`nacos/`、`cloud.sh`、`compose.cloud.yaml`）
+     - `cloud`（保留 Cloud 三壳 + `<slug>-core-tests` 纯测试模块，删除单体生产代码与 `server.sh`）
+     - `both`（保留同源双装配） / `none`（仅前端项目，移除后端）
+  3. `adminWebVariant`：管理端形态（必问，交互推荐 `admin-web`；禁止与 `serverMode=none` 组合）：
+     - `admin-web`（仅保留自研极简版，删除 `admin-web-vben/`）
+     - `admin-web-vben`（仅保留 VBen 生态版并收敛仓名为 `<slug>-admin-web`，删除 `admin-web/` 与 `solid-admin-ux` Skill）
+     - `both`（保留双管理端） / `none`（仅后端项目，移除前端）
+  4. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）
+  5. `brandShortName`：侧栏与登录面板品牌短名（如 `Acme ERP`）
+  6. `appTitle`：应用显示全称（如 `星辰 ERP 管理后台`）
+  7. `topology`：目标仓库拓扑（`polyrepo` 保持多仓 / `monorepo` 合并为单 Git 仓 / `single` 仅改单仓）
+- **可选定制项**：
+  - `mode`：`full`（默认全量白标脱壳）或 `brand`（仅换标换库名，保留包名，仍支持裁剪）
+  - `keepE2e`：`full` 模式默认 `false` 删除 `e2e/` 与测试子命令；需要保留则设为 `true`
+  - `adminWebRepoName` / `adminWebVbenRepoName`：显式覆写前端仓库/目录名（单选 VBen 默认自动收敛为 `<slug>-admin-web`）
+  - `primaryColor`：6 位 Hex 主色（如 `#0f766e`，不填保留默认钴蓝）
+  - `logoPath` / `faviconPath`：自定义图形路径（不传则自动降级为首字母几何徽标与匹配主色 Favicon）
+  - `initPassword`：`sys.user.initPassword` 初始密码（默认中性占位 `ChangeMe@2026`）
+  - `gitBaseUrl`：目标团队仓库前缀（如 `https://github.com/acme-org`）
+  - `authorName`：下游二开新建源码默认作者名
+
+### 第 2 步：写入清单并执行 `--dry-run --json` 预演
+
+将参数写为 JSON 清单（置入会话 Scratch 临时目录），执行预演并解析 JSON 输出：
+
+```bash
+node scripts/customize/index.mjs --config "<scratch>/customize.json" --dry-run --json
+```
+
+向用户清晰呈现预演报告核心摘要：
+- `stackProfile`（选定的 `serverMode`、`adminWebVariant`、`keepE2e`）与 **拟物理删除目录/文件清单**（`plannedOps.dirDeletes` / `plannedOps.fileDeletes`）；
+- 派生标识全表（`groupId`、`serverRepoName`、`adminWebRepoName`、`adminWebVbenRepoName`、`classPrefix`、`configPrefix`、`envPrefix`、`redisKeyPrefix`、`dbName`、`storagePrefix`）；
+- 计划重命名目录/文件数、更新文件数；
+- 任何阻塞或警告（特别关注 `prereleaseBlocked` 是否因拟保留端含 `-SNAPSHOT`/`file:.yalc` 触发——若处于联调测试且用户明确同意，方可在正式执行时附加 `--allow-prerelease`；若选 `monorepo` 或 `--reset-git`，必须高亮提示 `DANGEROUS_GIT_RESET`）。
+
+### 第 3 步：获得用户确认后正式执行脱壳与裁剪
+
+得到用户确认后移除 `--dry-run`（按需附加 `--allow-prerelease`）执行正式改造：
+
+```bash
+node scripts/customize/index.mjs --config "<scratch>/customize.json" --json
+```
+
+核对返回 JSON：
+- `ok === true`
+- `guardReport.foundationIntegrityOk === true`
+- `guardReport.residualHits.length === 0`
+
+### 第 4 步：执行离线全量构建与测试验证
+
+若第 3 步未附加 `--verify`，请立即在脱壳裁剪后的保留目录验证：
+- **后端**（若保留）：进入新服务端目录运行 `mvn clean test -B -T 1C -nsu`
+- **前端**（若保留 `admin-web` 或 `admin-web-vben`，含单选收敛名）：进入对应前端目录运行 `pnpm typecheck && pnpm lint && pnpm test && pnpm build`
+
+### 第 5 步：交接与退场汇报
+
+`full` 模式自检通过后会自动清理 `scripts/customize/`、`scripts/customize.sh` 及本引导 Skill，并将留存的 `AGENTS.md` / `llms.txt` / `docs/agents/` 切换为下游二开态。向用户汇报：
+- 最终保留的工程目录与新的工作区入口（`AGENTS.md`、`docs/agents/extension-guide.md`）；
+- 后端/前端验证通过情况；
+- 安全提醒：首次建库后尽快更改 `sys.user.initPassword`（默认 `ChangeMe@2026`）及生产环境敏感凭据。

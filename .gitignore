@@ -1,14 +1,42 @@
 # 子工程目录（各子工程为独立 Git 仓库，由根仓库解耦忽略）
 /ateng-solid-server/
 /ateng-solid-admin-web/
+/ateng-solid-admin-web-vben/
 /ateng-solid-app/
 /ateng-solid-desktop/
 /ateng-solid-mp/
 /ateng-solid-portal-web/
 
-# 系统与 IDE 配置
+# 操作系统与临时文件
 .DS_Store
 Thumbs.db
+[Dd]esktop.ini
+tmp/
+temp/
+.tmp/
+.temp/
+*.tmp
+*.temp
+scratch/
+.scratch/
+scratchpad/
+.scratchpad/
+sandbox/
+.sandbox/
+
+# IDE 与本地配置
 .idea/
 .vscode/
+.env
+.env.*
+!.env.example
 *.log
+logs/
+
+# E2E 测试工程产物与本地凭据
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/.env.local
+e2e/.env.*.local

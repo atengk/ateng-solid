@@ -1,40 +1,42 @@
-# ateng-solid 项目规约与目录指引 (AGENTS.md)
+# ateng-solid 聚合工作区总控规范 (AGENTS.md)
 
-本仓库根目录为 **ateng-solid** 多端数字化系统的聚合工作区（Polyrepo Workspace）。每个子目录均为**完全独立的 Git 仓库**，由 Antigravity Agent 遵循本规约进行协同。
+**ateng-solid** 是基于独立通用底座（`ateng-boot`、`ateng-cloud`、`ateng-ui`）的全端开源框架聚合工作区（Polyrepo）；各子仓为独立 Git 仓库，各自持有自洽 `AGENTS.md`（依赖版本真源见各仓 `pom.xml`/`package.json`）。
+
+- 首期已落地：[`ateng-solid-server`](./ateng-solid-server)（Java 21 / Spring Boot 3.3 / `ateng-boot-bom` + `ateng-cloud-bom` 5 模块共享业务与安全核 + `bootstrap` 单体壳 / `ateng-cloud` 微服务三壳同源双装配）、[`ateng-solid-admin-web`](./ateng-solid-admin-web)（Node 22+ / pnpm 11+ / Vue 3.5 / TS Strict / `ateng-ui` + Tailwind v4 无 Preflight）
+- 规划中：`mp` / `app` / `desktop` / `portal-web`（端间零私有共享源码包）
 
 ---
 
-## 1. 子目录结构与职责说明
+## 1. 工作区硬红线
 
-```text
-ateng-solid/
-├── ateng-solid-server/          # 后端服务工程 (Spring Boot 模块化单体，内聚 SQL 与部署)
-├── ateng-solid-admin-web/       # 管理后台 Web 前端工程 (Vue PC 管理端)
-├── ateng-solid-mp/              # 移动端小程序工程
-├── ateng-solid-app/             # 移动端 App 工程 (iOS / Android)
-├── ateng-solid-desktop/         # PC 桌面客户端工程
-└── ateng-solid-portal-web/      # 门户与官网 Web 前端工程
+- **仓库隔离与双分支**：各子仓独立提交推送，严禁将子仓源码提交到根仓；全仓统一 `main`（只读发布）+ `dev`（日常开发）与 Conventional Commits；未获明确指令前改动保留工作区，暂存显式指定路径（禁 `git add .`/`-A`）。
+- **验证门禁时机（仅推送前全量执行）**：**严禁每次修改完都执行耗时的全量验证门禁**（前端四合一 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 或后端 `mvn clean test -B -T 1C -nsu`）；日常增量修改默认保留工作区，无需每次跑全量类型检查、Lint、测试或打包（除非用户当次显式要求验证），**统一在最终准备推送至远端前执行一次全量验证门禁**（日常未执行检查时在回复中如实说明即可）。
+- **底层零补丁与主干锁版门禁（Zero Workaround, Lock on `main`）**：遇 `ateng-boot`/`ateng-cloud`/`ateng-ui` 能力缺失或缺陷，**严禁在上层打临时补丁、严禁底座写死 `ateng-solid` 专属约定**；**默认先向底座提通用 Issue 并登记增强清单，未经用户明确确认严禁直接修改外部底座仓库源码**（仅获确认后方可在底座本地改造联调）；`dev` 分支允许携带 `-SNAPSHOT` / `file:.yalc` 本地联调提交、推进编码与关单（允许联调期远端 `dev` CI 暂红），**严禁向 `main` 合入或基于未锁版状态发版**（由 `pre-commit`/`pre-push`/`main` CI 守护）。
+- **公共规约单源同步**：跨仓公共规约仅在根仓 `docs/agents/{contracts,foundation-first-gate,coding-standards,documentation-specification}.md` 修改，改完运行 `bash scripts/workspace.sh sync-rules` 同步子仓，严禁直接修改子仓副本。
+- **重型任务门禁**：仅初始化新端、新增微服务域、重构跨端协议/基表或迁移 `ateng-cloud` 时走 `Blueprint ➔ Spec ➔ Ticket`（蓝图与规格产出后各暂停确认）；常规 CRUD、页面与修 Bug 直接开发。
+- **零明文凭据**：真实连接串与密钥仅存 `.gitignore` 忽略的 `application-local.yml` / `.env.local`，入库文件统一大写占位符或环境变量。
+
+---
+
+## 2. 工作区命令 (`scripts/workspace.sh` / `scripts/solid.sh`)
+
+```bash
+bash scripts/workspace.sh <sync | init | status | sync-rules | check-rules | checkout dev>
+bash scripts/solid.sh <start | stop | restart | status | logs | build | check> [all|server|admin-web]
 ```
 
-- [`./ateng-solid-server`](./ateng-solid-server)：后端核心服务工程，采用模块化单体架构，内聚数据库 SQL 脚本、部署配置与接口契约。
-- [`./ateng-solid-admin-web`](./ateng-solid-admin-web)：管理后台 PC Web 前端工程。
-- [`./ateng-solid-mp`](./ateng-solid-mp)：移动端小程序工程。
-- [`./ateng-solid-app`](./ateng-solid-app)：移动端 App 工程。
-- [`./ateng-solid-desktop`](./ateng-solid-desktop)：PC 桌面客户端工程。
-- [`./ateng-solid-portal-web`](./ateng-solid-portal-web)：门户与官网 Web 前端工程。
-
 ---
 
-## 2. Antigravity Agent 行为准则
+## 3. 按需必读文档（按场景触发）
 
-### 2.1 Git 独立管理
-- 根目录作为聚合工作区总仓库，仅管理全景文档、规范与全局编排配置，严禁在根目录提交任何子工程业务源码。
-- 各子工程独立管理 Git 版本，代码暂存与提交必须在对应子工程目录内独立执行。
+| 何时必先读 | 文档 |
+| :--- | :--- |
+| 改接口、错误码、DDL、多租户、权限码、枚举或 Excel 协议 | [`docs/agents/contracts.md`](./docs/agents/contracts.md) |
+| 设计新服务/页面、拆分大类、写注释或做 Code Review | [`docs/agents/coding-standards.md`](./docs/agents/coding-standards.md) |
+| 怀疑遇底座缺口，或需 `-SNAPSHOT`/`yalc` 跨仓本地联调 | [`docs/agents/foundation-first-gate.md`](./docs/agents/foundation-first-gate.md) · [`foundation-enhancements-checklist.md`](./docs/specs/foundation-enhancements-checklist.md) |
+| 新功能编码与测试全绿后沉淀模块 `README.md`/Specs/`llms.txt` | [`docs/agents/documentation-specification.md`](./docs/agents/documentation-specification.md) |
+| 查阅全端蓝图、架构决策、拓扑与子仓开发入口 | [`llms.txt`](./llms.txt) · [`CONTEXT-MAP.md`](./CONTEXT-MAP.md) · [`docs/specs/README.md`](./docs/specs/README.md) · [`docs/adr/README.md`](./docs/adr/README.md) · [`server/AGENTS.md`](./ateng-solid-server/AGENTS.md) · [`admin-web/AGENTS.md`](./ateng-solid-admin-web/AGENTS.md) |
 
-### 2.2 跨端契约协同
-- 后端接口通过标准规范（OpenAPI）输出，前端按后端接口定义对接。
-- 跨端联动开发时，保持数据传输对象与前端接口类型定义的一致性。
+## Agent skills
 
-### 2.3 根目录防污染
-- 严禁在根目录下创建临时脚本、测试数据或构建产物。
-- 专属配置与数据脚本必须严格收敛至对应的子工程目录内。
+- **Issue tracker**: [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md) | **Triage labels**: [`docs/agents/triage-labels.md`](./docs/agents/triage-labels.md) | **Domain docs**: [`docs/agents/domain.md`](./docs/agents/domain.md)（多上下文 `CONTEXT-MAP.md` + `docs/adr/`）

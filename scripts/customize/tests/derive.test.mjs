@@ -1,0 +1,82 @@
+/**
+ * 工程标识派生规则与十六进制主色色阶计算单元测试。
+ *
+ * @author Ateng
+ * @since 2026-11-29
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildTestPassword,
+  computeBrandColorPalette,
+  deriveIdentity,
+  extractGitOrg,
+} from '../derive.mjs';
+import { validateAndNormalizeInput } from '../schema.mjs';
+
+test('derives all 15+ project identity fields deterministically in full mode', () => {
+  const { config } = validateAndNormalizeInput({
+    mode: 'full',
+    topology: 'polyrepo',
+    projectSlug: 'acme-erp',
+    javaPackage: 'com.acme.erp',
+    brandShortName: 'Acme ERP',
+    appTitle: '星辰 ERP 管理后台',
+    gitBaseUrl: 'https://github.com/acme-org',
+    primaryColor: '#0f766e',
+  });
+  const id = deriveIdentity(config);
+
+  assert.equal(id.groupId, 'com.acme');
+  assert.equal(id.artifactPrefix, 'acme-erp');
+  assert.equal(id.serverRepoName, 'acme-erp-server');
+  assert.equal(id.adminWebRepoName, 'acme-erp-admin-web');
+  assert.equal(id.moduleNames.common, 'acme-erp-common');
+  assert.equal(id.moduleNames.systemApi, 'acme-erp-system-api');
+  assert.equal(id.moduleNames.system, 'acme-erp-system');
+  assert.equal(id.moduleNames.auth, 'acme-erp-auth');
+  assert.equal(id.moduleNames.bootstrap, 'acme-erp-bootstrap');
+  assert.equal(id.classPrefix, 'AcmeErp');
+  assert.equal(id.configPrefix, 'acme.erp');
+  assert.equal(id.envPrefix, 'ACME_ERP');
+  assert.equal(id.redisKeyPrefix, 'acme_erp:');
+  assert.equal(id.dbName, 'acme_erp');
+  assert.equal(id.testDbName, 'acme_erp_test');
+  assert.equal(id.storagePrefix, 'acme-erp');
+  assert.equal(id.hikariPoolName, 'acme-erp-hikari');
+  assert.equal(id.gitOrg, 'acme-org');
+  assert.equal(id.monogramChar, 'A');
+  assert.equal(id.initPassword, 'ChangeMe@2026');
+  assert.ok(id.palette);
+  assert.equal(id.palette.light.primary, '#0f766e');
+  assert.ok(id.palette.dark.primary.startsWith('#'));
+});
+
+test('caps derived test password length within 8..20 chars and extracts SSH git org', () => {
+  const pwd = buildTestPassword('VeryLongEnterprisePlatformPrefix');
+  assert.ok(pwd.length >= 8 && pwd.length <= 20);
+  assert.equal(extractGitOrg('git@gitlab.internal.com:fin-core'), 'fin-core');
+  assert.equal(extractGitOrg('https://github.com/acme-org/'), 'acme-org');
+
+  const palette = computeBrandColorPalette('#0f766e');
+  assert.match(palette.light.hover, /^#[0-9a-f]{6}$/);
+  assert.match(palette.dark.soft, /^rgba\(/);
+});
+
+test('keeps java coordinates and module prefixes intact in brand mode', () => {
+  const { config } = validateAndNormalizeInput({
+    mode: 'brand',
+    topology: 'polyrepo',
+    projectSlug: 'acme-erp',
+    brandShortName: 'Acme ERP',
+    appTitle: '星辰 ERP 管理后台',
+  });
+  const id = deriveIdentity(config);
+  assert.equal(id.groupId, 'io.github.atengk');
+  assert.equal(id.moduleNames.bootstrap, 'ateng-solid-bootstrap');
+  assert.equal(id.configPrefix, 'ateng.solid');
+  assert.equal(id.envPrefix, 'SOLID');
+  assert.equal(id.redisKeyPrefix, 'acme_erp:');
+  assert.equal(id.dbName, 'acme_erp');
+});

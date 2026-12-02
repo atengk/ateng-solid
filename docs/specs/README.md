@@ -1,0 +1,50 @@
+# 全端架构蓝图与工程规范索引 (Specs)
+
+本目录收录跨端共用的系统级蓝图、契约参考与底座演进跟踪清单。
+
+| 文档 | 核心内容 | 适用角色 |
+| :--- | :--- | :--- |
+| [首期 MVP 架构与领域蓝图](./mvp-architecture-and-domain-blueprint.md) | 首期精简技术栈与底座模块范围、二期延后边界、后端基础模块与数据表域归属、前后端联调拓扑（`Spec 5` 演进为 5 模块共享核 + 单体壳 + Cloud 三壳见后端 Spec 5） | 架构师、全端开发、AI Agent |
+| [底层基础设施待增强清单](./foundation-enhancements-checklist.md) | `ateng-boot`（B1–B34）、`ateng-cloud`（C1–C12）与 `ateng-ui`（U0–U22）实测状态、`dev` 闭环核查与发版解锁门禁 | 底座维护者、开发启动前自检 |
+| [第一阶段编码开工准入检查表](./phase1-coding-readiness-checklist.md) | 跨端 1:1 终审汇总、`V1.0.1` 种子核对表、`Spec 1 ~ Spec 4` 门禁、双模本地联调冒烟规程与编码工单总导航表 | 全端开发、代码评审、AI Agent |
+| [跨端通信协议与数据契约](../agents/contracts.md) | 统一响应信封、6 位分段错误码、雪花 `string` 主键、`tenant_id BIGINT`、`/admin/**` 路由与权限/Excel 协议唯一真源 | 全端开发、代码评审、AI Agent |
+| [编码规范、架构拆解与注释准则](../agents/coding-standards.md) | 公共提取阶梯、大类/大文件拆分线、设计模式选型、事务防 N+1 与文档/逻辑注释规范 | 全端开发、代码评审、AI Agent |
+| [脚手架脱壳定制与 AI Agent 二开交接设计规格](./scaffold-customization-spec.md) | 概念分层、集中式品牌单源、零依赖内置脱壳引擎（`full`/`brand` 双档与三拓扑）、AI 上下文双态切换、防呆门禁与 M1~M5 实施验收矩阵 | 架构师、全端开发、二开用户、AI Agent |
+| [VBen 生态版管理后台架构蓝图 (`admin-web-vben`)](./admin-web-vben-blueprint.md) | 正式落地参考：双轨平行管理端边界、VBen v5 + `antdv-next` 精简裁剪矩阵、`/admin/**` 零侵入适配、`28001` 端口与 M0~M2 已落地/M3 待演进路线图 | 架构师、前端开发、AI Agent |
+| [VBen 生态版管理后台详细实施规格与工单拆解](./admin-web-vben-spec.md) | 正式落地基线：仓级治理矩阵、`LICENSE`+`NOTICE`、HTTP 4 段拦截链、7 步切租户时序、双向图标/字典适配与 M0~M2 闭环 / M3 脱壳适配演进项 | 架构师、前端开发、AI Agent |
+
+## 第一阶段产品需求文档 (PRD) 与高保真交互原型
+
+- **设计系统与全站交互规范**：
+  - [Precision Slate & Cobalt 设计系统规范](./prd/design-system.md)
+  - [第一阶段总览与全站交互规范](./prd/00-overview-and-ux-standards.md)
+- **分域产品需求文档（PRD）**：
+  - [01 · 认证登录、工作台、个人中心与在线会话 PRD](./prd/01-auth-and-workspace.md)
+  - [02 · 组织架构与 RBAC 权限管理 PRD](./prd/02-org-and-rbac.md)
+  - [03 · SaaS 多租户与租户套餐管理 PRD](./prd/03-tenant-and-package.md)
+  - [04 · 静态枚举、动态字典、系统参数与审计日志 PRD](./prd/04-enum-dict-config-audit.md)
+- **底座一手调研基线与交互原型套件**：
+  - [`ateng-boot:1.2.0` 一手源码调研与约束报告](./prd/_research/boot-1.2.0-constraints.md) · [`ateng-boot:1.2.1-dev` 工程化约束专项调研](./_research/boot-1.2.1-engineering-constraints.md)
+  - [`ateng-cloud:1.1.0/dev` 与 `ateng-boot:1.2.1-SNAPSHOT` 兼容矩阵与微服务接缝调研](./_research/cloud-1.1.1-and-boot-1.2.1-compatibility-matrix.md)
+  - [`@atengk/{core,vue,element-plus}@1.1.0` 组件能力调研报告](./prd/_research/ui-1.1.0-capabilities.md) · [`@atengk/element-plus` 布局覆写与 TS 严格模式调研](./_research/ui-1.1.1-layout-and-ts-constraints.md)
+  - [第一阶段高保真可交互 HTML 原型套件索引](../prototypes/phase1/README.md)（主总装入口：[`index.html`](../prototypes/phase1/index.html)）
+
+## 子仓库专职设计规范入口
+
+- **后端设计规范与决策（独立仓库 `ateng-solid-server`）**：
+  - [后端 ADR 看板](../../ateng-solid-server/docs/adr/README.md)
+  - [Spec 5 微服务双态共存架构蓝图](../../ateng-solid-server/docs/specs/spec5-cloud-coexistence-blueprint.md)
+  - [Spec 5 微服务双态共存详细实施规格](../../ateng-solid-server/docs/specs/spec5-cloud-coexistence-spec.md)
+  - [数据库建模与 Flyway 迁移规范](../../ateng-solid-server/docs/specs/database-and-flyway-spec.md)
+  - [认证会话、RBAC 与 `@DataScope` 数据权限规范](../../ateng-solid-server/docs/specs/auth-rbac-and-datascope-spec.md)
+  - [管理端接口契约与业务错误码明细规范](../../ateng-solid-server/docs/specs/api-and-error-codes-spec.md)
+  - [工程配置基线与 ArchUnit 架构守卫规格](../../ateng-solid-server/docs/specs/configuration-and-archunit-spec.md)
+  - [系统域核心引擎、并发导入、存储缓存与离线测试契约](../../ateng-solid-server/docs/specs/system-engines-and-testing-spec.md)
+- **前端设计规范与决策（独立仓库 `ateng-solid-admin-web`）**：
+  - [前端 ADR 看板](../../ateng-solid-admin-web/docs/adr/README.md)
+  - [前端工程结构、路由权限与样式混用规范](../../ateng-solid-admin-web/docs/specs/frontend-architecture-and-conventions.md)
+  - [前端页面视图、动态路由与 Store 契约规格](../../ateng-solid-admin-web/docs/specs/views-and-routes-spec.md)
+- **VBen 生态版前端设计规范与决策（独立仓库 `ateng-solid-admin-web-vben`）**：
+  - [VBen 前端 ADR 看板](../../ateng-solid-admin-web-vben/docs/adr/README.md)
+  - [VBen 架构与适配层规范](../../ateng-solid-admin-web-vben/docs/specs/vben-architecture-and-adapters-spec.md)
+  - [VBen 路由、视图、权限与 Store 契约](../../ateng-solid-admin-web-vben/docs/specs/views-and-routes-spec.md)

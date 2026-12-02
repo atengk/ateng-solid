@@ -1,0 +1,408 @@
+/**
+ * 前置安全防呆门禁（Git 洁净度、未锁版底座阻断）与事后双红线自检守卫（零第三方依赖）。
+ *
+ * @author Ateng
+ * @since 2026-11-29
+ */
+
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { toPosix, walkFiles } from './fs-ops.mjs';
+
+const SERVER_BOOT_ANCHORS = ['ateng-boot-bom', 'io.github.atengk.boot.', 'ateng.boot.'];
+const SERVER_CLOUD_ANCHORS = ['ateng-cloud-bom', 'io.github.atengk.cloud.', 'ateng.cloud.'];
+const ADMIN_WEB_ANCHORS = ['@atengk/core', '@atengk/vue', '@atengk/element-plus', 'AtengTable', 'ATENG_PRO_LAYOUT_KEY'];
+const ADMIN_WEB_VBEN_ANCHORS = ['@vben/preferences', '@vben/layouts', '@vben/request'];
+const ALL_FOUNDATION_ANCHORS = [
+  ...SERVER_BOOT_ANCHORS,
+  ...SERVER_CLOUD_ANCHORS,
+  ...ADMIN_WEB_ANCHORS,
+  ...ADMIN_WEB_VBEN_ANCHORS,
+];
+const PROTECTED_BASE_IMAGE_REGEX =
+  /(?:ghcr\.io|registry\.cn-chengdu\.aliyuncs\.com)\/atengk\/(?:openjdk21-jre|nginx-unprivileged)[^\s)"'`<>]*/g;
+
+const CODE_AND_BUILD_EXTS = new Set([
+  '.java',
+  '.xml',
+  '.yml',
+  '.yaml',
+  '.sql',
+  '.ts',
+  '.vue',
+  '.css',
+  '.html',
+  '.json',
+]);
+
+const TEXT_SCAN_EXTS = new Set([
+  '.java',
+  '.xml',
+  '.yml',
+  '.yaml',
+  '.sql',
+  '.ts',
+  '.js',
+  '.mjs',
+  '.vue',
+  '.css',
+  '.html',
+  '.json',
+  '.md',
+  '.txt',
+  '.sh',
+  '.toml',
+  '.example',
+  '.development',
+  '.production',
+  '.properties',
+]);
+
+/**
+ * 检查目标仓库路径的工作区 Git 洁净度。
+ *
+ * @param {string[]} repoDirs 含 .git 的仓库路径列表
+ * @param {boolean} [force] 是否强制放行脏工作区
+ * @returns {{ clean: boolean, bypassed: boolean, dirtyRepos: Array<{ repo: string, files: string[] }> }} 检查结果
+ */
+export function checkGitClean(repoDirs, force = false) {
+  const dirtyRepos = [];
+  for (const dir of repoDirs) {
+    if (!dir || !fs.existsSync(path.join(dir, '.git'))) {
+      continue;
+    }
+    try {
+      const output = execFileSync('git', ['-C', dir, 'status', '--porcelain'], {
+        encoding: 'utf8',
+      }).trim();
+      if (output) {
+        const files = output
+          .split(/\r?\n/)
+          .map(line => line.trim())
+          .filter(Boolean);
+        dirtyRepos.push({ repo: toPosix(dir), files });
+      }
+    } catch {
+      // 非 Git 仓库或无 git 命令时跳过
+    }
+  }
+
+  if (dirtyRepos.length === 0) {
+    return { clean: true, bypassed: false, dirtyRepos: [] };
+  }
+  return {
+    clean: Boolean(force),
+    bypassed: Boolean(force),
+    dirtyRepos,
+  };
+}
+
+/**
+ * 探测上游底座未锁版联调依赖（-SNAPSHOT / file:.yalc / link: / .tgz）。
+ *
+ * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string }} targets 端目录集合
+ * @param {boolean} [allowPrerelease] 是否放行未锁版底座
+ * @param {{ serverMode?: string, adminWebVariant?: string }} [profile] 拟保留架构形态
+ * @returns {{ blocked: boolean, bypassed: boolean, hits: Array<{ file: string, reason: string }> }} 检查结果
+ */
+export function checkPrereleaseFoundation(targets, allowPrerelease = false, profile = {}) {
+  const hits = [];
+  const serverMode = profile.serverMode || 'both';
+  const keepServer = serverMode !== 'none';
+  const keepCloud = serverMode === 'cloud' || serverMode === 'both';
+  const adminWebVariant = profile.adminWebVariant || 'both';
+  const keepAdminWeb = adminWebVariant === 'admin-web' || adminWebVariant === 'both';
+  const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
+
+  if (keepServer && targets.serverDir && fs.existsSync(targets.serverDir)) {
+    const pomFiles = walkFiles(targets.serverDir).filter(f => {
+      if (path.basename(f) !== 'pom.xml') return false;
+      const posix = toPosix(f);
+      if (!keepCloud && posix.includes('/ateng-solid-cloud/')) {
+        return false;
+      }
+      return true;
+    });
+    for (const pom of pomFiles) {
+      const content = fs.readFileSync(pom, 'utf8');
+      if (/<ateng-boot\.version>[^<]*-SNAPSHOT<\/ateng-boot\.version>/.test(content)) {
+        hits.push({
+          file: toPosix(pom),
+          reason: '检测到 <ateng-boot.version> 仍为 -SNAPSHOT 联调版本',
+        });
+      }
+      if (keepCloud && /<ateng-cloud\.version>[^<]*-SNAPSHOT<\/ateng-cloud\.version>/.test(content)) {
+        hits.push({
+          file: toPosix(pom),
+          reason: '检测到 <ateng-cloud.version> 仍为 -SNAPSHOT 联调版本',
+        });
+      }
+      const subMatch = content.match(/<artifactId>ateng-(boot|cloud)-[a-z0-9-]+<\/artifactId>\s*<version>[^<]*-SNAPSHOT<\/version>/);
+      if (subMatch && (subMatch[1] === 'boot' || keepCloud)) {
+        hits.push({
+          file: toPosix(pom),
+          reason: '检测到底座子模块直接依赖 -SNAPSHOT 版本',
+        });
+      }
+    }
+  }
+
+  if (keepAdminWeb && targets.adminWebDir && fs.existsSync(targets.adminWebDir)) {
+    const pkgPath = path.join(targets.adminWebDir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      const content = fs.readFileSync(pkgPath, 'utf8');
+      if (/file:\.yalc\/|file:\.\.\/|link:|yalc:|file:[^"]*\.tgz/.test(content)) {
+        hits.push({
+          file: toPosix(pkgPath),
+          reason: '检测到前端 package.json 包含本地联调依赖（file:.yalc / link: / .tgz）',
+        });
+      }
+    }
+  }
+
+  if (keepAdminWebVben && targets.adminWebVbenDir && fs.existsSync(targets.adminWebVbenDir)) {
+    const pkgCandidates = [
+      path.join(targets.adminWebVbenDir, 'package.json'),
+      ...walkFiles(path.join(targets.adminWebVbenDir, 'apps')).filter(f => path.basename(f) === 'package.json'),
+    ];
+    for (const pkgPath of pkgCandidates) {
+      if (!fs.existsSync(pkgPath)) continue;
+      const content = fs.readFileSync(pkgPath, 'utf8');
+      if (/file:\.yalc\/|file:\.\.\/|link:|yalc:|file:[^"]*\.tgz/.test(content)) {
+        hits.push({
+          file: toPosix(pkgPath),
+          reason: '检测到 VBen 前端 package.json 包含本地联调依赖（file:.yalc / link: / .tgz）',
+        });
+      }
+    }
+  }
+
+  if (hits.length === 0) {
+    return { blocked: false, bypassed: false, hits: [] };
+  }
+  return {
+    blocked: !allowPrerelease,
+    bypassed: Boolean(allowPrerelease),
+    hits,
+  };
+}
+
+function countAnchorsInDir(dir, anchors, counts, { skipSubDirs = [] } = {}) {
+  if (!dir || !fs.existsSync(dir)) return;
+  const ignoreDirs = new Set([
+    '.git',
+    'node_modules',
+    'target',
+    'dist',
+    '.yalc',
+    '.idea',
+    '.turbo',
+    'docs',
+    'logs',
+    'tmp',
+    '.agents',
+  ]);
+  for (const file of walkFiles(dir, ignoreDirs)) {
+    const posix = toPosix(file);
+    const base = path.basename(posix);
+    if (
+      posix.includes('/scripts/customize/') ||
+      base === 'application-local.yml' ||
+      base === 'application-cloud-local.yml' ||
+      base === '.env.local'
+    ) {
+      continue;
+    }
+    if (skipSubDirs.some(sub => posix.includes(sub))) {
+      continue;
+    }
+    const ext = path.extname(file).toLowerCase();
+    if (!CODE_AND_BUILD_EXTS.has(ext)) continue;
+    let content = fs.readFileSync(file, 'utf8');
+    if (ext === '.xml') {
+      content = content.replace(/<!--[\s\S]*?-->/g, '');
+    }
+    for (const anchor of anchors) {
+      let idx = content.indexOf(anchor);
+      while (idx !== -1) {
+        counts[anchor] += 1;
+        idx = content.indexOf(anchor, idx + anchor.length);
+      }
+    }
+  }
+}
+
+/**
+ * 统计代码与构建文件中上游底座关键标识频次，用于改造前后完整性比对。
+ * 支持传入路径数组（全量锚点）或分端目标对象（按拟保留形态精准采样，防止合法裁剪误报）。
+ *
+ * @param {string[]|{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, serverMode?: string, keepServer?: boolean, keepCloud?: boolean, keepAdminWeb?: boolean, keepAdminWebVben?: boolean }} scanSpec 待扫描目录列表或分端目标
+ * @returns {Record<string, number>} 各底座锚点出现总次数
+ */
+export function captureFoundationSnapshot(scanSpec) {
+  if (Array.isArray(scanSpec)) {
+    const counts = Object.fromEntries(ALL_FOUNDATION_ANCHORS.map(k => [k, 0]));
+    for (const dir of scanSpec) {
+      countAnchorsInDir(dir, ALL_FOUNDATION_ANCHORS, counts);
+    }
+    return counts;
+  }
+
+  const counts = {};
+  const initKeys = keys => {
+    for (const k of keys) {
+      counts[k] = counts[k] ?? 0;
+    }
+  };
+  const keepServer = scanSpec.keepServer !== false && Boolean(scanSpec.serverDir);
+  const keepCloud = scanSpec.keepCloud !== undefined ? scanSpec.keepCloud : scanSpec.serverMode === 'cloud' || scanSpec.serverMode === 'both';
+  const keepAdminWeb = scanSpec.keepAdminWeb !== false && Boolean(scanSpec.adminWebDir);
+  const keepAdminWebVben = Boolean(scanSpec.keepAdminWebVben) && Boolean(scanSpec.adminWebVbenDir);
+
+  if (keepServer) {
+    const srvAnchors = keepCloud ? [...SERVER_BOOT_ANCHORS, ...SERVER_CLOUD_ANCHORS] : [...SERVER_BOOT_ANCHORS];
+    initKeys(srvAnchors);
+    const skipSubs = keepCloud ? [] : ['/ateng-solid-cloud/', '/deploy/nacos/'];
+    countAnchorsInDir(scanSpec.serverDir, srvAnchors, counts, { skipSubDirs: skipSubs });
+  }
+  if (keepAdminWeb) {
+    initKeys(ADMIN_WEB_ANCHORS);
+    countAnchorsInDir(scanSpec.adminWebDir, ADMIN_WEB_ANCHORS, counts);
+  }
+  if (keepAdminWebVben) {
+    initKeys(ADMIN_WEB_VBEN_ANCHORS);
+    countAnchorsInDir(path.join(scanSpec.adminWebVbenDir, 'apps'), ADMIN_WEB_VBEN_ANCHORS, counts);
+  }
+  return counts;
+}
+
+/**
+ * 校验改造前后上游底座引用完整性（严禁任意底座引用减少）。
+ *
+ * @param {Record<string, number>} before 改造前快照
+ * @param {Record<string, number>} after 改造后快照
+ * @returns {{ ok: boolean, diffs: Array<{ anchor: string, before: number, after: number }> }} 校验结论
+ */
+export function verifyFoundationIntegrity(before, after) {
+  const diffs = [];
+  for (const anchor of Object.keys(before)) {
+    const b = before[anchor] ?? 0;
+    const a = after[anchor] ?? 0;
+    if (a < b) {
+      diffs.push({ anchor, before: b, after: a });
+    }
+  }
+  return {
+    ok: diffs.length === 0,
+    diffs,
+  };
+}
+
+function shouldScanTextFile(filePath, keepCustomizer, mode = 'full') {
+  const posix = toPosix(filePath);
+  const base = path.basename(posix);
+  if (
+    base === 'LICENSE' ||
+    base === 'NOTICE' ||
+    base === 'cspell.json' ||
+    base === 'pnpm-lock.yaml' ||
+    base === 'yalc.lock' ||
+    base === 'application-local.yml' ||
+    base === 'application-cloud-local.yml' ||
+    base === '.env.local' ||
+    posix.endsWith('.iml')
+  ) {
+    return false;
+  }
+  if (
+    /\/(?:packages\/(?:@core|effects|icons|locales|styles|types|utils|constants|stores|preferences)|internal|scripts\/vsh)\//.test(
+      posix,
+    )
+  ) {
+    return false;
+  }
+  if (mode === 'brand' && posix.includes('/docs/')) {
+    return false;
+  }
+  if (posix.includes('/docs/upstream-reference/') || posix.includes('/scripts/customize/') || posix.includes('/.agents/skills/project-customize/') || posix.endsWith('/scripts/customize.sh')) {
+    return false;
+  }
+  if (keepCustomizer && posix.includes('/scripts/customize')) {
+    return false;
+  }
+  const ext = path.extname(base).toLowerCase();
+  return TEXT_SCAN_EXTS.has(ext) || base.startsWith('.env') || base === 'commit-msg' || base === 'pre-commit' || base === 'pre-push';
+}
+
+/**
+ * 扫描脱壳后的目标工作区，检查是否存在白名单外的原厂项目特征残留。
+ *
+ * @param {string[]} scanDirs 目标目录集合
+ * @param {object} identity 派生标识对象
+ * @param {object} [options] { keepCustomizer?: boolean }
+ * @returns {Array<{ file: string, line: number, match: string }>} 残留命中列表
+ */
+export function scanResiduals(scanDirs, identity, options = {}) {
+  const hits = [];
+  const ignoreDirs = new Set([
+    '.git',
+    'node_modules',
+    'target',
+    'dist',
+    '.yalc',
+    '.idea',
+    '.turbo',
+    'logs',
+    'tmp',
+    'playwright-report',
+    'test-results',
+  ]);
+  const keepCustomizer = Boolean(options.keepCustomizer);
+
+  const fullChecks = [
+    /\bateng-solid\b/g,
+    /\bateng_solid\b/g,
+    /io\.github\.atengk\.solid\b/g,
+    /io\/github\/atengk\/solid\b/g,
+    /\bateng\.solid\b/g,
+    /atengk\/ateng-solid\b/g,
+    /\bAteng Solid\b/g,
+    /@ateng-solid\/web-solid\b/g,
+    /\bapps\/web-solid\b/g,
+    /\bsolid-vben-/g,
+    /\bateng-solid-vben-storage-key\b/g,
+    /\bSOLID_[A-Z0-9_]+\b/g,
+    /\b(?:SolidApplication|SolidConstants|SolidTenantProperties|SolidAuthProperties|SolidSystemProperties|SolidDataPermissionHandler|SolidUserRolePermissionLoader|SolidOperateLogStorageProvider|SolidOperateLogStorageProviderTest|SolidDataPermissionHandlerTest|SolidSecurityAutoConfiguration|SolidSecurityWebMvcConfigurer|SolidSecuritySpiTest|SolidCloudGatewayApplication|SolidCloudAuthApplication|SolidCloudSystemApplication)\b/g,
+    /Ateng@Test2026/g,
+  ];
+  const commonChecks = identity.initPassword !== 'Ateng@2026' ? [/Ateng@2026/g] : [];
+
+  const checks = identity.mode === 'full' ? [...fullChecks, ...commonChecks] : commonChecks;
+  if (identity.mode === 'full' && identity.redisKeyPrefix !== 'solid:') {
+    checks.push(/(?<![a-zA-Z0-9_-])solid:/g);
+  }
+
+  for (const dir of scanDirs) {
+    if (!dir || !fs.existsSync(dir)) continue;
+    for (const file of walkFiles(dir, ignoreDirs)) {
+      if (!shouldScanTextFile(file, keepCustomizer, identity.mode)) continue;
+      const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+      for (let idx = 0; idx < lines.length; idx += 1) {
+        const lineText = lines[idx].replace(PROTECTED_BASE_IMAGE_REGEX, '');
+        for (const regex of checks) {
+          regex.lastIndex = 0;
+          const m = regex.exec(lineText);
+          if (m) {
+            hits.push({
+              file: toPosix(file),
+              line: idx + 1,
+              match: m[0],
+            });
+          }
+        }
+      }
+    }
+  }
+  return hits;
+}

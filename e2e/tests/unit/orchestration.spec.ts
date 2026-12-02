@@ -1,0 +1,349 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  planServerStateTransition,
+  resolveSuiteExecutionSteps,
+} from '../../src/core/orchestration';
+
+/**
+ * 全栈矩阵编排决策与 `scripts/solid.sh test` 参数/生命周期回归测试。
+ *
+ * @author Ateng
+ * @since 2026-12-01
+ */
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '../../..');
+const SOLID_SCRIPT = path.join(ROOT_DIR, 'scripts', 'solid.sh');
+
+function runSolidCli(args: string[]): { status: number; output: string } {
+  try {
+    const stdout = execFileSync('bash', [SOLID_SCRIPT, ...args], {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { status: 0, output: stdout };
+  } catch (err) {
+    const failed = err as { status?: number; stdout?: string; stderr?: string };
+    return {
+      status: failed.status ?? 1,
+      output: `${failed.stdout ?? ''}\n${failed.stderr ?? ''}`,
+    };
+  }
+}
+
+describe('matrix test orchestration planner', () => {
+  it('reuses running backend without restart in fast-run or matching state mode', () => {
+    const fastRun = planServerStateTransition(
+      { reachable: true, captchaEnabled: true, tenantEnabled: false },
+      { allowRemote: false },
+    );
+    expect(fastRun).toEqual({
+      action: 'reuse',
+      restoreMode: 'none',
+    });
+
+    const alreadyMatched = planServerStateTransition(
+      { reachable: true, captchaEnabled: false, tenantEnabled: true },
+      { allowRemote: false, desiredCaptcha: false, desiredTenant: true },
+    );
+    expect(alreadyMatched).toEqual({
+      action: 'reuse',
+      restoreMode: 'none',
+    });
+  });
+
+  it('starts stopped local backend temporarily and plans stop restore on exit', () => {
+    const plan = planServerStateTransition(
+      { reachable: false },
+      { allowRemote: false, desiredCaptcha: false, desiredTenant: true },
+    );
+    expect(plan).toEqual({
+      action: 'start',
+      targetCaptcha: false,
+      targetTenant: true,
+      restoreMode: 'stop',
+    });
+  });
+
+  it('restarts running local backend on mismatched flags and restores previous values', () => {
+    const plan = planServerStateTransition(
+      { reachable: true, captchaEnabled: true, tenantEnabled: false },
+      { allowRemote: false, desiredTenant: true },
+    );
+    expect(plan).toEqual({
+      action: 'restart',
+      targetCaptcha: true,
+      targetTenant: true,
+      restoreMode: 'restart',
+      restoreCaptcha: true,
+      restoreTenant: false,
+    });
+  });
+
+  it('switches incompatible local backend mode and plans restore back to previous mode', () => {
+    const switchPlan = planServerStateTransition(
+      { reachable: true, runningMode: 'monolith', captchaEnabled: true, tenantEnabled: false },
+      { allowRemote: false, targetMode: 'cloud', desiredCaptcha: false, desiredTenant: true },
+    );
+    expect(switchPlan).toEqual({
+      action: 'start',
+      restoreMode: 'restore-mode',
+      stopPreviousMode: 'monolith',
+      restorePreviousMode: 'monolith',
+      targetCaptcha: false,
+      targetTenant: true,
+      restoreCaptcha: true,
+      restoreTenant: false,
+    });
+  });
+
+  it('rejects unreachable local fast-run without startup flags', () => {
+    const plan = planServerStateTransition(
+      { reachable: false },
+      { allowRemote: false },
+    );
+    expect(plan.action).toBe('error');
+    expect(plan.reason).toContain('solid.sh start');
+  });
+
+  it('blocks remote restart when allowRemote is true and remote flags mismatch', () => {
+    const mismatch = planServerStateTransition(
+      { reachable: true, captchaEnabled: true, tenantEnabled: false },
+      { allowRemote: true, desiredTenant: true },
+    );
+    expect(mismatch.action).toBe('error');
+    expect(mismatch.reason).toContain('禁止脚本重启远端服务');
+  });
+
+  it('resolves tenant suite grep slices for disabled, enabled, and dual matrix modes', () => {
+    expect(resolveSuiteExecutionSteps('tenant', 'false', true)).toEqual([
+      { label: 'tenant-off', grep: '@tenant-off', requireTenantEnabled: false },
+    ]);
+    expect(resolveSuiteExecutionSteps('tenant', 'true', false)).toEqual([
+      { label: 'tenant-on', grep: '@tenant-on', requireTenantEnabled: true },
+    ]);
+    expect(resolveSuiteExecutionSteps('tenant', undefined, false)).toEqual([
+      { label: 'tenant-off', grep: '@tenant-off', requireTenantEnabled: false },
+    ]);
+    expect(resolveSuiteExecutionSteps('tenant', 'matrix', false)).toEqual([
+      { label: 'tenant-off', grep: '@tenant-off', requireTenantEnabled: false },
+      { label: 'tenant-on', grep: '@tenant-on', requireTenantEnabled: true },
+    ]);
+    expect(resolveSuiteExecutionSteps('smoke', 'true', true)).toEqual([
+      { label: 'smoke', grep: '@smoke' },
+    ]);
+  });
+
+  it('resolves auth suite and captcha matrix slices without leaking @captcha-on into captcha-off runs', () => {
+    expect(resolveSuiteExecutionSteps('auth', 'false', false, 'false', true)).toEqual([
+      { label: 'auth-security', grep: '@auth-security', requireCaptchaEnabled: false },
+    ]);
+    expect(resolveSuiteExecutionSteps('auth', 'false', false, 'true', false)).toEqual([
+      { label: 'auth-captcha', grep: '@captcha-on', requireCaptchaEnabled: true },
+    ]);
+    expect(resolveSuiteExecutionSteps('auth', 'false', false, 'matrix', false)).toEqual([
+      { label: 'auth-captcha', grep: '@captcha-on', requireCaptchaEnabled: true },
+      { label: 'auth-security', grep: '@auth-security', requireCaptchaEnabled: false },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false)).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on|@captcha-on',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'false', false, 'matrix', false)).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on|@captcha-on',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'all (captcha=true)',
+        grep: '@captcha-on',
+        requireCaptchaEnabled: true,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'false', false, undefined, true)).toEqual([
+      {
+        label: 'all (captcha=true)',
+        grep: '@captcha-on',
+        requireCaptchaEnabled: true,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'matrix', false, undefined, undefined)).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on',
+        requireTenantEnabled: false,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on',
+        requireTenantEnabled: true,
+      },
+    ]);
+  });
+
+  it('serializes resolve-steps CLI lines cleanly without colliding with Playwright regex alternation pipes', () => {
+    const cliScript = path.join(ROOT_DIR, 'e2e', 'src', 'core', 'orchestration.ts');
+    const output = execFileSync(
+      'node',
+      [
+        cliScript,
+        'resolve-steps',
+        '--suite=all',
+        '--tenant-option=matrix',
+        '--detected-tenant=false',
+        '--captcha-option=matrix',
+        '--detected-captcha=',
+      ],
+      { cwd: ROOT_DIR, encoding: 'utf8' },
+    );
+    const lines = output.trim().split(/\r?\n/);
+    expect(lines).toEqual([
+      'all (tenant=false);grep-invert;@tenant-on|@captcha-on;false;false',
+      'all (tenant=true);grep;@tenant-on;true;false',
+      'all (captcha=true);grep;@captcha-on;;true',
+    ]);
+  });
+
+  it('resolves cloud suite slices and excludes @cloud from monolith all-mode runs', () => {
+    expect(resolveSuiteExecutionSteps('cloud', 'false', false, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'cloud (tenant=false)',
+        grep: '@cloud-base',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('cloud', 'true', false, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'cloud (tenant=true)',
+        grep: '@cloud',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('cloud', 'matrix', false, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'cloud (tenant=false)',
+        grep: '@cloud-base',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'cloud (tenant=true)',
+        grep: '@cloud',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'monolith')).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on|@captcha-on|@cloud',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'all (tenant=false)',
+        grepInvert: '@tenant-on|@captcha-on|@cloud-tenant',
+        requireTenantEnabled: false,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'all (tenant=true)',
+        grep: '@tenant-on|@cloud',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+  });
+});
+
+describe('scripts/solid.sh test matrix flags', () => {
+  it('documents --tenant, --suite auth, and --captcha matrix options in help output', () => {
+    const res = runSolidCli(['help']);
+    expect(res.status).toBe(0);
+    expect(res.output).toContain('--tenant');
+    expect(res.output).toContain('--suite');
+    expect(res.output).toContain('auth');
+    expect(res.output).toContain('matrix');
+  });
+
+  it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', () => {
+    const badTenant = runSolidCli(['test', '--tenant', 'maybe']);
+    expect(badTenant.status).not.toBe(0);
+    expect(badTenant.output).toContain('--tenant');
+
+    const badSuite = runSolidCli(['test', '--suite', 'unknown']);
+    expect(badSuite.status).not.toBe(0);
+    expect(badSuite.output).toContain('--suite');
+
+    const conflict = runSolidCli(['test', '--smoke', '--suite', 'tenant']);
+    expect(conflict.status).not.toBe(0);
+
+    const remoteTenantMatrix = runSolidCli([
+      'test',
+      '--suite',
+      'tenant',
+      '--tenant',
+      'matrix',
+      '--allow-remote',
+    ]);
+    expect(remoteTenantMatrix.status).not.toBe(0);
+
+    const remoteCaptchaMatrix = runSolidCli([
+      'test',
+      '--suite',
+      'auth',
+      '--captcha',
+      'matrix',
+      '--allow-remote',
+    ]);
+    expect(remoteCaptchaMatrix.status).not.toBe(0);
+
+    const captchaWithSmoke = runSolidCli(['test', '--smoke', '--captcha', 'true']);
+    expect(captchaWithSmoke.status).not.toBe(0);
+
+    const captchaWithTenant = runSolidCli(['test', '--suite', 'tenant', '--captcha', 'true']);
+    expect(captchaWithTenant.status).not.toBe(0);
+
+    const cloudSuiteWithMonolith = runSolidCli(['test', '--mode', 'monolith', '--suite', 'cloud']);
+    expect(cloudSuiteWithMonolith.status).not.toBe(0);
+    expect(cloudSuiteWithMonolith.output).toContain('仅支持 --mode cloud');
+
+    const captchaWithCloud = runSolidCli(['test', '--suite', 'cloud', '--captcha', 'true']);
+    expect(captchaWithCloud.status).not.toBe(0);
+  });
+});

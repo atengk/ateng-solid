@@ -1,0 +1,198 @@
+# @ateng-solid/e2e · 全栈双驱动闭环验证工程
+
+> 一句话定位：位于 `ateng-solid` 根工作区的跨端黑盒验收测试工程（遵循 [`ADR-0011`](../docs/adr/0011-workspace-dual-driven-e2e-testing.md)），作为纯外部消费方单引擎协同驱动浏览器 DOM、`/admin/**` 接口直调与只读 DB/Redis 观测探针，验证后端单体/Cloud 微服务双态、自研/VBen 双管理端以及多租户开关双态 1:1 契约一致。
+
+---
+
+## 0. 对外契约与能力全景速查矩阵
+
+| 能力域 / 分层 | 分层标签 (`--grep`) | 覆盖范围与核心校验点 | 关联模块 / 编排入口 | 锚定测试文件 (`*.spec.ts`) |
+| :--- | :--- | :--- | :--- | :--- |
+| 核心冒烟闭环 | `@smoke` | 登录、工作台与动态路由、`e2e_` 组织/角色/用户/字典建删、个人中心明文与 PNG 头像、`@FieldEncrypt` 密文、登录异步审计与 Redis 会话/字典缓存驱逐 | `admin-actions.ts` · `api-client.ts` | [`smoke.spec.ts`](./tests/e2e/smoke.spec.ts) |
+| 组织、岗位与菜单图标 | `@org` | 部门树 CRUD、自环/下级迁入拦截 `100001`、`ancestors` 重挂更新、岗位 `@Idempotent` `40003`、双端双向菜单图标互认与零菜单 `/403` 安全退出 | `org-dept-post-actions.ts` · `org-rbac-actions.ts` | [`org-dept-post-menu.spec.ts`](./tests/e2e/org-dept-post-menu.spec.ts) |
+| 角色防提权与 `@DataScope` | `@org` `@rbac` | 仅勾选叶子菜单、保留角色 `102004`/`super_admin` `102007`、`RbacPrivilegeGuard` `403` 拦截；5 级 `DataScopeType`（`1~5`）与多角色并集可见性及 `102001` 拦截 | `rbac-api-client.ts` · `org-rbac-rules.ts` | [`rbac-roles.spec.ts`](./tests/e2e/rbac-roles.spec.ts) · [`rbac-datascope.spec.ts`](./tests/e2e/rbac-datascope.spec.ts) |
+| 用户脱敏加密与 Fesod 导入导出 | `@org` `@user` `@excel` | 列表 `@FieldSensitive` 脱敏 vs. 详情/编辑真明文（`ADR-0007`）、11 位手机号盲索引精确检索、`102002` 冲突；9 列模板下载、整批 0 入库回退、标红批注 `.xlsx` Redis TTL & `403`/`404` 归属隔离、并发导入与 `@ExcelSensitive` 导出 | `user-excel-api-client.ts` · `xlsx-codec.ts` · `zip-archive.ts` · `user-excel-rules.ts` | [`user-crypto-query.spec.ts`](./tests/e2e/user-crypto-query.spec.ts) · [`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts) |
+| 认证安全与图形验证码 | `@auth` `@auth-security` `@captcha-on` | 图形验证码获取/刷新与 `101001`；防枚举 `101002`、停用 `101003`、账户防爆破锁定 `101004` 倒计时与切号解除、改密更新 `pwd_update_time` 与全端旧令牌 `401`、在线会话不透明句柄 `sessionId`、防自踢 `101007` 与强退写 `"-5"` | `auth-actions.ts` · `redis-probe.ts` | [`auth-captcha.spec.ts`](./tests/e2e/auth-captcha.spec.ts) · [`auth-security.spec.ts`](./tests/e2e/auth-security.spec.ts) |
+| 静态枚举、字典与内置参数 | `@dict` `@config` | 7 组静态枚举鉴权与只读、动态字典互斥默认与 `102005` 删除拦截、Redis 缓存驱逐、内置参数 `sys.user.initPassword` `102007` 与强口令校验 | `dict-config-audit-api-client.ts` · `dict-config-audit-rules.ts` | [`enum-dict-config.spec.ts`](./tests/e2e/enum-dict-config.spec.ts) |
+| 只读审计与 `@RateLimiter` | `@audit` `@ratelimit` | 操作/登录日志写接口 `405` 与零写按钮、异步落库真实操作人/`browser`/`os` 及 `[EXCLUDED]` 脱敏渲染；高频并发突发触发 `429` + `X-RateLimit-*`/`Retry-After` 与 `rate_limit:` 测后键清理 | `audit-readonly-actions.ts` · `dict-config-audit-rules.ts` | [`audit-ratelimit.spec.ts`](./tests/e2e/audit-ratelimit.spec.ts) |
+| 多租户开关双态与观察态 | `@tenant` `@tenant-off` `@tenant-on` | 关闭态隐藏开关、阻断非 `"0"` 视角；开启态 `platform_only` `102006`、4 步原子初始化、配额 `102006`、套餐 `shrink-preview` 裁剪与缓存清理、跨租户观察态与 `sys.user.initPassword` `"0"` 兜底、过期/停用 `101005`/`401` 与超管 `100002` 复位、软删非级联归档边界 | `tenant-api-client.ts` · `tenant-actions.ts` | [`tenant-disabled.spec.ts`](./tests/e2e/tenant-disabled.spec.ts) · [`tenant-enabled.spec.ts`](./tests/e2e/tenant-enabled.spec.ts) |
+| Cloud 微服务双态等效与零信任 | `@cloud` `@cloud-base` `@cloud-tenant` | 经 `cloud-gateway` `/admin/**` 双管理端契约与单体等效（`X-Trace-Id` 透传、CORS 去重、列表脱敏）、绕过网关直击 `cloud-auth`/`cloud-system` 缺 `SA-SAME-TOKEN` 返 `403`、Dubbo 跨壳异步登录/个人中心操作审计落库；网关态 `allow-header: false` 防伪造、`101005` 强退与 `100002` 透传 | `cloud-probe-client.ts` · `cloud-parity-rules.ts` | [`cloud-parity.spec.ts`](./tests/e2e/cloud-parity.spec.ts) · [`cloud-tenant-parity.spec.ts`](./tests/e2e/cloud-tenant-parity.spec.ts) |
+| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任纯断言（8 文件 41 条） | `orchestration.ts` · `config.ts` · `guards.ts` · `invariants.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
+
+---
+
+## 1. 模块定位与依赖边界
+
+- **黑盒与零侵入边界**：`e2e` 是独立于 `ateng-solid-server`、`ateng-solid-admin-web` 与 `ateng-solid-admin-web-vben` 的黑盒测试工程，**严禁向任何业务子仓引入共享前端或后端源码依赖**，亦不在被测服务端增设测试专用绕过后门；
+- **运行栈与版本真源**：基于 Node.js 22+ 与 pnpm，精确依赖包版本（`@playwright/test`、`vitest`、`typescript`、`mysql2`、`pg`、`ioredis`、`js-yaml`）均以 [`package.json`](./package.json) 为唯一真源；
+- **领域词汇表**：术语约定（双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离、测试前缀隔离）详见 [`CONTEXT.md`](./CONTEXT.md)；
+- **非强制门禁定位**：仅 [`typecheck`](./package.json)（`tsc --noEmit`）、离线单元测试（`test:unit`）与工作区脚本检查挂入根仓 CI；全矩阵 Playwright 结合测试作为按需验证与发布前基准门禁，通过 [`../scripts/solid.sh`](../scripts/solid.sh) `test` 子命令调度。
+
+---
+
+## 2. 核心架构与执行编排流转
+
+```mermaid
+flowchart LR
+    CLI["scripts/solid.sh test<br/>(--mode / --suite / --tenant / --captcha)"] --> PLAN["orchestration.ts<br/>状态切换决策 + 切片解析"]
+    PLAN -->|按需启停并测后还原| SRV["后端双态<br/>monolith (28100)<br/>或 cloud (gateway 28100 / auth 28101 / system 28102)"]
+    PLAN -->|按需启停并测后还原| WEB["双轨管理端<br/>admin-web (28000) & admin-web-vben (28001)"]
+    PLAN --> PW["Playwright 双 Project 引擎<br/>(RuntimeInvariantTracker + LIFO Cleanup)"]
+    PW -->|浏览器 DOM / Vite Proxy| WEB
+    PW -->|APIRequestContext 直调与零信任探针| SRV
+    PW -->|只读观测探针| DB["db-probe.ts (MySQL / PG)"]
+    PW -->|会话与限流观测| REDIS["redis-probe.ts (ioredis)"]
+```
+
+### 工程目录职责映射
+
+| 目录 / 文件 | 核心职责 | 关键约束 |
+| :--- | :--- | :--- |
+| [`src/core/`](./src/core/config.ts) | 配置动态装载、安全护栏、零异常追踪器、编排规划器、OOXML/ZIP 编解码与分域纯断言规则 | 零网络/浏览器副作用，全量纳入 Vitest 离线单元测试 |
+| [`src/probes/`](./src/probes/db-probe.ts) | `db-probe.ts`（按 `SOLID_DB_URL` 自动识别 MySQL/PostgreSQL）与 `redis-probe.ts`（`SCAN` 观测 + `rate_limit:` 受限清理） | DB 探针严格只读；Redis 清理强制校验包含 `rate_limit:` 命名空间 |
+| [`src/clients/`](./src/clients/api-client.ts) | 强类型 `/admin/**` 客户端群与 Cloud 内部壳直击零信任探针 | 统一校验 `Result<T>` 信封，写删接口内建 `e2e_` 前缀与超管保护校验 |
+| [`src/pages/`](./src/pages/admin-actions.ts) | 双端界面动作适配器（Element Plus 与 Antdv-Next / VxeGrid 选择器与防重等待收口） | 不跨业务仓抽取源码，双前端并行复用统一动作接口 |
+| [`src/fixtures/test-fixtures.ts`](./src/fixtures/test-fixtures.ts) | 自动注入 `e2eConfig`、`targetVariant`、`invariants`、`db`、`redis`、`api`、`registerCleanup` | 每条用例结束自动执行 LIFO 逆序清理并断言零 `pageerror`/`console.error`/`5xx` |
+| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 8 个离线单测套件（41 条测试） | 免 DB/Redis/浏览器毫秒级执行 |
+| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 14 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
+
+---
+
+## 3. 分域验证能力闭环
+
+### 3.1 双态矩阵编排与环境动态装载
+
+1. **专属配置**（[`config.ts`](./src/core/config.ts) · [`.env.example`](./.env.example)）：
+
+```dotenv
+# 优先级：进程环境变量 > e2e/.env.local > bootstrap application-local.yml
+E2E_WEB_TARGET=all
+E2E_SERVER_MODE=monolith
+E2E_API_BASE_URL=http://127.0.0.1:28100
+E2E_CLOUD_AUTH_URL=http://127.0.0.1:28101
+E2E_CLOUD_SYSTEM_URL=http://127.0.0.1:28102
+E2E_ALLOW_REMOTE=false
+```
+
+2. **真实编排调用**（[`../scripts/solid.sh`](../scripts/solid.sh) 与 [`orchestration.ts`](./src/core/orchestration.ts)）：
+
+```bash
+# 1. 仅跑 e2e 类型检查与离线单元测试
+pnpm --dir e2e run typecheck && pnpm --dir e2e run test:unit
+
+# 2. 直连已运行服务快速执行冒烟
+bash scripts/solid.sh test all --smoke
+
+# 3. 单体全矩阵（双端 × 多租户关闭/开启 × 验证码关闭/开启，测后自动还原现场）
+bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
+
+# 4. Cloud 微服务双态等效与多租户双态对照
+bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
+```
+
+3. **边界与防御**：
+   - `orchestration.ts` 对 `monolith` 全量默认排除 `@cloud`（`grepInvert` 追加 `@cloud`），防止误连接未启动的 `28101`/`28102` 内部端口；`--suite cloud` 与 `--mode monolith` 显式组合时脚本前置拒绝；
+   - `solid.sh` 在 `cloud` 启动/重启后轮询网关 `/admin/auth/captcha` 最长 `25s`，防止 Nacos/LoadBalancer 实例订阅冷启动窗口触发瞬态 `503`；测后由 `EXIT`/`INT`/`TERM` trap 停止临时拉起的前后端或还原初始模式与开关状态。
+
+### 3.2 核心冒烟、组织 RBAC 与 Fesod 导入导出闭环
+
+1. **专属配置**：依赖后端单测/联调种子菜单与字典，批量业务用例在 `SOLID_AUTH_CAPTCHA_ENABLED=false` 下执行（对应 `--captcha false`）。
+2. **真实断言切片**（[`smoke.spec.ts`](./tests/e2e/smoke.spec.ts) · [`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts)）：
+   - 组织与 RBAC：[`org-dept-post-menu.spec.ts`](./tests/e2e/org-dept-post-menu.spec.ts) 验证部门 `ancestors` 随父节点迁移重算与岗位 `@Idempotent` `40003`；[`rbac-roles.spec.ts`](./tests/e2e/rbac-roles.spec.ts) 与 [`rbac-datascope.spec.ts`](./tests/e2e/rbac-datascope.spec.ts) 核验 `102004`/`102007`/`403` 及 `DataScopeType` `1~5` 与多角色权限并集；
+   - 用户与 Excel：[`user-crypto-query.spec.ts`](./tests/e2e/user-crypto-query.spec.ts) 校验数据库盲索引与 `@FieldEncrypt` 密文（非明文存储）、列表 `****` 脱敏及编辑真明文；[`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts) 通过 [`xlsx-codec.ts`](./src/core/xlsx-codec.ts) 生成合法与错误 `.xlsx`，核验整批原子回退、批注工作簿标红与 `feedbackToken` 跨人越权 `403`/过期 `404`。
+3. **边界与防御**：
+   - 批量导出通过 `response.headers()['content-disposition']` 与二进制工作簿解包验证，绝不落盘被 JSON 异常信封污染的伪 `.xlsx` 文件；
+   - 双端共享动作层显式规避 VxeGrid 固定列隐藏克隆按钮（`:visible` 定位）与 Element Plus 折叠查询表单（自动点“展开”）。
+
+### 3.3 认证安全、动态字典与只读审计/限流闭环
+
+1. **专属配置**：图形验证码专项 [`auth-captcha.spec.ts`](./tests/e2e/auth-captcha.spec.ts) 要求 `SOLID_AUTH_CAPTCHA_ENABLED=true`（`--suite auth --captcha matrix` 自动先开后关切配）；限流用例使用全局键前缀 `SOLID_REDIS_KEY_PREFIX`（默认 `solid:`）。
+2. **真实断言切片**（[`auth-security.spec.ts`](./tests/e2e/auth-security.spec.ts) · [`enum-dict-config.spec.ts`](./tests/e2e/enum-dict-config.spec.ts) · [`audit-ratelimit.spec.ts`](./tests/e2e/audit-ratelimit.spec.ts)）：
+   - 认证与会话：验证 `101001` 验证码错误自动刷新、`101002` 防枚举一致文案、`101003` 停用拦截、`e2e_lock_` 独立测试号 `101004` 锁定与切号解除、改密刷新 `pwd_update_time` 并全端注销、在线会话不透明 `sessionId` 防自踢 `101007` 及强退写 `"-5"`；
+   - 审计与限流：验证审计接口写请求 `405` 与双端零写按钮、异步轮询 `sys_login_log` / `sys_oper_log` 核验真实操作人/`browser`/`os` 及敏感 `[EXCLUDED]` 脱敏；并发突发调 `/admin/auth/captcha` 触发 HTTP/信封 `429` 与 `X-RateLimit-*`/`Retry-After` 响应头。
+3. **边界与防御**：
+   - 使用独立 `playwrightRequest.newContext()` 隔离 `satoken-admin` CookieJar，确保匿名/`401`/`101002` 对照不被浏览器或主上下文 Cookie 污染；
+   - 限流测后调用 `redis.deleteRateLimitKeys(...)` 仅精准扫描并清除匹配 `*rate_limit:*` 的桶键并立刻复测配额恢复，杜绝污染后续测试。
+
+### 3.4 多租户双态开关、观察态兜底与软删归档边界
+
+1. **专属配置**：通过 `SOLID_TENANT_ENABLED=false|true`（联动 `ateng.boot.mybatis-plus.tenant.enabled`）控制双态，对应 `--suite tenant --tenant matrix`。
+2. **真实断言切片**（[`tenant-disabled.spec.ts`](./tests/e2e/tenant-disabled.spec.ts) · [`tenant-enabled.spec.ts`](./tests/e2e/tenant-enabled.spec.ts)）：
+   - 关闭态：验证登录页隐藏租户编码输入、顶栏零切换器/观察条、侧栏不渲染租户/套餐菜单，且后端拦截非 `"0"` 租户头；
+   - 开启态：验证套餐禁勾 `platform_only` 菜单（`102006`）、4 步原子初始化、`account_count` 超限（`102006`）、套餐 `shrink-preview` 二次确认裁剪 `sys_role_menu` 与权限缓存、观察态读取 `sys.user.initPassword` 平台 `"0"` 兜底、租户过期/停用触发 `101005`/`401` 强退与超管 `100002` 无登出自动复位 `"0"`。
+3. **边界与防御**：
+   - 所有过期时间计算基于 `api.getServerClockMs()` 解析服务端 HTTP `Date` 响应头，避免测试主机与远端 DB/服务时钟偏移导致误判；
+   - 租户删除后断言 `sys_tenant.deleted <> 0`，且按 [`contracts.md`](../docs/agents/contracts.md) 保留归属 `sys_dept`/`sys_role` 不做级联软删。
+
+### 3.5 Cloud 微服务三壳双态等效、零信任与 Dubbo 跨壳审计闭环
+
+1. **专属配置**（[`ateng-solid-server/ateng-solid-cloud/`](../ateng-solid-server/ateng-solid-cloud/README.md)）：
+   - 需要本地 Nacos 可达并已构建 `ateng-solid-cloud-{system,auth,gateway}` Fat JAR；网关暴露 `28100`，认证壳 `28101`，系统壳 `28102`（Dubbo Triple `30102`）。
+2. **真实调用与断言切片**（[`cloud-parity.spec.ts`](./tests/e2e/cloud-parity.spec.ts) · [`cloud-tenant-parity.spec.ts`](./tests/e2e/cloud-tenant-parity.spec.ts) · [`cloud-parity-rules.ts`](./src/core/cloud-parity-rules.ts)）：
+
+```bash
+# 运行 Cloud 网关等效、SA-SAME-TOKEN 零信任、Dubbo 异步审计与多租户双态对照
+bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
+```
+
+   - **经网关双端等效**：`admin-web` & `admin-web-vben` 经网关 `/admin/**` 登录、加载动态路由、枚举、核心四模块 UI 与用户脱敏/明文，显式携带白名单 `Origin` 核验 `DedupeResponseHeader` 单值 `Access-Control-Allow-Origin` 去重、响应头 `X-Trace-Id` 严格单值（零逗号拼接，对应 `ateng-cloud#212`）且与信封 `traceId` 一致，匿名访问受保护接口在网关即拦截 `401`；
+   - **绕过网关零信任 `403`**：独立上下文直击内部 `cloud-auth`（`/admin/auth/{captcha,info,login}`）与 `cloud-system`（`/admin/system/enums/commonStatus`、`/admin/system/user/page`、`/storage/local/download`），即使携带合法 `satoken-admin` 但缺 `SA-SAME-TOKEN` 仍被 `B27 SameTokenGlobalFilter` 拦截返回可控 JSON `code=403`（零堆栈泄露）；
+   - **Dubbo 跨壳异步审计**：经网关触发 `101002` 失败登录与正常登录（`cloud-auth` ➔ `CloudDomainEventPublisher` ➔ Dubbo Triple `RemoteAuditLogDubboFacade` ➔ `cloud-system`）、以及个人中心修改（`PUT /admin/auth/profile` ➔ `SolidOperateLogStorageProvider` ➔ Dubbo ➔ `cloud-system`）和系统参数敏感更新，轮询 `sys_login_log` / `sys_oper_log` 验证真实操作人、浏览器/OS 与 `[EXCLUDED]` 脱敏，并在只读页面核验一致；
+   - **网关态多租户透传**：验证 `allow-header: false` 下普通租户伪造 `X-Tenant-Id: 0` 被锁定原租户且访平台接口被拒 `403`、停用租户触发 `101005`/`401` 强退且 Redis 令牌覆写 `"-5"` 或清除、超管切入不可用租户透传命中 `100002` 且不断线。
+3. **边界与防御**：
+   - 若直接调用 Playwright 跑 `@cloud` 而内部壳未就绪，[`assertCloudInternalShellsReady`](./src/clients/cloud-probe-client.ts) 先行探测 `/actuator/health/readiness` 并立即报错提示标准启动命令，避免误报晦涩连接异常。
+
+---
+
+## 4. 安全护栏与非功能边界
+
+| 护栏名称 | 实现载体 | 防御机制 |
+| :--- | :--- | :--- |
+| 非回环地址熔断 | `assertSafeTargetUrl` ([`guards.ts`](./src/core/guards.ts)) | `E2E_ADMIN_WEB_URL`、`E2E_VBEN_WEB_URL`、`E2E_API_BASE_URL`、`E2E_CLOUD_AUTH_URL`、`E2E_CLOUD_SYSTEM_URL` 默认仅放行 `localhost`/`127.0.0.1`/`[::1]`，非回环地址须显式 `--allow-remote`（且远端态禁止 `matrix` 自动重启） |
+| 平台默认资产物理锁 | `assertProtectedAccountSafe` ([`guards.ts`](./src/core/guards.ts)) | 禁止客户端对 `superadmin`、保留角色 `super_admin`/`admin` 及默认租户 `0`/`000000` 执行删除、改密、停用或锁定操作 |
+| 测试前缀强制隔离 | `assertTestPrefix` ([`guards.ts`](./src/core/guards.ts)) | 所有写操作造数（部门/角色/岗位/用户/字典/参数/租户/套餐）强制校验 `e2e_` 前缀 |
+| 运行时零静默异常 | [`RuntimeInvariantTracker`](./src/core/invariants.ts) | 每条用例自动监听 `pageerror`、`console.error` 与 HTTP `>= 500` 响应（除非负向用例显式 `allowConsole`/`allowHttp5xx` 放行），结束自动断言清零 |
+| LIFO 后置清理与现场还原 | `registerCleanup` ([`test-fixtures.ts`](./src/fixtures/test-fixtures.ts)) & `cleanup_test_server_state` | 用例内逆序注销会话与删除测试资源；外层编排脚本在退出信号下自动停用临时前后端并恢复测试前运行态与开关 |
+
+---
+
+## 5. 完整环境变量清单与脚本附录
+
+### 5.1 环境变量全量速查（零明文模板见 [`.env.example`](./.env.example)）
+
+| 变量名 | 默认值 / 占位示例 | 作用域 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `E2E_WEB_TARGET` | `all` | Playwright Project 过滤 | 支持 `all`、`admin-web`、`admin-web-vben`（兼容别名 `web`/`vben`） |
+| `E2E_SERVER_MODE` | `monolith` | 运行态模式 | `monolith`（单体）或 `cloud`（微服务三壳） |
+| `E2E_ADMIN_WEB_URL` | `http://localhost:28000` | 自研管理端地址 | 默认读取自研前端开发/预览端口 |
+| `E2E_VBEN_WEB_URL` | `http://localhost:28001` | VBen 管理端地址 | 默认读取 VBen 前端开发/预览端口 |
+| `E2E_API_BASE_URL` | `http://127.0.0.1:28100` | 后端入口基地址 | 单体或 Cloud Gateway 对外网关入口 |
+| `E2E_CLOUD_AUTH_URL` | `http://127.0.0.1:28101` | 内部认证壳直连地址 | 用于绕过网关检验 `SA-SAME-TOKEN` `403` 拦截 |
+| `E2E_CLOUD_SYSTEM_URL` | `http://127.0.0.1:28102` | 内部系统壳直连地址 | 用于绕过网关检验 `SA-SAME-TOKEN` `403` 拦截 |
+| `E2E_BROWSER_CHANNEL` | Windows `chrome` / 其它 `chromium` | Playwright 浏览器通道 | 支持 `chrome`、`msedge`、`chromium` |
+| `E2E_ALLOW_REMOTE` | `false` | 远端地址安全开关 | 仅 `true` 时允许面向非本地回环地址运行 |
+| `E2E_ADMIN_USERNAME` | `YOUR_SUPER_ADMIN_USERNAME` | 超管测试账号 | 缺省回落 `SOLID_INIT_SUPER_ADMIN_USERNAME` / `application-local.yml` |
+| `E2E_ADMIN_PASSWORD` | `YOUR_SUPER_ADMIN_PASSWORD` | 超管测试密码 | 缺省回落 `SOLID_INIT_SUPER_ADMIN_PASSWORD` / `application-local.yml` |
+| `SOLID_DB_URL` | `jdbc:mysql://YOUR_DB_HOST:3306/ateng_solid` | 只读 DB 探针 JDBC URL | 自动适配 `jdbc:mysql://` 与 `jdbc:postgresql://` |
+| `SOLID_DB_USERNAME` / `SOLID_DB_PASSWORD` | `YOUR_DB_USERNAME` / `YOUR_DB_PASSWORD` | 只读 DB 探针凭据 | 缺省读取本地 gitignored `application-local.yml` |
+| `SOLID_REDIS_HOST` / `PORT` / `PASSWORD` / `DATABASE` | `127.0.0.1` / `6379` / `YOUR_REDIS_PASSWORD` / `0` | Redis 探针连接参数 | 缺省读取本地 gitignored `application-local.yml` |
+| `SOLID_REDIS_KEY_PREFIX` | `solid:` | 全局业务缓存键前缀 | 与后端 `ateng.boot.redis.key-prefix` 对齐 |
+
+### 5.2 包级脚本与全局编排常用指令
+
+```bash
+# 包级脚本 (e2e/package.json)
+pnpm --dir e2e run typecheck          # tsc --noEmit 静态类型检查
+pnpm --dir e2e run test:unit          # Vitest 运行 8 文件 41 条离线单测
+pnpm --dir e2e run test:smoke         # 仅运行 @smoke 用例
+pnpm --dir e2e run test:tenant        # 仅运行 @tenant 用例
+pnpm --dir e2e run test               # 运行 Playwright 全量测试
+pnpm --dir e2e run report             # 打开 Playwright HTML 报告
+
+# 根工作区全栈编排 (scripts/solid.sh)
+bash scripts/solid.sh test admin-web --smoke                      # 单端冒烟
+bash scripts/solid.sh test all --suite auth --captcha matrix      # 验证码双态认证矩阵
+bash scripts/solid.sh test all --suite tenant --tenant matrix     # 多租户双态矩阵
+bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
+bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
+```

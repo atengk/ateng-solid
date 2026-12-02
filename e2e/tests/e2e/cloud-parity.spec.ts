@@ -1,0 +1,365 @@
+import { expect, request as playwrightRequest } from '@playwright/test';
+import {
+  type AdminProfileResponse,
+  type PageResult,
+  type RouteMenuResponse,
+  SolidApiClient,
+} from '../../src/clients/api-client';
+import {
+  assertCloudInternalShellsReady,
+  callThroughGatewayAndVerifyHeaders,
+  verifyDirectShellSameTokenZeroTrust,
+} from '../../src/clients/cloud-probe-client';
+import { DictConfigAuditApiClient } from '../../src/clients/dict-config-audit-api-client';
+import type { UserDetailResponse } from '../../src/clients/rbac-types';
+import type { UserPageItem } from '../../src/clients/user-excel-api-client';
+import { assertGatewayContractParity } from '../../src/core/cloud-parity-rules';
+import {
+  assertLoginLogRowValid,
+  assertOperLogRowValid,
+  type LoginLogDbRow,
+  type OperLogDbRow,
+  type StaticEnumOption,
+} from '../../src/core/dict-config-audit-rules';
+import { test } from '../../src/fixtures/test-fixtures';
+import type { DbProbe } from '../../src/probes/db-probe';
+import {
+  loginThroughUi,
+  verifyAndUpdateProfileThroughUi,
+  verifyCoreSystemPagesThroughUi,
+} from '../../src/pages/admin-actions';
+import {
+  verifyReadOnlyLoginLogThroughUi,
+  verifyReadOnlyOperLogThroughUi,
+} from '../../src/pages/audit-readonly-actions';
+import {
+  createBusinessConfigThroughUi,
+  updateConfigValueThroughUi,
+} from '../../src/pages/dict-config-audit-actions';
+import {
+  collectAuditOperatorMenuIds,
+  initSuperAdminOrgContext,
+} from '../../src/pages/org-ui-shared';
+import { collectRoutePaths } from '../../src/pages/tenant-actions';
+
+/**
+ * 工单 #111 Cloud 微服务三壳双态等效、Same-Token 零信任与 Dubbo 跨壳异步审计闭环（`@cloud @cloud-base`）：
+ * 验证双管理端经网关 `/admin/**` 路由、`X-Trace-Id`/CORS 去重、`ADR-0007` 脱敏与单体契约等效，
+ * 绕过网关直击 `cloud-auth` (`28101`) 与 `cloud-system` (`28102`) 缺 `SA-SAME-TOKEN` 返 `403`，
+ * 登录（`sys_login_log`）与个人中心资料修改（`PUT /admin/auth/profile` 经 Dubbo 跨壳异步落库 `sys_oper_log`）及参数审计与网关 `100002`。
+ *
+ * @author Ateng
+ * @since 2026-12-01
+ */
+
+interface OperLogIdRow extends OperLogDbRow {
+  id: string;
+}
+
+async function pollDbRow<T extends Record<string, unknown>>(
+  db: DbProbe,
+  sql: string,
+  params: readonly unknown[],
+  description: string,
+): Promise<T> {
+  let matched: T | null = null;
+  await expect
+    .poll(
+      async () => {
+        const row = await db.queryOne<T>(sql, params);
+        if (row) {
+          matched = row;
+        }
+        return row;
+      },
+      { timeout: 15_000, intervals: [250, 500, 1000], message: description },
+    )
+    .not.toBeNull();
+  return matched!;
+}
+
+test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo 跨壳审计闭环 @cloud @cloud-base', () => {
+  test('网关路由契约等效、绕过网关 403 拦截、Dubbo 跨壳异步审计与网关 100002 防护', async ({
+    browser,
+    page,
+    e2eConfig,
+    targetVariant,
+    invariants,
+    api,
+    db,
+    registerCleanup,
+  }) => {
+    const directCtx = await playwrightRequest.newContext();
+    registerCleanup(async () => directCtx.dispose());
+    await assertCloudInternalShellsReady(
+      directCtx,
+      e2eConfig.cloudAuthUrl,
+      e2eConfig.cloudSystemUrl,
+    );
+
+    // 验证未登录匿名访问受保护接口在网关层即返回 401
+    const anonGwApi = new SolidApiClient(directCtx, e2eConfig.apiBaseUrl);
+    await anonGwApi.callExpectBizError('GET', '/admin/auth/info', [401]);
+    await anonGwApi.callExpectBizError('GET', '/admin/system/user/page', [401]);
+
+    // 1. 双管理端经网关 UI 登录超管，验证 /admin/** 业务契约、CORS 去重及 X-Trace-Id 与单体等效
+    const { suffix, adminApi, rbacApi } = await initSuperAdminOrgContext(
+      page,
+      e2eConfig,
+      targetVariant,
+      api,
+    );
+    registerCleanup(async () => {
+      try {
+        await adminApi.logout();
+      } catch (err) {
+        console.warn('[e2e cleanup] Cloud 超管会话登出忽略:', err instanceof Error ? err.message : err);
+      }
+    });
+
+    const adminLoginAgain = await anonGwApi.login({
+      username: e2eConfig.adminUsername,
+      password: e2eConfig.adminPassword,
+      tenantCode: '000000',
+    });
+    const probeAdminApi = anonGwApi.withAuth(adminLoginAgain.tokenValue, '0');
+    registerCleanup(async () => {
+      try {
+        await probeAdminApi.logout();
+      } catch {
+        // 清理阶段容错忽略
+      }
+    });
+
+    const deptName = `e2e_cl_dept_${suffix}`;
+    const roleName = `e2e_cl_role_${suffix}`;
+    const username = `e2e_cl_${suffix}`;
+    const opPassword = `Cloud#${Date.now().toString(36).slice(-5)}Az`;
+    const initialNickname = `Cloud测试_${suffix}`;
+    const updatedNickname = `Cloud已更_${suffix}`;
+    const variantDigit = targetVariant === 'admin-web-vben' ? '2' : '1';
+    const phone = `138${Date.now().toString().slice(-6)}${variantDigit}1`;
+    const updatedPhone = `139${Date.now().toString().slice(-6)}${variantDigit}9`;
+    const email = `e2e_cl_${suffix}@example.com`.toLowerCase();
+    const updatedEmail = `e2e_cl_new_${suffix}@example.com`.toLowerCase();
+    const dictName = `e2e_cl_字典_${suffix}`;
+    const dictType = `e2e_cl_dict_${suffix}`;
+
+    const adminDictApi = new DictConfigAuditApiClient(adminApi);
+    const auditMenuIds = collectAuditOperatorMenuIds(await rbacApi.getRoleGrantableMenuTree());
+    const deptId = await adminApi.createTestDept({ parentId: '100', deptName });
+    registerCleanup(async () => adminApi.deleteDept(deptId));
+
+    const roleId = await adminApi.createTestRole({
+      roleName,
+      roleKey: roleName,
+      menuIds: [...new Set(['1000', '1100', '1101', '1200', '1201', '1400', '1401', '2000', '2100', '2101', ...auditMenuIds])],
+    });
+    registerCleanup(async () => adminApi.deleteRoles([roleId]));
+
+    const userId = await adminApi.createTestUser({
+      username,
+      nickname: initialNickname,
+      password: opPassword,
+      deptId,
+      roleIds: [roleId],
+      phone,
+      email,
+    });
+    registerCleanup(async () => adminApi.deleteUsers([userId], [username]));
+
+    const dictTypeId = await adminApi.createTestDictType({ dictName, dictType });
+    registerCleanup(async () => adminApi.deleteDictTypes([dictTypeId]));
+    const dictDataId = await adminApi.createDictData({
+      dictType,
+      dictLabel: '正常项',
+      dictValue: '0',
+      isDefault: 1,
+    });
+    registerCleanup(async () => adminApi.deleteDictData([dictDataId]));
+
+    // 显式携带白名单 Origin 核验网关 DedupeResponseHeader 单值 CORS 头与 X-Trace-Id 透传
+    const authInfo = await callThroughGatewayAndVerifyHeaders<AdminProfileResponse>(
+      probeAdminApi,
+      'GET',
+      '/admin/auth/info',
+      { headers: { Origin: e2eConfig.adminWebUrl } },
+      e2eConfig.adminWebUrl,
+    );
+    const routeMenus = await callThroughGatewayAndVerifyHeaders<RouteMenuResponse[]>(
+      probeAdminApi,
+      'GET',
+      '/admin/auth/routes',
+    );
+    const commonStatusEnums = await callThroughGatewayAndVerifyHeaders<StaticEnumOption[]>(
+      probeAdminApi,
+      'GET',
+      '/admin/system/enums/commonStatus',
+    );
+    const userPage = await callThroughGatewayAndVerifyHeaders<PageResult<UserPageItem>>(
+      probeAdminApi,
+      'GET',
+      '/admin/system/user/page',
+      { params: { username, current: 1, size: 10 } },
+    );
+    const pageItem = (userPage.records ?? []).find((item) => item.username === username);
+    expect(pageItem, `网关分页应命中测试用户 ${username}`).toBeDefined();
+
+    const userDetail = await callThroughGatewayAndVerifyHeaders<UserDetailResponse>(
+      probeAdminApi,
+      'GET',
+      `/admin/system/user/${userId}`,
+    );
+    expect(userDetail.phone).toBe(phone);
+    expect(userDetail.email).toBe(email);
+
+    assertGatewayContractParity({
+      username: authInfo.username,
+      tenantId: authInfo.tenantId,
+      tenantEnabled: authInfo.tenantEnabled,
+      routePaths: collectRoutePaths(routeMenus),
+      enumValues: commonStatusEnums.map((item) => String(item.code)),
+      expectedEnumValues: ['0', '1'],
+      rawPhone: phone,
+      maskedPhone: pageItem?.phone,
+      rawEmail: email,
+      maskedEmail: pageItem?.email,
+    });
+
+    await verifyCoreSystemPagesThroughUi(page, {
+      deptName,
+      roleName,
+      username,
+      dictName,
+      maskedPhonePrefix: phone.slice(0, 3),
+      maskedPhoneSuffix: phone.slice(-4),
+    });
+
+    // 2. 绕过网关直击 cloud-auth (28101) 与 cloud-system (28102)，校验缺 SA-SAME-TOKEN 返 403 零信任拦截
+    await verifyDirectShellSameTokenZeroTrust(directCtx, {
+      cloudAuthUrl: e2eConfig.cloudAuthUrl,
+      cloudSystemUrl: e2eConfig.cloudSystemUrl,
+      adminToken: adminLoginAgain.tokenValue,
+    });
+
+    // 3. 校验网关超管非法切换不存在租户返回 100002 且绝不注销平台 "0" 会话
+    await probeAdminApi.withTenant('999999999').callExpectBizError('GET', '/admin/auth/info', [100002]);
+    await probeAdminApi
+      .withTenant('999999999')
+      .callExpectBizError('GET', '/admin/system/user/page', [100002]);
+    expect((await probeAdminApi.getAuthInfo()).tenantId).toBe('0');
+
+    // 4. 验证登录审计 (cloud-auth ➔ Dubbo) 与跨壳操作审计 (PUT /admin/auth/profile ➔ Dubbo ➔ sys_oper_log)
+    await anonGwApi.callExpectBizError('POST', '/admin/auth/login', [101002], {
+      data: { username, password: 'WrongCloudPwd@1', tenantCode: '000000' },
+    });
+
+    const opContext = await browser.newContext({
+      baseURL: targetVariant === 'admin-web-vben' ? e2eConfig.vbenWebUrl : e2eConfig.adminWebUrl,
+      viewport: { width: 1440, height: 900 },
+    });
+    const opPage = await opContext.newPage();
+    const detachOpInvariants = invariants.attachToPage(opPage);
+    registerCleanup(async () => {
+      detachOpInvariants();
+      await opContext.close();
+    });
+
+    const opLogin = await loginThroughUi(opPage, targetVariant, {
+      username,
+      password: opPassword,
+      tenantCode: '000000',
+    });
+    const opSessionApi = api.withAuth(opLogin.tokenValue, opLogin.tenantId || '0');
+    registerCleanup(async () => {
+      try {
+        await opSessionApi.logout();
+      } catch {
+        // 清理阶段容错忽略
+      }
+    });
+
+    const successLoginRow = await pollDbRow<LoginLogDbRow>(
+      db,
+      'SELECT username, browser, os, status, msg FROM sys_login_log WHERE username = ? AND status = 0 ORDER BY login_time DESC LIMIT 1',
+      [username],
+      `等待 Dubbo 跨壳登录成功审计落库 (${username})`,
+    );
+    assertLoginLogRowValid(successLoginRow, username, 0);
+
+    const failedLoginRow = await pollDbRow<LoginLogDbRow>(
+      db,
+      'SELECT username, browser, os, status, msg FROM sys_login_log WHERE username = ? AND status = 1 ORDER BY login_time DESC LIMIT 1',
+      [username],
+      `等待 Dubbo 跨壳失败登录审计落库 (${username})`,
+    );
+    expect(failedLoginRow.status).toBe(1);
+
+    // 通过个人中心保存触发 cloud-auth @OperateLog ➔ SolidOperateLogStorageProvider ➔ Dubbo ➔ cloud-system 落库
+    await verifyAndUpdateProfileThroughUi(
+      opPage,
+      targetVariant,
+      { nickname: initialNickname, phone, email },
+      { nickname: updatedNickname, phone: updatedPhone, email: updatedEmail },
+    );
+
+    const crossShellOperRow = await pollDbRow<OperLogIdRow>(
+      db,
+      "SELECT id, user_name, browser, os, request_params, response_result, error_msg, status FROM sys_oper_log WHERE user_name = ? AND module = '个人中心' AND description = '更新个人基本资料' AND operate_type = 2 ORDER BY operate_time DESC, id DESC LIMIT 1",
+      [username],
+      `等待 cloud-auth 操作审计经 Dubbo 跨壳落库 sys_oper_log (${username})`,
+    );
+    assertOperLogRowValid(crossShellOperRow, {
+      expectedUsername: username,
+      forbiddenPlaintexts: [updatedPhone, updatedEmail],
+      requireExcludedMarker: true,
+      expectedStatus: 0,
+    });
+    const crossShellOperPage = await adminDictApi.getOperLogPage({
+      userName: username,
+      module: '个人中心',
+    });
+    expect((crossShellOperPage.records ?? []).some((item) => item.id === crossShellOperRow.id)).toBe(
+      true,
+    );
+
+    // 补测系统参数变更操作审计，并在双端只读审计界面核验真实渲染与 [EXCLUDED] 脱敏
+    const cfgKey = `e2e_cl_cfg_${suffix}`;
+    const secretCreate = `SecretCloudCreate_${suffix}`;
+    const secretUpdate = `SecretCloudUpdate_${suffix}`;
+    const cfgId = await createBusinessConfigThroughUi(opPage, targetVariant, {
+      configName: `e2e_Cloud审计参数_${suffix}`,
+      configKey: cfgKey,
+      configValue: secretCreate,
+    });
+    registerCleanup(async () => adminDictApi.deleteConfigs([cfgId], [cfgKey]));
+    await updateConfigValueThroughUi(opPage, cfgId, secretUpdate);
+
+    const sysOperRow = await pollDbRow<OperLogIdRow>(
+      db,
+      "SELECT id, user_name, browser, os, request_params, response_result, error_msg, status FROM sys_oper_log WHERE user_name = ? AND module = '系统参数' AND operate_type = 2 ORDER BY operate_time DESC, id DESC LIMIT 1",
+      [username],
+      `等待 Cloud 系统参数操作审计落库 (${username})`,
+    );
+    assertOperLogRowValid(sysOperRow, {
+      expectedUsername: username,
+      forbiddenPlaintexts: [secretCreate, secretUpdate],
+      requireExcludedMarker: true,
+      expectedStatus: 0,
+    });
+
+    await verifyReadOnlyOperLogThroughUi(opPage, targetVariant, {
+      operatorUsername: username,
+      forbiddenPlaintext: secretUpdate,
+      expectedOperateLabel: '修改',
+      expectedBrowser: sysOperRow.browser!.trim(),
+      expectedOs: sysOperRow.os!.trim(),
+    });
+    await verifyReadOnlyLoginLogThroughUi(opPage, targetVariant, {
+      operatorUsername: username,
+      expectedBrowser: successLoginRow.browser!.trim(),
+      expectedOs: successLoginRow.os!.trim(),
+      expectFailedStatusTag: true,
+    });
+  });
+});

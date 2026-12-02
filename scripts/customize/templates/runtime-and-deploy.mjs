@@ -1,0 +1,2487 @@
+/**
+ * 按架构选型动态生成的根工作区运行时管理脚本与 Docker Compose 部署编排模板（零第三方依赖）。
+ *
+ * 仅保留当前所选 `serverMode`、`adminWebVariant` 与 `keepE2e` 所需的路径、命令与环境变量，
+ * 避免未选端残留干扰开发与运维脚本。
+ *
+ * @author Ateng
+ * @since 2026-12-02
+ */
+
+function renderHelpText(id, flags) {
+  const { scriptCmd, hasAnyWeb, primaryWebTarget, vbenTarget } = flags;
+  const targets = ['all'];
+  if (id.keepServer) targets.push('server');
+  if (id.keepAdminWeb) targets.push('admin-web');
+  if (id.keepAdminWebVben && (!id.keepAdminWeb ? vbenTarget !== 'admin-web' : true)) {
+    targets.push(vbenTarget);
+  }
+  const targetUsage = targets.join('|');
+
+  const subcmds = [
+    '  start   [目标]    启动全栈或指定服务',
+    '  stop    [目标]    优雅停止服务',
+    '  restart [目标]    重启服务（先停后启，可组合 --build）',
+    '  status  [目标]    查看运行状态、PID、端口与日志文件',
+    '  logs    [目标]    查看日志（不传目标默认聚合查看全部运行日志）',
+    '  build   [目标]    构建产物',
+    '  check   [目标]    轻量巡检（工具链、本地配置文件、依赖安装与端口状态）',
+  ];
+  if (flags.hasE2e) {
+    subcmds.push('  test    [目标]    执行 e2e 结合测试（目标支持 retained 前端或 all）');
+  }
+  subcmds.push('  help              显示本帮助信息');
+
+  const aliases = ['  all               全部已启用端'];
+  if (id.keepServer) {
+    aliases.push(`  server            ${id.serverRepoName} 后端服务（别名: srv, backend）`);
+  }
+  if (id.keepBothFrontends) {
+    aliases.push(`  admin-web         ${id.adminWebRepoName} 自研管理后台（别名: web, admin）`);
+    aliases.push(`  admin-web-vben    ${id.adminWebVbenRepoName} VBen 生态版后台（别名: vben, web-vben）`);
+  } else if (id.keepAdminWeb) {
+    aliases.push(`  admin-web         ${id.adminWebRepoName} 自研管理后台（别名: web, admin, frontend）`);
+  } else if (id.keepAdminWebVben) {
+    aliases.push(`  ${vbenTarget.padEnd(16)}  ${id.adminWebVbenRepoName} VBen 生态版后台（别名: admin-web, web, vben, admin-web-vben）`);
+  }
+
+  const opts = [];
+  if (id.serverMode === 'both') {
+    opts.push(`  -m, --mode <monolith|cloud> 后端运行模式（默认: monolith，兼容 ${id.envPrefix}_SERVER_MODE）`);
+  }
+  if (id.keepBothFrontends) {
+    opts.push('      --web <admin-web|vben>  all 目标下的前端路线（默认: admin-web；传 vben 切换 VBen 版）');
+  }
+  if (id.keepServer) {
+    opts.push('  -p, --profile <dev|prod>    后端激活 Profile（默认: dev）');
+    if (id.keepMonolith) {
+      opts.push('      --server-port <port>    指定单体后端端口（默认: 28100）');
+    }
+  }
+  if (hasAnyWeb) {
+    const defaultPortNote = id.keepBothFrontends ? '28000 / 28001' : id.keepAdminWebVben ? '28001' : '28000';
+    opts.push(`      --web-port <port>       指定前端端口（默认读取对应前端 .env* 中 VITE_PORT 或 ${defaultPortNote}）`);
+  }
+  opts.push('      --port <port>           单服务模式下直接指定端口');
+  if (id.keepServer) {
+    opts.push('      --env-file <path>       透传环境变量文件至后端脚本');
+    if (id.keepMonolith) {
+      opts.push('      --jar <path>            透传可运行 Fat JAR 路径至单体后端脚本');
+    }
+    opts.push('      --jvm-opts "<opts>"     透传自定义 JVM 参数至后端脚本（覆盖 JAVA_OPTS）');
+    opts.push(`      --server-args "<args>"  自定义后端 Spring Boot 应用参数（覆盖 ${id.envPrefix}_APP_ARGS）`);
+  }
+  if (hasAnyWeb) {
+    opts.push(`      --web-args "<args>"     自定义前端 Vite 启动参数（覆盖 ${id.envPrefix}_WEB_ARGS）`);
+  }
+  opts.push('      --build                 启动或重启前先构建产物');
+  if (id.keepServer) {
+    opts.push('      --clean                 后端构建时执行 clean package');
+  }
+  opts.push('      --with-tests            构建时执行测试/门禁');
+  if (hasAnyWeb) {
+    opts.push('      --preview               前端改用 pnpm preview 验证生产 dist 构建产物');
+  }
+  opts.push('      --fg                    单服务前台调试模式（不可与 all 或 cloud 多壳混用）');
+  opts.push('      --force                 stop/restart 时强制清理未纳管的端口占用进程');
+  if (id.keepServer) {
+    opts.push(`      --skip-env-check        跳过本地/prod 必填 ${id.envPrefix}_* 环境变量校验`);
+  }
+  opts.push('      --timeout <sec>         启动就绪等待超时秒数');
+  opts.push('      --stop-timeout <sec>    停止等待超时秒数（默认: 25）');
+  opts.push('  -f, --follow                logs 子命令持续追踪日志输出');
+  opts.push('  -n, --lines <num>           logs 子命令显示行数（默认: 100）');
+  if (id.keepServer) {
+    opts.push('      --error                 查看后端 prod 错误日志 (*-error.log)');
+  }
+  if (flags.hasE2e) {
+    opts.push('      --smoke                 test 子命令仅执行 @smoke 冒烟分层');
+    opts.push('      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud)');
+    opts.push('      --with-unit             test 子命令同步执行 e2e 离线守卫单测');
+    opts.push('      --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)');
+    opts.push('      --captcha <true|false|matrix>  test 子命令切换验证码开关态');
+    opts.push('      --tenant <true|false|matrix>  test 子命令切换多租户开关态');
+    opts.push('      --allow-remote          test 子命令允许面向非本地回环地址执行');
+  }
+
+  return `用法: bash ${scriptCmd} [子命令] [目标: ${targetUsage}] [选项] [-- <单端运行参数...>]
+
+无子命令时默认显示本帮助说明（查询状态请显式执行 status）。
+
+子命令:
+${subcmds.join('\n')}
+
+目标别名:
+${aliases.join('\n')}
+
+常用选项（所有带值选项均同时支持 --opt val 与 --opt=val 写法）:
+${opts.join('\n')}
+
+运行时参数透传:
+  -- <args...>                单端目标时按原样透传给对应进程，追加在命名参数之后${primaryWebTarget ? '。' : '。'}
+`;
+}
+
+function renderProcessPlatformHelpers() {
+  return `is_windows() {
+  case "$(uname -s 2>/dev/null || echo unknown)" in
+    MINGW*|MSYS*|CYGWIN*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_positive_int() {
+  [[ "\${1:-}" =~ ^[0-9]+$ ]] && [[ "$1" -gt 0 ]]
+}
+
+trim_spaces() {
+  local s="$1"
+  s="\${s#"\${s%%[![:space:]]*}"}"
+  s="\${s%"\${s##*[![:space:]]}"}"
+  printf '%s' "$s"
+}
+
+SPLIT_ARGS_RESULT=()
+
+split_cli_args() {
+  local raw="\${1:-}"
+  SPLIT_ARGS_RESULT=()
+  local len=\${#raw}
+  local i=0
+  local current=""
+  local has_token=false
+  local quote=""
+  local ch=""
+  local next_ch=""
+
+  while [[ "$i" -lt "$len" ]]; do
+    ch="\${raw:i:1}"
+    if [[ -n "$quote" ]]; then
+      if [[ "$quote" == "'" ]]; then
+        if [[ "$ch" == "'" ]]; then
+          quote=""
+        else
+          current+="$ch"
+        fi
+      else
+        if [[ "$ch" == '"' ]]; then
+          quote=""
+        elif [[ "$ch" == '\\' ]]; then
+          if [[ $((i + 1)) -ge "$len" ]]; then
+            log_err "参数字符串末尾存在悬空转义符: $raw"
+            exit 1
+          fi
+          next_ch="\${raw:$((i + 1)):1}"
+          case "$next_ch" in
+            '"'|'\\'|'$'|'\`') current+="$next_ch" ;;
+            *) current+="\\\\$next_ch" ;;
+          esac
+          i=$((i + 1))
+        else
+          current+="$ch"
+        fi
+      fi
+    else
+      case "$ch" in
+        ' '|$'\\t'|$'\\n'|$'\\r')
+          if [[ "$has_token" == "true" ]]; then
+            SPLIT_ARGS_RESULT+=("$current")
+            current=""
+            has_token=false
+          fi
+          ;;
+        "'"|'"')
+          quote="$ch"
+          has_token=true
+          ;;
+        '\\')
+          if [[ $((i + 1)) -ge "$len" ]]; then
+            log_err "参数字符串末尾存在悬空转义符: $raw"
+            exit 1
+          fi
+          i=$((i + 1))
+          current+="\${raw:i:1}"
+          has_token=true
+          ;;
+        *)
+          current+="$ch"
+          has_token=true
+          ;;
+      esac
+    fi
+    i=$((i + 1))
+  done
+
+  if [[ -n "$quote" ]]; then
+    log_err "参数字符串引号未闭合: $raw"
+    exit 1
+  fi
+  if [[ "$has_token" == "true" ]]; then
+    SPLIT_ARGS_RESULT+=("$current")
+  fi
+}
+
+read_env_key_from_file() {
+  local file="$1"
+  local target_key="$2"
+  [[ -f "$file" ]] || return 0
+  local line key val first_char last_char
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="\${line%$'\\r'}"
+    line="$(trim_spaces "$line")"
+    [[ -z "$line" || "$line" == \\#* ]] && continue
+    if [[ "$line" == export\\ * ]]; then
+      line="$(trim_spaces "\${line#export }")"
+    fi
+    [[ "$line" != *=* ]] && continue
+    key="$(trim_spaces "\${line%%=*}")"
+    [[ "$key" == "$target_key" ]] || continue
+    val="$(trim_spaces "\${line#*=}")"
+    if [[ "\${#val}" -ge 2 ]]; then
+      first_char="\${val:0:1}"
+      last_char="\${val: -1}"
+      if [[ ( "$first_char" == '"' && "$last_char" == '"' ) || ( "$first_char" == "'" && "$last_char" == "'" ) ]]; then
+        val="\${val:1:\${#val}-2}"
+      fi
+    fi
+    printf '%s' "$val"
+    return 0
+  done < "$file"
+}
+
+meta_get() {
+  local file="$1"
+  local target_key="$2"
+  [[ -f "$file" ]] || return 0
+  local line key val
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="\${line%$'\\r'}"
+    [[ -z "$line" || "$line" == \\#* ]] && continue
+    key="\${line%%=*}"
+    val="\${line#*=}"
+    if [[ "$key" == "$target_key" ]]; then
+      printf '%s' "$val"
+      return 0
+    fi
+  done < "$file"
+}
+
+get_port_pids() {
+  local port="$1"
+  if is_windows; then
+    netstat -ano -p tcp 2>/dev/null | tr -d '\\r' | awk -v p=":\${port}" '
+      $1 == "TCP" && $4 == "LISTENING" {
+        plen = length(p)
+        alen = length($2)
+        if (alen > plen && substr($2, alen - plen + 1) == p && $5 ~ /^[0-9]+$/) {
+          print $5
+        }
+      }
+    ' | sort -u
+    return 0
+  fi
+
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | sort -u || true
+  elif command -v ss >/dev/null 2>&1; then
+    ss -tlnp 2>/dev/null | awk -v p=":\${port}" '
+      $1 == "LISTEN" {
+        plen = length(p)
+        alen = length($4)
+        if (alen > plen && substr($4, alen - plen + 1) == p) {
+          line = $0
+          while (match(line, /pid=[0-9]+/)) {
+            pid = substr(line, RSTART + 4, RLENGTH - 4)
+            print pid
+            line = substr(line, RSTART + RLENGTH)
+          }
+        }
+      }
+    ' | sort -u
+  elif command -v netstat >/dev/null 2>&1; then
+    netstat -tlnp 2>/dev/null | awk -v p=":\${port}" '
+      $6 == "LISTEN" {
+        plen = length(p)
+        alen = length($4)
+        if (alen > plen && substr($4, alen - plen + 1) == p) {
+          split($7, arr, "/")
+          if (arr[1] ~ /^[0-9]+$/) print arr[1]
+        }
+      }
+    ' | sort -u
+  fi
+}
+
+is_port_listening() {
+  local port="$1"
+  local pids
+  pids="$(get_port_pids "$port" || true)"
+  if [[ -n "$pids" ]]; then
+    return 0
+  fi
+  if ! is_windows && ! command -v lsof >/dev/null 2>&1 && ! command -v ss >/dev/null 2>&1 && ! command -v netstat >/dev/null 2>&1; then
+    if (echo >/dev/tcp/127.0.0.1/"$port") >/dev/null 2>&1; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+get_winpid_for_msys_pid() {
+  local msys_pid="$1"
+  local tries=0
+  local winpid=""
+  while [[ "$tries" -lt 3 ]]; do
+    winpid="$(ps -W -p "$msys_pid" 2>/dev/null | awk 'NR==2 {print $4}' || true)"
+    if [[ "$winpid" =~ ^[0-9]+$ ]]; then
+      printf '%s' "$winpid"
+      return 0
+    fi
+    tries=$((tries + 1))
+    sleep 1
+  done
+}
+
+is_pid_alive() {
+  local msys_pid="\${1:-}"
+  local winpid="\${2:-}"
+  if [[ -n "$msys_pid" ]] && kill -0 "$msys_pid" 2>/dev/null; then
+    return 0
+  fi
+  if is_windows && [[ -n "$winpid" ]]; then
+    if ps -W 2>/dev/null | awk -v wp="$winpid" '$4 == wp { found=1 } END { exit !found }'; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+kill_windows_pid_tree() {
+  local winpid="$1"
+  local force="\${2:-false}"
+  [[ -n "$winpid" ]] || return 0
+  if [[ "$force" == "true" ]]; then
+    taskkill //PID "$winpid" //T //F >/dev/null 2>&1 || true
+  else
+    taskkill //PID "$winpid" //T >/dev/null 2>&1
+  fi
+}
+
+stop_process_tree() {
+  local msys_pid="\${1:-}"
+  local winpid="\${2:-}"
+  local port_pid="\${3:-}"
+  local timeout="$4"
+
+  if is_windows; then
+    local target_wp="\${winpid:-$port_pid}"
+    local wm_close_ok=false
+    if [[ -n "$target_wp" ]] && kill_windows_pid_tree "$target_wp" false; then
+      wm_close_ok=true
+    elif [[ -n "$msys_pid" ]]; then
+      kill -TERM "$msys_pid" 2>/dev/null || true
+    fi
+
+    local wait_limit="$timeout"
+    if [[ "$wm_close_ok" == "false" ]] && [[ "$wait_limit" -gt 3 ]]; then
+      wait_limit=3
+    fi
+
+    local elapsed=0
+    while [[ "$elapsed" -lt "$wait_limit" ]]; do
+      if ! is_pid_alive "$msys_pid" "$winpid" && { [[ -z "$port_pid" ]] || ! is_pid_alive "" "$port_pid"; }; then
+        return 0
+      fi
+      sleep 1
+      elapsed=$((elapsed + 1))
+    done
+
+    [[ -n "$winpid" ]] && kill_windows_pid_tree "$winpid" true
+    [[ -n "$port_pid" && "$port_pid" != "$winpid" ]] && kill_windows_pid_tree "$port_pid" true
+    [[ -n "$msys_pid" ]] && kill -KILL "$msys_pid" 2>/dev/null || true
+    sleep 1
+    return 0
+  fi
+
+  [[ -n "$msys_pid" ]] && kill -TERM "$msys_pid" 2>/dev/null || true
+  [[ -n "$port_pid" && "$port_pid" != "$msys_pid" ]] && kill -TERM "$port_pid" 2>/dev/null || true
+
+  local elapsed=0
+  while [[ "$elapsed" -lt "$timeout" ]]; do
+    if ! is_pid_alive "$msys_pid" "" && { [[ -z "$port_pid" ]] || ! is_pid_alive "$port_pid" ""; }; then
+      return 0
+    fi
+    sleep 1
+    elapsed=$((elapsed + 1))
+  done
+
+  [[ -n "$msys_pid" ]] && kill -KILL "$msys_pid" 2>/dev/null || true
+  [[ -n "$port_pid" && "$port_pid" != "$msys_pid" ]] && kill -KILL "$port_pid" 2>/dev/null || true
+  sleep 1
+}`;
+}
+
+function renderServerRuntimeSection(id) {
+  const portExpr = id.keepCloud
+    ? `if [[ "$OPT_MODE" == "cloud" ]]; then printf '%s' "\${${id.envPrefix}_GATEWAY_PORT:-28100}"; ` +
+      (id.keepMonolith
+        ? `elif [[ -n "$OPT_SERVER_PORT" ]]; then printf '%s' "$OPT_SERVER_PORT"; elif [[ "$TARGET" == "server" && -n "$OPT_SINGLE_PORT" ]]; then printf '%s' "$OPT_SINGLE_PORT"; else printf '%s' "\${${id.envPrefix}_SERVER_PORT:-\${SERVER_PORT:-28100}}"; fi`
+        : `else printf '%s' "\${${id.envPrefix}_GATEWAY_PORT:-28100}"; fi`)
+    : `if [[ -n "$OPT_SERVER_PORT" ]]; then printf '%s' "$OPT_SERVER_PORT"; elif [[ "$TARGET" == "server" && -n "$OPT_SINGLE_PORT" ]]; then printf '%s' "$OPT_SINGLE_PORT"; else printf '%s' "\${${id.envPrefix}_SERVER_PORT:-\${SERVER_PORT:-28100}}"; fi`;
+
+  let activeScriptBody = '';
+  if (id.serverMode === 'both') {
+    activeScriptBody = `  if [[ "$OPT_MODE" == "cloud" ]]; then
+    printf '%s' "$CLOUD_SCRIPT"
+  else
+    printf '%s' "$SERVER_SCRIPT"
+  fi`;
+  } else if (id.serverMode === 'cloud') {
+    activeScriptBody = `  printf '%s' "$CLOUD_SCRIPT"`;
+  } else {
+    activeScriptBody = `  printf '%s' "$SERVER_SCRIPT"`;
+  }
+
+  const invokeArgsBlock =
+    id.serverMode === 'cloud'
+      ? `  args=("$subcmd" "all" "--log-dir" "$LOG_DIR" "--pid-dir" "$PID_DIR")`
+      : id.serverMode === 'monolith'
+        ? `  local srv_port
+  srv_port="$(resolve_server_port)"
+  args=("$subcmd" "--log-dir" "$LOG_DIR" "--pid-dir" "$PID_DIR")
+  case "$subcmd" in
+    start|restart|check|status|stop)
+      args+=("--port" "$srv_port")
+      ;;
+  esac`
+        : `  if [[ "$OPT_MODE" == "cloud" ]]; then
+    args=("$subcmd" "all" "--log-dir" "$LOG_DIR" "--pid-dir" "$PID_DIR")
+  else
+    local srv_port
+    srv_port="$(resolve_server_port)"
+    args=("$subcmd" "--log-dir" "$LOG_DIR" "--pid-dir" "$PID_DIR")
+    case "$subcmd" in
+      start|restart|check|status|stop)
+        args+=("--port" "$srv_port")
+        ;;
+    esac
+  fi`;
+
+  return `resolve_server_port() {
+  ${portExpr}
+}
+
+active_server_script() {
+${activeScriptBody}
+}
+
+ensure_server_repo() {
+  local script_path
+  script_path="$(active_server_script)"
+  if [[ ! -f "$script_path" ]]; then
+    log_err "未找到后端管理脚本: $script_path（请确认 ${id.serverRepoName} 目录存在且完整）"
+    exit 1
+  fi
+}
+
+invoke_server() {
+  local subcmd="$1"
+  shift
+  ensure_server_repo
+
+  local script_path args
+  script_path="$(active_server_script)"
+
+${invokeArgsBlock}
+
+  case "$subcmd" in
+    start|restart|check)
+      args+=("--profile" "$OPT_PROFILE")
+      [[ -n "$OPT_ENV_FILE" ]] && args+=("--env-file" "$OPT_ENV_FILE")
+      ${id.keepMonolith ? '[[ "$OPT_MODE" != "cloud" && -n "$OPT_JAR" ]] && args+=("--jar" "$OPT_JAR")' : ''}
+      [[ "$OPT_JVM_OPTS_SET" == "true" ]] && args+=("--jvm-opts" "$OPT_JVM_OPTS")
+      [[ "$OPT_SKIP_ENV_CHECK" == "true" ]] && args+=("--skip-env-check")
+      ;;
+  esac
+
+  case "$subcmd" in
+    start|restart)
+      [[ "$OPT_BUILD" == "true" ]] && args+=("--build")
+      [[ "$OPT_CLEAN" == "true" ]] && args+=("--clean")
+      [[ "$OPT_WITH_TESTS" == "true" ]] && args+=("--with-tests")
+      [[ -n "$OPT_START_TIMEOUT" ]] && args+=("--timeout" "$OPT_START_TIMEOUT")
+      [[ "$OPT_SERVER_ARGS_SET" == "true" ]] && args+=("--app-args" "$OPT_SERVER_ARGS")
+      ;;
+  esac
+
+  case "$subcmd" in
+    start)
+      ${id.keepMonolith ? '[[ "$OPT_MODE" != "cloud" && "$OPT_FG" == "true" ]] && args+=("--fg")' : ':'}
+      ;;
+    stop|restart)
+      args+=("--stop-timeout" "$OPT_STOP_TIMEOUT")
+      [[ "$OPT_FORCE" == "true" ]] && args+=("--force")
+      ;;
+    build)
+      [[ "$OPT_CLEAN" == "true" ]] && args+=("--clean")
+      [[ "$OPT_WITH_TESTS" == "true" ]] && args+=("--with-tests")
+      ;;
+    logs)
+      args+=("-n" "$OPT_LINES")
+      [[ "$OPT_FOLLOW" == "true" ]] && args+=("-f")
+      [[ "$OPT_ERROR_LOG" == "true" ]] && args+=("--error")
+      ;;
+  esac
+
+  ${
+    id.keepMonolith
+      ? `if [[ "$OPT_MODE" != "cloud" ]] && [[ "$subcmd" == "start" || "$subcmd" == "restart" ]] && [[ "$TARGET" == "server" ]] && [[ "\${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    bash "$script_path" "\${args[@]}" "$@" "--" "\${TRAILING_ARGS[@]}"
+  else
+    bash "$script_path" "\${args[@]}" "$@"
+  fi`
+      : `bash "$script_path" "\${args[@]}" "$@"`
+  }
+}`;
+}
+
+function renderWebRuntimeSection(id, flags) {
+  const { vbenTarget } = flags;
+
+  const caseMapping = (adminWebExpr, vbenExpr) => {
+    if (id.keepBothFrontends) {
+      return `  case "\${1:-admin-web}" in
+    admin-web-vben) printf '%s' "${vbenExpr}" ;;
+    *) printf '%s' "${adminWebExpr}" ;;
+  esac`;
+    }
+    if (id.keepAdminWebVben) {
+      return `  printf '%s' "${vbenExpr}"`;
+    }
+    return `  printf '%s' "${adminWebExpr}"`;
+  };
+
+  const devArgsBlock =
+    id.keepBothFrontends
+      ? `  if [[ "$variant" == "admin-web-vben" ]]; then
+    if [[ "$run_mode" == "preview" ]]; then
+      cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "preview" "--host" "--port" "$web_port")
+    else
+      cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "dev" "--port" "$web_port")
+    fi
+  else
+    if [[ "$run_mode" == "preview" ]]; then
+      cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
+    else
+      cmd_args=("pnpm" "run" "dev" "--port" "$web_port")
+      if [[ -d "$web_dir/.yalc/@atengk" ]]; then
+        local has_force_arg=false warg
+        if [[ "\${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
+          for warg in "\${RESOLVED_WEB_ARGS_ARR[@]}"; do
+            [[ "$warg" == "--force" ]] && { has_force_arg=true; break; }
+          done
+        fi
+        [[ "$has_force_arg" == "false" ]] && cmd_args+=("--force")
+      fi
+    fi
+  fi`
+      : id.keepAdminWebVben
+        ? `  if [[ "$run_mode" == "preview" ]]; then
+    cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "preview" "--host" "--port" "$web_port")
+  else
+    cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "dev" "--port" "$web_port")
+  fi`
+        : `  if [[ "$run_mode" == "preview" ]]; then
+    cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
+  else
+    cmd_args=("pnpm" "run" "dev" "--port" "$web_port")
+    if [[ -d "$web_dir/.yalc/@atengk" ]]; then
+      local has_force_arg=false warg
+      if [[ "\${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
+        for warg in "\${RESOLVED_WEB_ARGS_ARR[@]}"; do
+          [[ "$warg" == "--force" ]] && { has_force_arg=true; break; }
+        done
+      fi
+      [[ "$has_force_arg" == "false" ]] && cmd_args+=("--force")
+    fi
+  fi`;
+
+  const proxyFn = id.keepServer
+    ? `
+resolve_web_proxy_target() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local env_dir target=""
+  env_dir="$(web_env_dir_for "$variant")"
+  target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
+  if [[ -z "$target" ]]; then
+    target="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PROXY_TARGET")"
+  fi
+  printf '%s' "\${target:-http://127.0.0.1:28100}"
+}`
+    : '';
+
+  return `web_dir_for() {
+${caseMapping('$ADMIN_WEB_DIR', '$ADMIN_WEB_VBEN_DIR')}
+}
+
+web_repo_name_for() {
+${caseMapping(id.adminWebRepoName, id.adminWebVbenRepoName)}
+}
+
+web_env_dir_for() {
+${caseMapping('$ADMIN_WEB_DIR', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}`)}
+}
+
+web_dist_dir_for() {
+${caseMapping('$ADMIN_WEB_DIR/dist', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}/dist`)}
+}
+
+web_default_port_for() {
+${caseMapping('28000', '28001')}
+}
+
+web_state_key_for() {
+${caseMapping('admin-web', vbenTarget)}
+}
+
+resolve_web_port() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  if [[ -n "$OPT_WEB_PORT" ]]; then
+    printf '%s' "$OPT_WEB_PORT"
+    return 0
+  fi
+  if [[ "$TARGET" == "$variant" && -n "$OPT_SINGLE_PORT" ]]; then
+    printf '%s' "$OPT_SINGLE_PORT"
+    return 0
+  fi
+  local env_dir default_port p=""
+  env_dir="$(web_env_dir_for "$variant")"
+  default_port="$(web_default_port_for "$variant")"
+  p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
+  if [[ -z "$p" ]]; then
+    p="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PORT")"
+  fi
+  printf '%s' "\${p:-$default_port}"
+}
+${proxyFn}
+
+ensure_web_repo() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local web_dir
+  web_dir="$(web_dir_for "$variant")"
+  if [[ ! -d "$web_dir" || ! -f "$web_dir/package.json" ]]; then
+    log_err "未找到前端工程目录: $web_dir"
+    exit 1
+  fi
+}
+
+read_web_state() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local key
+  key="$(web_state_key_for "$variant")"
+  WEB_PID_FILE="$PID_DIR/\${key}.pid"
+  WEB_META_FILE="$PID_DIR/\${key}.meta"
+  WEB_LOG_FILE="$LOG_DIR/\${key}.log"
+
+  WEB_STATE_PID=""
+  WEB_STATE_WINPID=""
+  WEB_STATE_PORT_PID=""
+  WEB_STATE_PORT="$(resolve_web_port "$variant")"
+  WEB_STATE_MODE="dev"
+  WEB_STATE_LOG="$WEB_LOG_FILE"
+  WEB_STATE_STARTED_AT=""
+
+  if [[ -f "$WEB_PID_FILE" ]]; then
+    WEB_STATE_PID="$(tr -d '[:space:]' < "$WEB_PID_FILE" || true)"
+  fi
+  if [[ -f "$WEB_META_FILE" ]]; then
+    local val
+    val="$(meta_get "$WEB_META_FILE" "WINPID")"
+    [[ -n "$val" ]] && WEB_STATE_WINPID="$val"
+    val="$(meta_get "$WEB_META_FILE" "PORT_PID")"
+    [[ -n "$val" ]] && WEB_STATE_PORT_PID="$val"
+    val="$(meta_get "$WEB_META_FILE" "PORT")"
+    [[ -n "$val" ]] && WEB_STATE_PORT="$val"
+    val="$(meta_get "$WEB_META_FILE" "MODE")"
+    [[ -n "$val" ]] && WEB_STATE_MODE="$val"
+    val="$(meta_get "$WEB_META_FILE" "LOG_FILE")"
+    [[ -n "$val" ]] && WEB_STATE_LOG="$val"
+    val="$(meta_get "$WEB_META_FILE" "STARTED_AT")"
+    [[ -n "$val" ]] && WEB_STATE_STARTED_AT="$val"
+  fi
+}
+
+clear_web_state() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local key
+  key="$(web_state_key_for "$variant")"
+  rm -f "$PID_DIR/\${key}.pid" "$PID_DIR/\${key}.meta"
+}
+
+write_web_state() {
+  local variant="$1" msys_pid="$2" winpid="$3" port_pid="$4" port="$5" mode="$6"
+  local key started_at
+  key="$(web_state_key_for "$variant")"
+  started_at="$(date '+%Y-%m-%d %H:%M:%S')"
+  mkdir -p "$PID_DIR"
+  printf '%s\\n' "$msys_pid" > "$PID_DIR/\${key}.pid"
+  cat > "$PID_DIR/\${key}.meta" <<EOF
+PID=$msys_pid
+WINPID=$winpid
+PORT_PID=$port_pid
+PORT=$port
+MODE=$mode
+LOG_FILE=$LOG_DIR/\${key}.log
+STARTED_AT=$started_at
+EOF
+}
+
+check_web_toolchain() {
+  if ! command -v node >/dev/null 2>&1; then
+    log_err "未检测到 node 命令，请先安装 Node.js >= 22"
+    return 1
+  fi
+  local node_ver node_major
+  node_ver="$(node -v | tr -d '\\r')"
+  node_major="\${node_ver#v}"
+  node_major="\${node_major%%.*}"
+  if [[ "\${node_major:-0}" -lt 22 ]]; then
+    log_err "Node.js 版本过低（要求 >= 22，当前: $node_ver）"
+    return 1
+  fi
+  log_ok "Node.js 基线就绪: $node_ver"
+
+  if ! command -v pnpm >/dev/null 2>&1; then
+    log_err "未检测到 pnpm 命令，请先安装 pnpm 11+"
+    return 1
+  fi
+  log_ok "pnpm 基线就绪: v$(pnpm -v | tr -d '\\r')"
+}
+
+check_web_deps() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local web_dir
+  web_dir="$(web_dir_for "$variant")"
+  if [[ ! -d "$web_dir/node_modules" ]]; then
+    log_err "未检测到 $web_dir/node_modules，请先进入前端目录执行 pnpm install"
+    return 1
+  fi
+  log_ok "前端依赖已安装 ($variant node_modules)"
+}
+
+web_build() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local web_dir dist_dir
+  web_dir="$(web_dir_for "$variant")"
+  dist_dir="$(web_dist_dir_for "$variant")"
+  ensure_web_repo "$variant"
+  check_web_toolchain
+  check_web_deps "$variant"
+
+  cd "$web_dir" || exit 1
+  if [[ "$OPT_WITH_TESTS" == "true" ]]; then
+    log_info "正在执行 $variant 四合一质量门禁与构建 (typecheck + lint + test + build)..."
+    pnpm typecheck && pnpm lint && pnpm test && pnpm build
+  else
+    log_info "正在构建 $variant 生产产物 (pnpm build)..."
+    pnpm build
+  fi
+  log_ok "$variant 构建完成: $dist_dir"
+}
+
+web_check() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local repo_name env_dir
+  repo_name="$(web_repo_name_for "$variant")"
+  env_dir="$(web_env_dir_for "$variant")"
+  ensure_web_repo "$variant"
+  printf "\\n%b=== %s 环境与配置巡检 ===%b\\n" "\${C_BOLD}" "$repo_name" "\${C_RESET}"
+  local failed=false
+
+  check_web_toolchain || failed=true
+  check_web_deps "$variant" || failed=true
+
+  if [[ -f "$env_dir/.env.local" ]]; then
+    log_ok "已检测到本地环境覆写: .env.local"
+  elif [[ -f "$env_dir/.env.development" ]]; then
+    log_ok "使用默认开发配置: .env.development"
+  else
+    log_warn "未检测到 .env.development 或 .env.local ($env_dir)"
+  fi
+
+  local web_port
+  web_port="$(resolve_web_port "$variant")"
+  log_info "生效端口: $web_port"
+
+  read_web_state "$variant"
+  local port_pids
+  port_pids="$(get_port_pids "$web_port" || true)"
+  if [[ -n "$port_pids" ]]; then
+    if [[ -n "$WEB_STATE_PID" ]] && is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID"; then
+      log_ok "端口 $web_port 由本脚本纳管前端监听中 (PID: $WEB_STATE_PID)"
+    else
+      log_warn "端口 $web_port 已被外部进程占用 (PID: $(printf '%s' "$port_pids" | tr '\\n' ' '))"
+    fi
+  else
+    log_ok "端口 $web_port 当前空闲可用"
+  fi
+
+  [[ "$failed" == "true" ]] && exit 1 || true
+}
+
+web_start() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local web_dir repo_name dist_dir key
+  web_dir="$(web_dir_for "$variant")"
+  repo_name="$(web_repo_name_for "$variant")"
+  dist_dir="$(web_dist_dir_for "$variant")"
+  key="$(web_state_key_for "$variant")"
+
+  ensure_web_repo "$variant"
+  check_web_toolchain
+  check_web_deps "$variant"
+  read_web_state "$variant"
+
+  local web_port run_mode="dev"
+  web_port="$(resolve_web_port "$variant")"
+  [[ "$OPT_PREVIEW" == "true" ]] && run_mode="preview"
+
+  if [[ -n "$WEB_STATE_PID" ]] && is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID"; then
+    local running_port="\${WEB_STATE_PORT:-$web_port}"
+    if is_port_listening "$running_port"; then
+      log_ok "$repo_name 已在运行中 (PID: $WEB_STATE_PID | Mode: \${WEB_STATE_MODE:-dev} | Port: $running_port)"
+      return 0
+    fi
+  fi
+
+  if [[ -f "$WEB_PID_FILE" || -f "$WEB_META_FILE" ]]; then
+    clear_web_state "$variant"
+  fi
+
+  local existing_pids
+  existing_pids="$(get_port_pids "$web_port" || true)"
+  if [[ -n "$existing_pids" ]]; then
+    log_err "前端端口 $web_port 已被其他进程占用 (PID: $(printf '%s' "$existing_pids" | tr '\\n' ' '))，请先停止占用进程或改用 --web-port"
+    exit 1
+  fi
+
+  if [[ "$OPT_BUILD" == "true" ]]; then
+    web_build "$variant"
+  elif [[ "$run_mode" == "preview" && ! -d "$dist_dir" ]]; then
+    log_info "preview 模式未检测到 dist 目录，自动执行前端构建..."
+    web_build "$variant"
+  fi
+
+  mkdir -p "$LOG_DIR" "$PID_DIR"
+  local log_file="$LOG_DIR/\${key}.log"
+  local cmd_args=()
+${devArgsBlock}
+
+  if [[ "\${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
+    cmd_args+=("\${RESOLVED_WEB_ARGS_ARR[@]}")
+  fi
+
+  log_info "正在启动 $repo_name (Mode: $run_mode | Port: $web_port)..."
+  if [[ "$OPT_FG" == "true" ]]; then
+    log_info "当前为前台模式，按 Ctrl+C 停止前端服务"
+    cd "$web_dir" || exit 1
+    exec "\${cmd_args[@]}"
+  fi
+
+  (
+    cd "$web_dir" || exit 1
+    nohup "\${cmd_args[@]}" >> "$log_file" 2>&1 < /dev/null &
+    printf '%s' "$!" > "$PID_DIR/.\${key}.spawn.pid"
+  )
+
+  local spawned_pid
+  spawned_pid="$(cat "$PID_DIR/.\${key}.spawn.pid")"
+  rm -f "$PID_DIR/.\${key}.spawn.pid"
+
+  local winpid=""
+  if is_windows; then
+    winpid="$(get_winpid_for_msys_pid "$spawned_pid" || true)"
+  fi
+
+  write_web_state "$variant" "$spawned_pid" "$winpid" "" "$web_port" "$run_mode"
+
+  local timeout="\${OPT_START_TIMEOUT:-30}" elapsed=0 ready=false
+  while [[ "$elapsed" -lt "$timeout" ]]; do
+    if is_port_listening "$web_port"; then
+      ready=true
+      break
+    fi
+    if ! is_pid_alive "$spawned_pid" "$winpid"; then
+      log_err "前端进程启动过程中异常退出，最后 30 行日志 ($log_file)："
+      [[ -f "$log_file" ]] && tail -n 30 "$log_file" >&2 || true
+      clear_web_state "$variant"
+      exit 1
+    fi
+    sleep 1
+    elapsed=$((elapsed + 1))
+  done
+
+  if [[ "$ready" != "true" ]]; then
+    log_err "等待前端端口 $web_port 就绪超时 (\${timeout}s)："
+    stop_process_tree "$spawned_pid" "$winpid" "" 5
+    clear_web_state "$variant"
+    [[ -f "$log_file" ]] && tail -n 30 "$log_file" >&2 || true
+    exit 1
+  fi
+
+  local port_pid
+  port_pid="$(get_port_pids "$web_port" | head -n 1 || true)"
+  write_web_state "$variant" "$spawned_pid" "$winpid" "$port_pid" "$web_port" "$run_mode"
+
+  log_ok "$repo_name 启动成功！"
+  printf "  - 访问地址: http://localhost:%s\\n" "$web_port"
+  printf "  - 运行模式: %s\\n" "$run_mode"
+  printf "  - 进程标识: PID=%s%s\\n" "$spawned_pid" "\${port_pid:+ (LISTEN_PID=$port_pid)}"
+  printf "  - 日志文件: %s\\n" "$log_file"
+}
+
+is_managed_port_alive() {
+  local port="$1"
+  local expected_pid="\${2:-}"
+  [[ -n "$expected_pid" ]] || return 1
+  local pids p
+  pids="$(get_port_pids "$port" || true)"
+  while IFS= read -r p; do
+    [[ "$p" == "$expected_pid" ]] && return 0
+  done <<< "$pids"
+  return 1
+}
+
+web_stop() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local repo_name
+  repo_name="$(web_repo_name_for "$variant")"
+  read_web_state "$variant"
+  local target_port="\${WEB_STATE_PORT:-}"
+  [[ -z "$target_port" ]] && target_port="$(resolve_web_port "$variant")"
+
+  if [[ -n "$WEB_STATE_PID" ]] && { is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID" || is_managed_port_alive "$target_port" "$WEB_STATE_PORT_PID"; }; then
+    log_info "正在停止 $repo_name (PID: $WEB_STATE_PID | Port: $target_port)..."
+    stop_process_tree "$WEB_STATE_PID" "$WEB_STATE_WINPID" "$WEB_STATE_PORT_PID" "$OPT_STOP_TIMEOUT"
+    clear_web_state "$variant"
+    log_ok "$repo_name 已停止"
+    return 0
+  fi
+
+  clear_web_state "$variant"
+  local external_pids
+  external_pids="$(get_port_pids "$target_port" || true)"
+  if [[ -z "$external_pids" ]]; then
+    log_info "$repo_name 未运行（端口 $target_port 空闲）"
+    return 0
+  fi
+  if [[ "$OPT_FORCE" != "true" ]]; then
+    log_warn "端口 $target_port 被外部进程占用 (PID: $(printf '%s' "$external_pids" | tr '\\n' ' '))；强制清理请加 --force"
+    return 0
+  fi
+  local p
+  while IFS= read -r p; do
+    [[ -n "$p" ]] || continue
+    if is_windows; then
+      kill_windows_pid_tree "$p" true
+    else
+      kill -KILL "$p" 2>/dev/null || true
+    fi
+  done <<< "$external_pids"
+  log_ok "已强制释放前端端口 $target_port"
+}
+
+web_status() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local repo_name
+  repo_name="$(web_repo_name_for "$variant")"
+  read_web_state "$variant"
+  local target_port="\${WEB_STATE_PORT:-}"
+  [[ -z "$target_port" ]] && target_port="$(resolve_web_port "$variant")"
+  local port_pids
+  port_pids="$(get_port_pids "$target_port" || true)"
+
+  printf "\\n%b=== %s Status ===%b\\n" "\${C_BOLD}" "$repo_name" "\${C_RESET}"
+  if [[ -n "$WEB_STATE_PID" ]] && { is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID" || is_managed_port_alive "$target_port" "$WEB_STATE_PORT_PID"; }; then
+    printf "%b[RUNNING]%b %s [mode:%s | port:%s | pid:%s]\\n" "\${C_GREEN}" "\${C_RESET}" "$repo_name" "\${WEB_STATE_MODE:-dev}" "$target_port" "$WEB_STATE_PID"
+    printf "          url: http://localhost:%s\\n" "$target_port"
+    printf "          log: %s\\n" "$WEB_STATE_LOG"
+    return 0
+  fi
+  if [[ -n "$port_pids" ]]; then
+    printf "%b[EXTERNAL]%b 端口 %s 被非脚本进程占用 (PID: %s)\\n" "\${C_YELLOW}" "\${C_RESET}" "$target_port" "$(printf '%s' "$port_pids" | tr '\\n' ' ')"
+    return 0
+  fi
+  printf "%b[STOPPED]%b %s 未运行 (默认端口: %s)\\n" "\${C_CYAN}" "\${C_RESET}" "$repo_name" "$target_port"
+}
+
+web_logs() {
+  local variant="\${1:-${flags.primaryWebTarget}}"
+  local key log_file
+  key="$(web_state_key_for "$variant")"
+  log_file="$LOG_DIR/\${key}.log"
+  if [[ ! -f "$log_file" ]]; then
+    log_warn "前端日志文件尚不存在: $log_file"
+    exit 1
+  fi
+  if [[ "$OPT_FOLLOW" == "true" ]]; then
+    tail -n "$OPT_LINES" -f "$log_file"
+  else
+    tail -n "$OPT_LINES" "$log_file"
+  fi
+}`;
+}
+
+function renderE2eTestSection(id, flags) {
+  if (!flags.hasE2e) return '';
+  const ep = id.envPrefix;
+  const webTargetNames = [];
+  if (id.keepAdminWeb) webTargetNames.push('"admin-web"');
+  if (id.keepAdminWebVben) webTargetNames.push(`"${flags.vbenTarget}"`);
+  const allowedWebCases = id.keepBothFrontends
+    ? 'admin-web|admin-web-vben'
+    : flags.primaryWebTarget;
+
+  return `TEST_CLEANUP_MODE=""
+TEST_CLEANUP_REGISTERED=false
+TEST_STARTED_SERVER_MODE=""
+TEST_RESTORE_PREV_MODE=""
+TEST_RESTORE_CAPTCHA=""
+TEST_RESTORE_TENANT=""
+TEST_DETECTED_CAPTCHA=""
+TEST_DETECTED_TENANT="false"
+TEST_BASE_SERVER_ARGS=""
+TEST_BASE_SERVER_ARGS_SET=false
+TEST_STARTED_WEB_TARGETS=()
+
+is_managed_server_running() {
+  local mode="$1"
+  local prefixes=()
+  if [[ "$mode" == "cloud" ]]; then
+    prefixes=("cloud-gateway" "cloud-auth" "cloud-system")
+  else
+    prefixes=("server")
+  fi
+  local prefix pid winpid port_pid
+  for prefix in "\${prefixes[@]}"; do
+    pid=""; winpid=""; port_pid=""
+    [[ -f "$PID_DIR/\${prefix}.pid" ]] && pid="$(tr -d '[:space:]' < "$PID_DIR/\${prefix}.pid" || true)"
+    if [[ -f "$PID_DIR/\${prefix}.meta" ]]; then
+      winpid="$(meta_get "$PID_DIR/\${prefix}.meta" "WINPID" || true)"
+      port_pid="$(meta_get "$PID_DIR/\${prefix}.meta" "PORT_PID" || true)"
+    fi
+    if is_pid_alive "$pid" "$winpid" || { [[ -n "$port_pid" ]] && is_pid_alive "" "$port_pid"; }; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+detect_running_server_mode() {
+  if is_managed_server_running "$OPT_MODE"; then
+    printf '%s' "$OPT_MODE"
+  fi
+}
+
+probe_server_auth_flags() {
+  local api_base="\${1%/}"
+  node -e 'fetch(process.argv[1],{signal:AbortSignal.timeout(3000)}).then((r)=>(r.ok?r.json():null)).then((j)=>{if(j&&j.code===200&&j.data&&typeof j.data.enabled==="boolean"&&typeof j.data.tenantEnabled==="boolean"){process.stdout.write(\`\${j.data.enabled}|\${j.data.tenantEnabled}\`);process.exit(0);}process.exit(1);}).catch(()=>process.exit(1));' "\${api_base}/admin/auth/captcha" 2>/dev/null
+}
+
+invoke_server_for_mode_with_flags() {
+  local target_mode="$1" subcmd="$2" captcha_val="$3" tenant_val="$4"
+  local prev_mode="$OPT_MODE" prev_server_args="$OPT_SERVER_ARGS" prev_server_args_set="$OPT_SERVER_ARGS_SET"
+  OPT_MODE="$target_mode"
+  if [[ "$subcmd" == "stop" ]]; then
+    invoke_server stop
+    local stop_rc=$?
+    OPT_MODE="$prev_mode"
+    return "$stop_rc"
+  fi
+  local flag_args="--${id.configPrefix}.auth.captcha-enabled=\${captcha_val} --${id.configPrefix}.tenant.enabled=\${tenant_val} --ateng.boot.mybatis-plus.tenant.enabled=\${tenant_val}"
+  if [[ "$TEST_BASE_SERVER_ARGS_SET" == "true" && -n "$TEST_BASE_SERVER_ARGS" ]]; then
+    OPT_SERVER_ARGS="\${TEST_BASE_SERVER_ARGS} \${flag_args}"
+  else
+    OPT_SERVER_ARGS="$flag_args"
+  fi
+  OPT_SERVER_ARGS_SET=true
+  local rc=0
+  ${ep}_AUTH_CAPTCHA_ENABLED="$captcha_val" ${ep}_TENANT_ENABLED="$tenant_val" invoke_server "$subcmd" || rc=$?
+  OPT_MODE="$prev_mode"
+  OPT_SERVER_ARGS="$prev_server_args"
+  OPT_SERVER_ARGS_SET="$prev_server_args_set"
+  return "$rc"
+}
+
+register_test_cleanup_trap() {
+  if [[ "$TEST_CLEANUP_REGISTERED" != "true" ]]; then
+    TEST_CLEANUP_REGISTERED=true
+    trap cleanup_test_server_state EXIT INT TERM
+  fi
+}
+
+cleanup_test_server_state() {
+  local srv_cleanup_mode="$TEST_CLEANUP_MODE"
+  local started_srv_mode="$TEST_STARTED_SERVER_MODE"
+  local web_targets=()
+  [[ "\${#TEST_STARTED_WEB_TARGETS[@]}" -gt 0 ]] && web_targets=("\${TEST_STARTED_WEB_TARGETS[@]}")
+
+  TEST_CLEANUP_MODE=""; TEST_STARTED_SERVER_MODE=""; TEST_RESTORE_PREV_MODE=""; TEST_STARTED_WEB_TARGETS=(); TEST_CLEANUP_REGISTERED=false
+  local web_variant
+  for web_variant in "\${web_targets[@]}"; do
+    web_stop "$web_variant" || true
+  done
+  case "$srv_cleanup_mode" in
+    stop) invoke_server_for_mode_with_flags "\${started_srv_mode:-$OPT_MODE}" stop "" "" || true ;;
+    restart)
+      OPT_BUILD=false
+      invoke_server_for_mode_with_flags "\${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" || true
+      ;;
+  esac
+}
+
+run_orchestration_cli() {
+  local e2e_dir="$1"
+  shift
+  local script_path="$e2e_dir/src/core/orchestration.ts"
+  if is_windows && command -v cygpath >/dev/null 2>&1; then
+    script_path="$(cygpath -m "$script_path")"
+  fi
+  node "$script_path" "$@"
+}
+
+prepare_test_server_flags() {
+  local e2e_dir="$1" srv_port="$2" api_base="$3" desired_captcha="$4" desired_tenant="$5"
+  local reachable=false probe_raw="" cur_captcha="" cur_tenant="" running_mode=""
+  if [[ "$OPT_TEST_ALLOW_REMOTE" == "true" ]] || is_port_listening "$srv_port"; then
+    probe_raw="$(probe_server_auth_flags "$api_base" || true)"
+    if [[ "$probe_raw" == *"|"* ]]; then
+      IFS='|' read -r cur_captcha cur_tenant <<< "$probe_raw"
+      reachable=true
+    fi
+  fi
+  if [[ "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
+    running_mode="$(detect_running_server_mode || true)"
+    if [[ "$reachable" != "true" ]] && is_port_listening "$srv_port" && [[ -z "$running_mode" ]]; then
+      log_err "后端端口 $srv_port 已被非脚本纳管进程占用，无法安全切换"
+      exit 1
+    fi
+  fi
+  local plan_args=("plan-transition" "--reachable=\${reachable}" "--allow-remote=\${OPT_TEST_ALLOW_REMOTE}" "--target-mode=\${OPT_MODE}")
+  [[ -n "$running_mode" ]] && plan_args+=("--running-mode=\${running_mode}")
+  [[ -n "$cur_captcha" ]] && plan_args+=("--captcha=\${cur_captcha}")
+  [[ -n "$cur_tenant" ]] && plan_args+=("--tenant=\${cur_tenant}")
+  [[ -n "$desired_captcha" ]] && plan_args+=("--desired-captcha=\${desired_captcha}")
+  [[ -n "$desired_tenant" ]] && plan_args+=("--desired-tenant=\${desired_tenant}")
+
+  local plan_raw action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
+  plan_raw="$(run_orchestration_cli "$e2e_dir" "\${plan_args[@]}")"
+  IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
+  case "$action" in
+    error) log_err "\${reason:-后端测试环境前置校验失败}"; exit 1 ;;
+    reuse)
+      TEST_DETECTED_CAPTCHA="\${cur_captcha:-}"
+      TEST_DETECTED_TENANT="\${cur_tenant:-false}"
+      ;;
+    start)
+      if [[ -z "$TEST_CLEANUP_MODE" ]]; then
+        TEST_CLEANUP_MODE="$restore_mode"; TEST_STARTED_SERVER_MODE="$OPT_MODE"
+        TEST_RESTORE_CAPTCHA="\${restore_captcha:-\${${ep}_AUTH_CAPTCHA_ENABLED:-true}}"
+        TEST_RESTORE_TENANT="\${restore_tenant:-\${${ep}_TENANT_ENABLED:-false}}"
+        register_test_cleanup_trap
+      fi
+      invoke_server_for_mode_with_flags "$OPT_MODE" start "$target_captcha" "$target_tenant"
+      TEST_DETECTED_CAPTCHA="\${target_captcha:-true}"; TEST_DETECTED_TENANT="\${target_tenant:-false}"
+      ;;
+    restart)
+      if [[ -z "$TEST_CLEANUP_MODE" ]]; then
+        TEST_CLEANUP_MODE="$restore_mode"; TEST_STARTED_SERVER_MODE="$OPT_MODE"
+        TEST_RESTORE_CAPTCHA="\${restore_captcha:-\${${ep}_AUTH_CAPTCHA_ENABLED:-true}}"
+        TEST_RESTORE_TENANT="\${restore_tenant:-\${${ep}_TENANT_ENABLED:-false}}"
+        register_test_cleanup_trap
+      fi
+      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant"
+      TEST_DETECTED_CAPTCHA="\${target_captcha:-true}"; TEST_DETECTED_TENANT="\${target_tenant:-false}"
+      ;;
+  esac
+}
+
+run_playwright_slice() {
+  local e2e_dir="$1" label="$2" grep_mode="$3" grep_pattern="$4" strict_tenant="$5"
+  local pw_args=()
+  if [[ "$grep_mode" == "grep" && -n "$grep_pattern" ]]; then
+    pw_args+=("--grep" "$grep_pattern")
+  elif [[ "$grep_mode" == "grep-invert" && -n "$grep_pattern" ]]; then
+    pw_args+=("--grep-invert" "$grep_pattern")
+  fi
+  [[ "\${#TRAILING_ARGS[@]}" -gt 0 ]] && pw_args+=("\${TRAILING_ARGS[@]}")
+  export E2E_STRICT_TENANT_MODE="$strict_tenant"
+  log_info "开始执行 e2e ($label | mode=$OPT_MODE | target=$E2E_WEB_TARGET | api=$E2E_API_BASE_URL)..."
+  pnpm --dir "$e2e_dir" exec playwright test "\${pw_args[@]}"
+}
+
+cmd_test() {
+  if [[ "$TARGET" == "server" ]]; then
+    log_err "test 子命令需要面向前端结合测试"
+    exit 1
+  fi
+  local e2e_dir="$ROOT_DIR/e2e"
+  if [[ ! -f "$e2e_dir/package.json" ]]; then
+    log_err "未找到 e2e 测试工程: $e2e_dir/package.json"
+    exit 1
+  fi
+  check_web_toolchain
+  if [[ ! -d "$e2e_dir/node_modules" ]]; then
+    log_err "未检测到 $e2e_dir/node_modules，请先执行 pnpm --dir e2e install"
+    exit 1
+  fi
+  pnpm --dir "$e2e_dir" run typecheck
+  if [[ "$OPT_TEST_WITH_UNIT" == "true" ]]; then
+    pnpm --dir "$e2e_dir" run test:unit
+  fi
+
+  local e2e_web_target="${flags.keepBothFrontends ? 'all' : flags.primaryWebTarget}"
+  case "$TARGET" in
+    ${allowedWebCases}) e2e_web_target="$TARGET" ;;
+  esac
+  ${flags.keepBothFrontends ? '[[ "$TARGET" == "all" && "$OPT_TEST_WEB_SET" == "true" ]] && e2e_web_target="$OPT_WEB_VARIANT"' : ''}
+
+  local srv_port
+  srv_port="$(resolve_server_port)"
+  export E2E_WEB_TARGET="$e2e_web_target"
+  ${id.keepAdminWeb ? `export E2E_ADMIN_WEB_URL="\${E2E_ADMIN_WEB_URL:-http://localhost:$(resolve_web_port "admin-web")}"` : ''}
+  ${id.keepAdminWebVben ? `export E2E_VBEN_WEB_URL="\${E2E_VBEN_WEB_URL:-http://localhost:$(resolve_web_port "${vbenTarget}")}"` : ''}
+  export E2E_API_BASE_URL="\${E2E_API_BASE_URL:-http://127.0.0.1:\${srv_port}}"
+  ${id.keepCloud ? `export E2E_CLOUD_AUTH_URL="\${E2E_CLOUD_AUTH_URL:-http://127.0.0.1:\${${ep}_AUTH_PORT:-28101}}"\n  export E2E_CLOUD_SYSTEM_URL="\${E2E_CLOUD_SYSTEM_URL:-http://127.0.0.1:\${${ep}_SYSTEM_PORT:-28102}}"` : ''}
+  export E2E_ALLOW_REMOTE="$OPT_TEST_ALLOW_REMOTE"
+  export E2E_SERVER_MODE="$OPT_MODE"
+  [[ -n "$OPT_TEST_BROWSER" ]] && export E2E_BROWSER_CHANNEL="$OPT_TEST_BROWSER"
+
+  TEST_BASE_SERVER_ARGS="$OPT_SERVER_ARGS"
+  TEST_BASE_SERVER_ARGS_SET="$OPT_SERVER_ARGS_SET"
+
+  if [[ "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
+    local wt wport
+    for wt in ${webTargetNames.join(' ')}; do
+      if [[ "$e2e_web_target" == "all" || "$e2e_web_target" == "$wt" ]]; then
+        wport="$(resolve_web_port "$wt")"
+        if ! is_port_listening "$wport"; then
+          register_test_cleanup_trap
+          TEST_STARTED_WEB_TARGETS+=("$wt")
+          web_start "$wt"
+        fi
+      fi
+    done
+  fi
+
+  local initial_desired_tenant="" initial_desired_captcha=""
+  [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]] && initial_desired_tenant="$OPT_TEST_TENANT"
+  [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]] && initial_desired_captcha="$OPT_TEST_CAPTCHA"
+  if [[ "$OPT_TEST_TENANT" != "matrix" && "$OPT_TEST_CAPTCHA" != "matrix" ]]; then
+    prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$initial_desired_captcha" "$initial_desired_tenant"
+  fi
+
+  local steps_raw
+  steps_raw="$(run_orchestration_cli "$e2e_dir" resolve-steps \
+    "--suite=\${OPT_TEST_SUITE}" "--tenant-option=\${OPT_TEST_TENANT:-}" \
+    "--detected-tenant=\${TEST_DETECTED_TENANT:-false}" "--captcha-option=\${OPT_TEST_CAPTCHA:-}" \
+    "--detected-captcha=\${TEST_DETECTED_CAPTCHA:-}" "--server-mode=\${OPT_MODE}")"
+
+  local test_rc=0 step_line step_label grep_mode grep_pattern req_tenant req_captcha strict_flag step_captcha step_tenant
+  while IFS= read -r step_line || [[ -n "$step_line" ]]; do
+    [[ -n "$step_line" ]] || continue
+    IFS=';' read -r step_label grep_mode grep_pattern req_tenant req_captcha <<< "$step_line"
+    step_captcha="\${req_captcha:-$initial_desired_captcha}"
+    step_tenant="\${req_tenant:-$initial_desired_tenant}"
+    if [[ "$OPT_TEST_TENANT" == "matrix" || "$OPT_TEST_CAPTCHA" == "matrix" ]] && [[ -n "$step_captcha" || -n "$step_tenant" ]]; then
+      prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "$step_captcha" "$step_tenant"
+    fi
+    strict_flag="false"
+    [[ "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_TENANT" == "matrix" ]] && strict_flag="true"
+    run_playwright_slice "$e2e_dir" "$step_label" "$grep_mode" "$grep_pattern" "$strict_flag" || { test_rc=$?; break; }
+  done <<< "$steps_raw"
+
+  cleanup_test_server_state
+  trap - EXIT INT TERM
+  return "$test_rc"
+}`;
+}
+
+/**
+ * 生成按当前所选技术栈精确裁剪后的全栈运行时控制脚本（替代 solid.sh / <slug>.sh）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} Bash 脚本完整内容
+ */
+export function renderWorkspaceRuntimeSh(id) {
+  const isFull = id.mode === 'full';
+  const ep = id.envPrefix;
+  const scriptCmd = isFull ? `scripts/${id.artifactPrefix}.sh` : 'scripts/solid.sh';
+  const hasAnyWeb = id.keepAdminWeb || id.keepAdminWebVben;
+  const vbenTarget = isFull && !id.keepAdminWeb ? 'admin-web' : 'admin-web-vben';
+  const primaryWebTarget = id.keepAdminWeb ? 'admin-web' : vbenTarget;
+  const hasE2e = Boolean(id.keepE2e && id.keepServer && hasAnyWeb);
+
+  const flags = {
+    scriptCmd,
+    hasAnyWeb,
+    vbenTarget,
+    primaryWebTarget,
+    hasE2e,
+  };
+
+  const pathVars = [];
+  if (id.keepServer) {
+    pathVars.push(`SERVER_DIR="$ROOT_DIR/${id.serverRepoName}"`);
+    if (id.keepMonolith) pathVars.push('SERVER_SCRIPT="$SERVER_DIR/scripts/server.sh"');
+    if (id.keepCloud) pathVars.push('CLOUD_SCRIPT="$SERVER_DIR/scripts/cloud.sh"');
+  }
+  if (id.keepAdminWeb) pathVars.push(`ADMIN_WEB_DIR="$ROOT_DIR/${id.adminWebRepoName}"`);
+  if (id.keepAdminWebVben) pathVars.push(`ADMIN_WEB_VBEN_DIR="$ROOT_DIR/${id.adminWebVbenRepoName}"`);
+
+  const optModeInit =
+    id.serverMode === 'cloud'
+      ? 'OPT_MODE="cloud"'
+      : id.serverMode === 'monolith'
+        ? 'OPT_MODE="monolith"'
+        : `OPT_MODE="\${${ep}_SERVER_MODE:-monolith}"`;
+
+  const helpContent = renderHelpText(id, flags).trimEnd();
+  const webCasesPattern = id.keepBothFrontends ? 'admin-web|admin-web-vben' : hasAnyWeb ? primaryWebTarget : '';
+
+  const normalizeBranches = ['    all) printf \'all\' ;;'];
+  if (id.keepServer) normalizeBranches.push('    server|srv|backend) printf \'server\' ;;');
+  if (id.keepBothFrontends) {
+    normalizeBranches.push("    admin-web|web|admin|frontend) printf 'admin-web' ;;");
+    normalizeBranches.push("    admin-web-vben|vben|web-vben) printf 'admin-web-vben' ;;");
+  } else if (hasAnyWeb) {
+    normalizeBranches.push(`    admin-web|web|admin|frontend|admin-web-vben|vben|web-vben) printf '${primaryWebTarget}' ;;`);
+  }
+
+  const targetAcceptTokens = ['all'];
+  if (id.keepServer) targetAcceptTokens.push('server', 'srv', 'backend');
+  if (hasAnyWeb) targetAcceptTokens.push('admin-web', 'web', 'admin', 'frontend', 'admin-web-vben', 'vben', 'web-vben');
+
+  const logEntriesBuilder = [];
+  if (id.keepServer) {
+    if (id.serverMode === 'cloud' || id.serverMode === 'both') {
+      logEntriesBuilder.push(`  if [[ "$OPT_MODE" == "cloud" ]]; then
+    local shell srv_log shell_color_val
+    for shell in system auth gateway; do
+      srv_log="$LOG_DIR/cloud-\${shell}.log"
+      [[ "$OPT_ERROR_LOG" == "true" && -f "$LOG_DIR/${id.moduleNames.cloud}-\${shell}-error.log" ]] && srv_log="$LOG_DIR/${id.moduleNames.cloud}-\${shell}-error.log"
+      if [[ -f "$srv_log" ]]; then
+        case "$shell" in
+          system) shell_color_val="\${C_CYAN}" ;;
+          auth) shell_color_val="\${C_YELLOW}" ;;
+          gateway) shell_color_val="\${C_CYAN}" ;;
+        esac
+        available_tags+=("cloud-\${shell}"); available_files+=("$srv_log"); available_colors+=("$shell_color_val")
+      fi
+    done
+  fi`);
+    }
+    if (id.serverMode === 'monolith' || id.serverMode === 'both') {
+      logEntriesBuilder.push(`  if [[ "$OPT_MODE" != "cloud" ]]; then
+    local srv_log="$LOG_DIR/server.log"
+    [[ "$OPT_ERROR_LOG" == "true" && -f "$LOG_DIR/${id.serverRepoName}-error.log" ]] && srv_log="$LOG_DIR/${id.serverRepoName}-error.log"
+    if [[ -f "$srv_log" ]]; then
+      available_tags+=("server"); available_files+=("$srv_log"); available_colors+=("\${C_CYAN}")
+    fi
+  fi`);
+    }
+  }
+  if (id.keepAdminWeb) {
+    logEntriesBuilder.push(`  if [[ -f "$LOG_DIR/admin-web.log" ]]; then
+    available_tags+=("admin-web"); available_files+=("$LOG_DIR/admin-web.log"); available_colors+=("\${C_GREEN}")
+  fi`);
+  }
+  if (id.keepAdminWebVben) {
+    logEntriesBuilder.push(`  if [[ -f "$LOG_DIR/${vbenTarget}.log" ]]; then
+    available_tags+=("${vbenTarget}"); available_files+=("$LOG_DIR/${vbenTarget}.log"); available_colors+=("\${C_GREEN}")
+  fi`);
+  }
+
+  const startAllBody = [];
+  if (id.keepServer && hasAnyWeb) {
+    startAllBody.push('      warn_proxy_port_mismatch "$OPT_WEB_VARIANT"');
+    startAllBody.push('      invoke_server start');
+    startAllBody.push('      web_start "$OPT_WEB_VARIANT"');
+    startAllBody.push('      printf "\\n%b全栈联调环境已就绪！%b\\n" "${C_BOLD}" "${C_RESET}"');
+    startAllBody.push('      printf "  - 管理后台入口 (%s): http://localhost:%s\\n" "$OPT_WEB_VARIANT" "$(resolve_web_port "$OPT_WEB_VARIANT")"');
+    startAllBody.push('      printf "  - 后端服务入口: http://127.0.0.1:%s\\n" "$(resolve_server_port)"');
+  } else if (id.keepServer) {
+    startAllBody.push('      invoke_server start');
+  } else if (hasAnyWeb) {
+    startAllBody.push('      web_start "$OPT_WEB_VARIANT"');
+  }
+
+  const stopAllBody = [];
+  if (id.keepAdminWeb) stopAllBody.push('      [[ -d "$ADMIN_WEB_DIR" ]] && web_stop "admin-web" || true');
+  if (id.keepAdminWebVben) {
+    stopAllBody.push(
+      `      { [[ -d "$ADMIN_WEB_VBEN_DIR" ]] || [[ -f "$PID_DIR/${vbenTarget}.pid" ]]; } && web_stop "${vbenTarget}" || true`,
+    );
+  }
+  if (id.keepServer) stopAllBody.push('      [[ -f "$(active_server_script)" ]] && invoke_server stop || true');
+
+  const statusAllBody = [];
+  if (id.keepServer) {
+    statusAllBody.push(`      if [[ -f "$(active_server_script)" ]]; then
+        invoke_server status
+      else
+        log_warn "${id.serverRepoName} 管理脚本缺失"
+      fi`);
+  }
+  if (id.keepAdminWeb) {
+    statusAllBody.push(`      if [[ -d "$ADMIN_WEB_DIR" ]]; then
+        web_status "admin-web"
+      else
+        log_warn "${id.adminWebRepoName} 尚未就绪"
+      fi`);
+  }
+  if (id.keepAdminWebVben) {
+    statusAllBody.push(`      if [[ -d "$ADMIN_WEB_VBEN_DIR" ]]; then
+        web_status "${vbenTarget}"
+      else
+        log_warn "${id.adminWebVbenRepoName} 尚未就绪"
+      fi`);
+  }
+
+  const buildAllBody = [];
+  if (id.keepServer) buildAllBody.push('      invoke_server build');
+  if (hasAnyWeb) buildAllBody.push('      web_build "$OPT_WEB_VARIANT"');
+
+  const checkAllBody = ['      local check_ok=true'];
+  if (id.keepServer) checkAllBody.push('      invoke_server check || check_ok=false');
+  if (id.keepAdminWeb) checkAllBody.push('      web_check "admin-web" || check_ok=false');
+  if (id.keepAdminWebVben) checkAllBody.push(`      web_check "${vbenTarget}" || check_ok=false`);
+  checkAllBody.push('      [[ "$check_ok" == "true" ]] || exit 1');
+
+  const proxyWarningHelper =
+    id.keepServer && hasAnyWeb
+      ? `warn_proxy_port_mismatch() {
+  local variant="\${1:-${primaryWebTarget}}"
+  local srv_port proxy_target proxy_port env_dir
+  srv_port="$(resolve_server_port)"
+  proxy_target="$(resolve_web_proxy_target "$variant")"
+  env_dir="$(web_env_dir_for "$variant")"
+  if [[ "$proxy_target" =~ :([0-9]+)(/.*)?$ ]]; then
+    proxy_port="\${BASH_REMATCH[1]}"
+    if [[ "$proxy_port" != "$srv_port" ]]; then
+      log_warn "当前后端端口 ($srv_port) 与前端代理 VITE_PROXY_TARGET ($proxy_target) 端口不一致，请检查 $env_dir/.env.local"
+    fi
+  fi
+}`
+      : '';
+
+  const eqPatterns = [
+    '--port=*',
+    '--timeout=*',
+    '--stop-timeout=*',
+    '-n=*',
+    '--lines=*',
+  ];
+  if (id.serverMode === 'both') eqPatterns.push('-m=*', '--mode=*');
+  if (id.keepBothFrontends) eqPatterns.push('--web=*');
+  if (id.keepServer) {
+    eqPatterns.push('-p=*', '--profile=*', '--env-file=*', '--jvm-opts=*', '--server-args=*');
+    if (id.keepMonolith) eqPatterns.push('--server-port=*', '--jar=*');
+  }
+  if (hasAnyWeb) eqPatterns.push('--web-port=*', '--web-args=*');
+  if (hasE2e) eqPatterns.push('--browser=*', '--captcha=*', '--tenant=*', '--suite=*');
+
+  const optCaseClauses = [];
+  if (id.serverMode === 'both') {
+    optCaseClauses.push(`      -m|--mode)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_MODE="$2"; OPT_MODE_SET=true; shift 2 ;;`);
+  }
+  if (id.keepBothFrontends) {
+    optCaseClauses.push(`      --web)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_WEB_VARIANT="$2"; OPT_TEST_WEB_SET=true; shift 2 ;;`);
+  }
+  if (id.keepServer) {
+    optCaseClauses.push(`      -p|--profile)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_PROFILE="$2"; shift 2 ;;`);
+    if (id.keepMonolith) {
+      optCaseClauses.push(`      --server-port)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_SERVER_PORT="$2"; is_positive_int "$OPT_SERVER_PORT" || { log_err "--server-port 必须为正整数"; exit 1; }
+        OPT_SERVER_PORT_SET=true; shift 2 ;;
+      --jar)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_JAR="$2"; OPT_JAR_SET=true; shift 2 ;;`);
+    }
+    optCaseClauses.push(`      --env-file)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_ENV_FILE="$2"; shift 2 ;;
+      --jvm-opts)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_JVM_OPTS="$2"; OPT_JVM_OPTS_SET=true; shift 2 ;;
+      --server-args)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_SERVER_ARGS="$2"; OPT_SERVER_ARGS_SET=true; shift 2 ;;
+      --clean) OPT_CLEAN=true; shift ;;
+      --skip-env-check) OPT_SKIP_ENV_CHECK=true; shift ;;
+      --error) OPT_ERROR_LOG=true; shift ;;`);
+  }
+  if (hasAnyWeb) {
+    optCaseClauses.push(`      --web-port)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_WEB_PORT="$2"; is_positive_int "$OPT_WEB_PORT" || { log_err "--web-port 必须为正整数"; exit 1; }
+        shift 2 ;;
+      --web-args)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_WEB_ARGS="$2"; OPT_WEB_ARGS_SET=true; shift 2 ;;
+      --preview) OPT_PREVIEW=true; shift ;;`);
+  }
+  if (hasE2e) {
+    optCaseClauses.push(`      --smoke) OPT_TEST_SMOKE=true; shift ;;
+      --with-unit) OPT_TEST_WITH_UNIT=true; shift ;;
+      --allow-remote) OPT_TEST_ALLOW_REMOTE=true; shift ;;
+      --browser)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_TEST_BROWSER="$2"; shift 2 ;;
+      --captcha)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_TEST_CAPTCHA="$2"; OPT_TEST_CAPTCHA_SET=true; shift 2 ;;
+      --tenant)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_TEST_TENANT="$2"; OPT_TEST_TENANT_SET=true; shift 2 ;;
+      --suite)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_TEST_SUITE="$2"; OPT_TEST_SUITE_SET=true; shift 2 ;;`);
+  }
+
+  return `#!/usr/bin/env bash
+# ==============================================================================
+# ${id.projectSlug} 聚合工作区运行时管理脚本（按已选技术栈裁剪生成）
+#
+# @author ${id.options.replaceAuthor ? id.authorName : 'Ateng'}
+# @since 2026-12-02
+# ==============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+${pathVars.join('\n')}
+
+LOG_DIR="\${${ep}_LOG_DIR:-$ROOT_DIR/logs}"
+PID_DIR="\${${ep}_PID_DIR:-$ROOT_DIR/tmp/run}"
+
+ACTION=""
+TARGET=""
+
+${optModeInit}
+OPT_MODE_SET=false
+OPT_WEB_VARIANT="\${${ep}_WEB_TARGET:-${primaryWebTarget}}"
+OPT_PROFILE="\${SPRING_PROFILES_ACTIVE:-dev}"
+OPT_SERVER_PORT=""
+OPT_SERVER_PORT_SET=false
+OPT_WEB_PORT=""
+OPT_SINGLE_PORT=""
+OPT_SINGLE_PORT_SET=false
+OPT_ENV_FILE=""
+OPT_JAR="\${APP_JAR:-}"
+OPT_JAR_SET=false
+OPT_JVM_OPTS="\${JAVA_OPTS:-}"
+OPT_JVM_OPTS_SET=false
+OPT_SERVER_ARGS="\${${ep}_APP_ARGS:-}"
+OPT_SERVER_ARGS_SET=false
+OPT_WEB_ARGS="\${${ep}_WEB_ARGS:-}"
+OPT_WEB_ARGS_SET=false
+TRAILING_ARGS=()
+RESOLVED_WEB_ARGS_ARR=()
+LOG_STREAM_PIDS=()
+LOG_STREAM_WINPIDS=()
+OPT_BUILD=false
+OPT_CLEAN=false
+OPT_WITH_TESTS=false
+OPT_PREVIEW=false
+OPT_FG=false
+OPT_FORCE=false
+OPT_SKIP_ENV_CHECK=false
+OPT_START_TIMEOUT=""
+OPT_STOP_TIMEOUT=25
+OPT_FOLLOW=false
+OPT_LINES=100
+OPT_ERROR_LOG=false
+OPT_TEST_SMOKE=false
+OPT_TEST_WITH_UNIT=false
+OPT_TEST_BROWSER=""
+OPT_TEST_ALLOW_REMOTE=false
+OPT_TEST_CAPTCHA=""
+OPT_TEST_CAPTCHA_SET=false
+OPT_TEST_TENANT=""
+OPT_TEST_TENANT_SET=false
+OPT_TEST_SUITE="all"
+OPT_TEST_SUITE_SET=false
+OPT_TEST_WEB_SET=false
+
+if [[ -t 1 ]]; then
+  C_RESET="\\033[0m"; C_BOLD="\\033[1m"; C_GREEN="\\033[32m"; C_YELLOW="\\033[33m"; C_RED="\\033[31m"; C_CYAN="\\033[36m"
+else
+  C_RESET=""; C_BOLD=""; C_GREEN=""; C_YELLOW=""; C_RED=""; C_CYAN=""
+fi
+
+log_info() { printf "%b[INFO]%b %s\\n" "\${C_CYAN}" "\${C_RESET}" "$1"; }
+log_ok() { printf "%b[OK]%b %s\\n" "\${C_GREEN}" "\${C_RESET}" "$1"; }
+log_warn() { printf "%b[WARN]%b %s\\n" "\${C_YELLOW}" "\${C_RESET}" "$1" >&2; }
+log_err() { printf "%b[ERROR]%b %s\\n" "\${C_RED}" "\${C_RESET}" "$1" >&2; }
+
+show_help() {
+  cat <<'EOF'
+${helpContent}
+EOF
+}
+
+${renderProcessPlatformHelpers()}
+
+validate_runtime_args() {
+  ${
+    id.keepBothFrontends
+      ? `case "$OPT_WEB_VARIANT" in
+    admin-web|web|admin|frontend) OPT_WEB_VARIANT="admin-web" ;;
+    admin-web-vben|vben|web-vben) OPT_WEB_VARIANT="admin-web-vben" ;;
+    *) log_err "不支持的前端路线: $OPT_WEB_VARIANT"; exit 1 ;;
+  esac`
+      : hasAnyWeb
+        ? `OPT_WEB_VARIANT="${primaryWebTarget}"`
+        : ''
+  }
+
+  ${
+    id.keepServer
+      ? `if [[ "$OPT_MODE" != "monolith" && "$OPT_MODE" != "cloud" ]]; then
+    log_err "不支持的后端模式: $OPT_MODE"
+    exit 1
+  fi
+  if [[ "$OPT_MODE" == "cloud" && ( "$TARGET" == "all" || "$TARGET" == "server" ) ]]; then
+    [[ "$OPT_SERVER_PORT_SET" == "true" ]] && { log_err "cloud 模式下不支持 --server-port，请直接调用 ${id.serverRepoName}/scripts/cloud.sh"; exit 1; }
+    [[ "$TARGET" == "server" && "$OPT_SINGLE_PORT_SET" == "true" ]] && { log_err "cloud 模式下后端多壳不支持 --port"; exit 1; }
+    [[ "$OPT_JAR_SET" == "true" ]] && { log_err "cloud 模式下不支持 --jar"; exit 1; }
+    [[ "$OPT_FG" == "true" && "$TARGET" == "server" ]] && { log_err "cloud 模式多壳编排不支持 --fg"; exit 1; }
+  fi`
+      : ''
+  }
+
+  if [[ "\${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    if [[ "$ACTION" != "start" && "$ACTION" != "restart"${hasE2e ? ' && "$ACTION" != "test"' : ''} ]]; then
+      log_err "仅 start / restart${hasE2e ? ' / test' : ''} 支持 -- 透传参数"
+      exit 1
+    fi
+    if [[ "$ACTION" != "test" && "$TARGET" == "all"${!id.keepServer || !hasAnyWeb ? ' && false' : ''} ]]; then
+      log_err "目标为 all 时不支持末尾 -- 透传参数，请指定单端目标或使用 --server-args / --web-args"
+      exit 1
+    fi
+  fi
+
+  if [[ "$ACTION" != "start" && "$ACTION" != "restart" ]]; then
+    return 0
+  fi
+
+  local item
+  ${
+    id.keepServer
+      ? `if [[ "$TARGET" == "all" || "$TARGET" == "server" ]]; then
+    if [[ -n "$OPT_JVM_OPTS" ]]; then
+      split_cli_args "$OPT_JVM_OPTS"
+      if [[ "\${#SPLIT_ARGS_RESULT[@]}" -gt 0 ]]; then
+        for item in "\${SPLIT_ARGS_RESULT[@]}"; do
+          case "$item" in
+            -Dserver.port|-Dserver.port=*|-Dspring.profiles.active|-Dspring.profiles.active=*)
+              log_err "JVM 参数冲突 ($item)，请改用 --server-port / --port / -p"; exit 1 ;;
+          esac
+        done
+      fi
+    fi
+    local srv_check_arr=()
+    [[ -n "$OPT_SERVER_ARGS" ]] && { split_cli_args "$OPT_SERVER_ARGS"; [[ "\${#SPLIT_ARGS_RESULT[@]}" -gt 0 ]] && srv_check_arr=("\${SPLIT_ARGS_RESULT[@]}"); }
+    [[ "$TARGET" == "server" && "\${#TRAILING_ARGS[@]}" -gt 0 ]] && srv_check_arr+=("\${TRAILING_ARGS[@]}")
+    if [[ "\${#srv_check_arr[@]}" -gt 0 ]]; then
+      for item in "\${srv_check_arr[@]}"; do
+        case "$item" in
+          --server.port|--server.port=*|--spring.profiles.active|--spring.profiles.active=*)
+            log_err "后端参数冲突 ($item)，请改用 --server-port / --port / -p"; exit 1 ;;
+        esac
+      done
+    fi
+  fi`
+      : ''
+  }
+
+  RESOLVED_WEB_ARGS_ARR=()
+  ${
+    hasAnyWeb
+      ? `if [[ "$TARGET" == "all" || "$TARGET" == ${webCasesPattern.replace(/\|/g, ' || "$TARGET" == ')} ]]; then
+    [[ -n "$OPT_WEB_ARGS" ]] && { split_cli_args "$OPT_WEB_ARGS"; [[ "\${#SPLIT_ARGS_RESULT[@]}" -gt 0 ]] && RESOLVED_WEB_ARGS_ARR=("\${SPLIT_ARGS_RESULT[@]}"); }
+    [[ "$TARGET" != "server" && "$TARGET" != "all" && "\${#TRAILING_ARGS[@]}" -gt 0 ]] && RESOLVED_WEB_ARGS_ARR+=("\${TRAILING_ARGS[@]}")
+    if [[ "\${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
+      for item in "\${RESOLVED_WEB_ARGS_ARR[@]}"; do
+        case "$item" in
+          --port|--port=*) log_err "前端参数冲突 ($item)，请改用 --web-port 或 --port"; exit 1 ;;
+        esac
+      done
+    fi
+  fi`
+      : ''
+  }
+}
+
+${id.keepServer ? renderServerRuntimeSection(id) : ''}
+
+${hasAnyWeb ? renderWebRuntimeSection(id, flags) : ''}
+
+${proxyWarningHelper}
+
+tail_stream_with_tag() {
+  local tag="$1" color="$2" file="$3" line
+  while IFS= read -r line; do
+    printf "%b[%s]%b %s\\n" "$color" "$tag" "$C_RESET" "$line"
+  done < <(tail -n "$OPT_LINES" -f "$file")
+}
+
+cmd_logs_all() {
+  local available_tags=() available_files=() available_colors=()
+${logEntriesBuilder.join('\n')}
+  if [[ "\${#available_files[@]}" -eq 0 ]]; then
+    log_warn "暂未找到任何日志文件 ($LOG_DIR)"
+    exit 1
+  fi
+  if [[ "$OPT_FOLLOW" != "true" ]]; then
+    local i
+    for ((i = 0; i < \${#available_files[@]}; i++)); do
+      printf "\\n%b=== [%s] %s (last %s lines) ===%b\\n" "\${C_BOLD}" "\${available_tags[$i]}" "\${available_files[$i]}" "$OPT_LINES" "\${C_RESET}"
+      tail -n "$OPT_LINES" "\${available_files[$i]}"
+    done
+    return 0
+  fi
+  log_info "正在聚合追踪运行日志 (Ctrl+C 退出)..."
+  LOG_STREAM_PIDS=(); LOG_STREAM_WINPIDS=()
+  cleanup_log_streams() {
+    local p wp
+    if [[ "\${#LOG_STREAM_WINPIDS[@]}" -gt 0 ]]; then
+      for wp in "\${LOG_STREAM_WINPIDS[@]}"; do [[ -n "$wp" ]] && kill_windows_pid_tree "$wp" true; done
+    fi
+    if [[ "\${#LOG_STREAM_PIDS[@]}" -gt 0 ]]; then
+      for p in "\${LOG_STREAM_PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+    fi
+    LOG_STREAM_PIDS=(); LOG_STREAM_WINPIDS=()
+  }
+  trap cleanup_log_streams INT TERM EXIT
+  local i child_pid child_wp
+  for ((i = 0; i < \${#available_files[@]}; i++)); do
+    tail_stream_with_tag "\${available_tags[$i]}" "\${available_colors[$i]}" "\${available_files[$i]}" &
+    child_pid="$!"; LOG_STREAM_PIDS+=("$child_pid")
+    if is_windows; then
+      child_wp="$(ps -W -p "$child_pid" 2>/dev/null | awk 'NR==2 {print $4}' || true)"
+      [[ "$child_wp" =~ ^[0-9]+$ ]] && LOG_STREAM_WINPIDS+=("$child_wp")
+    fi
+  done
+  wait
+  cleanup_log_streams
+  trap - INT TERM EXIT
+}
+
+cmd_start() {
+  if [[ "$OPT_FG" == "true" && "$TARGET" == "all"${id.keepServer && hasAnyWeb ? '' : ' && false'} ]]; then
+    log_err "--fg 前台模式仅支持单服务调试"
+    exit 1
+  fi
+  case "$TARGET" in
+    all)
+${startAllBody.join('\n')}
+      ;;
+    ${id.keepServer ? 'server)\n      invoke_server start\n      ;;' : ''}
+    ${hasAnyWeb ? `${webCasesPattern})\n      web_start "$TARGET"\n      ;;` : ''}
+  esac
+}
+
+cmd_stop() {
+  case "$TARGET" in
+    all)
+${stopAllBody.join('\n')}
+      ;;
+    ${id.keepServer ? 'server)\n      invoke_server stop\n      ;;' : ''}
+    ${hasAnyWeb ? `${webCasesPattern})\n      web_stop "$TARGET"\n      ;;` : ''}
+  esac
+}
+
+cmd_restart() {
+  if [[ "$OPT_FG" == "true" && "$TARGET" == "all"${id.keepServer && hasAnyWeb ? '' : ' && false'} ]]; then
+    log_err "--fg 前台模式仅支持单服务调试"
+    exit 1
+  fi
+  cmd_stop
+  cmd_start
+}
+
+cmd_status() {
+  case "$TARGET" in
+    all)
+${statusAllBody.join('\n')}
+      ;;
+    ${id.keepServer ? 'server)\n      invoke_server status\n      ;;' : ''}
+    ${hasAnyWeb ? `${webCasesPattern})\n      web_status "$TARGET"\n      ;;` : ''}
+  esac
+}
+
+cmd_logs() {
+  case "$TARGET" in
+    all) cmd_logs_all ;;
+    ${id.keepServer ? 'server) invoke_server logs ;;' : ''}
+    ${hasAnyWeb ? `${webCasesPattern}) web_logs "$TARGET" ;;` : ''}
+  esac
+}
+
+cmd_build() {
+  case "$TARGET" in
+    all)
+${buildAllBody.join('\n')}
+      ;;
+    ${id.keepServer ? 'server) invoke_server build ;;' : ''}
+    ${hasAnyWeb ? `${webCasesPattern}) web_build "$TARGET" ;;` : ''}
+  esac
+}
+
+cmd_check() {
+  case "$TARGET" in
+    all)
+${checkAllBody.join('\n')}
+      ;;
+    ${id.keepServer ? 'server) invoke_server check ;;' : ''}
+    ${hasAnyWeb ? `${webCasesPattern}) web_check "$TARGET" ;;` : ''}
+  esac
+}
+
+${renderE2eTestSection(id, flags)}
+
+normalize_target() {
+  case "$1" in
+${normalizeBranches.join('\n')}
+    *) return 1 ;;
+  esac
+}
+
+parse_args() {
+  local normalized_args=() passthrough_seen=false
+  while [[ "$#" -gt 0 ]]; do
+    if [[ "$passthrough_seen" == "true" ]]; then
+      normalized_args+=("$1"); shift; continue
+    fi
+    case "$1" in
+      --) passthrough_seen=true; normalized_args+=("--"); shift ;;
+      ${eqPatterns.join('|')})
+        normalized_args+=("\${1%%=*}" "\${1#*=}"); shift ;;
+      *) normalized_args+=("$1"); shift ;;
+    esac
+  done
+  if [[ "\${#normalized_args[@]}" -gt 0 ]]; then set -- "\${normalized_args[@]}"; else set --; fi
+
+  while [[ "$#" -gt 0 ]]; do
+    case "$1" in
+      --)
+        shift
+        while [[ "$#" -gt 0 ]]; do TRAILING_ARGS+=("$1"); shift; done
+        break ;;
+      start|stop|restart|status|logs|build|check|${hasE2e ? 'test|' : ''}help)
+        [[ -z "$ACTION" ]] && { ACTION="$1"; shift; } || { log_err "重复子命令: $1"; exit 1; } ;;
+      ${targetAcceptTokens.join('|')})
+        [[ -z "$TARGET" ]] && { TARGET="$(normalize_target "$1")"; shift; } || { log_err "重复目标: $1"; exit 1; } ;;
+      --port)
+        [[ "$#" -ge 2 ]] || { log_err "--port 缺少参数"; exit 1; }
+        OPT_SINGLE_PORT="$2"; is_positive_int "$OPT_SINGLE_PORT" || { log_err "--port 必须为正整数"; exit 1; }
+        OPT_SINGLE_PORT_SET=true; shift 2 ;;
+      --build) OPT_BUILD=true; shift ;;
+      --with-tests) OPT_WITH_TESTS=true; shift ;;
+      --fg) OPT_FG=true; shift ;;
+      --force) OPT_FORCE=true; shift ;;
+      --timeout)
+        [[ "$#" -ge 2 ]] || { log_err "--timeout 缺少参数"; exit 1; }
+        OPT_START_TIMEOUT="$2"; is_positive_int "$OPT_START_TIMEOUT" || { log_err "--timeout 必须为正整数"; exit 1; }
+        shift 2 ;;
+      --stop-timeout)
+        [[ "$#" -ge 2 ]] || { log_err "--stop-timeout 缺少参数"; exit 1; }
+        OPT_STOP_TIMEOUT="$2"; is_positive_int "$OPT_STOP_TIMEOUT" || { log_err "--stop-timeout 必须为正整数"; exit 1; }
+        shift 2 ;;
+      -f|--follow) OPT_FOLLOW=true; shift ;;
+      -n|--lines)
+        [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
+        OPT_LINES="$2"; is_positive_int "$OPT_LINES" || { log_err "--lines 必须为正整数"; exit 1; }
+        shift 2 ;;
+${optCaseClauses.join('\n')}
+      -h|--help) ACTION="help"; shift ;;
+      *) log_err "未知参数: $1"; show_help; exit 1 ;;
+    esac
+  done
+
+  [[ -z "$ACTION" ]] && ACTION="help"
+  [[ -z "$TARGET" ]] && TARGET="all"
+}
+
+parse_args "$@"
+validate_runtime_args
+
+case "$ACTION" in
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  restart) cmd_restart ;;
+  status) cmd_status ;;
+  logs) cmd_logs ;;
+  build) cmd_build ;;
+  check) cmd_check ;;
+  ${hasE2e ? 'test) cmd_test ;;' : ''}
+  help) show_help ;;
+esac
+`;
+}
+
+function getDeployFrontendEntries(id) {
+  const isFull = id.mode === 'full';
+  const imageNs = isFull ? id.acrNamespace : 'atengk';
+  const ep = id.envPrefix;
+  const entries = [];
+
+  if (id.keepAdminWeb) {
+    entries.push({
+      serviceName: 'admin-web',
+      imageVar: 'ADMIN_WEB_IMAGE',
+      tagVar: 'ADMIN_WEB_TAG',
+      portVar: 'ADMIN_WEB_PORT',
+      defaultPort: '28000',
+      repoName: id.adminWebRepoName,
+      imageNs,
+    });
+  }
+  if (id.keepAdminWebVben) {
+    const isSingleFull = isFull && !id.keepAdminWeb;
+    entries.push({
+      serviceName: isSingleFull ? 'admin-web' : 'admin-web-vben',
+      imageVar: isSingleFull ? 'ADMIN_WEB_IMAGE' : 'ADMIN_WEB_VBEN_IMAGE',
+      tagVar: isSingleFull ? 'ADMIN_WEB_TAG' : 'ADMIN_WEB_VBEN_TAG',
+      portVar: isSingleFull ? `${ep}_WEB_PORT` : 'ADMIN_WEB_VBEN_PORT',
+      defaultPort: '28001',
+      repoName: id.adminWebVbenRepoName,
+      imageNs,
+    });
+  }
+  return entries;
+}
+
+function renderComposeWebService(entry, dependsOnService, upstreamDefaultExpr) {
+  return `  ${entry.serviceName}:
+    image: \${${entry.imageVar}:-\${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/\${IMAGE_NAMESPACE:-${entry.imageNs}}/${entry.repoName}:\${${entry.tagVar}:-latest}}
+    container_name: ${entry.repoName}
+    ports:
+      - "\${BIND_HOST:-0.0.0.0}:\${${entry.portVar}:-${entry.defaultPort}}:8080"
+    environment:
+      TZ: \${TZ:-Asia/Shanghai}
+      API_UPSTREAM: ${upstreamDefaultExpr}
+    depends_on:
+      ${dependsOnService}:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped`;
+}
+
+/**
+ * 生成按架构选型裁剪后的根 deploy/compose/compose.yaml（单体 + 已选前端）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} compose.yaml 内容
+ */
+export function renderRootComposeYaml(id) {
+  const isFull = id.mode === 'full';
+  const ep = id.envPrefix;
+  const imageNs = isFull ? id.acrNamespace : 'atengk';
+  const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
+  const webServices = getDeployFrontendEntries(id)
+    .map(entry => renderComposeWebService(entry, 'server', '${API_UPSTREAM:-http://server:28100}'))
+    .join('\n\n');
+
+  return `# ==============================================================================
+# ${slugTitle} 全栈聚合 Docker Compose 编排（单体后端 + 已选管理端）
+# 启动命令：docker compose up -d 或 bash update.sh
+# ==============================================================================
+services:
+  server:
+    image: \${SERVER_IMAGE:-\${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/\${IMAGE_NAMESPACE:-${imageNs}}/${id.serverRepoName}:\${SERVER_TAG:-latest}}
+    container_name: ${id.serverRepoName}
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_SERVER_PORT:-28100}:28100"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - server_logs:/opt/app/logs
+    environment:
+      TZ: \${TZ:-Asia/Shanghai}
+      SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
+      JAVA_TOOL_OPTIONS: \${SERVER_JAVA_OPTS:--Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError}
+      ${ep}_SERVER_PORT: "28100"
+      ${ep}_MANAGEMENT_PORT: "29100"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+
+${webServices}
+
+volumes:
+  server_logs: {}
+`;
+}
+
+/**
+ * 生成按架构选型裁剪后的根 deploy/compose/compose.cloud.yaml（微服务三壳 + 已选前端）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} compose.cloud.yaml 内容
+ */
+export function renderRootComposeCloudYaml(id) {
+  const isFull = id.mode === 'full';
+  const ep = id.envPrefix;
+  const imageNs = isFull ? id.acrNamespace : 'atengk';
+  const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
+  const updateCmd = id.serverMode === 'cloud' ? 'bash update.sh' : 'bash update.sh --mode cloud';
+  const webServices = getDeployFrontendEntries(id)
+    .map(entry => renderComposeWebService(entry, 'gateway', '${CLOUD_API_UPSTREAM:-http://gateway:28100}'))
+    .join('\n\n');
+
+  return `# ==============================================================================
+# ${slugTitle} 全栈聚合 Docker Compose 编排（Cloud 微服务三壳 + 已选管理端）
+# 启动命令：docker compose -f compose.cloud.yaml up -d 或 ${updateCmd}
+# ==============================================================================
+services:
+  system:
+    image: \${SYSTEM_IMAGE:-\${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/\${IMAGE_NAMESPACE:-${imageNs}}/${id.moduleNames.cloudSystem}:\${SERVER_TAG:-latest}}
+    container_name: ${id.moduleNames.cloudSystem}
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_SYSTEM_PORT:-28102}:28102"
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_DUBBO_PORT:-30102}:30102"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - system_logs:/opt/app/logs
+    environment:
+      TZ: \${TZ:-Asia/Shanghai}
+      SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
+      JAVA_TOOL_OPTIONS: \${CLOUD_SYSTEM_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
+      ${ep}_SYSTEM_PORT: "28102"
+      ${ep}_DUBBO_PORT: "30102"
+      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+
+  auth:
+    image: \${AUTH_IMAGE:-\${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/\${IMAGE_NAMESPACE:-${imageNs}}/${id.moduleNames.cloudAuth}:\${SERVER_TAG:-latest}}
+    container_name: ${id.moduleNames.cloudAuth}
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_AUTH_PORT:-28101}:28101"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - auth_logs:/opt/app/logs
+    environment:
+      TZ: \${TZ:-Asia/Shanghai}
+      SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
+      JAVA_TOOL_OPTIONS: \${CLOUD_AUTH_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
+      ${ep}_AUTH_PORT: "28101"
+      ${ep}_AUTH_MANAGEMENT_PORT: "29101"
+    depends_on:
+      system:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+
+  gateway:
+    image: \${GATEWAY_IMAGE:-\${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/\${IMAGE_NAMESPACE:-${imageNs}}/${id.moduleNames.cloudGateway}:\${SERVER_TAG:-latest}}
+    container_name: ${id.moduleNames.cloudGateway}
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "\${SERVER_BIND_HOST:-127.0.0.1}:\${${ep}_GATEWAY_PORT:-28100}:28100"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - gateway_logs:/opt/app/logs
+    environment:
+      TZ: \${TZ:-Asia/Shanghai}
+      SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
+      JAVA_TOOL_OPTIONS: \${CLOUD_GATEWAY_JAVA_OPTS:--Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError}
+      ${ep}_GATEWAY_PORT: "28100"
+      ${ep}_GATEWAY_MANAGEMENT_PORT: "29100"
+    depends_on:
+      system:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+
+${webServices}
+
+volumes:
+  system_logs: {}
+  auth_logs: {}
+  gateway_logs: {}
+`;
+}
+
+/**
+ * 生成按架构选型裁剪后的根 deploy/compose/.env.example。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} .env.example 内容
+ */
+export function renderRootDeployEnvExample(id) {
+  const isFull = id.mode === 'full';
+  const ep = id.envPrefix;
+  const imageNs = isFull ? id.acrNamespace : 'atengk';
+  const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
+  const defaultDeployMode = id.serverMode === 'cloud' ? 'cloud' : 'monolith';
+  const webEntries = getDeployFrontendEntries(id);
+
+  const webTags = webEntries.map(e => `${e.tagVar}=latest`).join('\n');
+  const webPorts = webEntries.map(e => `${e.portVar}=${e.defaultPort}`).join('\n');
+
+  const serverPorts = [];
+  if (id.keepMonolith) serverPorts.push(`${ep}_SERVER_PORT=28100`);
+  if (id.keepCloud) {
+    serverPorts.push(`${ep}_GATEWAY_PORT=28100`, `${ep}_AUTH_PORT=28101`, `${ep}_SYSTEM_PORT=28102`, `${ep}_DUBBO_PORT=30102`);
+  }
+
+  const jvmLines = [];
+  if (id.keepMonolith) jvmLines.push('SERVER_JAVA_OPTS=-Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError');
+  if (id.keepCloud) {
+    jvmLines.push(
+      'CLOUD_SYSTEM_JAVA_OPTS=-Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError',
+      'CLOUD_AUTH_JAVA_OPTS=-Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError',
+      'CLOUD_GATEWAY_JAVA_OPTS=-Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError',
+    );
+  }
+
+  const nacosBlock = id.keepCloud
+    ? `
+# ------------------------------------------------------------------------------
+# 9. Cloud 微服务模式 Nacos 与网关代理配置
+# ------------------------------------------------------------------------------
+${ep}_NACOS_SERVER=host.docker.internal:8848
+${ep}_NACOS_NAMESPACE=
+${ep}_NACOS_GROUP=DEFAULT_GROUP
+${ep}_NACOS_USERNAME=
+${ep}_NACOS_PASSWORD=
+# 经过双层反代（外层 HTTPS Nginx + 前端容器 Nginx）时改为 2，单层反代保持 1
+${ep}_GATEWAY_TRUSTED_PROXY_COUNT=1`
+    : '';
+
+  return `# ==============================================================================
+# ${slugTitle} 服务器全栈聚合部署环境变量模板
+# 用法：在服务器部署目录复制为 .env 后填写实际配置（.env 已被 .gitignore 忽略，严禁入库）
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. 部署模式与镜像源配置（默认拉取阿里云 ACR 成都镜像源）
+# ------------------------------------------------------------------------------
+DEPLOY_MODE=${defaultDeployMode}
+
+IMAGE_REGISTRY=registry.cn-chengdu.aliyuncs.com
+IMAGE_NAMESPACE=${imageNs}
+SERVER_TAG=latest
+${webTags}
+
+# ------------------------------------------------------------------------------
+# 2. 时区、绑定地址与宿主机端口映射（后端默认仅本机回环监听）
+# ------------------------------------------------------------------------------
+TZ=Asia/Shanghai
+SPRING_PROFILES_ACTIVE=prod
+BIND_HOST=0.0.0.0
+SERVER_BIND_HOST=127.0.0.1
+${webPorts}
+${serverPorts.join('\n')}
+
+# ------------------------------------------------------------------------------
+# 3. JVM 内存参数
+# ------------------------------------------------------------------------------
+${jvmLines.join('\n')}
+
+# ------------------------------------------------------------------------------
+# 4. 数据库与 Flyway 迁移
+# 安全提示：首次建表完成后及多实例扩容前请改为 ${ep}_FLYWAY_ENABLED=false；
+#           跨公网或合规数据库请改用 useSSL=true&allowPublicKeyRetrieval=false
+# ------------------------------------------------------------------------------
+${ep}_DB_URL=jdbc:mysql://host.docker.internal:3306/${id.dbName}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+${ep}_DB_USERNAME=YOUR_DB_USERNAME
+${ep}_DB_PASSWORD=YOUR_DB_PASSWORD
+${ep}_FLYWAY_ENABLED=true
+
+# ------------------------------------------------------------------------------
+# 5. Redis 缓存与会话存储
+# ------------------------------------------------------------------------------
+${ep}_REDIS_HOST=host.docker.internal
+${ep}_REDIS_PORT=6379
+${ep}_REDIS_PASSWORD=YOUR_REDIS_PASSWORD
+${ep}_REDIS_DATABASE=0
+
+# ------------------------------------------------------------------------------
+# 6. 字段加密与在线会话句柄密钥（prod 模式必填）
+# ------------------------------------------------------------------------------
+${ep}_CRYPTO_SECRET_KEY=YOUR_CRYPTO_SECRET_KEY
+${ep}_AUTH_SESSION_HANDLE_SECRET=YOUR_SESSION_HANDLE_SECRET
+
+# ------------------------------------------------------------------------------
+# 7. 对象存储
+# 外链提示：容器内若用 host.docker.internal 访问 S3，公网浏览器无法解析，生产请填写浏览器可达的 ${ep}_S3_DOMAIN
+# ------------------------------------------------------------------------------
+${ep}_STORAGE_TYPE=s3
+${ep}_S3_ENDPOINT=http://host.docker.internal:9000
+${ep}_S3_BUCKET=YOUR_S3_BUCKET
+${ep}_S3_ACCESS_KEY=YOUR_S3_ACCESS_KEY
+${ep}_S3_SECRET_KEY=YOUR_S3_SECRET_KEY
+${ep}_S3_REGION=us-east-1
+${ep}_S3_PATH_STYLE=true
+${ep}_S3_DOMAIN=
+${ep}_S3_AUTO_CREATE_BUCKET=true
+
+# ------------------------------------------------------------------------------
+# 8. 业务开关、可信代理与首次初始化
+# ------------------------------------------------------------------------------
+${ep}_TENANT_ENABLED=false
+${ep}_AUTH_CAPTCHA_ENABLED=true
+${ep}_INIT_SUPER_ADMIN_PASSWORD=
+# 前置 Nginx / 容器反代 / 云 SLB 时务必填写可信代理网段 CIDR（逗号分隔），避免全员共享同一限流/锁定桶
+${ep}_TRUSTED_PROXIES=
+# 可选安全与会话微调（默认值见 application-prod.yml）
+# ${ep}_SATOKEN_ACTIVE_TIMEOUT=30m
+# ${ep}_CORS_ENABLED=false
+# ${ep}_CORS_ALLOWED_ORIGINS=
+# ${ep}_CORS_ALLOW_CREDENTIALS=false
+${nacosBlock}
+`;
+}
+
+/**
+ * 生成按架构选型裁剪后的根 deploy/compose/update.sh。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} update.sh 内容
+ */
+export function renderRootDeployUpdateSh(id) {
+  const isFull = id.mode === 'full';
+  const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
+  const webEntries = getDeployFrontendEntries(id);
+  const webServiceNames = webEntries.map(e => e.serviceName);
+  const defaultMode = id.serverMode === 'cloud' ? 'cloud' : 'monolith';
+
+  const modeCases = [];
+  if (id.keepMonolith) {
+    modeCases.push('  monolith)\n    COMPOSE_FILE="compose.yaml"\n    ;;');
+  }
+  if (id.keepCloud) {
+    modeCases.push('  cloud)\n    COMPOSE_FILE="compose.cloud.yaml"\n    ;;');
+  }
+
+  const targetHelp = ['  all                 更新当前模式全部服务（默认）'];
+  if (id.serverMode === 'both') {
+    targetHelp.push('  backend | server    更新后端（monolith 更新 server；cloud 按序更新 system -> auth -> gateway）');
+  } else if (id.serverMode === 'cloud') {
+    targetHelp.push('  backend | server    更新微服务后端（system -> auth -> gateway）');
+  } else {
+    targetHelp.push('  backend | server    更新单体后端 server');
+  }
+  if (id.keepCloud) {
+    targetHelp.push(`  system              仅更新 ${id.moduleNames.cloudSystem}`);
+    targetHelp.push(`  auth                仅更新 ${id.moduleNames.cloudAuth}`);
+    targetHelp.push(`  gateway             仅更新 ${id.moduleNames.cloudGateway}`);
+  }
+  for (const name of webServiceNames) {
+    targetHelp.push(`  ${name.padEnd(18)}  仅更新 ${name} 管理端容器`);
+  }
+
+  const backendCase =
+    id.serverMode === 'monolith'
+      ? '    SERVICES=(server)'
+      : id.serverMode === 'cloud'
+        ? '    SERVICES=(system auth gateway)'
+        : `    if [[ "\${MODE}" == "monolith" ]]; then\n      SERVICES=(server)\n    else\n      SERVICES=(system auth gateway)\n    fi`;
+
+  const cloudShellCase = id.keepCloud
+    ? `  system|auth|gateway)
+    ${
+      id.serverMode === 'both'
+        ? 'if [[ "${MODE}" != "cloud" ]]; then\n      log_err "目标 ${TARGET} 仅适用于 cloud 模式"\n      exit 1\n    fi\n    '
+        : ''
+    }SERVICES=("\${TARGET}")
+    ;;`
+    : '';
+
+  return `#!/usr/bin/env bash
+# ==============================================================================
+# ${slugTitle} 容器服务无感更新脚本（可独立放置于服务器部署目录运行）
+#
+# @author ${id.options.replaceAuthor ? id.authorName : 'Ateng'}
+# @since 2026-12-02
+# ==============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+
+TARGET="all"
+TARGET_SET=false
+MODE=""
+WAIT_TIMEOUT=180
+NO_PRUNE=false
+
+log_info() { printf "[INFO] %s\\n" "$1"; }
+log_ok() { printf "[OK] %s\\n" "$1"; }
+log_err() { printf "[ERROR] %s\\n" "$1" >&2; }
+
+show_help() {
+  cat <<'EOF'
+用法: ./update.sh [目标] [选项]
+
+目标:
+${targetHelp.join('\n')}
+
+选项:
+  ${id.serverMode === 'both' ? '--mode <模式>       指定部署模式：monolith | cloud（默认读取 .env 中的 DEPLOY_MODE）' : ''}
+  --wait-timeout <秒> 等待容器健康就绪超时秒数（默认 180）
+  --no-prune          跳过更新后的悬空镜像清理
+  -h, --help          显示本帮助信息
+EOF
+}
+
+read_env_value() {
+  local key="$1" file="$2" line
+  line="$(grep -E "^[[:space:]]*\${key}=" "\${file}" | tail -n 1 || true)"
+  [[ -z "\${line}" ]] && return 0
+  line="\${line#*=}"
+  line="\${line%$'\\r'}"
+  line="$(printf '%s' "\${line}" | sed -E "s/^[[:space:]]+//; s/[[:space:]]+$//; s/^\\"(.*)\\"$/\\1/; s/^'(.*)'$/\\1/")"
+  printf '%s' "\${line}"
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    ${id.serverMode === 'both' ? '--mode) [[ $# -ge 2 ]] || { log_err "--mode 缺少参数"; exit 1; }; MODE="$2"; shift 2 ;;\n    --mode=*) MODE="${1#*=}"; shift ;;' : ''}
+    --wait-timeout) [[ $# -ge 2 ]] || { log_err "--wait-timeout 缺少参数"; exit 1; }; WAIT_TIMEOUT="$2"; shift 2 ;;
+    --wait-timeout=*) WAIT_TIMEOUT="\${1#*=}"; shift ;;
+    --no-prune) NO_PRUNE=true; shift ;;
+    -h|--help) show_help; exit 0 ;;
+    -*) log_err "未知选项：$1"; show_help >&2; exit 1 ;;
+    *)
+      [[ "\${TARGET_SET}" == true ]] && { log_err "仅支持指定单个目标：$1"; exit 1; }
+      TARGET="$1"; TARGET_SET=true; shift ;;
+  esac
+done
+
+if ! [[ "\${WAIT_TIMEOUT}" =~ ^[0-9]+$ ]] || [[ "\${WAIT_TIMEOUT}" -le 0 ]]; then
+  log_err "--wait-timeout 必须为正整数秒：\${WAIT_TIMEOUT}"
+  exit 1
+fi
+
+cd "\${SCRIPT_DIR}"
+if [[ ! -f ".env" ]]; then
+  log_err "未找到 \${SCRIPT_DIR}/.env，请先执行：cp .env.example .env 并填写实际配置"
+  exit 1
+fi
+
+if [[ -z "\${MODE}" ]]; then
+  MODE="$(read_env_value "DEPLOY_MODE" ".env")"
+  MODE="\${MODE:-${defaultMode}}"
+fi
+
+case "\${MODE}" in
+${modeCases.join('\n')}
+  *)
+    log_err "不支持的 DEPLOY_MODE=\${MODE}"
+    exit 1
+    ;;
+esac
+
+if [[ ! -f "\${COMPOSE_FILE}" ]]; then
+  log_err "未找到编排文件：\${SCRIPT_DIR}/\${COMPOSE_FILE}"
+  exit 1
+fi
+
+SERVICES=()
+case "\${TARGET}" in
+  all)
+    ;;
+  backend|server)
+${backendCase}
+    ;;
+${cloudShellCase}
+  ${webServiceNames.join('|')})
+    SERVICES=("\${TARGET}")
+    ;;
+  *)
+    log_err "不支持的更新目标：\${TARGET}"
+    show_help >&2
+    exit 1
+    ;;
+esac
+
+log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 目标：\${TARGET}"
+
+log_info "[1/3] 拉取最新容器镜像..."
+if [[ "\${TARGET}" == "all" ]]; then
+  docker compose -f "\${COMPOSE_FILE}" pull
+else
+  docker compose -f "\${COMPOSE_FILE}" pull "\${SERVICES[@]}"
+fi
+
+log_info "[2/3] 重建并等待目标容器健康就绪..."
+if [[ "\${TARGET}" == "all" ]]; then
+  docker compose -f "\${COMPOSE_FILE}" up -d --remove-orphans --wait --wait-timeout "\${WAIT_TIMEOUT}"
+else
+  for svc in "\${SERVICES[@]}"; do
+    log_info "正在更新服务：\${svc}"
+    docker compose -f "\${COMPOSE_FILE}" up -d --no-deps --wait --wait-timeout "\${WAIT_TIMEOUT}" "\${svc}"
+  done
+fi
+
+if [[ "\${NO_PRUNE}" == false ]]; then
+  log_info "[3/3] 清理悬空镜像缓存..."
+  docker image prune -f >/dev/null
+else
+  log_info "[3/3] 已跳过镜像清理 (--no-prune)"
+fi
+
+log_ok "更新完成，当前容器状态："
+docker compose -f "\${COMPOSE_FILE}" ps
+`;
+}
