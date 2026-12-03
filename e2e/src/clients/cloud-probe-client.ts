@@ -98,6 +98,12 @@ export async function verifyDirectShellSameTokenZeroTrust(
     headers?: Record<string, string>;
   }> = [
     {
+      label: '直连 cloud-auth /admin/auth/login-config (匿名无 SameToken)',
+      baseUrl: options.cloudAuthUrl,
+      method: 'GET',
+      endpoint: '/admin/auth/login-config',
+    },
+    {
       label: '直连 cloud-auth /admin/auth/captcha (匿名无 SameToken)',
       baseUrl: options.cloudAuthUrl,
       method: 'GET',

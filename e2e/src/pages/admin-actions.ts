@@ -1,5 +1,17 @@
-import { expect, type Locator, type Page } from '@playwright/test';
-import type { AdminLoginResponse, ResultEnvelope } from '../clients/api-client';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import type {
+  AdminLoginResponse,
+  AdminProfileResponse,
+  LoginConfigResponse,
+  ResultEnvelope,
+  RouteMenuResponse,
+} from '../clients/api-client';
+import {
+  assertAdminProfileExtOff,
+  assertLoginConfigExtOff,
+  assertMenuTreePureKernelExtOff,
+  type LoginConfigExtOffOptions,
+} from '../core/extension-off-rules';
 
 /**
  * 双轨管理端（`admin-web` 与 `admin-web-vben`）页面交互适配器：统一封装登录、工作台、个人中心与核心管理页浏览器动作。
@@ -45,7 +57,94 @@ export async function fillTestIdInput(page: Page, testId: string, value: string)
 }
 
 /**
- * 通过真实浏览器登录页面完成认证，拦截校验 `/admin/auth/captcha`、`/admin/auth/login` 与 `/admin/auth/info` 契约及工作台跳转。
+ * 监听并校验登录前置 `GET /admin/auth/login-config` 响应载荷，供双端登录与安全适配器统一复用。
+ *
+ * @param page    Playwright 页面实例
+ * @param options 可选 `ext=off` 能力校验配置
+ * @return 解析并校验后的 {@link LoginConfigResponse} Promise
+ */
+export function startLoginConfigResponseWait(
+  page: Page,
+  options?: LoginConfigExtOffOptions | false,
+): Promise<LoginConfigResponse> {
+  const respPromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/auth/login-config') && resp.request().method() === 'GET',
+  );
+  return respPromise.then(async (resp) => {
+    expect(resp.status()).toBe(200);
+    const envelope = (await resp.json()) as ResultEnvelope<LoginConfigResponse>;
+    expect(envelope.code).toBe(200);
+    if (options !== false) {
+      assertLoginConfigExtOff(envelope.data, options);
+    }
+    return envelope.data;
+  });
+}
+
+/**
+ * 挂载 `GET /admin/auth/login-config` 监听器并执行触发动作（如导航 `/login`），确保不漏捕获前置请求。
+ *
+ * @param page    Playwright 页面实例
+ * @param trigger 触发前置配置请求的异步动作
+ * @param options 可选 `ext=off` 能力校验配置（传 `false` 时跳过即时校验）
+ * @return 解析并校验后的 {@link LoginConfigResponse}
+ */
+export async function waitForLoginConfigResponse(
+  page: Page,
+  trigger: () => Promise<unknown>,
+  options?: LoginConfigExtOffOptions | false,
+): Promise<LoginConfigResponse> {
+  const configPromise = startLoginConfigResponseWait(page, options);
+  await trigger();
+  return configPromise;
+}
+
+/**
+ * 校验 `ext=off` 模式下登录页主体完成挂载且未渲染扩展注入插槽。
+ *
+ * @param page Playwright 页面实例
+ */
+export async function assertLoginExtOffUiClean(page: Page): Promise<void> {
+  await expect(page.getByTestId('login-submit-btn')).toBeVisible();
+  await expect(page.getByTestId('extension-slot-login-extra')).toHaveCount(0);
+}
+
+/**
+ * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
+ *
+ * @param page Playwright 页面实例
+ */
+export async function assertWorkspaceHeaderExtOffUiClean(page: Page): Promise<void> {
+  await expect(page.getByTestId('extension-slot-header-right')).toHaveCount(0);
+  const sidebar = page.locator('aside, nav[aria-label="主导航"], [role="menu"]');
+  await expect(sidebar.first()).toBeVisible();
+  await expect(
+    sidebar.locator(
+      'a[href*="/ext/"], a[href$="/ext"], [data-testid="sidebar-item-/ext"], [data-testid^="sidebar-item-/ext/"]',
+    ),
+  ).toHaveCount(0);
+}
+
+/**
+ * 校验 `ext=off` 模式下个人中心主面板就绪后仅保留“基本资料”与“修改密码”2 个核心页签且无扩展面板。
+ *
+ * @param page Playwright 页面实例
+ */
+export async function assertProfileExtOffUiClean(page: Page): Promise<void> {
+  const profileRoot = page.getByTestId('profile-page');
+  await expect(profileRoot).toBeVisible();
+  const tabs = profileRoot.locator('[role="tab"]');
+  await expect(tabs.first()).toBeVisible();
+  await expect(
+    profileRoot.locator('[data-testid^="profile-ext-panel-"], [data-testid^="profile-extension-panel-"]'),
+  ).toHaveCount(0);
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(0)).toContainText('基本资料');
+  await expect(tabs.nth(1)).toContainText('修改密码');
+}
+
+/**
+ * 通过真实浏览器登录页面完成认证，拦截校验 `/admin/auth/login-config`、免码零 `/captcha` 请求、`/admin/auth/login`、`/admin/auth/info` 与 `/admin/auth/routes` 契约及工作台跳转。
  *
  * @param page    Playwright 页面实例
  * @param variant 目标前端路线
@@ -57,26 +156,35 @@ export async function loginThroughUi(
   variant: AdminWebVariant,
   creds: { username: string; password: string; tenantCode?: string },
 ): Promise<AdminLoginResponse> {
-  // 1. 打开登录页并捕获前置验证码接口，确保处于免图形验证码测试态
-  const captchaRespPromise = page.waitForResponse(
-    (resp) => resp.url().includes('/admin/auth/captcha') && resp.request().method() === 'GET',
-  );
-  await page.goto('/login');
-  const captchaResp = await captchaRespPromise;
-  expect(captchaResp.status()).toBe(200);
-  const captchaEnvelope = (await captchaResp.json()) as ResultEnvelope<{
-    enabled: boolean;
-    tenantEnabled: boolean;
-  }>;
-  expect(captchaEnvelope.code).toBe(200);
-  if (captchaEnvelope.data.enabled) {
-    throw new Error(
-      '当前后端开启了图形验证码 (captcha.enabled=true)，批量业务冒烟需在 SOLID_AUTH_CAPTCHA_ENABLED=false 下执行',
-    );
+  // 1. 打开登录页并捕获前置最小能力接口，校验 ext=off 白名单、免码时不发 /captcha 且无登录页扩展插槽
+  const observedCaptchaUrls: string[] = [];
+  const captureCaptchaRequest = (req: Request) => {
+    if (req.url().includes('/admin/auth/captcha') && req.method() === 'GET') {
+      observedCaptchaUrls.push(req.url());
+    }
+  };
+  page.on('request', captureCaptchaRequest);
+
+  let loginConfig: LoginConfigResponse;
+  try {
+    loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'));
+    if (loginConfig.captchaEnabled) {
+      throw new Error(
+        '当前后端开启了图形验证码 (captcha.enabled=true)，批量业务冒烟需在 SOLID_AUTH_CAPTCHA_ENABLED=false 下执行',
+      );
+    }
+    await assertLoginExtOffUiClean(page);
+    await expect(page.getByTestId('login-submit-btn')).toBeEnabled();
+    expect(
+      observedCaptchaUrls,
+      `${variant} 在 captchaEnabled=false 时不应发送冗余 GET /admin/auth/captcha 请求`,
+    ).toHaveLength(0);
+  } finally {
+    page.off('request', captureCaptchaRequest);
   }
 
   // 2. 多租户开启时填写租户编码，随后录入账号与密码并点击提交
-  if (captchaEnvelope.data.tenantEnabled && creds.tenantCode) {
+  if (loginConfig.tenantEnabled && creds.tenantCode) {
     await fillTestIdInput(page, 'login-tenant-input', creds.tenantCode);
   }
   await fillTestIdInput(page, 'login-username-input', creds.username);
@@ -85,8 +193,8 @@ export async function loginThroughUi(
   const loginRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/login') && resp.request().method() === 'POST',
   );
-  const infoReqPromise = page.waitForRequest(
-    (req) => req.url().includes('/admin/auth/info') && req.method() === 'GET',
+  const infoRespPromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/auth/info') && resp.request().method() === 'GET',
   );
   const routesRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/routes') && resp.request().method() === 'GET',
@@ -94,7 +202,7 @@ export async function loginThroughUi(
 
   await page.getByTestId('login-submit-btn').click();
 
-  // 3. 校验登录响应信封、请求头 satoken-admin 注入与动态路由加载
+  // 3. 校验登录响应信封、satoken-admin 请求头、enabledExtensions: [] 与纯内核动态路由加载
   const loginResp = await loginRespPromise;
   expect(loginResp.status(), `${variant} 登录应返回 HTTP 200`).toBe(200);
   const loginEnvelope = (await loginResp.json()) as ResultEnvelope<AdminLoginResponse>;
@@ -102,18 +210,24 @@ export async function loginThroughUi(
   expect(loginEnvelope.data.tokenName).toBe('satoken-admin');
   expect(loginEnvelope.data.tokenValue).toBeTruthy();
 
-  const infoReq = await infoReqPromise;
-  expect(infoReq.headers()['satoken-admin']).toBe(loginEnvelope.data.tokenValue);
+  const infoResp = await infoRespPromise;
+  expect(infoResp.status()).toBe(200);
+  expect(infoResp.request().headers()['satoken-admin']).toBe(loginEnvelope.data.tokenValue);
+  const infoEnvelope = (await infoResp.json()) as ResultEnvelope<AdminProfileResponse>;
+  expect(infoEnvelope.code).toBe(200);
+  assertAdminProfileExtOff(infoEnvelope.data, `${variant} 登录后 /admin/auth/info`);
 
   const routesResp = await routesRespPromise;
   expect(routesResp.status()).toBe(200);
-  const routesEnvelope = (await routesResp.json()) as ResultEnvelope<unknown[]>;
+  const routesEnvelope = (await routesResp.json()) as ResultEnvelope<RouteMenuResponse[]>;
   expect(routesEnvelope.code).toBe(200);
   expect(Array.isArray(routesEnvelope.data)).toBe(true);
+  assertMenuTreePureKernelExtOff(routesEnvelope.data ?? [], `${variant} 登录后 /admin/auth/routes`);
 
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByTestId('dashboard-page')).toBeVisible();
   await expect(page.getByText('快捷功能导航')).toBeVisible();
+  await assertWorkspaceHeaderExtOffUiClean(page);
   return loginEnvelope.data;
 }
 
@@ -148,6 +262,7 @@ export async function verifyAndUpdateProfileThroughUi(
   await expect(nicknameInput).toHaveValue(initial.nickname);
   await expect(phoneInput).toHaveValue(initial.phone);
   await expect(emailInput).toHaveValue(initial.email);
+  await assertProfileExtOffUiClean(page);
 
   // 2. 更新昵称、手机号与邮箱并提交保存
   await nicknameInput.fill(updated.nickname);

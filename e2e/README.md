@@ -8,7 +8,7 @@
 
 | 能力域 / 分层 | 分层标签 (`--grep`) | 覆盖范围与核心校验点 | 关联模块 / 编排入口 | 锚定测试文件 (`*.spec.ts`) |
 | :--- | :--- | :--- | :--- | :--- |
-| 核心冒烟闭环 | `@smoke` | 登录、工作台与动态路由、`e2e_` 组织/角色/用户/字典建删、个人中心明文与 PNG 头像、`@FieldEncrypt` 密文、登录异步审计与 Redis 会话/字典缓存驱逐 | `admin-actions.ts` · `api-client.ts` | [`smoke.spec.ts`](./tests/e2e/smoke.spec.ts) |
+| 核心冒烟与纯内核门禁 | `@smoke` | 登录（`login-config` 白名单与 `ext=off` 插槽零注入）、工作台与动态路由/菜单树零三前缀及零空 `M` 目录、`enabledExtensions: []`、`e2e_` 组织/角色/用户/字典建删、个人中心明文（2 页签）与 PNG 头像、`@FieldEncrypt` 密文、登录异步审计与 Redis 会话/字典缓存驱逐 | `admin-actions.ts` · `api-client.ts` · `extension-off-rules.ts` | [`smoke.spec.ts`](./tests/e2e/smoke.spec.ts) |
 | 组织、岗位与菜单图标 | `@org` | 部门树 CRUD、自环/下级迁入拦截 `100001`、`ancestors` 重挂更新、岗位 `@Idempotent` `40003`、双端双向菜单图标互认与零菜单 `/403` 安全退出 | `org-dept-post-actions.ts` · `org-rbac-actions.ts` | [`org-dept-post-menu.spec.ts`](./tests/e2e/org-dept-post-menu.spec.ts) |
 | 角色防提权与 `@DataScope` | `@org` `@rbac` | 仅勾选叶子菜单、保留角色 `102004`/`super_admin` `102007`、`RbacPrivilegeGuard` `403` 拦截；5 级 `DataScopeType`（`1~5`）与多角色并集可见性及 `102001` 拦截 | `rbac-api-client.ts` · `org-rbac-rules.ts` | [`rbac-roles.spec.ts`](./tests/e2e/rbac-roles.spec.ts) · [`rbac-datascope.spec.ts`](./tests/e2e/rbac-datascope.spec.ts) |
 | 用户脱敏加密与 Fesod 导入导出 | `@org` `@user` `@excel` | 列表 `@FieldSensitive` 脱敏 vs. 详情/编辑真明文（`ADR-0007`）、11 位手机号盲索引精确检索、`102002` 冲突；9 列模板下载、整批 0 入库回退、标红批注 `.xlsx` Redis TTL & `403`/`404` 归属隔离、并发导入与 `@ExcelSensitive` 导出 | `user-excel-api-client.ts` · `xlsx-codec.ts` · `zip-archive.ts` · `user-excel-rules.ts` | [`user-crypto-query.spec.ts`](./tests/e2e/user-crypto-query.spec.ts) · [`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts) |
@@ -16,8 +16,8 @@
 | 静态枚举、字典与内置参数 | `@dict` `@config` | 7 组静态枚举鉴权与只读、动态字典互斥默认与 `102005` 删除拦截、Redis 缓存驱逐、内置参数 `sys.user.initPassword` `102007` 与强口令校验 | `dict-config-audit-api-client.ts` · `dict-config-audit-rules.ts` | [`enum-dict-config.spec.ts`](./tests/e2e/enum-dict-config.spec.ts) |
 | 只读审计与 `@RateLimiter` | `@audit` `@ratelimit` | 操作/登录日志写接口 `405` 与零写按钮、异步落库真实操作人/`browser`/`os` 及 `[EXCLUDED]` 脱敏渲染；高频并发突发触发 `429` + `X-RateLimit-*`/`Retry-After` 与 `rate_limit:` 测后键清理 | `audit-readonly-actions.ts` · `dict-config-audit-rules.ts` | [`audit-ratelimit.spec.ts`](./tests/e2e/audit-ratelimit.spec.ts) |
 | 多租户开关双态与观察态 | `@tenant` `@tenant-off` `@tenant-on` | 关闭态隐藏开关、阻断非 `"0"` 视角；开启态 `platform_only` `102006`、4 步原子初始化、配额 `102006`、套餐 `shrink-preview` 裁剪与缓存清理、跨租户观察态与 `sys.user.initPassword` `"0"` 兜底、过期/停用 `101005`/`401` 与超管 `100002` 复位、软删非级联归档边界 | `tenant-api-client.ts` · `tenant-actions.ts` | [`tenant-disabled.spec.ts`](./tests/e2e/tenant-disabled.spec.ts) · [`tenant-enabled.spec.ts`](./tests/e2e/tenant-enabled.spec.ts) |
-| Cloud 微服务双态等效与零信任 | `@cloud` `@cloud-base` `@cloud-tenant` | 经 `cloud-gateway` `/admin/**` 双管理端契约与单体等效（`X-Trace-Id` 透传、CORS 去重、列表脱敏）、绕过网关直击 `cloud-auth`/`cloud-system` 缺 `SA-SAME-TOKEN` 返 `403`、Dubbo 跨壳异步登录/个人中心操作审计落库；网关态 `allow-header: false` 防伪造、`101005` 强退与 `100002` 透传 | `cloud-probe-client.ts` · `cloud-parity-rules.ts` | [`cloud-parity.spec.ts`](./tests/e2e/cloud-parity.spec.ts) · [`cloud-tenant-parity.spec.ts`](./tests/e2e/cloud-tenant-parity.spec.ts) |
-| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任纯断言（8 文件 41 条） | `orchestration.ts` · `config.ts` · `guards.ts` · `invariants.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
+| Cloud 微服务双态等效与零信任 | `@cloud` `@cloud-base` `@cloud-tenant` | 经 `cloud-gateway` `/admin/**` 匿名 `login-config` 与双管理端契约等效（`X-Trace-Id` 透传、CORS 去重、`enabledExtensions: []`、纯内核菜单树与列表脱敏）、绕过网关直击 `cloud-auth`/`cloud-system` 缺 `SA-SAME-TOKEN` 返 `403`、Dubbo 跨壳异步登录/个人中心操作审计落库；网关态 `allow-header: false` 防伪造、`101005` 强退与 `100002` 透传 | `cloud-probe-client.ts` · `cloud-parity-rules.ts` · `extension-off-rules.ts` | [`cloud-parity.spec.ts`](./tests/e2e/cloud-parity.spec.ts) · [`cloud-tenant-parity.spec.ts`](./tests/e2e/cloud-tenant-parity.spec.ts) |
+| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 `ext=off` 纯内核断言（9 文件 45 条） | `orchestration.ts` · `config.ts` · `guards.ts` · `extension-off-rules.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
 
 ---
 
@@ -53,7 +53,7 @@ flowchart LR
 | [`src/clients/`](./src/clients/api-client.ts) | 强类型 `/admin/**` 客户端群与 Cloud 内部壳直击零信任探针 | 统一校验 `Result<T>` 信封，写删接口内建 `e2e_` 前缀与超管保护校验 |
 | [`src/pages/`](./src/pages/admin-actions.ts) | 双端界面动作适配器（Element Plus 与 Antdv-Next / VxeGrid 选择器与防重等待收口） | 不跨业务仓抽取源码，双前端并行复用统一动作接口 |
 | [`src/fixtures/test-fixtures.ts`](./src/fixtures/test-fixtures.ts) | 自动注入 `e2eConfig`、`targetVariant`、`invariants`、`db`、`redis`、`api`、`registerCleanup` | 每条用例结束自动执行 LIFO 逆序清理并断言零 `pageerror`/`console.error`/`5xx` |
-| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 8 个离线单测套件（41 条测试） | 免 DB/Redis/浏览器毫秒级执行 |
+| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 9 个离线单测套件（45 条测试） | 免 DB/Redis/浏览器毫秒级执行 |
 | [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 14 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
 
 ---
@@ -98,6 +98,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 
 1. **专属配置**：依赖后端单测/联调种子菜单与字典，批量业务用例在 `SOLID_AUTH_CAPTCHA_ENABLED=false` 下执行（对应 `--captcha false`）。
 2. **真实断言切片**（[`smoke.spec.ts`](./tests/e2e/smoke.spec.ts) · [`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts)）：
+   - `ext=off` 纯内核零回归门禁：登录前置校验 `GET /admin/auth/login-config` 仅返回 4 项最小能力字段（`enabledGrantTypes: ["password"]`、`loginExtensions: []`）且与 `/admin/auth/captcha` 一致，免验证码态浏览器零冗余 `/captcha` 请求；登录后核验 `AdminProfileVO.enabledExtensions: []`、`/admin/auth/routes` 与系统/角色授权菜单树零 `/ext`、`ext`、`ext:` 三前缀及零空 `M` 目录；登录页 `login-extra`、顶栏 `header-right`、双端真实侧栏与个人中心 2 页签零扩展注入残留；
    - 组织与 RBAC：[`org-dept-post-menu.spec.ts`](./tests/e2e/org-dept-post-menu.spec.ts) 验证部门 `ancestors` 随父节点迁移重算与岗位 `@Idempotent` `40003`；[`rbac-roles.spec.ts`](./tests/e2e/rbac-roles.spec.ts) 与 [`rbac-datascope.spec.ts`](./tests/e2e/rbac-datascope.spec.ts) 核验 `102004`/`102007`/`403` 及 `DataScopeType` `1~5` 与多角色权限并集；
    - 用户与 Excel：[`user-crypto-query.spec.ts`](./tests/e2e/user-crypto-query.spec.ts) 校验数据库盲索引与 `@FieldEncrypt` 密文（非明文存储）、列表 `****` 脱敏及编辑真明文；[`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts) 通过 [`xlsx-codec.ts`](./src/core/xlsx-codec.ts) 生成合法与错误 `.xlsx`，核验整批原子回退、批注工作簿标红与 `feedbackToken` 跨人越权 `403`/过期 `404`。
 3. **边界与防御**：
@@ -136,7 +137,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 ```
 
    - **经网关双端等效**：`admin-web` & `admin-web-vben` 经网关 `/admin/**` 登录、加载动态路由、枚举、核心四模块 UI 与用户脱敏/明文，显式携带白名单 `Origin` 核验 `DedupeResponseHeader` 单值 `Access-Control-Allow-Origin` 去重、响应头 `X-Trace-Id` 严格单值（零逗号拼接，对应 `ateng-cloud#212`）且与信封 `traceId` 一致，匿名访问受保护接口在网关即拦截 `401`；
-   - **绕过网关零信任 `403`**：独立上下文直击内部 `cloud-auth`（`/admin/auth/{captcha,info,login}`）与 `cloud-system`（`/admin/system/enums/commonStatus`、`/admin/system/user/page`、`/storage/local/download`），即使携带合法 `satoken-admin` 但缺 `SA-SAME-TOKEN` 仍被 `B27 SameTokenGlobalFilter` 拦截返回可控 JSON `code=403`（零堆栈泄露）；
+   - **绕过网关零信任 `403`**：独立上下文直击内部 `cloud-auth`（`/admin/auth/{login-config,captcha,info,login}`）与 `cloud-system`（`/admin/system/enums/commonStatus`、`/admin/system/user/page`、`/storage/local/download`），即使携带合法 `satoken-admin` 但缺 `SA-SAME-TOKEN` 仍被 `B27 SameTokenGlobalFilter` 拦截返回可控 JSON `code=403`（零堆栈泄露）；
    - **Dubbo 跨壳异步审计**：经网关触发 `101002` 失败登录与正常登录（`cloud-auth` ➔ `CloudDomainEventPublisher` ➔ Dubbo Triple `RemoteAuditLogDubboFacade` ➔ `cloud-system`）、以及个人中心修改（`PUT /admin/auth/profile` ➔ `SolidOperateLogStorageProvider` ➔ Dubbo ➔ `cloud-system`）和系统参数敏感更新，轮询 `sys_login_log` / `sys_oper_log` 验证真实操作人、浏览器/OS 与 `[EXCLUDED]` 脱敏，并在只读页面核验一致；
    - **网关态多租户透传**：验证 `allow-header: false` 下普通租户伪造 `X-Tenant-Id: 0` 被锁定原租户且访平台接口被拒 `403`、停用租户触发 `101005`/`401` 强退且 Redis 令牌覆写 `"-5"` 或清除、超管切入不可用租户透传命中 `100002` 且不断线。
 3. **边界与防御**：
@@ -183,7 +184,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 ```bash
 # 包级脚本 (e2e/package.json)
 pnpm --dir e2e run typecheck          # tsc --noEmit 静态类型检查
-pnpm --dir e2e run test:unit          # Vitest 运行 8 文件 41 条离线单测
+pnpm --dir e2e run test:unit          # Vitest 运行 9 文件 45 条离线单测
 pnpm --dir e2e run test:smoke         # 仅运行 @smoke 用例
 pnpm --dir e2e run test:tenant        # 仅运行 @tenant 用例
 pnpm --dir e2e run test               # 运行 Playwright 全量测试

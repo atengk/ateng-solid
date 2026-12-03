@@ -1,10 +1,15 @@
 import { expect, request as playwrightRequest } from '@playwright/test';
 import { SolidApiClient } from '../../src/clients/api-client';
 import { assertCloudInternalShellsReady } from '../../src/clients/cloud-probe-client';
+import { RbacApiClient } from '../../src/clients/rbac-api-client';
 import { TenantGovernanceApi } from '../../src/clients/tenant-api-client';
 import { assertOrdinaryTenantSpoofBlocked } from '../../src/core/cloud-parity-rules';
+import {
+  assertAdminProfileExtOff,
+  assertMenuTreePureKernelExtOff,
+} from '../../src/core/extension-off-rules';
 import { test } from '../../src/fixtures/test-fixtures';
-import { loginThroughUi } from '../../src/pages/admin-actions';
+import { assertProfileExtOffUiClean, loginThroughUi } from '../../src/pages/admin-actions';
 import { initSuperAdminOrgContext } from '../../src/pages/org-ui-shared';
 import {
   preflightTenantMode,
@@ -119,8 +124,17 @@ test.describe('Cloud 网关态多租户防伪造与 101005/100002 透传闭环 @
       tenantCode,
     });
     const tenantAdminApi = tenantBaseClient.withAuth(tenantAdminLogin.tokenValue, tenantId);
-    const spoofedInfo = await tenantAdminApi.withTenant('0').getAuthInfo();
+    const tenantAdminRbacApi = new RbacApiClient(tenantAdminApi);
+    const [spoofedInfo, tenantGrantableTree] = await Promise.all([
+      tenantAdminApi.withTenant('0').getAuthInfo(),
+      tenantAdminRbacApi.getRoleGrantableMenuTree(),
+    ]);
     assertOrdinaryTenantSpoofBlocked(spoofedInfo.tenantId, tenantId, '0');
+    assertAdminProfileExtOff(spoofedInfo, 'Cloud 普通租户 /admin/auth/info');
+    assertMenuTreePureKernelExtOff(
+      tenantGrantableTree,
+      'Cloud 普通租户 /admin/system/role/menu-tree',
+    );
     await tenantAdminApi.withTenant('0').callExpectBizError('GET', '/admin/system/tenant/page', [403]);
 
     // 2. 超管 UI 切入该测试租户观察态，随后在独立上下文以租户管理员登录浏览器
@@ -140,6 +154,12 @@ test.describe('Cloud 网关态多租户防伪造与 101005/100002 透传闭环 @
         tenantCode,
       });
       await expect(tenantUserPage.getByTestId('tenant-readonly-capsule')).toBeVisible();
+      const tenantProfileRespPromise = tenantUserPage.waitForResponse(
+        (resp) => resp.url().includes('/admin/auth/profile') && resp.request().method() === 'GET',
+      );
+      await tenantUserPage.goto('/profile');
+      expect((await tenantProfileRespPromise).status()).toBe(200);
+      await assertProfileExtOffUiClean(tenantUserPage);
 
       // 3. 停用测试租户，核验经网关普通租户触发 101005/401 注销强退、Redis 令牌失效与复登 101005
       detachTenantUserInvariants();
@@ -174,7 +194,9 @@ test.describe('Cloud 网关态多租户防伪造与 101005/100002 透传闭环 @
     await expect(page.getByTestId('tenant-observe-banner')).toHaveCount(0);
     await expect(page.getByTestId('tenant-switch-trigger')).toContainText('(0)');
     expect(page.url()).not.toContain('/login');
-    expect((await adminApi.getAuthInfo()).tenantId).toBe('0');
+    const resetAdminInfo = await adminApi.getAuthInfo();
+    expect(resetAdminInfo.tenantId).toBe('0');
+    assertAdminProfileExtOff(resetAdminInfo, 'Cloud 超管复位 /admin/auth/info');
 
     // 5. 清理测试租户与测试套餐
     await tenantApi.deleteTestTenants([tenantId], [tenantCode]);

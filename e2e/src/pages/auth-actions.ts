@@ -6,11 +6,16 @@ import type {
   ResultEnvelope,
   SolidApiClient,
 } from '../clients/api-client';
+import { assertLoginConfigExtOff } from '../core/extension-off-rules';
 import {
+  assertLoginExtOffUiClean,
+  assertProfileExtOffUiClean,
   fillTestIdInput,
   filterPageByPlaceholder,
   navigateMenuOrUrl,
   resolveInputLocator,
+  startLoginConfigResponseWait,
+  waitForLoginConfigResponse,
   type AdminWebVariant,
 } from './admin-actions';
 
@@ -84,12 +89,16 @@ export async function preflightCaptchaMode(
   api: SolidApiClient,
   expectedEnabled: boolean,
 ): Promise<void> {
-  const preflight = await api.getAuthCaptcha();
+  const [preflight, loginConfig] = await Promise.all([api.getAuthCaptcha(), api.getLoginConfig()]);
   if (preflight.enabled !== expectedEnabled) {
     throw new Error(
       `当前后端图形验证码开关 (captchaEnabled=${String(preflight.enabled)}) 与用例要求 (${String(expectedEnabled)}) 不一致，请通过 SOLID_AUTH_CAPTCHA_ENABLED=${String(expectedEnabled)} 启动后端`,
     );
   }
+  assertLoginConfigExtOff(loginConfig, {
+    expectedCaptchaEnabled: expectedEnabled,
+    captchaProbe: preflight,
+  });
 }
 
 /**
@@ -106,8 +115,19 @@ export async function verifyLoginCaptchaLifecycleThroughUi(
   variant: AdminWebVariant,
   creds: LoginCredentials,
 ): Promise<{ burnedCaptchaKey: string; activeCaptchaKey: string }> {
-  // 1. 打开登录页并验证图形验证码加载、SVG Base64 载荷及 DOM img[src] 渲染
-  const initialCaptcha = await waitForCaptchaResponse(page, () => page.goto('/login'));
+  // 1. 打开登录页并验证 login-config 白名单与图形验证码加载、SVG Base64 载荷及 DOM img[src] 渲染
+  const loginConfigPromise = startLoginConfigResponseWait(page, false);
+  const initialCaptchaPromise = startCaptchaResponseWait(page);
+  await page.goto('/login');
+  const [loginConfig, initialCaptcha] = await Promise.all([
+    loginConfigPromise,
+    initialCaptchaPromise,
+  ]);
+  assertLoginConfigExtOff(loginConfig, {
+    expectedCaptchaEnabled: true,
+    captchaProbe: initialCaptcha,
+  });
+  await assertLoginExtOffUiClean(page);
   expect(initialCaptcha.enabled, `${variant} 专项测试要求开启图形验证码`).toBe(true);
   expect(initialCaptcha.captchaKey).toBeTruthy();
   expect(initialCaptcha.imageBase64).toMatch(/^data:image\/svg\+xml;base64,/);
@@ -182,7 +202,8 @@ export async function submitLoginExpectingErrorThroughUi<T = unknown>(
   creds: LoginCredentials,
 ): Promise<{ status: number; envelope: ResultEnvelope<T> }> {
   if (!page.url().includes('/login')) {
-    await waitForCaptchaResponse(page, () => page.goto('/login'));
+    await waitForLoginConfigResponse(page, () => page.goto('/login'));
+    await assertLoginExtOffUiClean(page);
   }
 
   const tenantInput = page.getByTestId('login-tenant-input');
@@ -259,6 +280,7 @@ export async function changePasswordThroughUi(
   const profileResp = await profileRespPromise;
   expect(profileResp.status()).toBe(200);
   await expect(page.getByTestId('profile-password-panel')).toBeVisible();
+  await assertProfileExtOffUiClean(page);
 
   // 2. 填写旧密码与新强口令并提交修改
   await fillTestIdInput(page, 'profile-old-password-input', input.oldPassword);
@@ -268,16 +290,17 @@ export async function changePasswordThroughUi(
   const updatePwdPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/password') && resp.request().method() === 'PUT',
   );
-  const postLogoutCaptchaPromise = startCaptchaResponseWait(page);
+  const postLogoutConfigPromise = startLoginConfigResponseWait(page);
   await page.getByTestId('profile-password-submit-btn').click();
   const updatePwdResp = await updatePwdPromise;
   expect(updatePwdResp.status()).toBe(200);
   const updatePwdEnvelope = (await updatePwdResp.json()) as ResultEnvelope<unknown>;
   expect(updatePwdEnvelope.code, `修改密码失败: ${updatePwdEnvelope.msg}`).toBe(200);
 
-  // 3. 验证全端注销后前端立即清理登录态跳转回登录页，并等待登录页前置配置加载完毕
+  // 3. 验证全端注销后前端立即清理登录态跳转回登录页，并等待登录页前置能力配置加载完毕
   await expect(page).toHaveURL(/\/login/);
-  await postLogoutCaptchaPromise;
+  await postLogoutConfigPromise;
+  await assertLoginExtOffUiClean(page);
   await expect(page.getByTestId('login-submit-btn')).toBeEnabled();
 }
 

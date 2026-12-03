@@ -1,3 +1,7 @@
+import {
+  assertAdminProfileExtOff,
+  assertMenuTreePureKernelExtOff,
+} from '../../src/core/extension-off-rules';
 import { expect, test } from '../../src/fixtures/test-fixtures';
 import { loginThroughUi } from '../../src/pages/admin-actions';
 import {
@@ -32,10 +36,10 @@ test.describe('多租户关闭态端到端闭环 @tenant @tenant-off', () => {
 
     await preflightTenantMode(api, false);
 
-    // 1. 登录页依据 /admin/auth/captcha 返回 tenantEnabled=false 隐藏租户编码输入框
+    // 1. 登录页依据 /admin/auth/login-config 返回 tenantEnabled=false 隐藏租户编码输入框
     await verifyLoginTenantFieldVisibility(page, false);
 
-    // 2. 超管正常登录并核验顶栏无切换器、侧栏与动态路由无租户治理菜单
+    // 2. 超管正常登录并核验顶栏无切换器、侧栏与动态路由无租户治理及扩展菜单
     const adminLogin = await loginThroughUi(page, targetVariant, {
       username: e2eConfig.adminUsername,
       password: e2eConfig.adminPassword,
@@ -54,6 +58,7 @@ test.describe('多租户关闭态端到端闭环 @tenant @tenant-off', () => {
     await assertSingleTenantUiHidden(page);
 
     const routes = await adminApi.getAuthRoutes();
+    assertMenuTreePureKernelExtOff(routes, `${targetVariant} 单租户 /admin/auth/routes`);
     const routePaths = collectRoutePaths(routes);
     expect(routePaths).not.toContain('/system/tenant');
     expect(routePaths).not.toContain('/system/tenant-package');
@@ -69,10 +74,11 @@ test.describe('多租户关闭态端到端闭环 @tenant @tenant-off', () => {
 
     await adminApi.withTenant('999999').callExpectBizError('GET', '/admin/auth/info', [100002]);
 
-    // 伪造头部被拦截后，超管自身平台租户 "0" 会话保持有效
+    // 伪造头部被拦截后，超管自身平台租户 "0" 会话保持有效，且 enabledExtensions 保持空集
     const recoveredInfo = await adminApi.getAuthInfo();
     expect(recoveredInfo.tenantId).toBe('0');
     expect(recoveredInfo.tenantEnabled).toBe(false);
+    assertAdminProfileExtOff(recoveredInfo, `${targetVariant} 单租户 /admin/auth/info`);
 
     // 关闭态下即使显式携带非 "0" tenantCode/X-Tenant-Id 登录，服务端也必须强制归并至默认租户 "0"
     const forcedSingleLogin = await api.login({

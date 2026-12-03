@@ -1,6 +1,11 @@
+import { RbacApiClient } from '../../src/clients/rbac-api-client';
+import {
+  assertAdminProfileExtOff,
+  assertMenuTreePureKernelExtOff,
+} from '../../src/core/extension-off-rules';
 import { expect, test } from '../../src/fixtures/test-fixtures';
 import { TenantGovernanceApi } from '../../src/clients/tenant-api-client';
-import { loginThroughUi } from '../../src/pages/admin-actions';
+import { assertProfileExtOffUiClean, loginThroughUi } from '../../src/pages/admin-actions';
 import {
   collectRoutePaths,
   preflightTenantMode,
@@ -283,8 +288,17 @@ test.describe('多租户开启态与观察态全生命周期闭环 @tenant @tena
       tenantCode,
     });
     const tenantAdminApi = api.withAuth(tenantAdminLogin.tokenValue, tenantId);
-    const infoBeforeShrink = await tenantAdminApi.getAuthInfo();
+    const tenantAdminRbacApi = new RbacApiClient(tenantAdminApi);
+    const [infoBeforeShrink, grantableBeforeShrink] = await Promise.all([
+      tenantAdminApi.getAuthInfo(),
+      tenantAdminRbacApi.getRoleGrantableMenuTree(),
+    ]);
     expect(infoBeforeShrink.permissions).toContain('system:post:list');
+    assertAdminProfileExtOff(infoBeforeShrink, '租户管理员套餐缩减前 /admin/auth/info');
+    assertMenuTreePureKernelExtOff(
+      grantableBeforeShrink,
+      '租户管理员套餐缩减前 /admin/system/role/menu-tree',
+    );
 
     const permCacheKeysBefore = await redis.scanKeys(`satoken:permissions:*${tenantId}*`);
     expect(permCacheKeysBefore.length).toBeGreaterThan(0);
@@ -328,8 +342,16 @@ test.describe('多租户开启态与观察态全生命周期闭环 @tenant @tena
     const permCacheKeysAfterShrink = await redis.scanKeys(`satoken:permissions:*${tenantId}*`);
     expect(permCacheKeysAfterShrink).toHaveLength(0);
 
-    const infoAfterShrink = await tenantAdminApi.getAuthInfo();
+    const [infoAfterShrink, grantableAfterShrink] = await Promise.all([
+      tenantAdminApi.getAuthInfo(),
+      tenantAdminRbacApi.getRoleGrantableMenuTree(),
+    ]);
     expect(infoAfterShrink.permissions).not.toContain('system:post:list');
+    assertAdminProfileExtOff(infoAfterShrink, '租户管理员套餐缩减后 /admin/auth/info');
+    assertMenuTreePureKernelExtOff(
+      grantableAfterShrink,
+      '租户管理员套餐缩减后 /admin/system/role/menu-tree',
+    );
     await tenantAdminApi.logout();
 
     // 6. 验证超管 UI 切入测试租户进入跨租户观察态：警示条、平台专属菜单隐藏、观察态下读参数兜底与一键切回平台 0
@@ -376,6 +398,12 @@ test.describe('多租户开启态与观察态全生命周期闭环 @tenant @tena
         tenantCode,
       });
       await expect(tenantUserPage.getByTestId('tenant-readonly-capsule')).toBeVisible();
+      const tenantProfileRespPromise = tenantUserPage.waitForResponse(
+        (resp) => resp.url().includes('/admin/auth/profile') && resp.request().method() === 'GET',
+      );
+      await tenantUserPage.goto('/profile');
+      expect((await tenantProfileRespPromise).status()).toBe(200);
+      await assertProfileExtOffUiClean(tenantUserPage);
 
       const serverClockMs = await api.getServerClockMs();
       await tenantApi.updateTestTenant({

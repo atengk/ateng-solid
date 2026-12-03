@@ -1,11 +1,18 @@
 import { expect, type Page } from '@playwright/test';
+import type { AdminProfileResponse, ResultEnvelope, RouteMenuResponse } from '../clients/api-client';
 import type { MenuTreeNode } from '../clients/rbac-types';
+import {
+  assertAdminProfileExtOff,
+  assertMenuTreePureKernelExtOff,
+} from '../core/extension-off-rules';
 import { toKebabIconName } from '../core/org-rbac-rules';
 import {
   type AdminWebVariant,
+  assertLoginExtOffUiClean,
   fillTestIdInput,
   filterPageByPlaceholder,
   resolveInputLocator,
+  waitForLoginConfigResponse,
 } from './admin-actions';
 import type { LoginCredentials } from './auth-actions';
 import {
@@ -337,18 +344,35 @@ export async function verifyZeroMenuForbiddenLogout(
   credentials: LoginCredentials,
 ): Promise<void> {
   const origin = new URL(baseUrl).origin;
-  await page.goto(`${origin}/login`);
+  await waitForLoginConfigResponse(page, () => page.goto(`${origin}/login`));
+  await assertLoginExtOffUiClean(page);
 
   const usernameInput = await resolveInputLocator(page, 'login-username-input');
   await usernameInput.fill(credentials.username);
   const passwordInput = await resolveInputLocator(page, 'login-password-input');
   await passwordInput.fill(credentials.password);
 
+  const infoPromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/auth/info') && resp.request().method() === 'GET',
+  );
   const routesPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/routes') && resp.request().method() === 'GET',
   );
   await page.getByTestId('login-submit-btn').click();
-  expect((await routesPromise).status()).toBe(200);
+  const [infoResp, routesResp] = await Promise.all([infoPromise, routesPromise]);
+  expect(infoResp.status()).toBe(200);
+  const infoEnvelope = (await infoResp.json()) as ResultEnvelope<AdminProfileResponse>;
+  expect(infoEnvelope.code).toBe(200);
+  assertAdminProfileExtOff(infoEnvelope.data, `${variant} 零菜单账号 /admin/auth/info`);
+
+  expect(routesResp.status()).toBe(200);
+  const routesEnvelope = (await routesResp.json()) as ResultEnvelope<RouteMenuResponse[]>;
+  expect(routesEnvelope.code).toBe(200);
+  expect(Array.isArray(routesEnvelope.data)).toBe(true);
+  expect(routesEnvelope.data).toHaveLength(0);
+  assertMenuTreePureKernelExtOff(routesEnvelope.data, `${variant} 零菜单账号 /admin/auth/routes`, {
+    allowEmpty: true,
+  });
 
   if (variant === 'admin-web-vben') {
     await page.waitForURL((url) => url.pathname === '/403', { timeout: 15_000 });

@@ -1,6 +1,7 @@
 import { expect, request as playwrightRequest } from '@playwright/test';
 import {
   type AdminProfileResponse,
+  type LoginConfigResponse,
   type PageResult,
   type RouteMenuResponse,
   SolidApiClient,
@@ -14,6 +15,11 @@ import { DictConfigAuditApiClient } from '../../src/clients/dict-config-audit-ap
 import type { UserDetailResponse } from '../../src/clients/rbac-types';
 import type { UserPageItem } from '../../src/clients/user-excel-api-client';
 import { assertGatewayContractParity } from '../../src/core/cloud-parity-rules';
+import {
+  assertAdminProfileExtOff,
+  assertLoginConfigExtOff,
+  assertMenuTreePureKernelExtOff,
+} from '../../src/core/extension-off-rules';
 import {
   assertLoginLogRowValid,
   assertOperLogRowValid,
@@ -97,10 +103,21 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       e2eConfig.cloudSystemUrl,
     );
 
-    // 验证未登录匿名访问受保护接口在网关层即返回 401
+    // 验证未登录匿名访问受保护接口在网关层即返回 401，且匿名 /admin/auth/login-config 经网关仅返回纯内核最小能力白名单
     const anonGwApi = new SolidApiClient(directCtx, e2eConfig.apiBaseUrl);
     await anonGwApi.callExpectBizError('GET', '/admin/auth/info', [401]);
     await anonGwApi.callExpectBizError('GET', '/admin/system/user/page', [401]);
+    const [gwLoginConfig, gwCaptcha] = await Promise.all([
+      callThroughGatewayAndVerifyHeaders<LoginConfigResponse>(
+        anonGwApi,
+        'GET',
+        '/admin/auth/login-config',
+        { headers: { Origin: e2eConfig.adminWebUrl } },
+        e2eConfig.adminWebUrl,
+      ),
+      anonGwApi.getAuthCaptcha(),
+    ]);
+    assertLoginConfigExtOff(gwLoginConfig, { captchaProbe: gwCaptcha });
 
     // 1. 双管理端经网关 UI 登录超管，验证 /admin/** 业务契约、CORS 去重及 X-Trace-Id 与单体等效
     const { suffix, adminApi, rbacApi } = await initSuperAdminOrgContext(
@@ -225,6 +242,17 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       rawEmail: email,
       maskedEmail: pageItem?.email,
     });
+    assertAdminProfileExtOff(authInfo, `Cloud 网关 ${targetVariant} /admin/auth/info`);
+    const [gwMenuTree, gwGrantableTree] = await Promise.all([
+      rbacApi.getMenuTree(),
+      rbacApi.getRoleGrantableMenuTree(),
+    ]);
+    assertMenuTreePureKernelExtOff(routeMenus, `Cloud 网关 ${targetVariant} /admin/auth/routes`);
+    assertMenuTreePureKernelExtOff(gwMenuTree, `Cloud 网关 ${targetVariant} /admin/system/menu/tree`);
+    assertMenuTreePureKernelExtOff(
+      gwGrantableTree,
+      `Cloud 网关 ${targetVariant} /admin/system/role/menu-tree`,
+    );
 
     await verifyCoreSystemPagesThroughUi(page, {
       deptName,

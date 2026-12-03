@@ -69,6 +69,18 @@ export interface OnlineSessionItem {
   tokenTimeout: number;
 }
 
+export interface LoginExtensionItem {
+  id: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface LoginConfigResponse {
+  tenantEnabled: boolean;
+  captchaEnabled: boolean;
+  enabledGrantTypes: string[];
+  loginExtensions: LoginExtensionItem[];
+}
+
 export interface AdminProfileResponse {
   userId: string;
   tenantId: string;
@@ -77,6 +89,7 @@ export interface AdminProfileResponse {
   nickname: string;
   roles: string[];
   permissions: string[];
+  enabledExtensions: string[];
   tenantEnabled: boolean;
   passwordNeedsChange: boolean;
 }
@@ -87,6 +100,8 @@ export interface RouteMenuResponse {
   menuType: string;
   title: string;
   path?: string;
+  component?: string | null;
+  perms?: string | null;
   platformOnly?: boolean;
   children?: RouteMenuResponse[];
 }
@@ -288,6 +303,15 @@ export class SolidApiClient {
       }
     }
     return Date.now();
+  }
+
+  /**
+   * 读取登录前置最小能力配置（多租户开关、验证码开关、授权模式与登录前扩展清单）。
+   *
+   * @return 登录前置最小能力配置载荷
+   */
+  async getLoginConfig(): Promise<LoginConfigResponse> {
+    return this.call<LoginConfigResponse>('GET', '/admin/auth/login-config');
   }
 
   /**

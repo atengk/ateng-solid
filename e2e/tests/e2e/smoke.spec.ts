@@ -1,3 +1,9 @@
+import { RbacApiClient } from '../../src/clients/rbac-api-client';
+import {
+  assertAdminProfileExtOff,
+  assertLoginConfigExtOff,
+  assertMenuTreePureKernelExtOff,
+} from '../../src/core/extension-off-rules';
 import { expect, test } from '../../src/fixtures/test-fixtures';
 import {
   loginThroughUi,
@@ -67,6 +73,13 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     const dictType = `e2e_dict_${suffix}`;
     const testUserPassword = 'E2eSmoke@2026';
 
+    // 0. ext=off 匿名登录前置最小能力面核验（并与 /admin/auth/captcha 开关保持一致）
+    const [preLoginConfig, preCaptcha] = await Promise.all([
+      api.getLoginConfig(),
+      api.getAuthCaptcha(),
+    ]);
+    assertLoginConfigExtOff(preLoginConfig, { captchaProbe: preCaptcha });
+
     // 1. 超级管理员通过真实 UI 登录并校验特定令牌写入 Redis 与登录审计异步落库
     const adminLogin = await loginThroughUi(page, targetVariant, {
       username: e2eConfig.adminUsername,
@@ -81,6 +94,21 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
         console.warn('[e2e cleanup] 超管测试会话登出忽略:', err instanceof Error ? err.message : err);
       }
     });
+
+    const rbacApi = new RbacApiClient(adminApi);
+    const [adminInfo, smokeRoutes, smokeMenuTree, smokeGrantableTree] = await Promise.all([
+      adminApi.getAuthInfo(),
+      adminApi.getAuthRoutes(),
+      rbacApi.getMenuTree(),
+      rbacApi.getRoleGrantableMenuTree(),
+    ]);
+    assertAdminProfileExtOff(adminInfo, `${targetVariant} smoke /admin/auth/info`);
+    assertMenuTreePureKernelExtOff(smokeRoutes, `${targetVariant} smoke /admin/auth/routes`);
+    assertMenuTreePureKernelExtOff(smokeMenuTree, `${targetVariant} smoke /admin/system/menu/tree`);
+    assertMenuTreePureKernelExtOff(
+      smokeGrantableTree,
+      `${targetVariant} smoke /admin/system/role/menu-tree`,
+    );
 
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);

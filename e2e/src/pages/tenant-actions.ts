@@ -1,9 +1,22 @@
 import { expect, type Page } from '@playwright/test';
-import type { ResultEnvelope, RouteMenuResponse, SolidApiClient } from '../clients/api-client';
+import type {
+  AdminProfileResponse,
+  ResultEnvelope,
+  RouteMenuResponse,
+  SolidApiClient,
+} from '../clients/api-client';
 import type { TenantPackageShrinkPreviewResponse } from '../clients/tenant-api-client';
 import {
+  assertAdminProfileExtOff,
+  assertLoginConfigExtOff,
+  assertMenuTreePureKernelExtOff,
+} from '../core/extension-off-rules';
+import {
+  assertLoginExtOffUiClean,
+  assertWorkspaceHeaderExtOffUiClean,
   filterPageByPlaceholder,
   navigateMenuOrUrl,
+  waitForLoginConfigResponse,
   type AdminWebVariant,
 } from './admin-actions';
 
@@ -48,12 +61,16 @@ export async function preflightTenantMode(
   api: SolidApiClient,
   expectedEnabled: boolean,
 ): Promise<void> {
-  const preflight = await api.getAuthCaptcha();
+  const [preflight, loginConfig] = await Promise.all([api.getAuthCaptcha(), api.getLoginConfig()]);
   if (preflight.tenantEnabled !== expectedEnabled) {
     throw new Error(
       `当前后端多租户开关 (tenantEnabled=${String(preflight.tenantEnabled)}) 与用例要求 (${String(expectedEnabled)}) 不一致，请通过 SOLID_TENANT_ENABLED=${String(expectedEnabled)} 启动后端`,
     );
   }
+  assertLoginConfigExtOff(loginConfig, {
+    expectedTenantEnabled: expectedEnabled,
+    captchaProbe: preflight,
+  });
 }
 
 /**
@@ -100,14 +117,20 @@ async function waitForTenantContextReload(
 
   const [infoResp, routesResp] = await Promise.all([infoRespPromise, routesRespPromise]);
   expect(infoResp.status()).toBe(200);
+  const infoEnvelope = (await infoResp.json()) as ResultEnvelope<AdminProfileResponse>;
+  expect(infoEnvelope.code).toBe(200);
+  assertAdminProfileExtOff(infoEnvelope.data, '租户上下文切换 /admin/auth/info');
+
   expect(routesResp.status()).toBe(200);
   const routesEnvelope = (await routesResp.json()) as ResultEnvelope<RouteMenuResponse[]>;
   expect(routesEnvelope.code).toBe(200);
-  return routesEnvelope.data ?? [];
+  expect(Array.isArray(routesEnvelope.data), '切换租户后 /admin/auth/routes 不得为 null').toBe(true);
+  assertMenuTreePureKernelExtOff(routesEnvelope.data, '租户上下文切换 /admin/auth/routes');
+  return routesEnvelope.data;
 }
 
 /**
- * 访问 `/login` 并验证前端依据 `/admin/auth/captcha` 的 `tenantEnabled` 开关正确显隐租户编码输入框。
+ * 访问 `/login` 并验证前端依据 `/admin/auth/login-config` 的 `tenantEnabled` 开关正确显隐租户编码输入框，同时校验无登录页扩展插槽。
  *
  * @param page                  Playwright 页面实例
  * @param expectedTenantEnabled 预期 `tenantEnabled` 状态
@@ -116,14 +139,8 @@ export async function verifyLoginTenantFieldVisibility(
   page: Page,
   expectedTenantEnabled: boolean,
 ): Promise<void> {
-  const captchaRespPromise = page.waitForResponse(
-    (resp) => resp.url().includes('/admin/auth/captcha') && resp.request().method() === 'GET',
-  );
-  await page.goto('/login');
-  const captchaResp = await captchaRespPromise;
-  expect(captchaResp.status()).toBe(200);
-  const envelope = (await captchaResp.json()) as ResultEnvelope<{ tenantEnabled: boolean }>;
-  expect(envelope.data.tenantEnabled).toBe(expectedTenantEnabled);
+  await waitForLoginConfigResponse(page, () => page.goto('/login'), { expectedTenantEnabled });
+  await assertLoginExtOffUiClean(page);
 
   const tenantInput = page.getByTestId('login-tenant-input');
   if (expectedTenantEnabled) {
@@ -185,6 +202,7 @@ export async function switchTenantThroughUi(
   await expect(sidebar.getByText('租户套餐', { exact: true })).toHaveCount(0);
   await expect(sidebar.getByText('菜单管理', { exact: true })).toHaveCount(0);
   await expect(sidebar.getByText('数据字典', { exact: true })).toHaveCount(0);
+  await assertWorkspaceHeaderExtOffUiClean(page);
 
   return routes;
 }
@@ -201,6 +219,7 @@ export async function resetToPlatformThroughBanner(page: Page): Promise<RouteMen
 
   const routes = await waitForTenantContextReload(page, () => resetBtn.click());
   await expect(page.getByTestId('tenant-observe-banner')).toHaveCount(0);
+  await assertWorkspaceHeaderExtOffUiClean(page);
   return routes;
 }
 

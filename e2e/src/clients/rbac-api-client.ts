@@ -198,6 +198,15 @@ export class RbacApiClient {
   }
 
   /**
+   * 查询平台完整菜单树（菜单管理与租户套餐共用数据源）。
+   *
+   * @return 系统菜单树集合
+   */
+  async getMenuTree(): Promise<MenuTreeNode[]> {
+    return this.client.call<MenuTreeNode[]>('GET', '/admin/system/menu/tree');
+  }
+
+  /**
    * 查询当前可授权菜单树。
    *
    * @return 可授权菜单树集合
