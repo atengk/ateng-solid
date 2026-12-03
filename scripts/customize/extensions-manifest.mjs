@@ -1,0 +1,768 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * 脚手架 1.2 声明式可插拔扩展清单（Extension Manifest）与无残留物理裁剪/开关调优原语（零第三方依赖）。
+ *
+ * 本模块由根仓单源维护，并通过 `scripts/workspace.sh sync-tools` 单向分发至各独立子仓，
+ * 保障工作区全景模式与单仓独立脱壳模式共享完全一致的扩展裁剪契约。
+ *
+ * @author Ateng
+ * @since 2026-12-03
+ */
+
+/**
+ * 单个可插拔扩展声明契约结构（供后续 Spec 6B/6C/6D 逐项追加官方扩展）。
+ *
+ * @typedef {object} ExtensionSpec
+ * @property {string} id 扩展唯一标识（小写 kebab-case，如 'file' | 'notice' | 'openapi'）
+ * @property {string} label 交互式向导与预览摘要展示名称
+ * @property {string} [description] 扩展用途说明
+ * @property {string[]} [requiresExtensions] 前置强依赖的其他扩展 ID 列表
+ * @property {boolean} [requiresServer] 是否强依赖后端扩展服务（纯前端脱壳时触发提示告警）
+ * @property {boolean} [skipProdFiles] brand 模式下是否跳过改写 prod 运行配置（防误开开发文档开关）
+ * @property {string[]} [anchorsExclusionPaths] 底座快照采集阶段额外跳过的 POSIX 路径片段
+ * @property {string[]} [anchorsExclusionMarkerIds] 底座快照在保留宿主文件中额外预剥离的围栏标记 ID
+ * @property {Array<string|RegExp>} [anchorsExclusionPatterns] 底座快照在保留宿主文件中额外预剥离的扩展专属底座引用模式
+ * @property {string[]} [runtimeToggleConfigKeys] YAML 点分开关配置键（如 'ateng.solid.ext.file.enabled'）
+ * @property {string[]} [runtimeToggleEnvVars] Compose/Env 运行期开关变量名（如 'SOLID_EXT_FILE_ENABLED'）
+ * @property {object} [server] 后端资产声明
+ * @property {string[]} [server.mavenModules] 后端 Maven 模块相对目录与根 pom `<module>` 名
+ * @property {Array<{ pomRelPath: string, artifactId: string, markerId?: string }>} [server.hostDependencies] 宿主 POM 依赖项
+ * @property {string[]} [server.extraPaths] 需随扩展一并删除的后端额外文件/目录相对路径
+ * @property {string[]} [server.classSuffixes] 需要按 classPrefix 重命名并纳入 full 残留扫描的 `Solid*` 类名后缀（或完整 `Solid*` 类名）
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [server.yamlMarkerBlocks] YAML 围栏块定位清单
+ * @property {string[]} [server.gatewayRouteIds] `deploy/nacos/gateway-routes.json` 中独立网关路由 ID
+ * @property {string[]} [server.gatewayExcludePaths] 网关 `exclude-paths`（含 Nacos 网关模板）中的匿名放行路径
+ * @property {string[]} [server.securityExcludePaths] 共享安全配置中的 MVC 拦截器排除路径
+ * @property {object} [adminWeb] 自研前端资产声明
+ * @property {string[]} [adminWeb.moduleDirs] 自研前端模块目录列表（如 `['src/modules/ext-file']`）
+ * @property {string[]} [adminWeb.extraPaths] 自研前端额外文件/目录列表
+ * @property {object} [adminWebVben] VBen 生态前端资产声明
+ * @property {string[]} [adminWebVben.moduleDirs] VBen 前端模块目录列表（如 `['apps/web-solid/src/modules/ext-file']`）
+ * @property {string[]} [adminWebVben.extraPaths] VBen 前端额外文件/目录列表
+ * @property {string[]} [adminWebVben.cspellWords] 需从 VBen `cspell.json` 清理的扩展专有词条
+ * @property {object} [compose] 容器编排资产声明
+ * @property {string[]} [compose.markerIds] Compose/Env 围栏标记 ID（`# === EXT:<MARKER>:START ===`）
+ * @property {string[]} [compose.envVars] 需从 `.env.example` 清理的扩展专属环境变量名
+ */
+
+/**
+ * 当前官方已落盘可插拔扩展清单（Spec 6A 基建阶段为空，Wave 1 各扩展 Spec 落地时依次登记）。
+ *
+ * @type {readonly ExtensionSpec[]}
+ */
+export const OFFICIAL_EXTENSIONS = Object.freeze([]);
+
+const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * 转义正则表达式特殊字符，供全仓适配器与守卫模块共享复用。
+ *
+ * @param {string} text 原始字符串
+ * @returns {string} 转义后的安全正则文本
+ */
+export function escapeRegExp(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function collapseExcessBlankLines(text) {
+  const sep = text.includes('\r\n') ? '\r\n\r\n' : '\n\n';
+  return text.replace(/(?:\r?\n[ \t]*){3,}/g, sep);
+}
+
+function toStringArray(val) {
+  if (!Array.isArray(val)) return [];
+  return val.map(v => String(v ?? '').trim()).filter(Boolean);
+}
+
+function normalizeClassSuffix(rawName) {
+  const trimmed = String(rawName || '').trim();
+  if (!trimmed) return '';
+  return trimmed.startsWith('Solid') && trimmed.length > 5 ? trimmed.slice(5) : trimmed;
+}
+
+/**
+ * 归一化扩展声明清单，补齐默认值并保证零缺省空字段。
+ *
+ * @param {ExtensionSpec[]} [manifest] 外部注入清单（缺省读取 `OFFICIAL_EXTENSIONS`）
+ * @returns {ExtensionSpec[]} 归一化后的只读扩展定义列表
+ */
+export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
+  if (!Array.isArray(manifest)) {
+    throw new Error('extensionsManifest 必须为数组');
+  }
+  const seen = new Set();
+  const normalized = [];
+  for (const raw of manifest) {
+    if (!raw || typeof raw !== 'object') {
+      throw new Error('extensionsManifest 中存在非法的空或非对象定义');
+    }
+    const id = String(raw.id || '').trim().toLowerCase();
+    if (!EXTENSION_ID_REGEX.test(id)) {
+      throw new Error(`extensionsManifest 包含非法扩展 id: "${raw.id}"`);
+    }
+    if (seen.has(id)) {
+      throw new Error(`extensionsManifest 存在重复扩展 id: "${id}"`);
+    }
+    seen.add(id);
+
+    const server = raw.server && typeof raw.server === 'object' ? raw.server : {};
+    const adminWeb = raw.adminWeb && typeof raw.adminWeb === 'object' ? raw.adminWeb : {};
+    const adminWebVben = raw.adminWebVben && typeof raw.adminWebVben === 'object' ? raw.adminWebVben : {};
+    const compose = raw.compose && typeof raw.compose === 'object' ? raw.compose : {};
+
+    const hostDependencies = Array.isArray(server.hostDependencies)
+      ? server.hostDependencies
+          .filter(d => d && d.pomRelPath && d.artifactId)
+          .map(d => ({
+            pomRelPath: String(d.pomRelPath).trim(),
+            artifactId: String(d.artifactId).trim(),
+            markerId: d.markerId ? String(d.markerId).trim() : '',
+          }))
+      : [];
+
+    const yamlMarkerBlocks = Array.isArray(server.yamlMarkerBlocks)
+      ? server.yamlMarkerBlocks
+          .filter(b => b && b.fileRelPath && b.markerId)
+          .map(b => ({
+            fileRelPath: String(b.fileRelPath).trim(),
+            markerId: String(b.markerId).trim(),
+          }))
+      : [];
+
+    const classSuffixes = toStringArray(server.classSuffixes || server.classNames).map(normalizeClassSuffix).filter(Boolean);
+    const runtimeToggleEnvVars = toStringArray(raw.runtimeToggleEnvVars);
+    const composeEnvVars = Array.from(new Set([...toStringArray(compose.envVars), ...runtimeToggleEnvVars]));
+    const markerIds = Array.from(
+      new Set([
+        ...toStringArray(raw.anchorsExclusionMarkerIds),
+        ...hostDependencies.map(d => d.markerId).filter(Boolean),
+        ...yamlMarkerBlocks.map(b => b.markerId).filter(Boolean),
+        ...toStringArray(compose.markerIds),
+      ]),
+    );
+
+    const exclusions = Array.isArray(raw.anchorsExclusionPatterns) ? raw.anchorsExclusionPatterns.filter(Boolean) : [];
+
+    normalized.push({
+      id,
+      label: String(raw.label || `ext-${id}`).trim(),
+      description: String(raw.description || '').trim(),
+      requiresExtensions: toStringArray(raw.requiresExtensions).map(dep => dep.toLowerCase()),
+      requiresServer: Boolean(raw.requiresServer),
+      skipProdFiles: Boolean(raw.skipProdFiles),
+      anchorsExclusionPaths: toStringArray(raw.anchorsExclusionPaths),
+      anchorsExclusionMarkerIds: markerIds,
+      anchorsExclusionPatterns: exclusions,
+      runtimeToggleConfigKeys: toStringArray(raw.runtimeToggleConfigKeys),
+      runtimeToggleEnvVars,
+      server: {
+        mavenModules: toStringArray(server.mavenModules),
+        hostDependencies,
+        extraPaths: toStringArray(server.extraPaths),
+        classSuffixes,
+        yamlMarkerBlocks,
+        gatewayRouteIds: toStringArray(server.gatewayRouteIds),
+        gatewayExcludePaths: toStringArray(server.gatewayExcludePaths),
+        securityExcludePaths: toStringArray(server.securityExcludePaths),
+      },
+      adminWeb: {
+        moduleDirs: toStringArray(adminWeb.moduleDirs),
+        extraPaths: toStringArray(adminWeb.extraPaths),
+      },
+      adminWebVben: {
+        moduleDirs: toStringArray(adminWebVben.moduleDirs),
+        extraPaths: toStringArray(adminWebVben.extraPaths),
+        cspellWords: toStringArray(adminWebVben.cspellWords),
+      },
+      compose: {
+        markerIds: toStringArray(compose.markerIds),
+        envVars: composeEnvVars,
+      },
+    });
+  }
+  return normalized;
+}
+
+/**
+ * 解析并校验 `--extensions` / 清单 `extensions` 选择参数。
+ *
+ * @param {string|string[]|undefined|null} rawExtensions 原始入参
+ * @param {ExtensionSpec[]} [manifest] 扩展定义清单
+ * @param {{ defaultMode?: 'all'|'none' }} [options] 缺省行为（非交互与 1.1 兼容默认 all，交互默认 none）
+ * @returns {{ valid: boolean, errors: string[], selectionMode: 'all'|'none'|'custom', selectedIds: string[], prunedIds: string[], explicit: boolean }} 解析结果
+ */
+export function parseExtensionSelection(rawExtensions, manifest = OFFICIAL_EXTENSIONS, options = {}) {
+  const specs = normalizeExtensionsManifest(manifest);
+  const allIds = specs.map(s => s.id);
+  const specMap = new Map(specs.map(s => [s.id, s]));
+  const defaultMode = options.defaultMode === 'none' ? 'none' : 'all';
+  const errors = [];
+
+  if (rawExtensions === undefined || rawExtensions === null) {
+    const selectedIds = defaultMode === 'none' ? [] : [...allIds];
+    const prunedIds = defaultMode === 'none' ? [...allIds] : [];
+    return {
+      valid: true,
+      errors,
+      selectionMode: defaultMode,
+      selectedIds,
+      prunedIds,
+      explicit: false,
+    };
+  }
+
+  let selectionMode = 'custom';
+  let parsedIds = [];
+
+  if (typeof rawExtensions === 'string') {
+    const trimmed = rawExtensions.trim();
+    if (!trimmed) {
+      errors.push('extensions 不能为空字符串（请传入 all、none 或逗号分隔的扩展标识）');
+      return {
+        valid: false,
+        errors,
+        selectionMode: 'custom',
+        selectedIds: [],
+        prunedIds: [...allIds],
+        explicit: true,
+      };
+    }
+    const lower = trimmed.toLowerCase();
+    if (lower === 'all') {
+      selectionMode = 'all';
+      parsedIds = [...allIds];
+    } else if (lower === 'none') {
+      selectionMode = 'none';
+      parsedIds = [];
+    } else {
+      const tokens = trimmed.split(',').map(item => item.trim().toLowerCase());
+      if (tokens.some(t => !t)) {
+        errors.push(`extensions 包含空白条目（请检查多余逗号）: ${rawExtensions}`);
+      } else if (tokens.includes('all') || tokens.includes('none')) {
+        errors.push(`extensions 中 all / none 不能与具体扩展标识混用: ${rawExtensions}`);
+      } else {
+        parsedIds = Array.from(new Set(tokens));
+      }
+    }
+  } else if (Array.isArray(rawExtensions)) {
+    const cleaned = [];
+    for (const entry of rawExtensions) {
+      if (typeof entry !== 'string' || !entry.trim()) {
+        errors.push('extensions 数组元素必须为非空字符串');
+        continue;
+      }
+      cleaned.push(entry.trim().toLowerCase());
+    }
+    if (errors.length === 0) {
+      if (cleaned.length === 0) {
+        selectionMode = 'none';
+        parsedIds = [];
+      } else if (cleaned.length === 1 && cleaned[0] === 'all') {
+        selectionMode = 'all';
+        parsedIds = [...allIds];
+      } else if (cleaned.length === 1 && cleaned[0] === 'none') {
+        selectionMode = 'none';
+        parsedIds = [];
+      } else if (cleaned.includes('all') || cleaned.includes('none')) {
+        errors.push(`extensions 数组中 all / none 不能与其他标识混用: ${JSON.stringify(rawExtensions)}`);
+      } else {
+        parsedIds = Array.from(new Set(cleaned));
+      }
+    }
+  } else {
+    errors.push('extensions 必须为字符串（all / none / 逗号分隔列表）或字符串数组');
+  }
+
+  for (const id of parsedIds) {
+    if (!specMap.has(id)) {
+      const supportedHint = allIds.length > 0 ? `支持: ${allIds.join(', ')}` : '当前扩展清单为空（仅支持 all 或 none）';
+      errors.push(`未知的可插拔扩展标识 "${id}"（${supportedHint}）`);
+    }
+  }
+
+  const selectedSet = new Set(parsedIds.filter(id => specMap.has(id)));
+  if (errors.length === 0) {
+    for (const id of selectedSet) {
+      const spec = specMap.get(id);
+      for (const depId of spec.requiresExtensions) {
+        if (!selectedSet.has(depId)) {
+          errors.push(`扩展 "${id}" 强依赖扩展 "${depId}"，请同步选中 "${depId}"`);
+        }
+      }
+    }
+  }
+
+  const selectedIds = allIds.filter(id => selectedSet.has(id));
+  const prunedIds = allIds.filter(id => !selectedSet.has(id));
+  if (allIds.length > 0 && errors.length === 0 && selectionMode === 'custom') {
+    if (selectedIds.length === 0) selectionMode = 'none';
+    else if (selectedIds.length === allIds.length) selectionMode = 'all';
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    selectionMode,
+    selectedIds,
+    prunedIds,
+    explicit: true,
+  };
+}
+
+/**
+ * 按 ID 集合提取匹配的归一化扩展定义列表（保持清单原序）。
+ *
+ * @param {string[]} ids 扩展 ID 列表
+ * @param {ExtensionSpec[]} [manifest] 扩展定义清单
+ * @returns {ExtensionSpec[]} 匹配的扩展定义列表
+ */
+export function getExtensionSpecsByIds(ids, manifest = OFFICIAL_EXTENSIONS) {
+  const specs = normalizeExtensionsManifest(manifest);
+  const idSet = new Set(toStringArray(ids).map(id => id.toLowerCase()));
+  return specs.filter(spec => idSet.has(spec.id));
+}
+
+/**
+ * 收集待裁剪扩展需要跳过的底座快照扫描路径片段列表（支持按端精准隔离作用域）。
+ *
+ * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
+ * @param {'all'|'server'|'adminWeb'|'adminWebVben'} [targetScope] 目标端作用域
+ * @returns {string[]} 归一化 POSIX 路径片段列表
+ */
+export function collectExtensionExclusionPaths(prunedSpecs = [], targetScope = 'all') {
+  const paths = new Set();
+  const addPath = raw => {
+    if (!raw) return;
+    const norm = String(raw).replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+    if (norm) {
+      paths.add(`/${norm}`);
+    }
+  };
+  for (const spec of prunedSpecs) {
+    if (!spec) continue;
+    for (const p of spec.anchorsExclusionPaths || []) addPath(p);
+    if (targetScope === 'all' || targetScope === 'server') {
+      for (const m of spec.server?.mavenModules || []) addPath(m);
+      for (const p of spec.server?.extraPaths || []) addPath(p);
+    }
+    if (targetScope === 'all' || targetScope === 'adminWeb') {
+      for (const d of spec.adminWeb?.moduleDirs || []) addPath(d);
+      for (const p of spec.adminWeb?.extraPaths || []) addPath(p);
+    }
+    if (targetScope === 'all' || targetScope === 'adminWebVben') {
+      for (const d of spec.adminWebVben?.moduleDirs || []) addPath(d);
+      for (const p of spec.adminWebVben?.extraPaths || []) addPath(p);
+    }
+  }
+  return Array.from(paths);
+}
+
+/**
+ * 收集待裁剪扩展在宿主保留文件中需预剥离的围栏标记 ID。
+ *
+ * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
+ * @returns {string[]} 去重围栏标记 ID 列表
+ */
+export function collectExtensionExclusionMarkerIds(prunedSpecs = []) {
+  const markers = new Set();
+  for (const spec of prunedSpecs) {
+    if (!spec) continue;
+    for (const marker of spec.anchorsExclusionMarkerIds || []) {
+      if (marker) markers.add(marker);
+    }
+  }
+  return Array.from(markers);
+}
+
+/**
+ * 收集待裁剪扩展在宿主保留文件中需预剥离的扩展专属底座引用匹配模式。
+ *
+ * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
+ * @returns {Array<string|RegExp>} 模式列表
+ */
+export function collectExtensionExclusionPatterns(prunedSpecs = []) {
+  const patterns = [];
+  for (const spec of prunedSpecs) {
+    if (!spec) continue;
+    for (const pattern of spec.anchorsExclusionPatterns || []) {
+      patterns.push(pattern);
+    }
+  }
+  return patterns;
+}
+
+/**
+ * 汇总扩展声明的 `Solid*` 类后缀列表（供 full 模式类名迁移与残留扫描复用）。
+ *
+ * @param {ExtensionSpec[]} specs 扩展定义列表
+ * @returns {string[]} 按长度降序去重的类后缀列表
+ */
+export function collectExtensionClassSuffixes(specs = []) {
+  const suffixes = new Set();
+  for (const spec of specs) {
+    for (const suffix of spec?.server?.classSuffixes || []) {
+      if (suffix) suffixes.add(suffix);
+    }
+  }
+  return Array.from(suffixes).sort((a, b) => b.length - a.length);
+}
+
+/**
+ * 从 Maven POM 文本移除指定 `<module>` 行（保留其余模块结构）。
+ *
+ * @param {string} pomText 原始 `pom.xml` 内容
+ * @param {string[]} moduleNames 待移除模块名列表
+ * @returns {string} 处理后 POM 内容
+ */
+export function removeMavenModules(pomText, moduleNames = []) {
+  if (!pomText || !Array.isArray(moduleNames) || moduleNames.length === 0) return pomText;
+  let next = pomText;
+  for (const modName of moduleNames) {
+    if (!modName) continue;
+    const pattern = new RegExp(`^[ \\t]*<module>\\s*${escapeRegExp(modName)}\\s*<\\/module>[ \\t]*\\r?\\n?`, 'gm');
+    next = next.replace(pattern, '');
+  }
+  return next;
+}
+
+/**
+ * 从 Maven POM `<dependencies>` / `<dependencyManagement>` 中移除指定 `artifactId` 的 `<dependency>` 块
+ * （显式排除 `<exclusions>` 内部嵌套 `<artifactId>`，避免误删保留依赖）。
+ *
+ * @param {string} pomText 原始 `pom.xml` 内容
+ * @param {string[]} artifactIds 待移除构件 ID 列表
+ * @returns {string} 处理后 POM 内容
+ */
+export function removeMavenDependencies(pomText, artifactIds = []) {
+  if (!pomText || !Array.isArray(artifactIds) || artifactIds.length === 0) return pomText;
+  let next = pomText;
+  for (const artifactId of artifactIds) {
+    if (!artifactId) continue;
+    const idRe = escapeRegExp(artifactId);
+    const depBlockRe = new RegExp(
+      `[ \\t]*<dependency>\\s*(?:(?!(?:<\\/dependency>|<dependency>|<exclusions>))[\\s\\S])*?<artifactId>\\s*${idRe}\\s*<\\/artifactId>(?:(?!<\\/dependency>)[\\s\\S])*?<\\/dependency>[ \\t]*\\r?\\n?`,
+      'g',
+    );
+    next = next.replace(depBlockRe, '');
+  }
+  return collapseExcessBlankLines(next);
+}
+
+/**
+ * 剥离 XML 中的扩展声明围栏注释块（`<!-- === EXT:<MARKER>:START === --> ... <!-- === EXT:<MARKER>:END === -->`）。
+ *
+ * @param {string} xmlText XML 原文
+ * @param {string[]} markerIds 围栏标记 ID 列表
+ * @returns {string} 剥离后文本
+ */
+export function stripXmlMarkerBlocks(xmlText, markerIds = []) {
+  if (!xmlText || !Array.isArray(markerIds) || markerIds.length === 0) return xmlText;
+  let next = xmlText;
+  for (const markerId of markerIds) {
+    if (!markerId) continue;
+    const idRe = escapeRegExp(markerId);
+    const blockRe = new RegExp(
+      `^[ \\t]*<!--\\s*===\\s*EXT:${idRe}:START\\s*===\\s*-->[\\s\\S]*?<!--\\s*===\\s*EXT:${idRe}:END\\s*===\\s*-->[ \\t]*\\r?\\n?`,
+      'gim',
+    );
+    next = next.replace(blockRe, '');
+  }
+  return collapseExcessBlankLines(next);
+}
+
+/**
+ * 剥离 YAML 或 `.env` 文件中的扩展围栏块（`# === EXT:<MARKER>:START === ... # === EXT:<MARKER>:END ===`）。
+ *
+ * @param {string} text YAML 或 Env 文本
+ * @param {string[]} markerIds 围栏标记 ID 列表
+ * @returns {string} 剥离后文本
+ */
+export function stripYamlMarkerBlocks(text, markerIds = []) {
+  if (!text || !Array.isArray(markerIds) || markerIds.length === 0) return text;
+  let next = text;
+  for (const markerId of markerIds) {
+    if (!markerId) continue;
+    const idRe = escapeRegExp(markerId);
+    const blockRe = new RegExp(
+      `^[ \\t]*#\\s*===\\s*EXT:${idRe}:START\\s*===[ \\t]*\\r?\\n[\\s\\S]*?^[ \\t]*#\\s*===\\s*EXT:${idRe}:END\\s*===[ \\t]*(?:\\r?\\n)?`,
+      'gim',
+    );
+    next = next.replace(blockRe, '');
+  }
+  return collapseExcessBlankLines(next);
+}
+
+/**
+ * 基于 `JSON.parse` 从 Nacos `gateway-routes.json` 精准剔除未选扩展路由对象。
+ *
+ * @param {string} jsonText 原始路由配置 JSON 文本
+ * @param {string[]} routeIds 待剔除的路由 `id` 列表
+ * @returns {string} 格式化后的 JSON 文本
+ */
+export function removeGatewayRoutesByIds(jsonText, routeIds = []) {
+  if (!jsonText || !String(jsonText).trim() || !Array.isArray(routeIds) || routeIds.length === 0) return jsonText;
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (err) {
+    throw new Error(`解析 Nacos 路由配置 JSON 失败（removeGatewayRoutesByIds）: ${err.message}`, { cause: err });
+  }
+  if (!Array.isArray(parsed)) {
+    return jsonText;
+  }
+  const routeSet = new Set(routeIds);
+  const filtered = parsed.filter(route => !routeSet.has(route?.id));
+  if (filtered.length === parsed.length) {
+    return jsonText;
+  }
+  return `${JSON.stringify(filtered, null, 2)}\n`;
+}
+
+/**
+ * 从网关 YAML `exclude-paths:` 缩进块中精确移除指定路径条目（兼容紧凑序列缩进）。
+ *
+ * @param {string} yamlText 网关 YAML 原文
+ * @param {string[]} pathsToRemove 待移除匿名白名单路径
+ * @returns {string} 处理后 YAML 原文
+ */
+export function removeYamlExcludePaths(yamlText, pathsToRemove = []) {
+  if (!yamlText || !Array.isArray(pathsToRemove) || pathsToRemove.length === 0) return yamlText;
+  const removeSet = new Set(pathsToRemove.map(p => String(p).trim()).filter(Boolean));
+  const useCrlf = yamlText.includes('\r\n');
+  const lines = yamlText.replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let inExcludePaths = false;
+  let blockIndent = -1;
+
+  for (const line of lines) {
+    const headerMatch = line.match(/^([ \t]*)exclude-paths:\s*(?:#.*)?$/);
+    if (headerMatch) {
+      inExcludePaths = true;
+      blockIndent = headerMatch[1].length;
+      out.push(line);
+      continue;
+    }
+
+    if (inExcludePaths) {
+      const trimmed = line.trim();
+      const indent = line.match(/^([ \t]*)/)[1].length;
+      if (trimmed !== '' && !trimmed.startsWith('#') && (indent < blockIndent || (indent === blockIndent && !trimmed.startsWith('-')))) {
+        inExcludePaths = false;
+      } else if (trimmed.startsWith('-')) {
+        const itemMatch = trimmed.match(/^-\s+(['"]?)([^'"#\s]+)\1\s*(?:#.*)?$/);
+        if (itemMatch && removeSet.has(itemMatch[2])) {
+          continue;
+        }
+      }
+    }
+    out.push(line);
+  }
+  return out.join(useCrlf ? '\r\n' : '\n');
+}
+
+/**
+ * 从 Java `excludePathPatterns(...)` 多行字面量列表精准移除指定路径并保持合法逗号语法。
+ *
+ * @param {string} javaText Java 源码文本
+ * @param {string[]} pathsToRemove 待移除路径字面量
+ * @returns {string} 处理后 Java 源码
+ */
+export function removeJavaExcludePaths(javaText, pathsToRemove = []) {
+  if (!javaText || !Array.isArray(pathsToRemove) || pathsToRemove.length === 0) return javaText;
+  let next = javaText;
+  for (const targetPath of pathsToRemove) {
+    if (!targetPath) continue;
+    const escaped = escapeRegExp(targetPath);
+    next = next.replace(new RegExp(`^[ \\t]*"${escaped}"[ \\t]*,?[ \\t]*\\r?\\n?`, 'gm'), '');
+  }
+  return next.replace(/,([ \t]*\r?\n[ \t]*\))/g, '$1');
+}
+
+/**
+ * 基于 `JSON.parse` 从 VBen `cspell.json` 的 `words` 词表精准移除扩展专有词条。
+ *
+ * @param {string} jsonText 原始 `cspell.json` 文本
+ * @param {string[]} wordsToRemove 待移除词条列表
+ * @returns {string} 处理后 JSON 文本
+ */
+export function removeCspellWords(jsonText, wordsToRemove = []) {
+  if (!jsonText || !String(jsonText).trim() || !Array.isArray(wordsToRemove) || wordsToRemove.length === 0) return jsonText;
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (err) {
+    throw new Error(`解析 VBen cspell.json 失败（removeCspellWords）: ${err.message}`, { cause: err });
+  }
+  if (!parsed || !Array.isArray(parsed.words)) {
+    return jsonText;
+  }
+  const removeSet = new Set(wordsToRemove);
+  const nextWords = parsed.words.filter(word => !removeSet.has(word));
+  if (nextWords.length === parsed.words.length) {
+    return jsonText;
+  }
+  parsed.words = nextWords;
+  return `${JSON.stringify(parsed, null, 2)}\n`;
+}
+
+/**
+ * 从 `.env.example` 中移除指定的扩展环境变量配置行。
+ *
+ * @param {string} envText 原始 `.env.example` 内容
+ * @param {string[]} envVarNames 待移除环境变量名列表
+ * @returns {string} 处理后内容
+ */
+export function removeEnvVars(envText, envVarNames = []) {
+  if (!envText || !Array.isArray(envVarNames) || envVarNames.length === 0) return envText;
+  let next = envText;
+  for (const varName of envVarNames) {
+    if (!varName) continue;
+    const lineRe = new RegExp(`^[ \\t]*(?:#[ \\t]*)?(?:export[ \\t]+)?${escapeRegExp(varName)}=.*\\r?\\n?`, 'gm');
+    next = next.replace(lineRe, '');
+  }
+  return collapseExcessBlankLines(next);
+}
+
+/**
+ * 在 `--mode brand` 下调整 YAML 文件中声明的扩展 `enabled` 默认值（支持字面量及 `${VAR:false}` 占位默认）。
+ *
+ * @param {string} yamlText 原始 YAML 文本
+ * @param {ExtensionSpec[]} allSpecs 全量扩展定义列表
+ * @param {Set<string>} selectedIdSet 当前选中的扩展 ID 集合
+ * @param {{ isProdFile?: boolean }} [options] 文件场景选项
+ * @returns {string} 处理后 YAML 文本
+ */
+export function applyExtensionRuntimeTogglesToYaml(yamlText, allSpecs = [], selectedIdSet = new Set(), options = {}) {
+  if (!yamlText || !Array.isArray(allSpecs) || allSpecs.length === 0) return yamlText;
+  const isProdFile = Boolean(options.isProdFile);
+  const toggleMap = new Map();
+  for (const spec of allSpecs) {
+    if (isProdFile && spec.skipProdFiles) {
+      continue;
+    }
+    const desired = selectedIdSet.has(spec.id);
+    for (const key of spec.runtimeToggleConfigKeys || []) {
+      toggleMap.set(key, desired);
+    }
+  }
+  if (toggleMap.size === 0) {
+    return yamlText;
+  }
+
+  const useCrlf = yamlText.includes('\r\n');
+  const lines = yamlText.replace(/\r\n/g, '\n').split('\n');
+  const stack = [];
+  const out = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('-')) {
+      out.push(line);
+      continue;
+    }
+    const kvMatch = line.match(/^([ ]*)([a-zA-Z0-9_.-]+):(?=\s|$)(.*)$/);
+    if (!kvMatch) {
+      out.push(line);
+      continue;
+    }
+    const indent = kvMatch[1].length;
+    const key = kvMatch[2];
+    const rest = kvMatch[3];
+    while (stack.length > 0 && stack.at(-1).indent >= indent) {
+      stack.pop();
+    }
+    stack.push({ indent, key });
+    const fullPath = stack.map(item => item.key).join('.');
+
+    if (!toggleMap.has(fullPath)) {
+      out.push(line);
+      continue;
+    }
+
+    const targetBool = toggleMap.get(fullPath) ? 'true' : 'false';
+    const placeholderMatch = rest.match(/^(\s*\$\{[^:}]+:)(?:true|false)(\}\s*(?:#.*)?)$/);
+    if (placeholderMatch) {
+      out.push(`${kvMatch[1]}${key}:${placeholderMatch[1]}${targetBool}${placeholderMatch[2]}`);
+      continue;
+    }
+    const boolMatch = rest.match(/^(\s*)(?:true|false)(\s*(?:#.*)?)$/);
+    if (boolMatch) {
+      out.push(`${kvMatch[1]}${key}:${boolMatch[1]}${targetBool}${boolMatch[2]}`);
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join(useCrlf ? '\r\n' : '\n');
+}
+
+/**
+ * 在 `--mode brand` 下调整 `.env.example` 中的扩展运行期开关默认值。
+ *
+ * @param {string} envText 原始 `.env.example` 内容
+ * @param {ExtensionSpec[]} allSpecs 全量扩展定义列表
+ * @param {Set<string>} selectedIdSet 当前选中扩展 ID 集合
+ * @returns {string} 处理后内容
+ */
+export function applyExtensionRuntimeTogglesToEnv(envText, allSpecs = [], selectedIdSet = new Set()) {
+  if (!envText || !Array.isArray(allSpecs) || allSpecs.length === 0) return envText;
+  let next = envText;
+  for (const spec of allSpecs) {
+    const targetBool = selectedIdSet.has(spec.id) ? 'true' : 'false';
+    for (const varName of spec.runtimeToggleEnvVars || []) {
+      const varRe = new RegExp(`^([ \\t]*(?:export[ \\t]+)?${escapeRegExp(varName)}=)(?:true|false)([ \\t]*(?:#.*)?)$`, 'gm');
+      next = next.replace(varRe, `$1${targetBool}$2`);
+    }
+  }
+  return next;
+}
+
+/**
+ * 构建保留扩展声明的网关路由与模块短标识替换规则（将 `solid-*` 前缀收敛为 `<projectSlug>-*`）。
+ *
+ * @param {ExtensionSpec[]} [specs] 保留的扩展定义列表
+ * @param {string} [projectSlug] 目标项目代号
+ * @returns {Array<[RegExp, string]>} 正则替换对列表
+ */
+export function buildExtensionRouteReplacements(specs = [], projectSlug = '') {
+  if (!Array.isArray(specs) || !projectSlug) return [];
+  const routeIds = Array.from(
+    new Set(specs.flatMap(spec => spec?.server?.gatewayRouteIds || []).filter(Boolean)),
+  ).sort((a, b) => b.length - a.length);
+  return routeIds.map(routeId => [
+    new RegExp(`(?<![-.\\w])${escapeRegExp(routeId)}(?![-.\\w])`, 'g'),
+    routeId.startsWith('solid-') ? `${projectSlug}-${routeId.slice('solid-'.length)}` : routeId,
+  ]);
+}
+
+/**
+ * 按声明式配置批量物理裁剪前端工程中未选扩展模块目录与附带路径。
+ *
+ * @param {string} frontendDir 前端工程根目录
+ * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
+ * @param {'adminWeb'|'adminWebVben'} targetKey 前端声明字段名
+ * @param {import('./fs-ops.mjs').OpRecorder} ops 操作记录器
+ */
+export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey, ops) {
+  if (!frontendDir || !Array.isArray(prunedSpecs) || prunedSpecs.length === 0) return;
+  for (const spec of prunedSpecs) {
+    const section = spec?.[targetKey];
+    if (!section) continue;
+    for (const dirRel of section.moduleDirs || []) {
+      const absDir = path.join(frontendDir, dirRel);
+      if (ops.isAlive(absDir)) {
+        ops.deleteDir(absDir);
+      }
+    }
+    for (const extraRel of section.extraPaths || []) {
+      const absExtra = path.join(frontendDir, extraRel);
+      if (!ops.isAlive(absExtra)) continue;
+      if (fs.existsSync(absExtra) && fs.statSync(absExtra).isDirectory()) {
+        ops.deleteDir(absExtra);
+      } else {
+        ops.deleteFile(absExtra);
+      }
+    }
+  }
+}

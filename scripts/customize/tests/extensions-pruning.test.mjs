@@ -1,0 +1,1201 @@
+/**
+ * 脚手架 1.2 声明式扩展裁剪、brand 运行期开关与底座快照预排除集成测试。
+ *
+ * @author Ateng
+ * @since 2026-12-03
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PassThrough } from 'node:stream';
+import test from 'node:test';
+import { removeMavenDependencies } from '../extensions-manifest.mjs';
+import { captureFoundationSnapshot, verifyFoundationIntegrity } from '../guards.mjs';
+import { promptInteractive, runCli } from '../index.mjs';
+
+const SYNTHETIC_EXTENSIONS = [
+  {
+    id: 'alpha',
+    label: '扩展 Alpha',
+    description: '合成测试扩展 Alpha（启用 prod 跳过与后端强依赖）',
+    requiresServer: true,
+    skipProdFiles: true,
+    anchorsExclusionMarkerIds: ['EXT_ALPHA_DEP', 'EXT_ALPHA_CFG', 'EXT_ALPHA_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.boot\.alpha-helper[^\r\n]*/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.alpha.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_ALPHA_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-alpha'],
+      hostDependencies: [
+        { pomRelPath: 'ateng-solid-bootstrap/pom.xml', artifactId: 'ateng-solid-ext-alpha', markerId: 'EXT_ALPHA_DEP' },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-alpha',
+          markerId: 'EXT_ALPHA_DEP',
+        },
+      ],
+      extraPaths: ['docs/agents/ext-alpha.md'],
+      classSuffixes: ['ExtAlphaAutoConfiguration'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'EXT_ALPHA_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'EXT_ALPHA_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-alpha'],
+      gatewayExcludePaths: ['/ext-alpha/public/**'],
+      securityExcludePaths: ['/api/ext-alpha/**'],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-alpha'],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-alpha'],
+      cspellWords: ['extalpha'],
+    },
+    compose: {
+      markerIds: ['EXT_ALPHA_COMPOSE'],
+      envVars: ['SOLID_EXT_ALPHA_BUCKET'],
+    },
+  },
+  {
+    id: 'beta',
+    label: '扩展 Beta',
+    description: '合成测试扩展 Beta（强依赖 Alpha 且含底座锚点）',
+    requiresExtensions: ['alpha'],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionMarkerIds: ['EXT_BETA_DEP', 'EXT_BETA_CFG', 'EXT_BETA_COMPOSE'],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.beta.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_BETA_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-beta'],
+      hostDependencies: [
+        { pomRelPath: 'ateng-solid-bootstrap/pom.xml', artifactId: 'ateng-solid-ext-beta', markerId: 'EXT_BETA_DEP' },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-beta',
+          markerId: 'EXT_BETA_DEP',
+        },
+      ],
+      extraPaths: ['docs/agents/ext-beta.md'],
+      classSuffixes: ['ExtBetaAutoConfiguration'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'EXT_BETA_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'EXT_BETA_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-beta'],
+      gatewayExcludePaths: ['/ext-beta/webhook/**'],
+      securityExcludePaths: ['/api/ext-beta/callback'],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-beta'],
+      extraPaths: ['src/api/ext-beta.ts'],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-beta'],
+      extraPaths: ['apps/web-solid/src/api/ext-beta.ts'],
+      cspellWords: ['extbeta', 'betaprop'],
+    },
+    compose: {
+      markerIds: ['EXT_BETA_COMPOSE'],
+      envVars: ['SOLID_EXT_BETA_TOKEN'],
+    },
+  },
+];
+
+function writeFile(targetPath, content) {
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  fs.writeFileSync(targetPath, content, 'utf8');
+}
+
+function createExtFullStackFixture(baseDir) {
+  writeFile(
+    path.join(baseDir, 'scripts', 'solid.sh'),
+    '#!/usr/bin/env bash\nPROJECT="ateng-solid"\necho "$PROJECT"\n',
+  );
+  writeFile(
+    path.join(baseDir, 'README.md'),
+    '# Ateng Solid\n\nRepo: https://github.com/atengk/ateng-solid\n',
+  );
+  writeFile(path.join(baseDir, 'AGENTS.md'), '# ateng-solid AGENTS\n');
+  writeFile(path.join(baseDir, 'llms.txt'), '# ateng-solid\n');
+  writeFile(path.join(baseDir, 'CONTEXT-MAP.md'), '# CONTEXT-MAP\n');
+  writeFile(path.join(baseDir, 'docs', 'agents', 'foundation-first-gate.md'), '# gate\n');
+  writeFile(path.join(baseDir, 'docs', 'agents', 'issue-tracker.md'), '# tracker\n');
+
+  writeFile(
+    path.join(baseDir, 'deploy', 'compose', 'compose.yaml'),
+    `services:
+  server:
+    image: ateng-solid-server:latest
+# === EXT:EXT_BETA_COMPOSE:START ===
+  beta-worker:
+    image: busybox:1.36
+    environment:
+      TOKEN: \${SOLID_EXT_BETA_TOKEN}
+# === EXT:EXT_BETA_COMPOSE:END ===
+`,
+  );
+  writeFile(
+    path.join(baseDir, 'deploy', 'compose', 'compose.cloud.yaml'),
+    'services:\n  gateway:\n    image: ateng-solid-cloud-gateway:latest\n',
+  );
+  writeFile(
+    path.join(baseDir, 'deploy', 'compose', '.env.example'),
+    `COMPOSE_PROJECT_NAME=ateng-solid
+SOLID_TENANT_ENABLED=false
+SOLID_AUTH_CAPTCHA_ENABLED=true
+# === EXT:EXT_ALPHA_COMPOSE:START ===
+SOLID_EXT_ALPHA_ENABLED=false
+SOLID_EXT_ALPHA_BUCKET=solid-bucket
+# === EXT:EXT_ALPHA_COMPOSE:END ===
+# === EXT:EXT_BETA_COMPOSE:START ===
+SOLID_EXT_BETA_ENABLED=true
+SOLID_EXT_BETA_TOKEN=placeholder
+# === EXT:EXT_BETA_COMPOSE:END ===
+`,
+  );
+  writeFile(path.join(baseDir, 'deploy', 'compose', 'deploy.sh'), '#!/usr/bin/env bash\necho ok\n');
+  writeFile(path.join(baseDir, 'deploy', 'compose', 'update.sh'), '#!/usr/bin/env bash\necho old\n');
+
+  const srv = path.join(baseDir, 'ateng-solid-server');
+  writeFile(
+    path.join(srv, 'pom.xml'),
+    `<project>
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.atengk</groupId>
+  <artifactId>ateng-solid-server</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+  <description>ateng-solid backend</description>
+  <modules>
+    <module>ateng-solid-common</module>
+    <module>ateng-solid-system-api</module>
+    <module>ateng-solid-security</module>
+    <module>ateng-solid-system</module>
+    <module>ateng-solid-auth</module>
+    <module>ateng-solid-bootstrap</module>
+    <module>ateng-solid-ext-alpha</module>
+    <module>ateng-solid-ext-beta</module>
+    <module>ateng-solid-cloud</module>
+  </modules>
+  <properties>
+    <ateng-boot.version>1.0.0</ateng-boot.version>
+    <ateng-cloud.version>1.0.0</ateng-cloud.version>
+  </properties>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>io.github.atengk</groupId>
+        <artifactId>ateng-boot-bom</artifactId>
+        <version>\${ateng-boot.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.atengk</groupId>
+        <artifactId>ateng-cloud-bom</artifactId>
+        <version>\${ateng-cloud.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>
+`,
+  );
+
+  for (const coreMod of ['ateng-solid-common', 'ateng-solid-system-api', 'ateng-solid-system', 'ateng-solid-auth']) {
+    writeFile(
+      path.join(srv, coreMod, 'pom.xml'),
+      `<project>
+  <parent>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-solid-server</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>${coreMod}</artifactId>
+</project>
+`,
+    );
+  }
+  writeFile(
+    path.join(srv, 'ateng-solid-common', 'src', 'main', 'java', 'io', 'github', 'atengk', 'solid', 'common', 'SolidConstants.java'),
+    `package io.github.atengk.solid.common;
+
+import io.github.atengk.boot.core.BaseConstant;
+
+public final class SolidConstants {
+  public static final String PREFIX = "solid:";
+}
+`,
+  );
+
+  writeFile(
+    path.join(srv, 'ateng-solid-security', 'pom.xml'),
+    `<project>
+  <parent>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-solid-server</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>ateng-solid-security</artifactId>
+</project>
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-security', 'src', 'main', 'java', 'io', 'github', 'atengk', 'solid', 'security', 'SolidSecurityAutoConfiguration.java'),
+    `package io.github.atengk.solid.security;
+
+public class SolidSecurityAutoConfiguration {
+}
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-security', 'src', 'main', 'java', 'io', 'github', 'atengk', 'solid', 'security', 'SolidSecurityWebMvcConfigurer.java'),
+    `package io.github.atengk.solid.security;
+
+import java.util.List;
+
+public class SolidSecurityWebMvcConfigurer {
+  public List<String> excludes() {
+    return List.of(
+      "/auth/login",
+      "/api/ext-alpha/**",
+      "/api/ext-beta/callback"
+    );
+  }
+}
+`,
+  );
+
+  writeFile(
+    path.join(srv, 'ateng-solid-bootstrap', 'pom.xml'),
+    `<project>
+  <parent>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-solid-server</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>ateng-solid-bootstrap</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.atengk</groupId>
+      <artifactId>ateng-solid-system</artifactId>
+    </dependency>
+    <!-- === EXT:EXT_ALPHA_DEP:START === -->
+    <dependency>
+      <groupId>io.github.atengk</groupId>
+      <artifactId>ateng-solid-ext-alpha</artifactId>
+    </dependency>
+    <!-- === EXT:EXT_ALPHA_DEP:END === -->
+    <!-- === EXT:EXT_BETA_DEP:START === -->
+    <dependency>
+      <groupId>io.github.atengk</groupId>
+      <artifactId>ateng-solid-ext-beta</artifactId>
+    </dependency>
+    <!-- === EXT:EXT_BETA_DEP:END === -->
+  </dependencies>
+</project>
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-bootstrap', 'src', 'main', 'java', 'io', 'github', 'atengk', 'solid', 'SolidApplication.java'),
+    `package io.github.atengk.solid;
+
+public class SolidApplication {
+  public static void main(String[] args) {}
+}
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-bootstrap', 'src', 'main', 'resources', 'application.yml'),
+    `spring:
+  application:
+    name: ateng-solid-server
+ateng:
+  boot:
+    web: true
+  solid:
+    ext:
+      alpha:
+        enabled: false
+      beta:
+        enabled: \${SOLID_EXT_BETA_ENABLED:true}
+# === EXT:EXT_ALPHA_CFG:START ===
+ateng.boot.alpha-helper: true
+# === EXT:EXT_ALPHA_CFG:END ===
+# === EXT:EXT_BETA_CFG:START ===
+ateng.boot.beta-magic: true
+# === EXT:EXT_BETA_CFG:END ===
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-bootstrap', 'src', 'main', 'resources', 'application-prod.yml'),
+    `ateng:
+  solid:
+    ext:
+      alpha:
+        enabled: false
+      beta:
+        enabled: true
+`,
+  );
+
+  // 合成扩展 Alpha 模块
+  writeFile(
+    path.join(srv, 'ateng-solid-ext-alpha', 'pom.xml'),
+    `<project>
+  <parent>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-solid-server</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>ateng-solid-ext-alpha</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.atengk</groupId>
+      <artifactId>ateng-boot-starter-oss</artifactId>
+    </dependency>
+  </dependencies>
+</project>
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-ext-alpha', 'src', 'main', 'java', 'io', 'github', 'atengk', 'solid', 'ext', 'alpha', 'SolidExtAlphaAutoConfiguration.java'),
+    `package io.github.atengk.solid.ext.alpha;
+
+import io.github.atengk.boot.web.BaseResponse;
+
+public class SolidExtAlphaAutoConfiguration {
+  public String routeId() {
+    return "solid-ext-alpha";
+  }
+}
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-ext-alpha', 'src', 'main', 'resources', 'META-INF', 'spring', 'org.springframework.boot.autoconfigure.AutoConfiguration.imports'),
+    'io.github.atengk.solid.ext.alpha.SolidExtAlphaAutoConfiguration\n',
+  );
+  writeFile(path.join(srv, 'ateng-solid-ext-alpha', 'README.md'), '# ateng-solid-ext-alpha\n');
+  writeFile(path.join(srv, 'docs', 'agents', 'ext-alpha.md'), '# alpha doc\n');
+
+  // 合成扩展 Beta 模块
+  writeFile(
+    path.join(srv, 'ateng-solid-ext-beta', 'pom.xml'),
+    `<project>
+  <parent>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-solid-server</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>ateng-solid-ext-beta</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.atengk</groupId>
+      <artifactId>ateng-boot-starter-notice</artifactId>
+    </dependency>
+  </dependencies>
+</project>
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-ext-beta', 'src', 'main', 'java', 'io', 'github', 'atengk', 'solid', 'ext', 'beta', 'SolidExtBetaAutoConfiguration.java'),
+    `package io.github.atengk.solid.ext.beta;
+
+import io.github.atengk.boot.core.BaseEntity;
+import io.github.atengk.cloud.common.CloudContext;
+
+public class SolidExtBetaAutoConfiguration {
+  public String routeId() {
+    return "solid-ext-beta";
+  }
+}
+`,
+  );
+  writeFile(
+    path.join(srv, 'ateng-solid-ext-beta', 'src', 'main', 'resources', 'META-INF', 'spring', 'org.springframework.boot.autoconfigure.AutoConfiguration.imports'),
+    'io.github.atengk.solid.ext.beta.SolidExtBetaAutoConfiguration\n',
+  );
+  writeFile(path.join(srv, 'docs', 'agents', 'ext-beta.md'), '# beta doc\n');
+
+  // Cloud 三壳与 Nacos 网关路由 / 白名单
+  writeFile(
+    path.join(srv, 'ateng-solid-cloud', 'pom.xml'),
+    `<project>
+  <parent>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-solid-server</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>ateng-solid-cloud</artifactId>
+  <packaging>pom</packaging>
+  <modules>
+    <module>ateng-solid-cloud-gateway</module>
+    <module>ateng-solid-cloud-auth</module>
+    <module>ateng-solid-cloud-system</module>
+  </modules>
+</project>
+`,
+  );
+  for (const shell of ['ateng-solid-cloud-gateway', 'ateng-solid-cloud-auth', 'ateng-solid-cloud-system']) {
+    const depBlock =
+      shell === 'ateng-solid-cloud-system'
+        ? `  <dependencies>
+    <!-- === EXT:EXT_ALPHA_DEP:START === -->
+    <dependency>
+      <groupId>io.github.atengk</groupId>
+      <artifactId>ateng-solid-ext-alpha</artifactId>
+    </dependency>
+    <!-- === EXT:EXT_ALPHA_DEP:END === -->
+    <!-- === EXT:EXT_BETA_DEP:START === -->
+    <dependency>
+      <groupId>io.github.atengk</groupId>
+      <artifactId>ateng-solid-ext-beta</artifactId>
+    </dependency>
+    <!-- === EXT:EXT_BETA_DEP:END === -->
+  </dependencies>\n`
+        : '';
+    writeFile(
+      path.join(srv, 'ateng-solid-cloud', shell, 'pom.xml'),
+      `<project>
+  <parent>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-solid-cloud</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>${shell}</artifactId>
+${depBlock}</project>
+`,
+    );
+  }
+  writeFile(
+    path.join(srv, 'ateng-solid-cloud', 'ateng-solid-cloud-gateway', 'src', 'main', 'resources', 'application.yml'),
+    `ateng:
+  solid:
+    gateway:
+      exclude-paths:
+        - /auth/login
+        - /ext-alpha/public/**
+        - /ext-beta/webhook/**
+`,
+  );
+  writeFile(
+    path.join(srv, 'deploy', 'nacos', 'gateway-routes.json'),
+    JSON.stringify(
+      [
+        { id: 'solid-system', uri: 'lb://solid-system', predicates: [] },
+        { id: 'solid-ext-alpha', uri: 'lb://solid-ext-alpha', predicates: [] },
+        { id: 'solid-ext-beta', uri: 'lb://solid-ext-beta', predicates: [] },
+      ],
+      null,
+      2,
+    ),
+  );
+  writeFile(
+    path.join(srv, 'deploy', 'nacos', 'ateng-solid-cloud-gateway.yaml'),
+    `ateng:
+  solid:
+    gateway:
+      exclude-paths:
+        - /auth/login
+        - /ext-alpha/public/**
+        - /ext-beta/webhook/**
+    ext:
+      alpha:
+        enabled: false
+      beta:
+        enabled: true
+# === EXT:EXT_ALPHA_CFG:START ===
+ateng.boot.alpha-gateway: true
+# === EXT:EXT_ALPHA_CFG:END ===
+# === EXT:EXT_BETA_CFG:START ===
+ateng.boot.beta-gateway: true
+# === EXT:EXT_BETA_CFG:END ===
+`,
+  );
+  writeFile(
+    path.join(srv, 'scripts', 'server.sh'),
+    '#!/usr/bin/env bash\necho "ateng-solid-bootstrap ateng-solid-ext-alpha ateng-solid-ext-beta"\n',
+  );
+  writeFile(
+    path.join(srv, 'scripts', 'cloud.sh'),
+    '#!/usr/bin/env bash\necho "ateng-solid-cloud-gateway"\n',
+  );
+  writeFile(
+    path.join(srv, 'deploy', 'compose', '.env.example'),
+    `SOLID_SERVER_PORT=8080
+# === EXT:EXT_ALPHA_COMPOSE:START ===
+SOLID_EXT_ALPHA_ENABLED=false
+SOLID_EXT_ALPHA_BUCKET=solid-bucket
+# === EXT:EXT_ALPHA_COMPOSE:END ===
+# === EXT:EXT_BETA_COMPOSE:START ===
+SOLID_EXT_BETA_ENABLED=true
+SOLID_EXT_BETA_TOKEN=placeholder
+# === EXT:EXT_BETA_COMPOSE:END ===
+`,
+  );
+  writeFile(
+    path.join(srv, 'deploy', 'compose', 'compose.yaml'),
+    'services:\n  app:\n    image: ateng-solid-server:latest\n',
+  );
+  writeFile(path.join(srv, 'docs', 'agents', 'foundation-first-gate.md'), '# gate\n');
+  writeFile(path.join(srv, 'docs', 'agents', 'issue-tracker.md'), '# tracker\n');
+
+  // 自研前端 admin-web
+  const web = path.join(baseDir, 'ateng-solid-admin-web');
+  writeFile(
+    path.join(web, 'package.json'),
+    JSON.stringify(
+      {
+        name: 'ateng-solid-admin-web',
+        dependencies: { '@atengk/vue': '^1.0.0', '@atengk/components': '^1.0.0' },
+      },
+      null,
+      2,
+    ),
+  );
+  writeFile(path.join(web, 'index.html'), '<title>Ateng Solid</title>\n');
+  writeFile(
+    path.join(web, 'src', 'config', 'brand.ts'),
+    `export const BRAND_NAME = 'Ateng Solid';
+export const STORAGE_PREFIX = 'solid';
+`,
+  );
+  writeFile(
+    path.join(web, 'src', 'views', 'Home.vue'),
+    `<script setup lang="ts">
+import { useTable } from '@atengk/vue';
+</script>
+`,
+  );
+  writeFile(
+    path.join(web, 'src', 'modules', 'ext-alpha', 'index.ts'),
+    `import { useTable } from '@atengk/vue';
+export const extAlphaRoute = 'solid-ext-alpha';
+`,
+  );
+  writeFile(
+    path.join(web, 'src', 'modules', 'ext-beta', 'index.ts'),
+    `import { useTable } from '@atengk/vue';
+import { Button } from '@atengk/components';
+export const extBetaRoute = 'solid-ext-beta';
+`,
+  );
+  writeFile(path.join(web, 'src', 'api', 'ext-beta.ts'), 'export const betaApi = "/api/ext-beta";\n');
+
+  // VBen 前端 admin-web-vben
+  const vben = path.join(baseDir, 'ateng-solid-admin-web-vben');
+  writeFile(
+    path.join(vben, 'package.json'),
+    JSON.stringify({ name: 'ateng-solid-admin-web-vben', private: true }, null, 2),
+  );
+  writeFile(
+    path.join(vben, 'cspell.json'),
+    JSON.stringify({ version: '0.2', words: ['vben', 'extalpha', 'extbeta', 'betaprop'] }, null, 2),
+  );
+  const vbenApp = path.join(vben, 'apps', 'web-solid');
+  writeFile(
+    path.join(vbenApp, 'package.json'),
+    JSON.stringify(
+      {
+        name: '@ateng-solid/web-solid',
+        dependencies: { '@vben/preferences': 'workspace:*', '@atengk/vue': '^1.0.0' },
+      },
+      null,
+      2,
+    ),
+  );
+  writeFile(
+    path.join(vbenApp, 'src', 'preferences.ts'),
+    `import { defineOverridesPreferences } from '@vben/preferences';
+export const overridesPreferences = defineOverridesPreferences({ app: { name: 'Ateng Solid' } });
+`,
+  );
+  writeFile(
+    path.join(vbenApp, 'src', 'modules', 'ext-alpha', 'index.ts'),
+    `import { defineOverridesPreferences } from '@vben/preferences';
+export const alphaTag = 'solid-ext-alpha';
+`,
+  );
+  writeFile(
+    path.join(vbenApp, 'src', 'modules', 'ext-beta', 'index.ts'),
+    `import { defineOverridesPreferences } from '@vben/preferences';
+export const betaTag = 'solid-ext-beta';
+`,
+  );
+  writeFile(path.join(vbenApp, 'src', 'api', 'ext-beta.ts'), 'export const vbenBeta = "/api/ext-beta";\n');
+  writeFile(path.join(vben, 'apps', 'web-solid', 'public', 'logo.svg'), '<svg></svg>');
+}
+
+function makeTempDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function commonCliArgs(extra = []) {
+  return [
+    '--slug',
+    'acme-erp',
+    '--package',
+    'com.acme.erp',
+    '--brand',
+    'Acme ERP',
+    '--title',
+    '星辰后台',
+    '--server-mode',
+    'both',
+    '--admin-web',
+    'both',
+    '--force',
+    '--no-verify',
+    '--json',
+    ...extra,
+  ];
+}
+
+test('E2E-EXT-1: omitting --extensions and 1.1 schema default to keeping all extensions cleanly in full mode', async () => {
+  const dirDefault = makeTempDir('solid-ext-keep-all-');
+  const dirLegacy11 = makeTempDir('solid-ext-legacy11-');
+  try {
+    createExtFullStackFixture(dirDefault);
+    createExtFullStackFixture(dirLegacy11);
+
+    const prevCwd = process.cwd();
+    let res1;
+    let res2;
+    try {
+      process.chdir(dirDefault);
+      res1 = await runCli(commonCliArgs(), { extensionsManifest: SYNTHETIC_EXTENSIONS });
+
+      const manifestPath = path.join(os.tmpdir(), `legacy11-${Date.now()}.json`);
+      fs.writeFileSync(
+        manifestPath,
+        JSON.stringify({
+          schemaVersion: '1.1',
+          mode: 'full',
+          topology: 'polyrepo',
+          serverMode: 'both',
+          adminWebVariant: 'both',
+          projectSlug: 'acme-erp',
+          javaPackage: 'com.acme.erp',
+          brandShortName: 'Acme ERP',
+          appTitle: '星辰后台',
+        }),
+        'utf8',
+      );
+      process.chdir(dirLegacy11);
+      try {
+        res2 = await runCli(['--config', manifestPath, '--force', '--no-verify', '--json'], {
+          extensionsManifest: SYNTHETIC_EXTENSIONS,
+        });
+      } finally {
+        fs.rmSync(manifestPath, { force: true });
+      }
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    assert.equal(res1.exitCode, 0);
+    assert.equal(res1.report.ok, true);
+    assert.equal(res1.report.stackProfile.extensionsSpec, 'all');
+    assert.deepEqual(res1.report.stackProfile.selectedExtensions, ['alpha', 'beta']);
+    assert.deepEqual(res1.report.stackProfile.prunedExtensions, []);
+    assert.equal(res1.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(res1.report.guardReport.residualHits, []);
+
+    const srv1 = path.join(dirDefault, 'acme-erp-server');
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srv1,
+          'acme-erp-ext-alpha',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'alpha',
+          'AcmeErpExtAlphaAutoConfiguration.java',
+        ),
+      ),
+      true,
+    );
+    const routes1 = JSON.parse(fs.readFileSync(path.join(srv1, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'));
+    assert.deepEqual(
+      routes1.map(r => r.id),
+      ['acme-erp-system', 'acme-erp-ext-alpha', 'acme-erp-ext-beta'],
+    );
+
+    assert.equal(res2.exitCode, 0);
+    assert.equal(res2.report.stackProfile.extensionsSpec, 'all');
+    assert.deepEqual(res2.report.stackProfile.selectedExtensions, ['alpha', 'beta']);
+    assert.equal(res2.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(res2.report.guardReport.residualHits, []);
+  } finally {
+    fs.rmSync(dirDefault, { recursive: true, force: true });
+    fs.rmSync(dirLegacy11, { recursive: true, force: true });
+  }
+});
+
+test('E2E-EXT-2: --mode full --extensions alpha physically prunes beta across server/gateway/frontends/compose while passing guards', async () => {
+  const dir = makeTempDir('solid-ext-partial-');
+  try {
+    createExtFullStackFixture(dir);
+    const prevCwd = process.cwd();
+    let dryRes;
+    let res;
+    try {
+      process.chdir(dir);
+      dryRes = await runCli(commonCliArgs(['--extensions', 'alpha', '--dry-run']), {
+        extensionsManifest: SYNTHETIC_EXTENSIONS,
+      });
+      res = await runCli(commonCliArgs(['--extensions', 'alpha']), {
+        extensionsManifest: SYNTHETIC_EXTENSIONS,
+      });
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    assert.equal(dryRes.exitCode, 0);
+    assert.equal(dryRes.report.ok, true);
+    assert.ok(dryRes.report.plannedOps.fileDeletes.includes('ateng-solid-server/docs/agents/ext-beta.md'));
+    assert.ok(dryRes.report.plannedOps.dirDeletes.includes('ateng-solid-server/ateng-solid-ext-beta'));
+
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.report.ok, true);
+    assert.equal(res.report.stackProfile.extensionsSpec, 'custom');
+    assert.deepEqual(res.report.stackProfile.selectedExtensions, ['alpha']);
+    assert.deepEqual(res.report.stackProfile.prunedExtensions, ['beta']);
+    assert.equal(res.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(res.report.guardReport.residualHits, []);
+    assert.ok(res.report.warnings.some(w => w.startsWith('EXTENSION_PRUNING_DELETIONS:')));
+
+    const srv = path.join(dir, 'acme-erp-server');
+    // Beta 被完全删除，Alpha 保留并完成改名
+    assert.equal(fs.existsSync(path.join(srv, 'ateng-solid-ext-beta')), false);
+    assert.equal(fs.existsSync(path.join(srv, 'acme-erp-ext-beta')), false);
+    assert.equal(fs.existsSync(path.join(srv, 'docs', 'agents', 'ext-beta.md')), false);
+    assert.equal(fs.existsSync(path.join(srv, 'acme-erp-ext-alpha')), true);
+    assert.equal(fs.existsSync(path.join(srv, 'docs', 'agents', 'ext-alpha.md')), true);
+
+    const rootPom = fs.readFileSync(path.join(srv, 'pom.xml'), 'utf8');
+    assert.equal(rootPom.includes('ext-beta'), false);
+    assert.ok(rootPom.includes('<module>acme-erp-ext-alpha</module>'));
+
+    const bootPom = fs.readFileSync(path.join(srv, 'acme-erp-bootstrap', 'pom.xml'), 'utf8');
+    assert.equal(bootPom.includes('ext-beta'), false);
+    assert.ok(bootPom.includes('acme-erp-ext-alpha'));
+
+    const bootAppYaml = fs.readFileSync(path.join(srv, 'acme-erp-bootstrap', 'src', 'main', 'resources', 'application.yml'), 'utf8');
+    assert.equal(bootAppYaml.includes('EXT_BETA_CFG'), false);
+    assert.equal(bootAppYaml.includes('beta-magic'), false);
+    assert.ok(bootAppYaml.includes('alpha-helper: true'));
+
+    const routes = JSON.parse(fs.readFileSync(path.join(srv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'));
+    assert.deepEqual(
+      routes.map(r => r.id),
+      ['acme-erp-system', 'acme-erp-ext-alpha'],
+    );
+
+    const gwYml = fs.readFileSync(
+      path.join(srv, 'acme-erp-cloud', 'acme-erp-cloud-gateway', 'src', 'main', 'resources', 'application.yml'),
+      'utf8',
+    );
+    assert.equal(gwYml.includes('/ext-beta/webhook/**'), false);
+    assert.ok(gwYml.includes('/ext-alpha/public/**'));
+
+    const secCfg = fs.readFileSync(
+      path.join(srv, 'acme-erp-security', 'src', 'main', 'java', 'com', 'acme', 'erp', 'security', 'AcmeErpSecurityWebMvcConfigurer.java'),
+      'utf8',
+    );
+    assert.equal(secCfg.includes('/api/ext-beta/callback'), false);
+    assert.ok(secCfg.includes('/api/ext-alpha/**'));
+    assert.equal(/,\s*\)/.test(secCfg), false);
+
+    // 双轨前端
+    const web = path.join(dir, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(web, 'src', 'modules', 'ext-beta')), false);
+    assert.equal(fs.existsSync(path.join(web, 'src', 'api', 'ext-beta.ts')), false);
+    const webAlphaIdx = path.join(web, 'src', 'modules', 'ext-alpha', 'index.ts');
+    assert.equal(fs.existsSync(webAlphaIdx), true);
+    assert.ok(fs.readFileSync(webAlphaIdx, 'utf8').includes('acme-erp-ext-alpha'));
+
+    const vben = path.join(dir, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vben, 'apps', 'web-admin', 'src', 'modules', 'ext-beta')), false);
+    assert.equal(fs.existsSync(path.join(vben, 'apps', 'web-admin', 'src', 'api', 'ext-beta.ts')), false);
+    const vbenAlphaIdx = path.join(vben, 'apps', 'web-admin', 'src', 'modules', 'ext-alpha', 'index.ts');
+    assert.equal(fs.existsSync(vbenAlphaIdx), true);
+    assert.ok(fs.readFileSync(vbenAlphaIdx, 'utf8').includes('acme-erp-ext-alpha'));
+
+    const cspell = JSON.parse(fs.readFileSync(path.join(vben, 'cspell.json'), 'utf8'));
+    assert.deepEqual(cspell.words, ['vben', 'extalpha']);
+
+    // Compose & Env
+    const rootEnv = fs.readFileSync(path.join(dir, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.equal(rootEnv.includes('EXT_BETA'), false);
+    assert.ok(rootEnv.includes('ACME_ERP_EXT_ALPHA_ENABLED=true'));
+    assert.ok(rootEnv.includes('ACME_ERP_EXT_ALPHA_BUCKET='));
+
+    const srvEnv = fs.readFileSync(path.join(srv, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.equal(srvEnv.includes('EXT_BETA'), false);
+    assert.ok(srvEnv.includes('ACME_ERP_EXT_ALPHA_BUCKET'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('E2E-EXT-3: --mode full --extensions none prunes all extensions cleanly', async () => {
+  const dir = makeTempDir('solid-ext-none-');
+  try {
+    createExtFullStackFixture(dir);
+    const prevCwd = process.cwd();
+    let res;
+    try {
+      process.chdir(dir);
+      res = await runCli(commonCliArgs(['--extensions', 'none']), {
+        extensionsManifest: SYNTHETIC_EXTENSIONS,
+      });
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.report.ok, true);
+    assert.equal(res.report.stackProfile.extensionsSpec, 'none');
+    assert.deepEqual(res.report.stackProfile.selectedExtensions, []);
+    assert.deepEqual(res.report.stackProfile.prunedExtensions, ['alpha', 'beta']);
+    assert.equal(res.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(res.report.guardReport.residualHits, []);
+
+    const srv = path.join(dir, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srv, 'ateng-solid-ext-alpha')), false);
+    assert.equal(fs.existsSync(path.join(srv, 'ateng-solid-ext-beta')), false);
+    assert.equal(fs.existsSync(path.join(srv, 'acme-erp-ext-alpha')), false);
+    assert.equal(fs.existsSync(path.join(srv, 'acme-erp-ext-beta')), false);
+
+    const routes = JSON.parse(fs.readFileSync(path.join(srv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'));
+    assert.deepEqual(
+      routes.map(r => r.id),
+      ['acme-erp-system'],
+    );
+    const cspell = JSON.parse(fs.readFileSync(path.join(dir, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'));
+    assert.deepEqual(cspell.words, ['vben']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('E2E-EXT-4: --mode brand preserves all extension files while flipping non-prod runtime toggles and skipping prod/nacos for skipProdFiles', async () => {
+  const dirAlpha = makeTempDir('solid-ext-brand-alpha-');
+  const dirNone = makeTempDir('solid-ext-brand-none-');
+  const dirImplicitPruned = makeTempDir('solid-ext-brand-implicit-');
+  try {
+    createExtFullStackFixture(dirAlpha);
+    createExtFullStackFixture(dirNone);
+    createExtFullStackFixture(dirImplicitPruned);
+
+    const prevCwd = process.cwd();
+    let resAlpha;
+    let resNone;
+    let resImplicitPruned;
+    try {
+      process.chdir(dirAlpha);
+      resAlpha = await runCli(
+        [
+          '--mode',
+          'brand',
+          '--slug',
+          'acme-erp',
+          '--brand',
+          'Acme ERP',
+          '--title',
+          '星辰后台',
+          '--server-mode',
+          'both',
+          '--admin-web',
+          'both',
+          '--extensions',
+          'alpha',
+          '--force',
+          '--no-verify',
+          '--json',
+        ],
+        { extensionsManifest: SYNTHETIC_EXTENSIONS },
+      );
+
+      process.chdir(dirNone);
+      resNone = await runCli(
+        [
+          '--mode',
+          'brand',
+          '--slug',
+          'acme-erp',
+          '--brand',
+          'Acme ERP',
+          '--title',
+          '星辰后台',
+          '--server-mode',
+          'both',
+          '--admin-web',
+          'both',
+          '--extensions',
+          'none',
+          '--force',
+          '--no-verify',
+          '--json',
+        ],
+        { extensionsManifest: SYNTHETIC_EXTENSIONS },
+      );
+
+      process.chdir(dirImplicitPruned);
+      resImplicitPruned = await runCli(
+        [
+          '--mode',
+          'brand',
+          '--slug',
+          'acme-erp',
+          '--brand',
+          'Acme ERP',
+          '--title',
+          '星辰后台',
+          '--server-mode',
+          'monolith',
+          '--admin-web',
+          'admin-web',
+          '--force',
+          '--no-verify',
+          '--json',
+        ],
+        { extensionsManifest: SYNTHETIC_EXTENSIONS },
+      );
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    assert.equal(resAlpha.exitCode, 0);
+    assert.equal(resAlpha.report.guardReport.foundationIntegrityOk, true);
+    assert.ok(resAlpha.report.warnings.some(w => w.startsWith('BRAND_MODE_EXTENSIONS_PRESERVED:')));
+
+    const srv = path.join(dirAlpha, 'ateng-solid-server');
+    assert.equal(fs.existsSync(path.join(srv, 'ateng-solid-ext-beta')), true);
+    assert.equal(fs.existsSync(path.join(dirAlpha, 'ateng-solid-admin-web-vben', 'apps', 'web-solid', 'src', 'modules', 'ext-beta')), true);
+    const cspell = JSON.parse(fs.readFileSync(path.join(dirAlpha, 'ateng-solid-admin-web-vben', 'cspell.json'), 'utf8'));
+    assert.equal(cspell.words.includes('extbeta'), true);
+
+    const appYml = fs.readFileSync(path.join(srv, 'ateng-solid-bootstrap', 'src', 'main', 'resources', 'application.yml'), 'utf8');
+    assert.match(appYml, /alpha:\s*\r?\n\s*enabled:\s*true/);
+    assert.match(appYml, /beta:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_BETA_ENABLED:false\}/);
+
+    const prodYml = fs.readFileSync(path.join(srv, 'ateng-solid-bootstrap', 'src', 'main', 'resources', 'application-prod.yml'), 'utf8');
+    assert.match(prodYml, /alpha:\s*\r?\n\s*enabled:\s*false/);
+    assert.match(prodYml, /beta:\s*\r?\n\s*enabled:\s*false/);
+
+    // Nacos 网关模板受 prod 导入链约束，必须遵守 skipProdFiles（alpha 保持 false，beta 变为 false）
+    const nacosGw = fs.readFileSync(path.join(srv, 'deploy', 'nacos', 'ateng-solid-cloud-gateway.yaml'), 'utf8');
+    assert.match(nacosGw, /alpha:\s*\r?\n\s*enabled:\s*false/);
+    assert.match(nacosGw, /beta:\s*\r?\n\s*enabled:\s*false/);
+
+    const rootEnv = fs.readFileSync(path.join(dirAlpha, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.match(rootEnv, /^SOLID_EXT_ALPHA_ENABLED=true$/m);
+    assert.match(rootEnv, /^SOLID_EXT_BETA_ENABLED=false$/m);
+
+    assert.equal(resNone.exitCode, 0);
+    const srvNone = path.join(dirNone, 'ateng-solid-server');
+    const noneYml = fs.readFileSync(path.join(srvNone, 'ateng-solid-bootstrap', 'src', 'main', 'resources', 'application.yml'), 'utf8');
+    assert.match(noneYml, /alpha:\s*\r?\n\s*enabled:\s*false/);
+    assert.match(noneYml, /beta:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_BETA_ENABLED:false\}/);
+
+    assert.equal(resImplicitPruned.exitCode, 0);
+    const implicitRootEnv = fs.readFileSync(path.join(dirImplicitPruned, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.match(implicitRootEnv, /^SOLID_EXT_ALPHA_ENABLED=false$/m);
+    assert.match(implicitRootEnv, /^SOLID_EXT_BETA_ENABLED=false$/m);
+  } finally {
+    fs.rmSync(dirAlpha, { recursive: true, force: true });
+    fs.rmSync(dirNone, { recursive: true, force: true });
+    fs.rmSync(dirImplicitPruned, { recursive: true, force: true });
+  }
+});
+
+test('E2E-EXT-5: verifyFoundationIntegrity still rejects non-extension anchor drops and guards path boundary safely', () => {
+  const dir = makeTempDir('solid-ext-boundary-');
+  try {
+    createExtFullStackFixture(dir);
+    // extra dir named ext-alpha vs prefix ext-a (boundary check)
+    writeFile(
+      path.join(dir, 'ateng-solid-admin-web', 'src', 'modules', 'ext-alpha', 'Keep.vue'),
+      '<script setup lang="ts">\nimport "@atengk/vue";\n</script>\n',
+    );
+    const boundaryBefore = captureFoundationSnapshot({
+      serverDir: path.join(dir, 'ateng-solid-server'),
+      adminWebDir: path.join(dir, 'ateng-solid-admin-web'),
+      adminWebVbenDir: path.join(dir, 'ateng-solid-admin-web-vben'),
+      keepCloud: true,
+      keepAdminWebVben: true,
+      prunedExtensionSpecs: [{ id: 'a', adminWeb: { moduleDirs: ['src/modules/ext-a'] } }],
+    });
+    const fullBefore = captureFoundationSnapshot({
+      serverDir: path.join(dir, 'ateng-solid-server'),
+      adminWebDir: path.join(dir, 'ateng-solid-admin-web'),
+      adminWebVbenDir: path.join(dir, 'ateng-solid-admin-web-vben'),
+      keepCloud: true,
+      keepAdminWebVben: true,
+    });
+    // ext-a 不得误跳 ext-alpha
+    assert.equal(boundaryBefore['@atengk/vue'], fullBefore['@atengk/vue']);
+
+    //  验证 anchorsExclusionPatterns 在保留宿主 Java 中精准剥离专属扩展底座引用
+    writeFile(
+      path.join(dir, 'ateng-solid-server', 'ateng-solid-common', 'src', 'main', 'java', 'io', 'github', 'atengk', 'solid', 'common', 'CoreAnchorHost.java'),
+      'import io.github.atengk.boot.core.BaseCore;\nimport io.github.atengk.boot.BetaHelper;\n',
+    );
+    const baselineSrvSnap = captureFoundationSnapshot({
+      serverDir: path.join(dir, 'ateng-solid-server'),
+      keepCloud: true,
+    });
+    const patternExcludedSnap = captureFoundationSnapshot({
+      serverDir: path.join(dir, 'ateng-solid-server'),
+      keepCloud: true,
+      prunedExtensionSpecs: [{ id: 'beta', anchorsExclusionPatterns: [/io\.github\.atengk\.boot\.BetaHelper/g] }],
+    });
+    assert.equal(patternExcludedSnap['io.github.atengk.boot.'], baselineSrvSnap['io.github.atengk.boot.'] - 1);
+
+    // 验证 removeMavenDependencies 遇到 <exclusions> 内的同名 artifactId 不会误删宿主保留依赖
+    const pomWithExclusions = `<dependencies>
+  <dependency>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-boot-starter-kept</artifactId>
+    <exclusions>
+      <exclusion>
+        <groupId>io.github.atengk</groupId>
+        <artifactId>ateng-solid-ext-beta</artifactId>
+      </exclusion>
+    </exclusions>
+  </dependency>
+  <dependency>
+    <groupId>io.github.atengk</groupId>
+    <artifactId>ateng-solid-ext-beta</artifactId>
+  </dependency>
+</dependencies>
+`;
+    const prunedPom = removeMavenDependencies(pomWithExclusions, ['ateng-solid-ext-beta']);
+    assert.ok(prunedPom.includes('<artifactId>ateng-boot-starter-kept</artifactId>'));
+    assert.equal((prunedPom.match(/<dependency>/g) || []).length, 1);
+
+    // 删除核心文件 src/views/Home.vue 后，非扩展底座丢失仍必须报错拦截
+    fs.rmSync(path.join(dir, 'ateng-solid-admin-web', 'src', 'views', 'Home.vue'));
+    const afterCoreDrop = captureFoundationSnapshot({
+      serverDir: path.join(dir, 'ateng-solid-server'),
+      adminWebDir: path.join(dir, 'ateng-solid-admin-web'),
+      adminWebVbenDir: path.join(dir, 'ateng-solid-admin-web-vben'),
+      keepCloud: true,
+      keepAdminWebVben: true,
+    });
+    const integrity = verifyFoundationIntegrity(fullBefore, afterCoreDrop);
+    assert.equal(integrity.ok, false);
+    assert.ok(integrity.diffs.some(d => d.anchor === '@atengk/vue'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('E2E-EXT-6: single-repo contexts (single-server & single-admin-web-vben) support standalone extension pruning', async () => {
+  const srvWs = makeTempDir('solid-ext-single-srv-');
+  const vbenWs = makeTempDir('solid-ext-single-vben-');
+  try {
+    createExtFullStackFixture(srvWs);
+    createExtFullStackFixture(vbenWs);
+
+    const prevCwd = process.cwd();
+    let srvRes;
+    let vbenRes;
+    try {
+      process.chdir(path.join(srvWs, 'ateng-solid-server'));
+      srvRes = await runCli(
+        [
+          '--topology',
+          'single',
+          '--server-mode',
+          'monolith',
+          '--extensions',
+          'alpha',
+          '--slug',
+          'acme-erp',
+          '--package',
+          'com.acme.erp',
+          '--brand',
+          'Acme ERP',
+          '--title',
+          '星辰后端',
+          '--force',
+          '--no-verify',
+          '--json',
+        ],
+        { extensionsManifest: SYNTHETIC_EXTENSIONS },
+      );
+
+      process.chdir(path.join(vbenWs, 'ateng-solid-admin-web-vben'));
+      vbenRes = await runCli(
+        [
+          '--topology',
+          'single',
+          '--extensions',
+          'alpha',
+          '--slug',
+          'acme-erp',
+          '--brand',
+          'Acme ERP',
+          '--title',
+          '星辰前端',
+          '--force',
+          '--no-verify',
+          '--json',
+        ],
+        { extensionsManifest: SYNTHETIC_EXTENSIONS },
+      );
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    assert.equal(srvRes.exitCode, 0);
+    assert.equal(srvRes.report.ok, true);
+    assert.equal(srvRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(srvRes.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(srvWs, 'ateng-solid-server', 'ateng-solid-ext-beta')), false);
+    assert.equal(fs.existsSync(path.join(srvWs, 'ateng-solid-server', 'acme-erp-ext-alpha')), true);
+
+    assert.equal(vbenRes.exitCode, 0);
+    assert.equal(vbenRes.report.ok, true);
+    assert.equal(vbenRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(vbenRes.report.guardReport.residualHits, []);
+    assert.ok(vbenRes.report.warnings.some(w => w.startsWith('EXTENSION_REQUIRES_SERVER:')));
+    assert.equal(
+      fs.existsSync(path.join(vbenWs, 'ateng-solid-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-beta')),
+      false,
+    );
+    const vbenCspell = JSON.parse(fs.readFileSync(path.join(vbenWs, 'ateng-solid-admin-web-vben', 'cspell.json'), 'utf8'));
+    assert.deepEqual(vbenCspell.words, ['vben', 'extalpha']);
+  } finally {
+    fs.rmSync(srvWs, { recursive: true, force: true });
+    fs.rmSync(vbenWs, { recursive: true, force: true });
+  }
+});
+
+test('E2E-EXT-7: promptInteractive defaults extensions selection to none when user accepts defaults', async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const promptPromise = promptInteractive(
+    {},
+    { mode: 'workspace' },
+    { input, output, extensionsManifest: SYNTHETIC_EXTENSIONS },
+  );
+  for (let i = 0; i < 12; i += 1) {
+    await new Promise(resolve => setImmediate(resolve));
+    input.write('\n');
+  }
+  input.end();
+
+  const collected = await promptPromise;
+  assert.equal(collected.extensions, 'none');
+  assert.equal(collected.serverMode, 'monolith');
+  assert.equal(collected.adminWebVariant, 'admin-web');
+});

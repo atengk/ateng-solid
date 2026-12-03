@@ -2161,6 +2161,40 @@ volumes:
 }
 
 /**
+ * 生成可插拔扩展运行期环境变量开关段（含 full 模式保留的扩展环境变量，仅当声明变量非空时输出）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 环境变量开关文本（空串表示无扩展变量）
+ */
+function renderExtensionEnvTogglesSection(id) {
+  const isFull = id.mode === 'full';
+  const ep = isFull ? id.envPrefix : 'SOLID';
+  const targetSpecs = isFull ? id.selectedExtensionSpecs || [] : id.allExtensionSpecs || [];
+  if (targetSpecs.length === 0) return '';
+  const selectedSet = new Set(id.selectedExtensions || []);
+  const lines = [];
+  for (const spec of targetSpecs) {
+    const toggleVars = spec.runtimeToggleEnvVars || [];
+    const emittedSet = new Set();
+    const enabledVal = !isFull && !id.extensionsExplicit ? 'false' : selectedSet.has(spec.id) ? 'true' : 'false';
+    for (const rawVar of toggleVars) {
+      emittedSet.add(rawVar);
+      const envKey = isFull && rawVar.startsWith('SOLID_') ? `${ep}_${rawVar.slice('SOLID_'.length)}` : rawVar;
+      lines.push(`${envKey}=${enabledVal}`);
+    }
+    if (isFull) {
+      for (const rawExtra of spec.compose?.envVars || []) {
+        if (!rawExtra || emittedSet.has(rawExtra)) continue;
+        const envKey = rawExtra.startsWith('SOLID_') ? `${ep}_${rawExtra.slice('SOLID_'.length)}` : rawExtra;
+        lines.push(`${envKey}=`);
+      }
+    }
+  }
+  if (lines.length === 0) return '';
+  return `# 可插拔扩展运行期开关\n${lines.join('\n')}\n`;
+}
+
+/**
  * 生成按架构选型裁剪后的根 deploy/compose/.env.example。
  *
  * @param {object} id 派生标识对象
@@ -2288,7 +2322,7 @@ ${ep}_TRUSTED_PROXIES=
 # ${ep}_CORS_ENABLED=false
 # ${ep}_CORS_ALLOWED_ORIGINS=
 # ${ep}_CORS_ALLOW_CREDENTIALS=false
-${nacosBlock}
+${renderExtensionEnvTogglesSection(id)}${nacosBlock}
 `;
 }
 

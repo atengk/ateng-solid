@@ -7,9 +7,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { OFFICIAL_EXTENSIONS, parseExtensionSelection } from './extensions-manifest.mjs';
 
-export const SCHEMA_VERSION = '1.1';
-export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1'];
+export const SCHEMA_VERSION = '1.2';
+export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2'];
 export const VALID_MODES = ['full', 'brand'];
 export const VALID_TOPOLOGIES = ['polyrepo', 'monorepo', 'single'];
 export const VALID_SERVER_MODES = ['monolith', 'cloud', 'both', 'none'];
@@ -228,6 +229,15 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     errors.push(`adminWebVariant 必须为 ${VALID_ADMIN_WEB_VARIANTS.join(' / ')} 之一（当前: ${adminWebVariant}）`);
   }
 
+  const extensionsManifest = context.extensionsManifest ?? OFFICIAL_EXTENSIONS;
+  const rawExtensions = pick('extensions', undefined);
+  const extSelection = parseExtensionSelection(rawExtensions, extensionsManifest, {
+    defaultMode: context.defaultExtensionsMode || 'all',
+  });
+  if (!extSelection.valid) {
+    errors.push(...extSelection.errors);
+  }
+
   if (contextMode === 'workspace' && serverMode === 'none' && adminWebVariant === 'none') {
     errors.push('serverMode 与 adminWebVariant 不能同时为 none（工作区至少需保留一端）');
   }
@@ -364,6 +374,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     topology,
     serverMode,
     adminWebVariant,
+    extensions: extSelection.selectedIds,
+    extensionsSpec: extSelection.selectionMode,
+    extensionsExplicit: extSelection.explicit,
     projectSlug,
     javaPackage,
     brandShortName,
@@ -424,6 +437,7 @@ export function generateExampleConfig() {
     topology: 'polyrepo',
     serverMode: 'monolith',
     adminWebVariant: 'admin-web',
+    extensions: 'none',
     projectSlug: 'acme-erp',
     javaPackage: 'com.acme.erp',
     brandShortName: 'Acme ERP',

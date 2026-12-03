@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { buildExtensionRouteReplacements, pruneFrontendExtensionAssets } from '../extensions-manifest.mjs';
 import {
   safeReplaceWithProtection,
   walkFiles,
@@ -274,6 +275,11 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
   const replaceAuthor = Boolean(id.options.replaceAuthor);
   const storagePrefix = isFull ? id.storagePrefix : 'solid';
 
+  // 0. full 模式下优先删除未选扩展目录及附带文件
+  if (isFull && Array.isArray(id.prunedExtensionSpecs) && id.prunedExtensionSpecs.length > 0) {
+    pruneFrontendExtensionAssets(adminWebDir, id.prunedExtensionSpecs, 'adminWeb', ops);
+  }
+
   // 1. 自定义 Logo 与 Favicon 资产处理
   let customLogoUrl = '';
   if (id.logoPath) {
@@ -364,10 +370,14 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
   const testReplacements = [
     [/Ateng@2026/g, id.initPassword],
   ];
+  const extRouteReplacements = isFull
+    ? buildExtensionRouteReplacements(id.selectedExtensionSpecs || [], id.projectSlug)
+    : [];
   if (isFull) {
     testReplacements.push(
       [/ateng-solid-admin-web/g, id.adminWebRepoName],
       [/ateng-solid-server/g, id.serverRepoName],
+      ...extRouteReplacements,
       [/\bAteng Solid\b/g, id.brandShortName],
       [/\bateng-solid\b/g, id.brandShortName],
       [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
@@ -378,6 +388,7 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
     const targetDir = path.join(adminWebDir, subDir);
     if (!fs.existsSync(targetDir)) continue;
     for (const file of walkFiles(targetDir)) {
+      if (!ops.isAlive(file)) continue;
       if (path.resolve(file) === path.resolve(brandTsPath)) continue;
       const content = ops.readText(file);
       const next = safeReplaceWithProtection(content, testReplacements, { replaceAuthor });
@@ -404,6 +415,7 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
     [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
     [/ateng-solid-admin-web/g, id.adminWebRepoName],
     [/ateng-solid-server/g, id.serverRepoName],
+    ...extRouteReplacements,
     [/\bAteng Solid\b/g, id.brandShortName],
     [/\bateng-solid\b/g, id.projectSlug],
     [/solid-theme-mode/g, `${id.storagePrefix}-theme-mode`],
@@ -411,8 +423,9 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
 
   // deploy/docker 与 deploy/compose（保护通用基础 Nginx 镜像）
   const deployDir = path.join(adminWebDir, 'deploy');
-  if (fs.existsSync(deployDir)) {
+  if (ops.isAlive(deployDir)) {
     for (const file of walkFiles(deployDir)) {
+      if (!ops.isAlive(file)) continue;
       ops.writeText(file, safeReplaceWithProtection(ops.readText(file), commonReplacements, { replaceAuthor }));
     }
   }
@@ -437,8 +450,9 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
 
   // .github（仅 polyrepo / single 保留子仓独立 .github；monorepo 由 root 适配器清理）
   const ghDir = path.join(adminWebDir, '.github');
-  if (id.topology !== 'monorepo' && fs.existsSync(ghDir)) {
+  if (id.topology !== 'monorepo' && ops.isAlive(ghDir)) {
     for (const file of walkFiles(ghDir)) {
+      if (!ops.isAlive(file)) continue;
       let next = safeReplaceWithProtection(ops.readText(file), commonReplacements, { replaceAuthor });
       if (path.basename(file) === 'CODEOWNERS') {
         next = next.replace(/@atengk\b/g, `@${id.gitOrg || 'maintainers'}`);
@@ -466,6 +480,7 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
       ops.writeText(path.join(agentsDir, 'extension-guide.md'), renderExtensionGuideMd(id), { isNew: true });
       ops.writeText(path.join(agentsDir, 'issue-tracker.md'), renderIssueTrackerMd(id));
       for (const file of walkFiles(agentsDir)) {
+        if (!ops.isAlive(file)) continue;
         const base = path.basename(file);
         if (base === 'extension-guide.md' || base === 'issue-tracker.md') continue;
         let next = safeReplaceWithProtection(ops.readText(file), commonReplacements, { replaceAuthor });

@@ -12,6 +12,7 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { deriveIdentity } from './derive.mjs';
+import { OFFICIAL_EXTENSIONS, normalizeExtensionsManifest } from './extensions-manifest.mjs';
 import { applyGitAction, cleanupCustomizerTools, OpRecorder, toPosix } from './fs-ops.mjs';
 import {
   captureFoundationSnapshot,
@@ -123,6 +124,7 @@ function parseCliArgs(argv) {
     '--server-mode': 'serverMode',
     '--admin-web': 'adminWebVariant',
     '--admin-web-variant': 'adminWebVariant',
+    '--extensions': 'extensions',
     '--slug': 'projectSlug',
     '--package': 'javaPackage',
     '--brand': 'brandShortName',
@@ -246,6 +248,7 @@ function showHelp() {
 架构形态裁剪（不传则非交互默认 both，交互/Skill 推荐 monolith + admin-web）:
   --server-mode <mode>                后端形态: monolith | cloud | both | none
   --admin-web <variant>               前端形态: admin-web | admin-web-vben | both | none
+  --extensions <all|none|csv>         可插拔扩展选择（非交互默认 all 兼容全留，--init-config/交互/Skill 推荐 none 极简核）
   --keep-e2e                          full 模式下保留并改造根 e2e 测试套件（默认裁剪）
 
 输入与模式:
@@ -275,8 +278,21 @@ function showHelp() {
 `);
 }
 
-async function promptInteractive(seedData, context) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+/**
+ * 交互式引导收集定制配置清单（默认推荐极简内核 `extensions: 'none'`）。
+ *
+ * @param {object} seedData 预设字段种子
+ * @param {object} context 工作区探测上下文
+ * @param {{ input?: NodeJS.ReadableStream, output?: NodeJS.WritableStream, extensionsManifest?: import('./extensions-manifest.mjs').ExtensionSpec[] }} [ioOptions] 交互 I/O 与扩展清单覆盖项
+ * @returns {Promise<object>} 归一化前的用户输入对象
+ */
+export async function promptInteractive(seedData, context, ioOptions = {}) {
+  const manifest = normalizeExtensionsManifest(ioOptions.extensionsManifest ?? OFFICIAL_EXTENSIONS);
+  const availableIds = manifest.map(spec => spec.id);
+  const rl = readline.createInterface({
+    input: ioOptions.input || process.stdin,
+    output: ioOptions.output || process.stderr,
+  });
   try {
     const ask = async (label, defVal = '') => {
       const suffix = defVal ? ` [${defVal}]` : '';
@@ -310,17 +326,28 @@ async function promptInteractive(seedData, context) {
       adminWebVariant = 'admin-web-vben';
     }
 
+    const defaultExt = Array.isArray(seedData.extensions)
+      ? seedData.extensions.map(v => String(v ?? '').trim()).filter(Boolean).join(',') || 'none'
+      : seedData.extensions != null && String(seedData.extensions).trim() !== ''
+        ? String(seedData.extensions).trim()
+        : 'none';
+    const extHint =
+      availableIds.length > 0
+        ? `可选: ${availableIds.join('/')} / all / none，逗号分隔`
+        : 'none/all，当前暂无内置扩展可跳过';
+    const extensions = await ask(`5. 可插拔扩展 extensions (${extHint})`, defaultExt);
+
     const needServer = serverMode !== 'none';
-    const projectSlug = await ask('5. 项目代号 projectSlug (kebab-case)', seedData.projectSlug || 'acme-erp');
+    const projectSlug = await ask('6. 项目代号 projectSlug (kebab-case)', seedData.projectSlug || 'acme-erp');
     const javaPackage =
       mode === 'full' && needServer
-        ? await ask('6. Java 根包名 javaPackage', seedData.javaPackage || 'com.acme.erp')
+        ? await ask('7. Java 根包名 javaPackage', seedData.javaPackage || 'com.acme.erp')
         : seedData.javaPackage || '';
-    const brandShortName = await ask('7. 品牌短名 brandShortName', seedData.brandShortName || 'Acme ERP');
-    const appTitle = await ask('8. 应用全称 appTitle', seedData.appTitle || `${brandShortName} 管理后台`);
-    const primaryColor = await ask('9. 品牌主色 primaryColor (留空保持 #1d4ed8)', seedData.primaryColor || '');
-    const initPassword = await ask('10. 系统初始密码 initPassword', seedData.initPassword || 'ChangeMe@2026');
-    const gitBaseUrl = await ask('11. Git 仓库前缀 URL (可选)', seedData.gitBaseUrl || '');
+    const brandShortName = await ask('8. 品牌短名 brandShortName', seedData.brandShortName || 'Acme ERP');
+    const appTitle = await ask('9. 应用全称 appTitle', seedData.appTitle || `${brandShortName} 管理后台`);
+    const primaryColor = await ask('10. 品牌主色 primaryColor (留空保持 #1d4ed8)', seedData.primaryColor || '');
+    const initPassword = await ask('11. 系统初始密码 initPassword', seedData.initPassword || 'ChangeMe@2026');
+    const gitBaseUrl = await ask('12. Git 仓库前缀 URL (可选)', seedData.gitBaseUrl || '');
 
     return {
       ...seedData,
@@ -328,6 +355,7 @@ async function promptInteractive(seedData, context) {
       topology,
       serverMode,
       adminWebVariant,
+      extensions,
       projectSlug,
       javaPackage,
       brandShortName,
@@ -450,10 +478,12 @@ function collectPruningSummary(context, id) {
 /**
  * 编程式或 CLI 执行定制流程的主函数（可供自动化测试直接导入调用）。
  *
- * @param {string[]} argv 命令行参数数组
+ * @param {string[]} [argv] 命令行参数数组
+ * @param {{ extensionsManifest?: import('./extensions-manifest.mjs').ExtensionSpec[], interactiveIo?: { input?: NodeJS.ReadableStream, output?: NodeJS.WritableStream } }} [runtimeOptions] 运行时注入选项（供单测与扩展调试使用）
  * @returns {Promise<{ exitCode: number, report: object }>} 执行状态码与结构化报告
  */
-export async function runCli(argv = process.argv.slice(2)) {
+export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) {
+  const extensionsManifest = normalizeExtensionsManifest(runtimeOptions.extensionsManifest ?? OFFICIAL_EXTENSIONS);
   const { flags, data } = parseCliArgs(argv);
 
   if (flags.help) {
@@ -488,7 +518,16 @@ export async function runCli(argv = process.argv.slice(2)) {
       throw new Error(`指定的配置文件不存在: ${configAbs}`);
     }
     manifestDir = path.dirname(configAbs);
-    mergedInput = JSON.parse(fs.readFileSync(configAbs, 'utf8'));
+    let parsedConfig;
+    try {
+      parsedConfig = JSON.parse(fs.readFileSync(configAbs, 'utf8'));
+    } catch (err) {
+      throw new Error(`配置文件 JSON 解析失败 (${configAbs}): ${err.message}`, { cause: err });
+    }
+    if (!parsedConfig || typeof parsedConfig !== 'object' || Array.isArray(parsedConfig)) {
+      throw new Error(`配置文件根节点必须为 JSON 对象 (${configAbs})`);
+    }
+    mergedInput = parsedConfig;
   }
 
   const optionKeys = new Set([
@@ -506,6 +545,7 @@ export async function runCli(argv = process.argv.slice(2)) {
     'topology',
     'serverMode',
     'adminWebVariant',
+    'extensions',
     'projectSlug',
     'javaPackage',
     'brandShortName',
@@ -528,7 +568,10 @@ export async function runCli(argv = process.argv.slice(2)) {
   }
 
   if (flags.interactive) {
-    mergedInput = await promptInteractive(mergedInput, context);
+    mergedInput = await promptInteractive(mergedInput, context, {
+      ...(runtimeOptions.interactiveIo || {}),
+      extensionsManifest,
+    });
   }
 
   const validation = validateAndNormalizeInput(mergedInput, {
@@ -536,6 +579,7 @@ export async function runCli(argv = process.argv.slice(2)) {
     hasServer: context.hasServer,
     hasAdminWeb: context.hasAdminWeb,
     baseDir: manifestDir,
+    extensionsManifest,
   });
 
   if (!validation.valid) {
@@ -558,12 +602,29 @@ export async function runCli(argv = process.argv.slice(2)) {
     throw new Error('在根工作区目录下请使用 polyrepo 或 monorepo；single 仅用于独立子仓库目录');
   }
 
-  const id = deriveIdentity(config);
+  const id = deriveIdentity(config, { extensionsManifest });
   const warnings = [];
 
   const prunedItems = collectPruningSummary(context, id);
   if (prunedItems.length > 0) {
     warnings.push(`STACK_PRUNING_DELETIONS: 将按选型 [${id.serverMode} + ${id.adminWebVariant}] 物理删除 -> ${prunedItems.join('；')}`);
+  }
+  if (id.mode === 'full' && id.prunedExtensionSpecs.length > 0) {
+    warnings.push(
+      `EXTENSION_PRUNING_DELETIONS: 将按扩展选型 [${id.extensionsSpec}] 物理删除未选扩展 -> ${id.prunedExtensionSpecs.map(s => s.id).join(', ')}`,
+    );
+  } else if (id.mode === 'brand' && id.extensionsExplicit && id.allExtensionSpecs.length > 0) {
+    warnings.push(
+      `BRAND_MODE_EXTENSIONS_PRESERVED: brand 模式保留全部扩展源码，仅按选型 [${id.extensionsSpec}] 调整非 prod 默认开关`,
+    );
+  }
+  if (id.serverMode === 'none') {
+    const serverDependentExts = id.selectedExtensionSpecs.filter(s => s.requiresServer);
+    if (serverDependentExts.length > 0) {
+      warnings.push(
+        `EXTENSION_REQUIRES_SERVER: 所选扩展 [${serverDependentExts.map(s => s.id).join(', ')}] 声明依赖后端服务，当前 serverMode=none 已仅保留前端侧资产（需对接外部独立后端）`,
+      );
+    }
   }
 
   // 前置门禁 1：Git 洁净度（覆盖全部既有仓库目录，包括拟裁剪仓库）
@@ -596,7 +657,12 @@ export async function runCli(argv = process.argv.slice(2)) {
       adminWebVbenDir: context.adminWebVbenDir,
     },
     id.options.allowPrerelease,
-    { serverMode: id.serverMode, adminWebVariant: id.adminWebVariant },
+    {
+      serverMode: id.serverMode,
+      adminWebVariant: id.adminWebVariant,
+      prunedServerModules:
+        id.mode === 'full' ? id.prunedExtensionSpecs.flatMap(spec => spec.server?.mavenModules || []) : [],
+    },
   );
   if (prereleaseCheck.blocked) {
     const blockedReport = {
@@ -636,6 +702,7 @@ export async function runCli(argv = process.argv.slice(2)) {
     keepCloud: id.keepCloud,
     keepAdminWeb: id.keepAdminWeb && Boolean(context.adminWebDir),
     keepAdminWebVben: id.keepAdminWebVben && Boolean(context.adminWebVbenDir),
+    prunedExtensionSpecs: id.mode === 'full' ? id.prunedExtensionSpecs : [],
   });
 
   const ops = new OpRecorder(context.rootDir, flags.dryRun);
@@ -768,6 +835,9 @@ export async function runCli(argv = process.argv.slice(2)) {
       serverMode: id.serverMode,
       adminWebVariant: id.adminWebVariant,
       keepE2e: id.keepE2e,
+      extensionsSpec: id.extensionsSpec,
+      selectedExtensions: id.selectedExtensions,
+      prunedExtensions: id.prunedExtensions,
     },
     derivedIdentity: {
       projectSlug: id.projectSlug,

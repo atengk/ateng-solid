@@ -5,6 +5,13 @@
  * @since 2026-11-29
  */
 
+import {
+  collectExtensionClassSuffixes,
+  getExtensionSpecsByIds,
+  normalizeExtensionsManifest,
+  OFFICIAL_EXTENSIONS,
+} from './extensions-manifest.mjs';
+
 /**
  * 将 kebab-case 标识转为 PascalCase（如 acme-erp -> AcmeErp）。
  *
@@ -211,9 +218,10 @@ export function computeBrandColorPalette(hex) {
  * 基于已校验清单派生全工作区确定性工程标识集合。
  *
  * @param {object} config validateAndNormalizeInput 产出的规范配置
+ * @param {{ extensionsManifest?: import('./extensions-manifest.mjs').ExtensionSpec[] }} [context] 可选扩展清单上下文
  * @returns {object} 完整派生标识对象
  */
-export function deriveIdentity(config) {
+export function deriveIdentity(config, context = {}) {
   const {
     projectSlug,
     javaPackage,
@@ -226,6 +234,13 @@ export function deriveIdentity(config) {
     overrides,
     options,
   } = config;
+  const allExtensionSpecs = normalizeExtensionsManifest(context.extensionsManifest ?? OFFICIAL_EXTENSIONS);
+  const selectedIdList = Array.isArray(config.extensions)
+    ? config.extensions
+    : allExtensionSpecs.map(spec => spec.id);
+  const selectedExtensionSpecs = getExtensionSpecsByIds(selectedIdList, allExtensionSpecs);
+  const selectedIdSet = new Set(selectedExtensionSpecs.map(spec => spec.id));
+  const prunedExtensionSpecs = allExtensionSpecs.filter(spec => !selectedIdSet.has(spec.id));
   const snake = slugToSnake(projectSlug);
   const pascal = slugToPascal(projectSlug);
   const pkgSegments = javaPackage ? javaPackage.split('.') : [];
@@ -298,11 +313,32 @@ export function deriveIdentity(config) {
   const primaryColor = overrides.primaryColor || '#1d4ed8';
   const palette = overrides.primaryColor ? computeBrandColorPalette(overrides.primaryColor) : null;
 
+  const extensionModuleMap = {};
+  for (const spec of allExtensionSpecs) {
+    for (const modName of spec.server?.mavenModules || []) {
+      const targetName = isFull
+        ? modName.startsWith('ateng-solid-')
+          ? `${modulePrefix}-${modName.slice('ateng-solid-'.length)}`
+          : `${modulePrefix}-${modName}`
+        : modName;
+      extensionModuleMap[modName] = targetName;
+    }
+  }
+
   return {
     mode,
     topology,
     serverMode,
     adminWebVariant,
+    extensionsSpec: config.extensionsSpec || 'all',
+    extensionsExplicit: Boolean(config.extensionsExplicit),
+    selectedExtensions: selectedExtensionSpecs.map(spec => spec.id),
+    prunedExtensions: prunedExtensionSpecs.map(spec => spec.id),
+    allExtensionSpecs,
+    selectedExtensionSpecs,
+    prunedExtensionSpecs,
+    extensionClassSuffixes: collectExtensionClassSuffixes(allExtensionSpecs),
+    extensionModuleMap,
     keepServer,
     keepMonolith,
     keepCloud,

@@ -41,10 +41,13 @@ description: >-
      - `admin-web`（仅保留自研极简版，删除 `admin-web-vben/`）
      - `admin-web-vben`（仅保留 VBen 生态版并收敛仓名为 `<slug>-admin-web`，删除 `admin-web/` 与 `solid-admin-ux` Skill）
      - `both`（保留双管理端） / `none`（仅后端项目，移除前端）
-  4. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）
-  5. `brandShortName`：侧栏与登录面板品牌短名（如 `Acme ERP`）
-  6. `appTitle`：应用显示全称（如 `星辰 ERP 管理后台`）
-  7. `topology`：目标仓库拓扑（`polyrepo` 保持多仓 / `monorepo` 合并为单 Git 仓 / `single` 仅改单仓）
+  4. `extensions`：可插拔扩展选择（必问，交互/新开项目推荐默认值 `'none'` 保持极简内核；传 `'all'` 全保留或逗号分隔扩展 ID 如 `file,notice`）：
+     - `full` 模式下将对未选扩展执行前后端/网关/POM/YAML/`cspell.json` 物理无残留裁剪；
+     - `brand` 模式下保留全部扩展源码，仅按选型更新非 `prod` 配置与 `.env.example` 的运行期默认开关
+  5. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）
+  6. `brandShortName`：侧栏与登录面板品牌短名（如 `Acme ERP`）
+  7. `appTitle`：应用显示全称（如 `星辰 ERP 管理后台`）
+  8. `topology`：目标仓库拓扑（`polyrepo` 保持多仓 / `monorepo` 合并为单 Git 仓 / `single` 仅改单仓）
 - **可选定制项**：
   - `mode`：`full`（默认全量白标脱壳）或 `brand`（仅换标换库名，保留包名，仍支持裁剪）
   - `keepE2e`：`full` 模式默认 `false` 删除 `e2e/` 与测试子命令；需要保留则设为 `true`
@@ -64,7 +67,7 @@ node scripts/customize/index.mjs --config "<scratch>/customize.json" --dry-run -
 ```
 
 向用户清晰呈现预演报告核心摘要：
-- `stackProfile`（选定的 `serverMode`、`adminWebVariant`、`keepE2e`）与 **拟物理删除目录/文件清单**（`plannedOps.dirDeletes` / `plannedOps.fileDeletes`）；
+- `stackProfile`（选定的 `serverMode`、`adminWebVariant`、`keepE2e`、`extensionsSpec`、`selectedExtensions`、`prunedExtensions`）与 **拟物理删除目录/文件清单**（`plannedOps.dirDeletes` / `plannedOps.fileDeletes`）；
 - 派生标识全表（`groupId`、`serverRepoName`、`adminWebRepoName`、`adminWebVbenRepoName`、`classPrefix`、`configPrefix`、`envPrefix`、`redisKeyPrefix`、`dbName`、`storagePrefix`）；
 - 计划重命名目录/文件数、更新文件数；
 - 任何阻塞或警告（特别关注 `prereleaseBlocked` 是否因拟保留端含 `-SNAPSHOT`/`file:.yalc` 触发——若处于联调测试且用户明确同意，方可在正式执行时附加 `--allow-prerelease`；若选 `monorepo` 或 `--reset-git`，必须高亮提示 `DANGEROUS_GIT_RESET`）。

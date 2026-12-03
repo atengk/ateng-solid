@@ -239,6 +239,7 @@ CUSTOMIZE_COMMON_FILES=(
   "scripts/customize.sh"
   "scripts/customize/index.mjs"
   "scripts/customize/schema.mjs"
+  "scripts/customize/extensions-manifest.mjs"
   "scripts/customize/derive.mjs"
   "scripts/customize/guards.mjs"
   "scripts/customize/fs-ops.mjs"

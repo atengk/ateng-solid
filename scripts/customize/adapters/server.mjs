@@ -8,6 +8,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  applyExtensionRuntimeTogglesToEnv,
+  applyExtensionRuntimeTogglesToYaml,
+  buildExtensionRouteReplacements,
+  collectExtensionExclusionMarkerIds,
+  escapeRegExp,
+  removeEnvVars,
+  removeGatewayRoutesByIds,
+  removeJavaExcludePaths,
+  removeMavenDependencies,
+  removeMavenModules,
+  removeYamlExcludePaths,
+  stripXmlMarkerBlocks,
+  stripYamlMarkerBlocks,
+} from '../extensions-manifest.mjs';
+import {
   moveJavaPackageTree,
   rewriteMarkdownYamlBlocks,
   rewriteSolidConfigYamlBlock,
@@ -274,6 +289,11 @@ function updateServerDeployCompose(serverDir, id, ops, docReplacements, javaAndC
     ops.deleteFile(path.join(composeDir, 'compose.yaml'));
   }
 
+  const prunedSpecs = id.mode === 'full' ? id.prunedExtensionSpecs || [] : [];
+  const prunedMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs);
+  const prunedEnvVars = Array.from(new Set(prunedSpecs.flatMap(spec => spec.compose?.envVars || [])));
+  const selectedIdSet = new Set(id.selectedExtensions || []);
+
   const imageReplacements = [
     [/ghcr\.io\/atengk\/ateng-solid-server/g, `ghcr.io/${id.imageOwner}/${id.serverRepoName}`],
     [/ghcr\.io\/atengk\/ateng-solid-cloud-gateway/g, `ghcr.io/${id.imageOwner}/${id.moduleNames.cloudGateway}`],
@@ -293,6 +313,9 @@ function updateServerDeployCompose(serverDir, id, ops, docReplacements, javaAndC
     }
     let next = ops.readText(abs);
     if (id.mode === 'full') {
+      if (prunedMarkerIds.length > 0) {
+        next = stripYamlMarkerBlocks(next, prunedMarkerIds);
+      }
       next = safeReplaceWithProtection(next, [...imageReplacements, ...docReplacements, ...javaAndConfigReplacements], {
         replaceAuthor,
       });
@@ -316,13 +339,217 @@ function updateServerDeployCompose(serverDir, id, ops, docReplacements, javaAndC
         .replace(/^SOLID_SERVER_PORT=.*\r?\n/gm, '');
     }
     if (id.mode === 'full') {
+      if (prunedMarkerIds.length > 0) {
+        nextEnv = stripYamlMarkerBlocks(nextEnv, prunedMarkerIds);
+      }
+      if (prunedEnvVars.length > 0) {
+        nextEnv = removeEnvVars(nextEnv, prunedEnvVars);
+      }
       nextEnv = safeReplaceWithProtection(nextEnv, [...imageReplacements, ...docReplacements, ...javaAndConfigReplacements], {
         replaceAuthor,
       });
     } else {
+      if (id.extensionsExplicit && (id.allExtensionSpecs || []).length > 0) {
+        nextEnv = applyExtensionRuntimeTogglesToEnv(nextEnv, id.allExtensionSpecs, selectedIdSet);
+      }
       nextEnv = safeReplaceWithProtection(nextEnv, [[/ateng_solid/g, id.dbName]], { replaceAuthor });
     }
     ops.writeText(envExample, nextEnv);
+  }
+}
+
+function deletePathSafely(ops, absPath) {
+  if (!ops.isAlive(absPath)) return;
+  if (fs.existsSync(absPath) && fs.statSync(absPath).isDirectory()) {
+    ops.deleteDir(absPath);
+  } else {
+    ops.deleteFile(absPath);
+  }
+}
+
+function adaptServerYamlText(rawText, id, javaAndConfigReplacements, replaceAuthor, { isProdFile = false, applyBrandToggles = true } = {}) {
+  const isFull = id.mode === 'full';
+  let nextYaml = safeReplaceWithProtection(rawText, javaAndConfigReplacements, { replaceAuthor });
+  if (!isFull && applyBrandToggles && id.extensionsExplicit && (id.allExtensionSpecs || []).length > 0) {
+    nextYaml = applyExtensionRuntimeTogglesToYaml(nextYaml, id.allExtensionSpecs, new Set(id.selectedExtensions || []), {
+      isProdFile,
+    });
+  }
+  if (isFull) {
+    nextYaml = rewriteSolidConfigYamlBlock(nextYaml, id.configPrefix);
+  }
+  return nextYaml;
+}
+
+function pruneServerExtensionsFull(serverDir, id, ops) {
+  const prunedSpecs = id.prunedExtensionSpecs || [];
+  if (id.mode !== 'full' || prunedSpecs.length === 0) {
+    return;
+  }
+
+  const prunedModules = [];
+  const prunedExtraPaths = [];
+  const prunedGatewayRouteIds = [];
+  const prunedGatewayExcludePaths = [];
+  const prunedSecurityExcludePaths = [];
+  const hostDepsByPom = new Map();
+  const yamlMarkersByFile = new Map();
+
+  for (const spec of prunedSpecs) {
+    for (const modName of spec.server?.mavenModules || []) {
+      prunedModules.push(modName);
+      ops.deleteDir(path.join(serverDir, modName));
+    }
+    for (const extraRel of spec.server?.extraPaths || []) {
+      prunedExtraPaths.push(extraRel);
+      deletePathSafely(ops, path.join(serverDir, extraRel));
+    }
+    for (const dep of spec.server?.hostDependencies || []) {
+      const list = hostDepsByPom.get(dep.pomRelPath) || [];
+      list.push(dep);
+      hostDepsByPom.set(dep.pomRelPath, list);
+    }
+    for (const blk of spec.server?.yamlMarkerBlocks || []) {
+      const list = yamlMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      yamlMarkersByFile.set(blk.fileRelPath, list);
+    }
+    prunedGatewayRouteIds.push(...(spec.server?.gatewayRouteIds || []));
+    prunedGatewayExcludePaths.push(...(spec.server?.gatewayExcludePaths || []));
+    prunedSecurityExcludePaths.push(...(spec.server?.securityExcludePaths || []));
+  }
+
+  const allPrunedMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs);
+  const rootPomPath = path.join(serverDir, 'pom.xml');
+  if (ops.isAlive(rootPomPath)) {
+    let rootPom = ops.readText(rootPomPath);
+    rootPom = removeMavenModules(rootPom, prunedModules);
+    rootPom = removeMavenDependencies(rootPom, prunedModules);
+    if (allPrunedMarkerIds.length > 0) {
+      rootPom = stripXmlMarkerBlocks(rootPom, allPrunedMarkerIds);
+    }
+    ops.writeText(rootPomPath, rootPom);
+  }
+
+  for (const [pomRel, deps] of hostDepsByPom.entries()) {
+    if (!id.keepCloud && pomRel.replaceAll('\\', '/').includes('ateng-solid-cloud/')) {
+      continue;
+    }
+    const pomAbs = path.join(serverDir, pomRel);
+    if (!ops.isAlive(pomAbs)) continue;
+    let pomText = ops.readText(pomAbs);
+    const artifactIds = deps.map(d => d.artifactId);
+    const markerIds = deps.map(d => d.markerId).filter(Boolean);
+    pomText = removeMavenDependencies(pomText, artifactIds);
+    if (markerIds.length > 0) {
+      pomText = stripXmlMarkerBlocks(pomText, markerIds);
+    }
+    ops.writeText(pomAbs, pomText);
+  }
+
+  for (const [fileRel, markerIds] of yamlMarkersByFile.entries()) {
+    const posixRel = fileRel.replaceAll('\\', '/');
+    if (!id.keepCloud && (posixRel.includes('ateng-solid-cloud/') || posixRel.includes('deploy/nacos/'))) {
+      continue;
+    }
+    const yamlAbs = path.join(serverDir, fileRel);
+    if (!ops.isAlive(yamlAbs)) continue;
+    ops.writeText(yamlAbs, stripYamlMarkerBlocks(ops.readText(yamlAbs), markerIds));
+  }
+
+  if (id.keepCloud) {
+    if (prunedGatewayRouteIds.length > 0) {
+      const routesAbs = path.join(serverDir, 'deploy', 'nacos', 'gateway-routes.json');
+      if (ops.isAlive(routesAbs)) {
+        ops.writeText(routesAbs, removeGatewayRoutesByIds(ops.readText(routesAbs), prunedGatewayRouteIds));
+      }
+    }
+    if (prunedGatewayExcludePaths.length > 0) {
+      for (const gwRel of [
+        path.join('ateng-solid-cloud', 'ateng-solid-cloud-gateway', 'src', 'main', 'resources', 'application.yml'),
+        path.join('deploy', 'nacos', 'ateng-solid-cloud-gateway.yaml'),
+      ]) {
+        const gwAbs = path.join(serverDir, gwRel);
+        if (ops.isAlive(gwAbs)) {
+          ops.writeText(gwAbs, removeYamlExcludePaths(ops.readText(gwAbs), prunedGatewayExcludePaths));
+        }
+      }
+    }
+  }
+
+  if (prunedSecurityExcludePaths.length > 0) {
+    const secCfgAbs = path.join(
+      serverDir,
+      'ateng-solid-security',
+      'src',
+      'main',
+      'java',
+      'io',
+      'github',
+      'atengk',
+      'solid',
+      'security',
+      'SolidSecurityWebMvcConfigurer.java',
+    );
+    if (ops.isAlive(secCfgAbs)) {
+      ops.writeText(secCfgAbs, removeJavaExcludePaths(ops.readText(secCfgAbs), prunedSecurityExcludePaths));
+    }
+  }
+}
+
+function adaptSelectedExtensionResources(modDir, oldModName, id, ops, javaAndConfigReplacements, replaceAuthor) {
+  const isFull = id.mode === 'full';
+  const autoConfigImports = path.join(
+    modDir,
+    'src',
+    'main',
+    'resources',
+    'META-INF',
+    'spring',
+    'org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+  );
+  if (isFull && ops.isAlive(autoConfigImports)) {
+    ops.writeText(
+      autoConfigImports,
+      safeReplaceWithProtection(ops.readText(autoConfigImports), javaAndConfigReplacements, { replaceAuthor }),
+    );
+  }
+
+  for (const scope of ['main', 'test']) {
+    const resDir = path.join(modDir, 'src', scope, 'resources');
+    if (!ops.isAlive(resDir)) continue;
+    for (const file of walkFiles(resDir)) {
+      if (!ops.isAlive(file)) continue;
+      if (file.endsWith('.yml') || file.endsWith('.yaml')) {
+        const base = path.basename(file);
+        const isProdFile = base === 'application-prod.yml' || base === 'application-prod.yaml';
+        if (isFull || base.startsWith('application')) {
+          ops.writeText(
+            file,
+            adaptServerYamlText(ops.readText(file), id, javaAndConfigReplacements, replaceAuthor, {
+              isProdFile,
+              applyBrandToggles: base.startsWith('application'),
+            }),
+          );
+        }
+      } else if (file.endsWith('.sql')) {
+        let sql = ops.readText(file);
+        if (path.basename(file).includes('_init')) {
+          sql = sql.replace(/'Ateng@2026'/g, `'${escapeSqlLiteral(id.initPassword)}'`);
+        }
+        if (isFull) {
+          sql = safeReplaceWithProtection(
+            sql,
+            [
+              [new RegExp(escapeRegExp(oldModName), 'g'), id.extensionModuleMap?.[oldModName] || oldModName],
+              [/\bateng-solid\b/g, id.projectSlug],
+            ],
+            { replaceAuthor },
+          );
+        }
+        ops.writeText(file, sql);
+      }
+    }
   }
 }
 
@@ -349,6 +576,14 @@ export function customizeServer(serverDir, id, ops, warnings) {
   const targetAppName = isFull ? id.serverRepoName : `${id.projectSlug}-server`;
   const snake = id.projectSlug.replaceAll('-', '_');
   const finalBootstrapName = id.keepMonolith ? id.moduleNames.bootstrap : id.moduleNames.coreTests;
+  const selectedIdSet = new Set(id.selectedExtensions || []);
+  const selectedExtSpecs = isFull ? id.selectedExtensionSpecs || [] : id.allExtensionSpecs || [];
+  const selectedExtModules = selectedExtSpecs.flatMap(spec => spec.server?.mavenModules || []);
+
+  // 0. full 模式下优先执行声明式未选扩展物理裁剪（删除目录、POM 声明/依赖、网关路由与白名单、YAML 围栏）
+  if (isFull) {
+    pruneServerExtensionsFull(serverDir, id, ops);
+  }
 
   // 1. Flyway 迁移脚本改造（V1.0.1 种子口令/租户/部门 + full 态全量 SQL 注释替换，递归覆盖 mysql/postgresql 方言目录）
   const migrationDir = path.join(serverDir, systemDirName, 'src', 'main', 'resources', 'db', 'migration', 'system');
@@ -395,6 +630,14 @@ export function customizeServer(serverDir, id, ops, warnings) {
     javaAndConfigReplacements.push([/super-admin-username:\s*superadmin/g, `super-admin-username: ${id.superAdminUsername}`]);
   }
 
+  const allClassRenames = Array.from(new Set([...(id.extensionClassSuffixes || []), ...SOLID_CLASS_RENAMES])).sort(
+    (a, b) => b.length - a.length,
+  );
+  const extModuleReplacements = Object.entries(id.extensionModuleMap || {})
+    .sort((a, b) => b[0].length - a[0].length)
+    .map(([oldMod, newMod]) => [new RegExp(escapeRegExp(oldMod), 'g'), newMod]);
+  const extRouteReplacements = isFull ? buildExtensionRouteReplacements(selectedExtSpecs, id.projectSlug) : [];
+
   if (!isFull) {
     if (id.serverMode === 'cloud') {
       javaAndConfigReplacements.push([/ateng-solid-bootstrap/g, id.moduleNames.coreTests]);
@@ -410,13 +653,14 @@ export function customizeServer(serverDir, id, ops, warnings) {
     );
   } else {
     javaAndConfigReplacements.push([/Ateng@Login1/g, buildSafeCloudLoginPassword(id.classPrefix)]);
-    for (const suffix of SOLID_CLASS_RENAMES) {
-      javaAndConfigReplacements.push([new RegExp(`\\bSolid${suffix}\\b`, 'g'), `${id.classPrefix}${suffix}`]);
+    for (const suffix of allClassRenames) {
+      javaAndConfigReplacements.push([new RegExp(`\\bSolid${escapeRegExp(suffix)}\\b`, 'g'), `${id.classPrefix}${suffix}`]);
     }
     javaAndConfigReplacements.push(
       [/io\.github\.atengk\.solid/g, id.javaPackage],
       [/io\/github\/atengk\/solid/g, id.javaPackageSlash],
       [/ateng\.solid/g, id.configPrefix],
+      ...extModuleReplacements,
       [/ateng-solid-cloud-gateway/g, id.moduleNames.cloudGateway],
       [/ateng-solid-cloud-auth/g, id.moduleNames.cloudAuth],
       [/ateng-solid-cloud-system/g, id.moduleNames.cloudSystem],
@@ -437,6 +681,7 @@ export function customizeServer(serverDir, id, ops, warnings) {
       [/\bsolid-auth\b/g, `${id.projectSlug}-auth`],
       [/\bsolid-system\b/g, `${id.projectSlug}-system`],
       [/\bsolid-storage-local\b/g, `${id.projectSlug}-storage-local`],
+      ...extRouteReplacements,
       [/\bateng-solid\b/g, id.projectSlug],
       [/ateng_solid_test/g, id.testDbName],
       [/ateng_solid/g, id.dbName],
@@ -476,10 +721,11 @@ export function customizeServer(serverDir, id, ops, warnings) {
         continue;
       }
       const abs = path.join(bootMainResourcesDir, file);
-      let nextYaml = safeReplaceWithProtection(ops.readText(abs), javaAndConfigReplacements, { replaceAuthor });
-      if (isFull) {
-        nextYaml = rewriteSolidConfigYamlBlock(nextYaml, id.configPrefix);
-      }
+      if (!ops.isAlive(abs)) continue;
+      const isProdFile = file === 'application-prod.yml' || file === 'application-prod.yaml';
+      const nextYaml = adaptServerYamlText(ops.readText(abs), id, javaAndConfigReplacements, replaceAuthor, {
+        isProdFile,
+      });
       if (id.serverMode === 'cloud') {
         ops.writeText(path.join(bootTestResourcesDir, file), nextYaml, { isNew: true });
       } else {
@@ -537,18 +783,19 @@ export function customizeServer(serverDir, id, ops, warnings) {
           continue;
         }
         const abs = path.join(shellResDir, file);
-        let nextYaml = safeReplaceWithProtection(ops.readText(abs), javaAndConfigReplacements, { replaceAuthor });
-        if (isFull) {
-          nextYaml = rewriteSolidConfigYamlBlock(nextYaml, id.configPrefix);
-        }
+        if (!ops.isAlive(abs)) continue;
+        const isProdFile = file === 'application-prod.yml' || file === 'application-prod.yaml';
+        const nextYaml = adaptServerYamlText(ops.readText(abs), id, javaAndConfigReplacements, replaceAuthor, {
+          isProdFile,
+        });
         ops.writeText(abs, nextYaml);
       }
     }
 
     const nacosDir = path.join(serverDir, 'deploy', 'nacos');
-    if (fs.existsSync(nacosDir)) {
+    if (ops.isAlive(nacosDir)) {
       const routesJson = path.join(nacosDir, 'gateway-routes.json');
-      if (fs.existsSync(routesJson) && isFull) {
+      if (ops.isAlive(routesJson) && isFull) {
         ops.writeText(
           routesJson,
           safeReplaceWithProtection(ops.readText(routesJson), javaAndConfigReplacements, { replaceAuthor }),
@@ -563,11 +810,11 @@ export function customizeServer(serverDir, id, ops, warnings) {
       ];
       for (const [oldFile, newFile] of nacosYamlRenames) {
         const abs = path.join(nacosDir, oldFile);
-        if (!fs.existsSync(abs)) continue;
-        let nextYaml = safeReplaceWithProtection(ops.readText(abs), javaAndConfigReplacements, { replaceAuthor });
-        if (isFull) {
-          nextYaml = rewriteSolidConfigYamlBlock(nextYaml, id.configPrefix);
-        }
+        if (!ops.isAlive(abs)) continue;
+        // Nacos 配置模板会直接被各微服务 application-prod.yml 导入，brand 开关调优须按 prod 规则遵守 skipProdFiles
+        const nextYaml = adaptServerYamlText(ops.readText(abs), id, javaAndConfigReplacements, replaceAuthor, {
+          isProdFile: true,
+        });
         ops.writeText(abs, nextYaml);
         if (isFull && oldFile !== newFile) {
           ops.renameFile(abs, path.join(nacosDir, newFile));
@@ -586,7 +833,7 @@ export function customizeServer(serverDir, id, ops, warnings) {
 
       if (isFull) {
         const base = path.basename(file);
-        for (const suffix of SOLID_CLASS_RENAMES) {
+        for (const suffix of allClassRenames) {
           if (base === `Solid${suffix}.java`) {
             ops.renameFile(file, path.join(path.dirname(file), `${id.classPrefix}${suffix}.java`));
             break;
@@ -611,6 +858,14 @@ export function customizeServer(serverDir, id, ops, warnings) {
     if (!fs.existsSync(modDir)) continue;
     processJavaRoot(path.join(modDir, 'src', 'main', 'java'));
     processJavaRoot(path.join(modDir, 'src', 'test', 'java'));
+  }
+
+  for (const extMod of selectedExtModules) {
+    const modDir = path.join(serverDir, extMod);
+    if (!ops.isAlive(modDir)) continue;
+    processJavaRoot(path.join(modDir, 'src', 'main', 'java'));
+    processJavaRoot(path.join(modDir, 'src', 'test', 'java'));
+    adaptSelectedExtensionResources(modDir, extMod, id, ops, javaAndConfigReplacements, replaceAuthor);
   }
 
   // bootstrap 模块 Java 源码（cloud 模式迁移启动类至 src/test/java 并删除 src/main）
@@ -661,6 +916,7 @@ export function customizeServer(serverDir, id, ops, warnings) {
       id.gitBaseUrl ? `${id.gitBaseUrl}/${id.serverRepoName}` : `https://example.com/${id.serverRepoName}`,
     ],
     [/<groupId>io\.github\.atengk<\/groupId>/g, `<groupId>${id.groupId}</groupId>`],
+    ...extModuleReplacements,
     [/ateng-solid-cloud-gateway/g, id.moduleNames.cloudGateway],
     [/ateng-solid-cloud-auth/g, id.moduleNames.cloudAuth],
     [/ateng-solid-cloud-system/g, id.moduleNames.cloudSystem],
@@ -743,9 +999,10 @@ export function customizeServer(serverDir, id, ops, warnings) {
     return;
   }
 
-  // 11. full 模式更新其余 POM（sharedCore + cloud）
+  // 11. full 模式更新其余 POM（sharedCore + 已选扩展 + cloud）
   const otherPoms = [
     ...sharedCoreModules.map(m => path.join(serverDir, m, 'pom.xml')),
+    ...selectedExtModules.map(m => path.join(serverDir, m, 'pom.xml')),
     ...(id.keepCloud
       ? [
           path.join(serverDir, cloudRootName, 'pom.xml'),
@@ -754,22 +1011,23 @@ export function customizeServer(serverDir, id, ops, warnings) {
       : []),
   ];
   for (const pom of otherPoms) {
-    if (!fs.existsSync(pom)) continue;
+    if (!ops.isAlive(pom)) continue;
     ops.writeText(pom, safeReplaceWithProtection(ops.readText(pom), pomReplacements, { replaceAuthor }));
   }
 
   // 12. full 模式提前更新各模块 CONTEXT.md / README.md（必须在目录重命名前完成）
   const docTargetModules = [
     ...sharedCoreModules,
+    ...selectedExtModules,
     bootstrapDirName,
     ...(id.keepCloud ? [cloudRootName, ...cloudShells.map(s => path.join(cloudRootName, s))] : []),
   ];
   for (const modOldRel of docTargetModules) {
     const modDir = path.join(serverDir, modOldRel);
-    if (!fs.existsSync(modDir)) continue;
+    if (!ops.isAlive(modDir)) continue;
     for (const docName of ['CONTEXT.md', 'README.md']) {
       const docPath = path.join(modDir, docName);
-      if (!fs.existsSync(docPath)) continue;
+      if (!ops.isAlive(docPath)) continue;
       let next = safeReplaceWithProtection(ops.readText(docPath), docReplacements, { replaceAuthor });
       next = rewriteMarkdownYamlBlocks(next, id.configPrefix);
       ops.writeText(docPath, next);
@@ -788,6 +1046,13 @@ export function customizeServer(serverDir, id, ops, warnings) {
   for (const [oldDir, newDir] of dirMappings) {
     ops.renameDir(path.join(serverDir, oldDir), path.join(serverDir, newDir));
   }
+  for (const extMod of selectedExtModules) {
+    const targetExtDir = id.extensionModuleMap?.[extMod] || extMod;
+    const oldAbs = path.join(serverDir, extMod);
+    if (extMod !== targetExtDir && ops.isAlive(oldAbs)) {
+      ops.renameDir(oldAbs, path.join(serverDir, targetExtDir));
+    }
+  }
   if (id.keepCloud) {
     const cloudDirAbs = path.join(serverDir, cloudRootName);
     if (fs.existsSync(cloudDirAbs)) {
@@ -800,7 +1065,8 @@ export function customizeServer(serverDir, id, ops, warnings) {
 
   // 14. full 模式更新 scripts/server.sh 与 scripts/cloud.sh
   const shReplacements = [
-    ...SOLID_CLASS_RENAMES.map(suffix => [new RegExp(`\\bSolid${suffix}\\b`, 'g'), `${id.classPrefix}${suffix}`]),
+    ...allClassRenames.map(suffix => [new RegExp(`\\bSolid${escapeRegExp(suffix)}\\b`, 'g'), `${id.classPrefix}${suffix}`]),
+    ...extModuleReplacements,
     [/ateng-solid-cloud-gateway/g, id.moduleNames.cloudGateway],
     [/ateng-solid-cloud-auth/g, id.moduleNames.cloudAuth],
     [/ateng-solid-cloud-system/g, id.moduleNames.cloudSystem],
@@ -873,6 +1139,7 @@ export function customizeServer(serverDir, id, ops, warnings) {
       ops.writeText(path.join(agentsDir, 'extension-guide.md'), renderExtensionGuideMd(id), { isNew: true });
       ops.writeText(path.join(agentsDir, 'issue-tracker.md'), renderIssueTrackerMd(id));
       for (const file of walkFiles(agentsDir)) {
+        if (!ops.isAlive(file)) continue;
         const base = path.basename(file);
         if (base === 'extension-guide.md' || base === 'issue-tracker.md') continue;
         let next = safeReplaceWithProtection(ops.readText(file), docReplacements, { replaceAuthor });

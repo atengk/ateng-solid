@@ -54,6 +54,30 @@ export class OpRecorder {
     return toPosix(path.relative(this.workspaceRoot, path.resolve(targetPath))) || '.';
   }
 
+  /**
+   * 判断目标文件或目录在当前操作视图（含 dry-run 虚拟删除/新建态）下是否仍存活。
+   *
+   * @param {string} targetPath 目标路径
+   * @returns {boolean} 是否存活
+   */
+  isAlive(targetPath) {
+    const abs = path.resolve(targetPath);
+    const relPath = this.rel(abs);
+    if (this.fileDeletes.has(relPath) || this.dirDeletes.has(relPath)) {
+      return false;
+    }
+    for (const delDir of this.dirDeletes) {
+      if (delDir === '.') return false;
+      if (relPath.startsWith(`${delDir}/`)) {
+        return false;
+      }
+    }
+    if (this.virtualTexts.has(abs)) {
+      return true;
+    }
+    return fs.existsSync(abs);
+  }
+
   readText(filePath) {
     const abs = path.resolve(filePath);
     if (this.virtualTexts.has(abs)) {

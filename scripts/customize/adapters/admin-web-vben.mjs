@@ -11,6 +11,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  buildExtensionRouteReplacements,
+  escapeRegExp,
+  pruneFrontendExtensionAssets,
+  removeCspellWords,
+} from '../extensions-manifest.mjs';
+import {
   safeReplaceWithProtection,
   walkFiles,
 } from '../fs-ops.mjs';
@@ -181,6 +187,16 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
   const oldAppDir = path.join(vbenDir, oldAppRel);
   const publicDir = path.join(oldAppDir, 'public');
 
+  // 0. full 模式下优先删除未选扩展目录并精确清理 VBen cspell 词表
+  if (isFull && Array.isArray(id.prunedExtensionSpecs) && id.prunedExtensionSpecs.length > 0) {
+    pruneFrontendExtensionAssets(vbenDir, id.prunedExtensionSpecs, 'adminWebVben', ops);
+    const wordsToRemove = id.prunedExtensionSpecs.flatMap(spec => spec.adminWebVben?.cspellWords || []);
+    const cspellPath = path.join(vbenDir, 'cspell.json');
+    if (wordsToRemove.length > 0 && ops.isAlive(cspellPath)) {
+      ops.writeText(cspellPath, removeCspellWords(ops.readText(cspellPath), wordsToRemove));
+    }
+  }
+
   // 1. 自定义 Logo 与透明 Favicon 资产处理
   let customLogoSource = '/logo.svg';
   if (id.logoPath) {
@@ -293,9 +309,11 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
   }
 
   const srcDir = path.join(oldAppDir, 'src');
+  const extRouteReplacements = isFull ? buildExtensionRouteReplacements(id.selectedExtensionSpecs || [], id.projectSlug) : [];
   if (fs.existsSync(srcDir)) {
     for (const file of walkFiles(srcDir)) {
-      const posix = file.replaceAll('\\', '/');
+      if (!ops.isAlive(file)) continue;
+      const posix = path.resolve(file).replaceAll('\\', '/');
       let text = ops.readText(file);
 
       // 密码强度测试中保证 4 类字符断言永不退化
@@ -308,8 +326,8 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
       if (posix.endsWith('/brand-and-layout.spec.ts')) {
         text = text
           .replace(/VITE_APP_TITLE=Ateng Solid 管理后台/g, `VITE_APP_TITLE=${id.appTitle}`)
-          .replace(new RegExp(origPageTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), nextPageTitle)
-          .replace(new RegExp(origPageDesc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), nextPageDesc);
+          .replace(new RegExp(escapeRegExp(origPageTitle), 'g'), nextPageTitle)
+          .replace(new RegExp(escapeRegExp(origPageDesc), 'g'), nextPageDesc);
         if (id.faviconPath) {
           text = text
             .replace(
@@ -336,6 +354,7 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
           [/ateng-solid-admin-web-vben/g, id.adminWebVbenRepoName],
           [/ateng-solid-admin-web/g, id.adminWebRepoName],
           [/ateng-solid-server/g, id.serverRepoName],
+          ...extRouteReplacements,
           [/\bateng-solid\b/g, id.projectSlug],
         );
       } else {
@@ -450,13 +469,15 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
     [/ateng-solid-admin-web-vben/g, id.adminWebVbenRepoName],
     [/ateng-solid-admin-web/g, id.adminWebRepoName],
     [/ateng-solid-server/g, id.serverRepoName],
+    ...extRouteReplacements,
     [/\bAteng Solid\b/g, id.brandShortName],
     [/\bateng-solid\b/g, id.projectSlug],
   ];
 
   const deployDir = path.join(vbenDir, 'deploy');
-  if (fs.existsSync(deployDir)) {
+  if (ops.isAlive(deployDir)) {
     for (const file of walkFiles(deployDir)) {
+      if (!ops.isAlive(file)) continue;
       ops.writeText(file, safeReplaceWithProtection(ops.readText(file), commonReplacements, { replaceAuthor }));
     }
   }
@@ -479,8 +500,9 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
   }
 
   const ghDir = path.join(vbenDir, '.github');
-  if (id.topology !== 'monorepo' && fs.existsSync(ghDir)) {
+  if (id.topology !== 'monorepo' && ops.isAlive(ghDir)) {
     for (const file of walkFiles(ghDir)) {
+      if (!ops.isAlive(file)) continue;
       let next = safeReplaceWithProtection(ops.readText(file), commonReplacements, { replaceAuthor });
       if (path.basename(file) === 'CODEOWNERS') {
         next = next.replace(/@atengk\b/g, `@${id.gitOrg || 'maintainers'}`);
@@ -510,6 +532,7 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
       ops.writeText(path.join(agentsDir, 'extension-guide.md'), renderExtensionGuideMd(id), { isNew: true });
       ops.writeText(path.join(agentsDir, 'issue-tracker.md'), renderIssueTrackerMd(id));
       for (const file of walkFiles(agentsDir)) {
+        if (!ops.isAlive(file)) continue;
         const base = path.basename(file);
         if (base === 'extension-guide.md' || base === 'issue-tracker.md') continue;
         let next = safeReplaceWithProtection(ops.readText(file), commonReplacements, { replaceAuthor });

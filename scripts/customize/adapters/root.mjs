@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { applyExtensionRuntimeTogglesToEnv } from '../extensions-manifest.mjs';
 import {
   safeReplaceWithProtection,
   toPosix,
@@ -212,6 +213,16 @@ function updateRootDeployCompose(rootDir, id, ops) {
     ops.writeText(path.join(composeDir, '.env.example'), renderRootDeployEnvExample(id));
     ops.deleteFile(path.join(composeDir, 'update.sh'));
     ops.writeText(path.join(composeDir, 'deploy.sh'), renderRootDeploySh(id));
+  } else if (id.extensionsExplicit && (id.allExtensionSpecs || []).length > 0) {
+    const envExamplePath = path.join(composeDir, '.env.example');
+    if (fs.existsSync(envExamplePath)) {
+      const nextEnv = applyExtensionRuntimeTogglesToEnv(
+        ops.readText(envExamplePath),
+        id.allExtensionSpecs,
+        new Set(id.selectedExtensions || []),
+      );
+      ops.writeText(envExamplePath, nextEnv);
+    }
   }
 }
 
@@ -428,6 +439,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
     ops.writeText(path.join(rootAgentsDir, 'extension-guide.md'), renderExtensionGuideMd(id), { isNew: true });
     ops.writeText(path.join(rootAgentsDir, 'issue-tracker.md'), renderIssueTrackerMd(id));
     for (const file of walkFiles(rootAgentsDir)) {
+      if (!ops.isAlive(file)) continue;
       const base = path.basename(file);
       if (base === 'extension-guide.md' || base === 'issue-tracker.md') continue;
       let next = safeReplaceWithProtection(ops.readText(file), rootReplacements, { replaceAuthor });

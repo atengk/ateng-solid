@@ -8,6 +8,14 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  collectExtensionExclusionMarkerIds,
+  collectExtensionExclusionPaths,
+  collectExtensionExclusionPatterns,
+  escapeRegExp,
+  stripXmlMarkerBlocks,
+  stripYamlMarkerBlocks,
+} from './extensions-manifest.mjs';
 import { toPosix, walkFiles } from './fs-ops.mjs';
 
 const SERVER_BOOT_ANCHORS = ['ateng-boot-bom', 'io.github.atengk.boot.', 'ateng.boot.'];
@@ -114,12 +122,18 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
   const adminWebVariant = profile.adminWebVariant || 'both';
   const keepAdminWeb = adminWebVariant === 'admin-web' || adminWebVariant === 'both';
   const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
+  const prunedServerModules = Array.isArray(profile.prunedServerModules)
+    ? profile.prunedServerModules.map(m => String(m || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')).filter(Boolean)
+    : [];
 
   if (keepServer && targets.serverDir && fs.existsSync(targets.serverDir)) {
     const pomFiles = walkFiles(targets.serverDir).filter(f => {
       if (path.basename(f) !== 'pom.xml') return false;
-      const posix = toPosix(f);
-      if (!keepCloud && posix.includes('/ateng-solid-cloud/')) {
+      const relPosix = `/${toPosix(path.relative(targets.serverDir, f))}`;
+      if (!keepCloud && matchesSubPath(relPosix, 'ateng-solid-cloud')) {
+        return false;
+      }
+      if (prunedServerModules.some(sub => matchesSubPath(relPosix, sub))) {
         return false;
       }
       return true;
@@ -188,8 +202,41 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
   };
 }
 
-function countAnchorsInDir(dir, anchors, counts, { skipSubDirs = [] } = {}) {
+function matchesSubPath(relPosixPath, subPath) {
+  const clean = String(subPath || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+  if (!clean) return false;
+  const target = `/${clean}`;
+  return relPosixPath === target || relPosixPath.startsWith(`${target}/`);
+}
+
+function stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns) {
+  let working = content;
+  if (stripMarkerIds.length > 0) {
+    if (ext === '.xml') {
+      working = stripXmlMarkerBlocks(working, stripMarkerIds);
+    } else if (ext === '.yml' || ext === '.yaml') {
+      working = stripYamlMarkerBlocks(working, stripMarkerIds);
+    }
+  }
+  for (const pat of stripPatterns) {
+    if (typeof pat === 'string') {
+      working = working.replaceAll(pat, '');
+    } else if (pat instanceof RegExp) {
+      const globalPat = pat.global ? new RegExp(pat.source, pat.flags) : new RegExp(pat.source, `${pat.flags}g`);
+      working = working.replace(globalPat, '');
+    }
+  }
+  return working;
+}
+
+function countAnchorsInDir(
+  dir,
+  anchors,
+  counts,
+  { skipSubDirs = [], stripMarkerIds = [], stripPatterns = [], baseDir = dir } = {},
+) {
   if (!dir || !fs.existsSync(dir)) return;
+  const rootPosix = toPosix(path.resolve(baseDir || dir)).replace(/\/+$/, '');
   const ignoreDirs = new Set([
     '.git',
     'node_modules',
@@ -204,22 +251,24 @@ function countAnchorsInDir(dir, anchors, counts, { skipSubDirs = [] } = {}) {
     '.agents',
   ]);
   for (const file of walkFiles(dir, ignoreDirs)) {
-    const posix = toPosix(file);
-    const base = path.basename(posix);
+    const absPosix = toPosix(path.resolve(file));
+    const relPosix = absPosix.startsWith(`${rootPosix}/`) ? `/${absPosix.slice(rootPosix.length + 1)}` : absPosix;
+    const base = path.basename(absPosix);
     if (
-      posix.includes('/scripts/customize/') ||
+      absPosix.includes('/scripts/customize/') ||
       base === 'application-local.yml' ||
       base === 'application-cloud-local.yml' ||
       base === '.env.local'
     ) {
       continue;
     }
-    if (skipSubDirs.some(sub => posix.includes(sub))) {
+    if (skipSubDirs.some(sub => matchesSubPath(relPosix, sub))) {
       continue;
     }
     const ext = path.extname(file).toLowerCase();
     if (!CODE_AND_BUILD_EXTS.has(ext)) continue;
     let content = fs.readFileSync(file, 'utf8');
+    content = stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns);
     if (ext === '.xml') {
       content = content.replace(/<!--[\s\S]*?-->/g, '');
     }
@@ -237,7 +286,7 @@ function countAnchorsInDir(dir, anchors, counts, { skipSubDirs = [] } = {}) {
  * 统计代码与构建文件中上游底座关键标识频次，用于改造前后完整性比对。
  * 支持传入路径数组（全量锚点）或分端目标对象（按拟保留形态精准采样，防止合法裁剪误报）。
  *
- * @param {string[]|{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, serverMode?: string, keepServer?: boolean, keepCloud?: boolean, keepAdminWeb?: boolean, keepAdminWebVben?: boolean }} scanSpec 待扫描目录列表或分端目标
+ * @param {string[]|{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, serverMode?: string, keepServer?: boolean, keepCloud?: boolean, keepAdminWeb?: boolean, keepAdminWebVben?: boolean, prunedExtensionSpecs?: Array<object> }} scanSpec 待扫描目录列表或分端目标
  * @returns {Record<string, number>} 各底座锚点出现总次数
  */
 export function captureFoundationSnapshot(scanSpec) {
@@ -259,20 +308,36 @@ export function captureFoundationSnapshot(scanSpec) {
   const keepCloud = scanSpec.keepCloud !== undefined ? scanSpec.keepCloud : scanSpec.serverMode === 'cloud' || scanSpec.serverMode === 'both';
   const keepAdminWeb = scanSpec.keepAdminWeb !== false && Boolean(scanSpec.adminWebDir);
   const keepAdminWebVben = Boolean(scanSpec.keepAdminWebVben) && Boolean(scanSpec.adminWebVbenDir);
+  const prunedSpecs = Array.isArray(scanSpec.prunedExtensionSpecs) ? scanSpec.prunedExtensionSpecs : [];
+  const stripMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs);
+  const stripPatterns = collectExtensionExclusionPatterns(prunedSpecs);
 
   if (keepServer) {
     const srvAnchors = keepCloud ? [...SERVER_BOOT_ANCHORS, ...SERVER_CLOUD_ANCHORS] : [...SERVER_BOOT_ANCHORS];
     initKeys(srvAnchors);
-    const skipSubs = keepCloud ? [] : ['/ateng-solid-cloud/', '/deploy/nacos/'];
-    countAnchorsInDir(scanSpec.serverDir, srvAnchors, counts, { skipSubDirs: skipSubs });
+    const baseSkipSubs = keepCloud ? [] : ['/ateng-solid-cloud/', '/deploy/nacos/'];
+    countAnchorsInDir(scanSpec.serverDir, srvAnchors, counts, {
+      skipSubDirs: [...baseSkipSubs, ...collectExtensionExclusionPaths(prunedSpecs, 'server')],
+      stripMarkerIds,
+      stripPatterns,
+    });
   }
   if (keepAdminWeb) {
     initKeys(ADMIN_WEB_ANCHORS);
-    countAnchorsInDir(scanSpec.adminWebDir, ADMIN_WEB_ANCHORS, counts);
+    countAnchorsInDir(scanSpec.adminWebDir, ADMIN_WEB_ANCHORS, counts, {
+      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'adminWeb'),
+      stripMarkerIds,
+      stripPatterns,
+    });
   }
   if (keepAdminWebVben) {
     initKeys(ADMIN_WEB_VBEN_ANCHORS);
-    countAnchorsInDir(path.join(scanSpec.adminWebVbenDir, 'apps'), ADMIN_WEB_VBEN_ANCHORS, counts);
+    countAnchorsInDir(path.join(scanSpec.adminWebVbenDir, 'apps'), ADMIN_WEB_VBEN_ANCHORS, counts, {
+      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'adminWebVben'),
+      stripMarkerIds,
+      stripPatterns,
+      baseDir: scanSpec.adminWebVbenDir,
+    });
   }
   return counts;
 }
@@ -371,11 +436,17 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     /@ateng-solid\/web-solid\b/g,
     /\bapps\/web-solid\b/g,
     /\bsolid-vben-/g,
+    /(?<![-.\w])solid-ext-[a-z0-9-]+(?![-.\w])/g,
     /\bateng-solid-vben-storage-key\b/g,
     /\bSOLID_[A-Z0-9_]+\b/g,
     /\b(?:SolidApplication|SolidConstants|SolidTenantProperties|SolidAuthProperties|SolidSystemProperties|SolidDataPermissionHandler|SolidUserRolePermissionLoader|SolidOperateLogStorageProvider|SolidOperateLogStorageProviderTest|SolidDataPermissionHandlerTest|SolidSecurityAutoConfiguration|SolidSecurityWebMvcConfigurer|SolidSecuritySpiTest|SolidCloudGatewayApplication|SolidCloudAuthApplication|SolidCloudSystemApplication)\b/g,
     /Ateng@Test2026/g,
   ];
+  const extClassSuffixes = Array.isArray(identity.extensionClassSuffixes) ? identity.extensionClassSuffixes : [];
+  if (extClassSuffixes.length > 0) {
+    const escapedSuffixes = extClassSuffixes.map(s => escapeRegExp(s));
+    fullChecks.push(new RegExp(`\\bSolid(?:${escapedSuffixes.join('|')})\\b`, 'g'));
+  }
   const commonChecks = identity.initPassword !== 'Ateng@2026' ? [/Ateng@2026/g] : [];
 
   const checks = identity.mode === 'full' ? [...fullChecks, ...commonChecks] : commonChecks;
