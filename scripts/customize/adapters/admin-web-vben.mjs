@@ -298,11 +298,23 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
   // 6. 替换 apps/web-solid/vite.config.ts 与 src/**（含布局与 Vitest 单测）
   const viteConfigPath = path.join(oldAppDir, 'vite.config.ts');
   if (fs.existsSync(viteConfigPath)) {
-    let vc = ops.readText(viteConfigPath).replace(/'ateng-solid Repo'/g, `'${id.brandShortName} Repo'`);
+    const targetRepoUrl =
+      isFull || id.gitBaseUrl
+        ? id.gitBaseUrl
+          ? `${id.gitBaseUrl}/${id.adminWebVbenRepoName}`
+          : `https://example.com/${id.adminWebVbenRepoName}`
+        : 'https://github.com/atengk/ateng-solid-admin-web-vben';
+    const singleLineEntry = `        '${id.brandShortName} Repo': '${targetRepoUrl}',`;
+    const formattedPrintInfoEntry =
+      singleLineEntry.length <= 80
+        ? singleLineEntry
+        : `        '${id.brandShortName} Repo':\n          '${targetRepoUrl}',`;
+    let vc = ops.readText(viteConfigPath).replace(
+      /^ {8}'ateng-solid Repo':\r?\n\s*'https:\/\/github\.com\/atengk\/ateng-solid-admin-web-vben',$/m,
+      formattedPrintInfoEntry,
+    );
+    vc = vc.replace(/'ateng-solid Repo'/g, `'${id.brandShortName} Repo'`);
     if (isFull || id.gitBaseUrl) {
-      const targetRepoUrl = id.gitBaseUrl
-        ? `${id.gitBaseUrl}/${id.adminWebVbenRepoName}`
-        : `https://example.com/${id.adminWebVbenRepoName}`;
       vc = vc.replace(/https:\/\/github\.com\/atengk\/ateng-solid-admin-web-vben/g, targetRepoUrl);
     }
     ops.writeText(viteConfigPath, vc);
@@ -354,6 +366,7 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
           [/ateng-solid-admin-web-vben/g, id.adminWebVbenRepoName],
           [/ateng-solid-admin-web/g, id.adminWebRepoName],
           [/ateng-solid-server/g, id.serverRepoName],
+          [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
           ...extRouteReplacements,
           [/\bateng-solid\b/g, id.projectSlug],
         );

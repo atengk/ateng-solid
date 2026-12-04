@@ -2172,26 +2172,33 @@ function renderExtensionEnvTogglesSection(id) {
   const targetSpecs = isFull ? id.selectedExtensionSpecs || [] : id.allExtensionSpecs || [];
   if (targetSpecs.length === 0) return '';
   const selectedSet = new Set(id.selectedExtensions || []);
-  const lines = [];
+  const blocks = [];
   for (const spec of targetSpecs) {
+    const specLines = [];
     const toggleVars = spec.runtimeToggleEnvVars || [];
     const emittedSet = new Set();
     const enabledVal = !isFull && !id.extensionsExplicit ? 'false' : selectedSet.has(spec.id) ? 'true' : 'false';
     for (const rawVar of toggleVars) {
       emittedSet.add(rawVar);
       const envKey = isFull && rawVar.startsWith('SOLID_') ? `${ep}_${rawVar.slice('SOLID_'.length)}` : rawVar;
-      lines.push(`${envKey}=${enabledVal}`);
+      specLines.push(`${envKey}=${enabledVal}`);
     }
-    if (isFull) {
-      for (const rawExtra of spec.compose?.envVars || []) {
-        if (!rawExtra || emittedSet.has(rawExtra)) continue;
-        const envKey = rawExtra.startsWith('SOLID_') ? `${ep}_${rawExtra.slice('SOLID_'.length)}` : rawExtra;
-        lines.push(`${envKey}=`);
-      }
+    for (const rawExtra of spec.compose?.envVars || []) {
+      if (!rawExtra || emittedSet.has(rawExtra)) continue;
+      emittedSet.add(rawExtra);
+      const envKey = isFull && rawExtra.startsWith('SOLID_') ? `${ep}_${rawExtra.slice('SOLID_'.length)}` : rawExtra;
+      specLines.push(`${envKey}=`);
+    }
+    if (specLines.length === 0) continue;
+    const markerId = spec.compose?.markerIds?.[0];
+    if (markerId) {
+      blocks.push(`# === EXT:${markerId}:START ===\n${specLines.join('\n')}\n# === EXT:${markerId}:END ===`);
+    } else {
+      blocks.push(specLines.join('\n'));
     }
   }
-  if (lines.length === 0) return '';
-  return `# 可插拔扩展运行期开关\n${lines.join('\n')}\n`;
+  if (blocks.length === 0) return '';
+  return `# 可插拔扩展运行期开关\n${blocks.join('\n')}\n`;
 }
 
 /**
@@ -2297,10 +2304,12 @@ ${ep}_AUTH_SESSION_HANDLE_SECRET=YOUR_SESSION_HANDLE_SECRET
 
 # ------------------------------------------------------------------------------
 # 7. 对象存储
-# 外链提示：容器内若用 host.docker.internal 访问 S3，公网浏览器无法解析，生产请填写浏览器可达的 ${ep}_S3_DOMAIN
+# 外链提示：容器内若用 host.docker.internal 访问 S3，公网浏览器无法解析；
+#           浏览器直传/头像预签名请填写浏览器可达的 ${ep}_S3_PRESIGN_ENDPOINT，公开直链请填写 ${ep}_S3_DOMAIN
 # ------------------------------------------------------------------------------
 ${ep}_STORAGE_TYPE=s3
 ${ep}_S3_ENDPOINT=http://host.docker.internal:9000
+${ep}_S3_PRESIGN_ENDPOINT=
 ${ep}_S3_BUCKET=YOUR_S3_BUCKET
 ${ep}_S3_ACCESS_KEY=YOUR_S3_ACCESS_KEY
 ${ep}_S3_SECRET_KEY=YOUR_S3_SECRET_KEY

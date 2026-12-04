@@ -11,9 +11,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { removeMavenDependencies } from '../extensions-manifest.mjs';
+import { OFFICIAL_EXTENSIONS, removeMavenDependencies } from '../extensions-manifest.mjs';
+import { deriveIdentity } from '../derive.mjs';
 import { captureFoundationSnapshot, verifyFoundationIntegrity } from '../guards.mjs';
 import { promptInteractive, runCli } from '../index.mjs';
+import { validateAndNormalizeInput } from '../schema.mjs';
+import { renderRootDeployEnvExample } from '../templates/runtime-and-deploy.mjs';
 
 const SYNTHETIC_EXTENSIONS = [
   {
@@ -1198,4 +1201,172 @@ test('E2E-EXT-7: promptInteractive defaults extensions selection to none when us
   assert.equal(collected.extensions, 'none');
   assert.equal(collected.serverMode, 'monolith');
   assert.equal(collected.adminWebVariant, 'admin-web');
+});
+
+test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID_S3_PRESIGN_ENDPOINT across full/brand env templates', () => {
+  const fileSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'file');
+  assert.ok(fileSpec);
+  assert.equal(fileSpec.compose.envVars.includes('SOLID_S3_PRESIGN_ENDPOINT'), false);
+  assert.deepEqual(fileSpec.compose.envVars, ['SOLID_EXT_FILE_ENABLED', 'SOLID_EXT_FILE_PUBLIC_BASE_URL']);
+  assert.deepEqual(fileSpec.server.gatewayRouteIds, ['solid-ext-file']);
+
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullNoneEnv = buildEnv('full', 'none');
+  assert.match(fullNoneEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
+  assert.equal(fullNoneEnv.includes('EXT_FILE'), false);
+
+  const fullFileEnv = buildEnv('full', 'file');
+  assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
+  assert.match(fullFileEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
+  assert.match(fullFileEnv, /^ACME_ERP_EXT_FILE_PUBLIC_BASE_URL=$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_FILE_PUBLIC_BASE_URL=$/m);
+});
+
+function copyRealWorkspaceWithoutHeavyDirs(srcRoot, dstRoot) {
+  const skipDirs = new Set(['.git', 'node_modules', 'target', 'dist', '.yalc', '.turbo', '.idea', 'logs', 'tmp']);
+  const stack = [[srcRoot, dstRoot]];
+  while (stack.length > 0) {
+    const [curSrc, curDst] = stack.pop();
+    fs.mkdirSync(curDst, { recursive: true });
+    for (const entry of fs.readdirSync(curSrc, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (skipDirs.has(entry.name)) continue;
+        stack.push([path.join(curSrc, entry.name), path.join(curDst, entry.name)]);
+      } else if (entry.isFile()) {
+        if (
+          entry.name === 'application-local.yml' ||
+          entry.name === 'application-cloud-local.yml' ||
+          entry.name === '.env.local'
+        ) {
+          continue;
+        }
+        fs.copyFileSync(path.join(curSrc, entry.name), path.join(curDst, entry.name));
+      }
+    }
+  }
+}
+
+test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--extensions file) and brand mode pass all guards', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-file'))) {
+    return;
+  }
+
+  const dirPruned = makeTempDir('solid-real-ext-none-');
+  const dirKept = makeTempDir('solid-real-ext-file-');
+  const dirBrand = makeTempDir('solid-real-ext-brand-');
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPruned);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirKept);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrand);
+
+    const prevCwd = process.cwd();
+    let resPruned;
+    let resKept;
+    let resBrand;
+    try {
+      process.chdir(dirPruned);
+      resPruned = await runCli(commonCliArgs(['--extensions', 'none', '--allow-prerelease']));
+      process.chdir(dirKept);
+      resKept = await runCli(commonCliArgs(['--extensions', 'file', '--allow-prerelease']));
+      process.chdir(dirBrand);
+      resBrand = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'file',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    assert.equal(resPruned.exitCode, 0);
+    assert.equal(resPruned.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPruned.report.guardReport.residualHits, []);
+    const prunedSrv = path.join(dirPruned, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-file')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-file')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-file')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-file')),
+      false,
+    );
+    const prunedRootEnv = fs.readFileSync(path.join(dirPruned, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.match(prunedRootEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
+    assert.equal(prunedRootEnv.includes('EXT_FILE'), false);
+
+    assert.equal(resKept.exitCode, 0);
+    assert.equal(resKept.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resKept.report.guardReport.residualHits, []);
+    const keptSrv = path.join(dirKept, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(keptSrv, 'acme-erp-ext-file')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          keptSrv,
+          'acme-erp-ext-file',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'file',
+          'properties',
+          'AcmeErpExtFileProperties.java',
+        ),
+      ),
+      true,
+    );
+
+    assert.equal(resBrand.exitCode, 0);
+    assert.equal(resBrand.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrand.report.guardReport.residualHits, []);
+    const brandBootYml = fs.readFileSync(
+      path.join(dirBrand, 'ateng-solid-server', 'ateng-solid-bootstrap', 'src', 'main', 'resources', 'application.yml'),
+      'utf8',
+    );
+    assert.match(brandBootYml, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:true\}/);
+  } finally {
+    fs.rmSync(dirPruned, { recursive: true, force: true });
+    fs.rmSync(dirKept, { recursive: true, force: true });
+    fs.rmSync(dirBrand, { recursive: true, force: true });
+  }
 });

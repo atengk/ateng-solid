@@ -636,7 +636,7 @@ export function customizeServer(serverDir, id, ops, warnings) {
   const extModuleReplacements = Object.entries(id.extensionModuleMap || {})
     .sort((a, b) => b[0].length - a[0].length)
     .map(([oldMod, newMod]) => [new RegExp(escapeRegExp(oldMod), 'g'), newMod]);
-  const extRouteReplacements = isFull ? buildExtensionRouteReplacements(selectedExtSpecs, id.projectSlug) : [];
+  const extRouteReplacements = isFull ? buildExtensionRouteReplacements(id.allExtensionSpecs || [], id.projectSlug) : [];
 
   if (!isFull) {
     if (id.serverMode === 'cloud') {

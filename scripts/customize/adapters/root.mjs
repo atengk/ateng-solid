@@ -236,7 +236,26 @@ function stripE2eFromCiYml(ciText) {
 
 function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
   const e2eDir = path.join(rootDir, 'e2e');
-  if (!fs.existsSync(e2eDir) || id.mode !== 'full') {
+  if (!fs.existsSync(e2eDir)) {
+    return;
+  }
+  const ignoreDirs = new Set(['node_modules', 'test-results', 'playwright-report', 'blob-report', '.git']);
+  const replaceAuthor = Boolean(id.options.replaceAuthor);
+
+  if (id.mode !== 'full') {
+    if (id.initPassword !== 'Ateng@2026') {
+      for (const file of walkFiles(e2eDir, ignoreDirs)) {
+        const posix = toPosix(file);
+        const base = path.basename(posix);
+        if (base === 'pnpm-lock.yaml' || base === '.env.local' || base.endsWith('.png') || base.endsWith('.jpg')) {
+          continue;
+        }
+        ops.writeText(
+          file,
+          safeReplaceWithProtection(ops.readText(file), [[/Ateng@2026/g, id.initPassword]], { replaceAuthor }),
+        );
+      }
+    }
     return;
   }
   if (!id.keepE2e) {
@@ -273,8 +292,6 @@ function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
     [/=solid:/g, `=${id.redisKeyPrefix}`],
     [/默认 `solid:`/g, `默认 \`${id.redisKeyPrefix}\``],
   ];
-  const ignoreDirs = new Set(['node_modules', 'test-results', 'playwright-report', 'blob-report', '.git']);
-  const replaceAuthor = Boolean(id.options.replaceAuthor);
 
   for (const file of walkFiles(e2eDir, ignoreDirs)) {
     const posix = toPosix(file);
@@ -352,6 +369,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
   }
 
   if (!isFull) {
+    adaptRootE2eSuite(rootDir, id, ops, []);
     return;
   }
 

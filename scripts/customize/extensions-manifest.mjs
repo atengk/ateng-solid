@@ -48,11 +48,75 @@ import path from 'node:path';
  */
 
 /**
- * 当前官方已落盘可插拔扩展清单（Spec 6A 基建阶段为空，Wave 1 各扩展 Spec 落地时依次登记）。
+ * 当前官方已落盘可插拔扩展清单（Wave 1 各扩展 Spec 落地时依次登记）。
  *
  * @type {readonly ExtensionSpec[]}
  */
-export const OFFICIAL_EXTENSIONS = Object.freeze([]);
+export const OFFICIAL_EXTENSIONS = Object.freeze([
+  {
+    id: 'file',
+    label: '文件与附件管理中心',
+    description: '不可变附件台账、三态自适应上传、四步 Fail-Closed 安全闸与原生安全预览',
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionMarkerIds: ['EXT_FILE_DEP', 'EXT_FILE_CFG', 'EXT_FILE_COMPOSE'],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.file.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_FILE_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-file'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-file',
+          markerId: 'EXT_FILE_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-file',
+          markerId: 'EXT_FILE_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtFileLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtFileUploadProtocolIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtFileEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtFileAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtFileContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtFileRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtFileProperties', 'ExtFilePropertiesTest'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'EXT_FILE_CFG' },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'EXT_FILE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'EXT_FILE_CFG',
+        },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'EXT_FILE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'EXT_FILE_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-file'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-file'],
+      extraPaths: ['tests/extensions/extFileViews.spec.ts', 'tests/extensions/useExtFileUpload.spec.ts'],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-file'],
+      extraPaths: [],
+      cspellWords: ['extfile'],
+    },
+    compose: {
+      markerIds: ['EXT_FILE_COMPOSE'],
+      envVars: ['SOLID_EXT_FILE_ENABLED', 'SOLID_EXT_FILE_PUBLIC_BASE_URL'],
+    },
+  },
+]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
 
