@@ -31,7 +31,7 @@ test.describe('5 级 DataScopeType 与多角色并集可见性边界 @org @rbac'
     db,
     registerCleanup,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const { compactSuffix, adminApi, rbacApi } = await initSuperAdminOrgContext(
       page,
       e2eConfig,

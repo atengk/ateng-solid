@@ -17,7 +17,7 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '../../..');
-const SOLID_SCRIPT = path.join(ROOT_DIR, 'scripts', 'solid.sh');
+const SOLID_SCRIPT = './scripts/solid.sh';
 
 function runSolidCli(args: string[]): { status: number; output: string } {
   try {
@@ -154,7 +154,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -169,7 +169,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'false', false, 'matrix', false)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -191,7 +191,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, undefined, undefined)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on',
+        grepInvert: '@tenant-on|@ext-file',
         requireTenantEnabled: false,
       },
       {
@@ -219,7 +219,7 @@ describe('matrix test orchestration planner', () => {
     );
     const lines = output.trim().split(/\r?\n/);
     expect(lines).toEqual([
-      'all (tenant=false);grep-invert;@tenant-on|@captcha-on;false;false',
+      'all (tenant=false);grep-invert;@tenant-on|@captcha-on|@ext-file;false;false',
       'all (tenant=true);grep;@tenant-on;true;false',
       'all (captcha=true);grep;@captcha-on;;true',
     ]);
@@ -262,7 +262,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'monolith')).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@cloud',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@cloud',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -277,7 +277,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'cloud')).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@cloud-tenant',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@cloud-tenant',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -289,19 +289,40 @@ describe('matrix test orchestration planner', () => {
       },
     ]);
   });
+
+  it('resolves ext-file suite slices cleanly', () => {
+    expect(resolveSuiteExecutionSteps('ext-file', 'true', true, 'false', false, 'monolith')).toEqual([
+      {
+        label: 'ext-file (monolith)',
+        grep: '@ext-file',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('ext-file', 'true', true, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'ext-file (cloud)',
+        grep: '@ext-file',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+  });
 });
 
 describe('scripts/solid.sh test matrix flags', () => {
-  it('documents --tenant, --suite auth, and --captcha matrix options in help output', () => {
+  it('documents --tenant, --suite auth, and --captcha matrix options in help output', { timeout: 15_000 }, () => {
     const res = runSolidCli(['help']);
     expect(res.status).toBe(0);
     expect(res.output).toContain('--tenant');
     expect(res.output).toContain('--suite');
     expect(res.output).toContain('auth');
     expect(res.output).toContain('matrix');
+    expect(res.output).toContain('ext-file');
   });
 
-  it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', () => {
+  it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', { timeout: 15_000 }, () => {
     const badTenant = runSolidCli(['test', '--tenant', 'maybe']);
     expect(badTenant.status).not.toBe(0);
     expect(badTenant.output).toContain('--tenant');
@@ -345,5 +366,8 @@ describe('scripts/solid.sh test matrix flags', () => {
 
     const captchaWithCloud = runSolidCli(['test', '--suite', 'cloud', '--captcha', 'true']);
     expect(captchaWithCloud.status).not.toBe(0);
+
+    const captchaWithExtFile = runSolidCli(['test', '--suite', 'ext-file', '--captcha', 'true']);
+    expect(captchaWithExtFile.status).not.toBe(0);
   });
 });

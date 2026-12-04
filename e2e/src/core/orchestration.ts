@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
  * @since 2026-12-01
  */
 
-export type TestSuiteTier = 'all' | 'smoke' | 'tenant' | 'auth' | 'cloud';
+export type TestSuiteTier = 'all' | 'smoke' | 'tenant' | 'auth' | 'cloud' | 'ext-file';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
 export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
@@ -164,9 +164,11 @@ function buildAllCaptchaOffSteps(
   const captchaField = withCaptchaFlag ? { requireCaptchaEnabled: false } : {};
   const cloudExcludeSuffix =
     serverMode === 'monolith' ? '|@cloud' : serverMode === 'cloud' ? '|@cloud-tenant' : '';
-  const tenantOffInvert = (withCaptchaFlag ? '@tenant-on|@captcha-on' : '@tenant-on') + cloudExcludeSuffix;
+  const tenantOffInvert =
+    (withCaptchaFlag ? '@tenant-on|@captcha-on|@ext-file' : '@tenant-on|@ext-file') +
+    cloudExcludeSuffix;
   const tenantOnInvert =
-    (withCaptchaFlag ? '@tenant-off|@captcha-on' : '@tenant-off') +
+    (withCaptchaFlag ? '@tenant-off|@captcha-on|@ext-file' : '@tenant-off|@ext-file') +
     (serverMode === 'monolith' ? '|@cloud' : '');
   const tenantOnMatrixGrep = serverMode === 'cloud' ? '@tenant-on|@cloud' : '@tenant-on';
 
@@ -308,6 +310,17 @@ export function resolveSuiteExecutionSteps(
       return useCaptcha
         ? [{ label: 'auth-captcha', grep: '@captcha-on', requireCaptchaEnabled: true }]
         : [{ label: 'auth-security', grep: '@auth-security', requireCaptchaEnabled: false }];
+    }
+    case 'ext-file': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      return [
+        {
+          label: serverMode === 'cloud' ? 'ext-file (cloud)' : 'ext-file (monolith)',
+          grep: '@ext-file',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+      ];
     }
     case 'all': {
       if (captchaOption === 'matrix') {

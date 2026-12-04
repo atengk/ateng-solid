@@ -106,6 +106,25 @@ export class TenantGovernanceApi {
   }
 
   /**
+   * 修改带 `e2e_` 前缀的测试租户套餐（含扩展菜单动态授权/回收）。
+   *
+   * @param input 套餐主键、名称与最新菜单 ID 集合
+   */
+  async updateTestPackage(input: TenantPackageSaveInput & { id: string }): Promise<void> {
+    assertTestPrefix(input.packageName);
+    await this.client.call<void>('PUT', '/admin/system/tenant-package', {
+      data: {
+        id: input.id,
+        packageName: input.packageName,
+        menuCheckStrictly: input.menuCheckStrictly ?? true,
+        status: input.status ?? 0,
+        remark: input.remark,
+        menuIds: input.menuIds,
+      },
+    });
+  }
+
+  /**
    * 只读预览缩减套餐菜单的影响范围。
    *
    * @param packageId  目标套餐 ID

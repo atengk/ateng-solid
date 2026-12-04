@@ -110,6 +110,15 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `${targetVariant} smoke /admin/system/role/menu-tree`,
     );
 
+    const extFileOffRaw = await adminApi.fetchRaw('GET', '/admin/ext/file/page', {
+      params: { current: 1, size: 5 },
+    });
+    const extFileOffBody = (await extFileOffRaw.json().catch(() => ({}))) as { code?: number };
+    expect(
+      extFileOffRaw.status() === 404 || extFileOffBody.code === 404,
+      `ext=off 纯内核模式直访 /admin/ext/file/page 应返回 404，实际 HTTP=${extFileOffRaw.status()} code=${String(extFileOffBody.code)}`,
+    ).toBe(true);
+
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
 
