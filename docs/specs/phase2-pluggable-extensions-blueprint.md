@@ -103,25 +103,26 @@ flowchart LR
 ### 4.1 标杆扩展 `ext-file`（文件与附件管理中心）
 
 - **模块与配额边界**：
-  - 模块坐标 `ateng-solid-ext-file`（`io.github.atengk.solid.ext.file..`），Cloud 态归口挂载至 `ateng-solid-cloud-system`；
-  - 6 位错误码段 **`110000 ~ 110999`**；确定性种子号段 **`51000 ~ 51999`**（挂入既有内核目录 `2000 基础配置` 下的 **`51000 文件管理`**，路由 `/ext/file`、视图 `ext/file/index`，按钮权限 `ext:file:list`、`ext:file:upload`、`ext:file:download`、`ext:file:delete`）；
-  - 作为 `extensions-manifest.mjs`（`id: "file"`）首条裁剪验证标杆。
-- **头像守卫解耦与白名单安全底线**：彻底移除内核 `AvatarStorageHelper` 对全局 `StorageGuard` Bean 的注入，硬锁头像独立专有守卫（最大 `2MB`、仅 `[jpg, jpeg, png, webp]`）；放宽全局 `ateng.boot.storage.guard` 用作附件默认安全底线，`ext-file` 默认采用**可配置扩展名白名单**（常见图片、PDF、Office、纯文本/CSV/MD、常规压缩包，严格禁止 `html`/`htm`/`svg`/`js`/`jsp`/`php`/`sh`/`bat`/`exe`/`jar` 等高危可执行与脚本类型）+ `confirm` 8KB 魔数一致性校验。
+  - 模块坐标 `ateng-solid-ext-file`（`io.github.atengk.solid.ext.file..`），仅向内依赖 `common`、`system-api`（受 `ArchitectureGuardTest` 规则 18 守护），Cloud 态归口挂载至 `ateng-solid-cloud-system`；
+  - 6 位错误码段 **`110000 ~ 110999`**（`ExtFileResultCode`：`110001 ~ 110009`）；确定性种子号段 **`51000 ~ 51999`**（挂入既有内核目录 `2000 基础配置` 下的 **`51000 文件管理`**，路由 `/ext/file`、视图 `ext/file/index`，按钮权限 `51001 ext:file:list`、`51002 ext:file:upload`、`51003 ext:file:download`、`51004 ext:file:delete`，不设 `ext:file:update`）；
+  - 静态枚举字典 `FileAccessLevelEnum`（`fileAccessLevel`）与 `FileCategoryEnum`（`fileCategory`）；
+  - 作为 `extensions-manifest.mjs`（`id: "file"`）首条裁剪验证标杆，Cloud 网关声明独立路由 `solid-ext-file`（`/admin/ext/file/**` ➔ `lb://ateng-solid-cloud-system`，单独覆写 `metadata.response-timeout: 60000`）。
+- **头像守卫解耦与白名单安全底线**：彻底移除内核 `AvatarStorageHelper` 对全局 `StorageGuard` Bean 的注入，硬锁`头像独立守卫边界`（最大 `2MB`、仅 `[jpg, jpeg, png, webp]` + 魔数校验，随内核永久保留不因扩展裁剪回退）；全局 `ateng.boot.storage.guard` 放宽至 `500MB` 高危黑名单兜底；`ext-file` 内置独立白名单（默认 21 项安全扩展名，配置启动校验硬拦截 `svg`/`html`/`htm`/`xhtml`/`xml`/`js`/`mjs`/`jsp`/`aspx`/`php`/`sh`/`bat`/`ps1`/`exe`/`jar` 等高危后缀）+ `confirm` `8KB` 魔数一致性校验。
 - **S3 / RustFS 优先三态自适应上传协议与模式覆写**：
-  1. 提供 `ateng.solid.ext.file.upload-mode`（默认 `AUTO`：按驱动类型裁决 S3 直传或本地原始流代理；支持显式设为 `SERVER_PROXY` 强制服务端中转，适配 S3 仅在内网可达的封闭部署）；`POST /admin/ext/file/upload/init` 携带原始文件名、MIME、精确字节大小及 `accessLevel`（`PRIVATE` / `PUBLIC`），后端裁决模式并返回短时限上传令牌（**上传会话令牌暂存于 Redis `2h` TTL，不污染业务主表**）：
-     - **`PRESIGNED_SINGLE`**（`AUTO` + `s3` 驱动且 `< 20MB`）：签发带公网可达 `presignEndpoint` 与精确 `contentLength` 锁定的预签名 `PUT` URL（依赖 [`B40`](https://github.com/atengk/ateng-boot/issues/1200)）；未完成 `/confirm` 遗留的孤儿对象交由对象存储生命周期策略/运维手册兜底（不建上传临时表）；
-     - **`PRESIGNED_MULTIPART`**（`AUTO` + `s3` 驱动且 `>= 20MB`，分片大小 `>= 5MB` 默认 `5MB`/`8MB`，可配置全局最大单文件上限如 `500MB`）：初始化分片上传并签发分片预签名 URL；
-     - **`SERVER_PROXY`**（`local` 驱动、封闭内网显式覆写或受限兜底）：统一经受 `@SaCheckPermission("ext:file:upload")` 与 `StorageGuard` 保护的 **`PUT /admin/ext/file/upload/proxy/{uploadToken}/{partNumber}`**（`Content-Type: application/octet-stream` 分片原始二进制流代理，分片上限 `<= 5MB` 并与 S3 分片粒度对齐 `>= 5MB`；单片文件 `totalParts == 1` 直接流式上传免建分片临时目录），**零放宽全局 `spring.servlet.multipart.max-file-size: 5MB` 防线**，并显式保持 `ateng.boot.storage.local.upload-endpoint-enabled: false`（封死底座无业务归属权校验的内置旁路接口）。
-  2. **`POST /admin/ext/file/upload/confirm` 强制四步安全闸**（Fail-Closed，任一步失败立即执行 `delete` / `abortMultipartUpload`）：
-     - ① 校验 Redis 上传令牌归属的当前 `tenantId` 与发起人 `userId`；
+  1. 提供 `ateng.solid.ext.file.upload-mode`（默认 `AUTO`：按驱动类型裁决 S3 直传或本地原始流代理；支持显式设为 `SERVER_PROXY` 强制服务端中转，适配 S3 仅在内网可达的封闭部署）；`POST /admin/ext/file/upload/init` 校验 `fileSize >= 1`（拦截 `0` 字节返回 `110003`）、允许白名单与容量边界后，按 `{private|public}/{tenantId}/{yyyy}/{MM}/{dd}/{uuid32}.{ext}` 生成对象键并签发**上传会话令牌 `uploadToken`**（启用 Redis 时强制走分布式会话 + Lua 原子抢占 `2h` TTL，Redis 故障严格 Fail-Closed 返回 `110008`；仅显式关闭/未装配 Redis 时退回有界内存会话；会话强绑定发起时**工作租户视角 `tenantId` 与 `userId`**，切换租户再调 `proxy`/`confirm`/`abort` 一律失效返回 `110004`）：
+     - **`PRESIGNED_SINGLE`**（`AUTO` + `s3` 驱动且 `< 20MB`）：依托 [`B40`](https://github.com/atengk/ateng-boot/issues/1200) 签发绑定 `presignEndpoint` 与 `contentLength` 的预签名 `PUT` URL（直传响应剔除浏览器禁用头 `Content-Length`，前端直连不带 `satoken-admin` / `X-Tenant-Id`）；未完成 `/confirm` 遗留的孤儿对象可由 `/abort` 主动清理或交由对象存储生命周期策略兜底（不建上传临时表）；
+     - **`PRESIGNED_MULTIPART`**（`AUTO` + `s3` 驱动且 `>= 20MB`，分片大小 `part-size >= 5MB` 默认 **`5MB`**，全局单文件默认上限 `500MB`）：初始化分片上传并一次性签发 `1..totalParts` 分片预签名 URL；
+     - **`SERVER_PROXY`**（`local` 驱动或显式覆写）：统一经受 `@SaCheckPermission("ext:file:upload")` 与 `ExpectedLength` 有界计数流保护的 **`PUT /admin/ext/file/upload/proxy/{uploadToken}/{partNumber}`**（`Content-Type: application/octet-stream` 分片原始二进制流代理，**严禁标注 `@OperateLog`**；分片上限 **`<= 8MB`** 推荐 **`5MB`** 适配前端 Nginx `15m` 载荷与 S3 对齐，单片 `totalParts == 1` 直接落盘免建分片临时目录），**零放宽全局 `spring.servlet.multipart.max-file-size: 5MB` 防线**，并显式保持 `ateng.boot.storage.local.upload-endpoint-enabled: false`（封死底座无业务归属权校验的内置旁路接口）。
+  2. **`POST /admin/ext/file/upload/confirm` 强制四步闭环安全闸**（并发抢占防重入；第 ②~④ 步或入库任一异常立即 Fail-Closed 删除对象/中止分片并销毁会话）：
+     - ① 校验 `uploadToken` 归属当前 `tenantId` 与发起人 `userId` 并原子抢占确认态；
      - ② 若为分片模式，由后端调用 `completeChunkedUpload`（S3 内部主动 `listParts` 合并，**消除对浏览器响应 `ETag` 暴露 CORS 头的强依赖**）；
-     - ③ 调用对象存储 `getMetadata` 核验落盘字节数与初始化申报一致且未超限；
-     - ④ 通过 `storage.download(path, 0, 8192)` 读取对象前 `8KB` 字节（Byte-Range）交由 `StorageGuard.inspect` 完成文件魔数与真实 MIME 一致性校验（规避全文件回拉内存 OOM）。
-- **单表建模、访问降级与租户级权限治理（防多端埋坑）**：
-  - 仅建单表 `ext_file`（继承 `BaseLogicEntity` + `TenantAware<Long>`，无跨记录内容寻址引用计数，每条记录独占对象键；记录 `upload_user_id` 供检索审计，预留可选 `biz_type`/`biz_id` 弱关联字段；同租户内按 `ext:file:{list,upload,download,delete}` 功能权限统一治理，不强制叠加上层 `@DataScope`）；
-  - Day 1 强制区分 `access_level`（`PRIVATE` / `PUBLIC`）与物理前缀隔离（`private/{tenantId}/...` 与 `public/{tenantId}/...`）：私有文件永久禁止拼接长期 CDN 直链，统一经短时效预签名下载 URL 或受鉴权流转发；公开文件仅在运维显式配置公开访问域名（如 `public-base-url`）且非 `local` 驱动时输出公开直链，否则**自动降级为短效预签名下载 URL**；
-  - 删除采用数据库逻辑删除 + 事务提交后 `deleteAfterCommit` 异步物理清理对象存储实体（兼容多租户软删不跨表级联基线）。
-- **双轨原生轻量预览安全与容器/对象存储前置**：自研端与 VBen 端均内建图片/PDF（经短效 `inline` 预签名 URL 预览，白名单已根除 `svg`/`html` 存储型 XSS）与纯文本（限容如 `<= 2MB` 并强制转义纯文本渲染，严禁 `v-html`）原生弹窗或内嵌预览（零引入重型 Office/Canvas 预览库）；S3/RustFS 存储桶须按运行文档配置允许源站跨域的 CORS 规则（`PUT`、`GET`、`HEAD`、`Access-Control-Allow-Origin`、`ETag` 可选）。
+     - ③ 调用对象存储 `getMetadata` 核验真实落盘字节数与初始化申报严格一致且未超限；
+     - ④ 通过 `storage.download(path, 0, Math.min(actualSize, 8192))` 读取对象前 `8KB` 字节（Byte-Range）交由独立魔数守卫完成头字节嗅探与脚本伪装拦截（规避全文件回拉内存 OOM）。
+- **不可变附件台账、公开直链降级与租户级权限治理（防多端埋坑）**：
+  - 仅建单表 `ext_file`（继承 `BaseLogicEntity` + `TenantAware<Long>`，联合唯一索引 `uk_ext_file_object_key_deleted`，冗余快照 `upload_user_name`、记录 `etag`、**不设 `sha256` 列**；无跨记录内容寻址引用计数，每条记录独占对象键；作为**不可变附件台账**不提供编辑接口与在线切换 `PRIVATE ↔ PUBLIC`；预留可选 `biz_type`/`biz_id` 弱关联字段；同租户内按 `ext:file:{list,upload,download,delete}` 功能权限统一治理，不强制叠加上层 `@DataScope`）；
+  - Day 1 强制区分 `access_level`（`PRIVATE` / `PUBLIC`）与物理前缀隔离（`private/{tenantId}/...` 与 `public/{tenantId}/...`）：`GET /admin/ext/file/{id}/access-url` 与 `GET /admin/ext/file/{id}/text-preview` 统一受 **`ext:file:download`** 权限保护；访问链接接口返回 `FileAccessUrlVO`（显式携带 `urlType: PUBLIC_DIRECT | PRESIGNED` 及 `expireAt`）——`PRIVATE` 永久输出短效预签名链接，`PUBLIC` 仅在非 `local` 驱动且显式配置独立 `public-base-url`（不隐式复用 `ateng.boot.storage.s3.domain`）时输出 `PUBLIC_DIRECT`，否则执行**公开直链降级**返回 `PRESIGNED`；
+  - 批量删除 `DELETE /admin/ext/file/{ids}` 限制单批上限 `50`（超限返回 `110009`，含无效或跨租户 ID 整批拒删返回 `110001`），事务内逻辑删除 + 提交后 `deleteBatchAfterCommit` 异步物理清理对象存储实体（兼容多租户软删不跨表级联基线）。
+- **双轨原生轻量预览安全与容器/对象存储前置**：自研端与 VBen 端均遵循`1440px` 列宽预算与默认隐藏列收敛，内聚实现 2 文件 / 3 分片并发队列（支持 `abort` 取消、重试与切租户自动中止），内建图片、`iframe` PDF 与 `<pre>` 纯文本（仅 `txt`/`csv`/`md`/`json` 且 `<= 2MB` 转义渲染，严禁 `v-html`）原生预览（零引入重型 Office/Canvas 预览库）；S3/RustFS 存储桶须按运行文档配置允许源站跨域的 CORS 规则（`PUT`、`GET`、`HEAD`、`Access-Control-Allow-Origin`、`ETag` 可选）。
 
 ### 4.2 扩展 `ext-notice`（通知公告 / 站内信 + 可选 SSE）
 
@@ -178,12 +179,11 @@ flowchart LR
 ### 6.1 容器默认装配策略（`deploy/compose/`）
 
 1. **官方默认发布镜像**：内置 Wave 1 全部扩展模块包，确保企业通过单套 Docker 镜像即可按需启停能力，不分裂成多套镜像变体；
-2. **运行期默认全部关闭**：根仓 [`deploy/compose/.env.example`](../../deploy/compose/.env.example) 第 8 节增补扩展开关（默认全置 `false`）及容器网段下的对象存储公网预签名环境变量预留：
-   - `SOLID_EXT_FILE_ENABLED=false`
-   - `SOLID_EXT_NOTICE_ENABLED=false`
-   - `SOLID_EXT_NOTICE_REALTIME_ENABLED=false`
+2. **运行期默认全部关闭**：根仓 [`deploy/compose/.env.example`](../../deploy/compose/.env.example) 增补扩展开关（受 `# === EXT:<ID>_COMPOSE:START/END ===` 围栏管理，默认全置 `false`），并将常规 S3 公网预签名端点环境变量留在围栏外通用对象存储段（扩展物理裁剪后仍保留供头像等功能使用）：
+   - `SOLID_S3_PRESIGN_ENDPOINT=`（通用对象存储段，对接 `B40`，容器内网走 `SOLID_S3_ENDPOINT=http://host.docker.internal:9000` 时由运维填写浏览器可达域名；不列入扩展裁剪变量）
+   - `SOLID_EXT_FILE_ENABLED=false`、`SOLID_EXT_FILE_PUBLIC_BASE_URL=`（受 `EXT:FILE_COMPOSE` 围栏管理）
+   - `SOLID_EXT_NOTICE_ENABLED=false`、`SOLID_EXT_NOTICE_REALTIME_ENABLED=false`
    - `SOLID_EXT_OPENAPI_ENABLED=false`（`prod` 环境另受三重熔断强制锁死）
-   - `SOLID_S3_PRESIGN_ENDPOINT=`（对接 `B40`，容器内网走 `SOLID_S3_ENDPOINT=http://host.docker.internal:9000` 时由运维填写浏览器可达域名）
 3. **脱壳裁剪同步清理**：当开发者执行 `customize.sh --mode full` 排除特定扩展时，引擎依据 `extensions-manifest.mjs` 自动同步移除对应后端启动壳模块/依赖、前端 `src/modules/ext-<id>/` 目录、`deploy/compose/.env.example` 对应变量以及网关/安全白名单项。
 
 ### 6.2 `e2e/` 双配置档全栈黑盒验收矩阵
