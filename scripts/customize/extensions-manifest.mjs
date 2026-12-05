@@ -125,6 +125,85 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       envVars: ['SOLID_EXT_FILE_ENABLED', 'SOLID_EXT_FILE_PUBLIC_BASE_URL'],
     },
   },
+  {
+    id: 'notice',
+    label: '通知公告与站内信中心',
+    description: '平台公告、个人站内信双视角隔离、全员零扇出惰性回执与可控 SSE 实时推送通道',
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionMarkerIds: ['EXT_NOTICE_DEP', 'EXT_NOTICE_CFG', 'EXT_NOTICE_COMPOSE'],
+    runtimeToggleConfigKeys: [
+      'ateng.solid.ext.notice.enabled',
+      'ateng.solid.ext.notice.realtime-enabled',
+      'ateng.boot.realtime.enabled',
+    ],
+    runtimeToggleEnvVars: ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-notice'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-notice',
+          markerId: 'EXT_NOTICE_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-notice',
+          markerId: 'EXT_NOTICE_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtNoticeLifecycleAndFlywayIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtNoticeInboxAndSseIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtNoticeAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtNoticeEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtNoticeContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtNoticeRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtNoticeProperties', 'ExtNoticePropertiesTest'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'EXT_NOTICE_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'EXT_NOTICE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'EXT_NOTICE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'EXT_NOTICE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'EXT_NOTICE_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'EXT_NOTICE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'EXT_NOTICE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'EXT_NOTICE_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-notice', 'solid-ext-notice-stream'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-notice'],
+      extraPaths: [
+        'tests/extensions/extNoticeRealtime.spec.ts',
+        'tests/extensions/extNoticeSlotAndViews.spec.ts',
+      ],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-notice'],
+      extraPaths: [],
+      cspellWords: [],
+    },
+    compose: {
+      markerIds: ['EXT_NOTICE_COMPOSE'],
+      envVars: ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED'],
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;

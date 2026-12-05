@@ -1229,16 +1229,65 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   const fullNoneEnv = buildEnv('full', 'none');
   assert.match(fullNoneEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
   assert.equal(fullNoneEnv.includes('EXT_FILE'), false);
+  assert.equal(fullNoneEnv.includes('EXT_NOTICE'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
   assert.match(fullFileEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
   assert.match(fullFileEnv, /^ACME_ERP_EXT_FILE_PUBLIC_BASE_URL=$/m);
+  assert.equal(fullFileEnv.includes('EXT_NOTICE'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_FILE_PUBLIC_BASE_URL=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_NOTICE_REALTIME_ENABLED=false$/m);
+});
+
+test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
+  const noticeSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'notice');
+  assert.ok(noticeSpec);
+  assert.deepEqual(noticeSpec.server.mavenModules, ['ateng-solid-ext-notice']);
+  assert.deepEqual(noticeSpec.server.gatewayRouteIds, ['solid-ext-notice', 'solid-ext-notice-stream']);
+  assert.deepEqual(noticeSpec.server.classSuffixes, ['ExtNoticeProperties', 'ExtNoticePropertiesTest']);
+  assert.deepEqual(noticeSpec.runtimeToggleConfigKeys, [
+    'ateng.solid.ext.notice.enabled',
+    'ateng.solid.ext.notice.realtime-enabled',
+    'ateng.boot.realtime.enabled',
+  ]);
+  assert.deepEqual(noticeSpec.runtimeToggleEnvVars, ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED']);
+  assert.deepEqual(noticeSpec.compose.markerIds, ['EXT_NOTICE_COMPOSE']);
+  assert.deepEqual(noticeSpec.compose.envVars, ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED']);
+  assert.deepEqual(noticeSpec.adminWeb.moduleDirs, ['src/modules/ext-notice']);
+  assert.deepEqual(noticeSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-notice']);
+
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_NOTICE_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_NOTICE_REALTIME_ENABLED=true$/m);
+  assert.equal(fullAllEnv.includes('SOLID_EXT_NOTICE'), false);
+
+  const brandNoticeEnv = buildEnv('brand', 'notice');
+  assert.match(brandNoticeEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
+  assert.match(brandNoticeEnv, /^SOLID_EXT_NOTICE_ENABLED=true$/m);
+  assert.match(brandNoticeEnv, /^SOLID_EXT_NOTICE_REALTIME_ENABLED=true$/m);
 });
 
 function copyRealWorkspaceWithoutHeavyDirs(srcRoot, dstRoot) {
@@ -1319,23 +1368,89 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     const prunedSrv = path.join(dirPruned, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-file')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-file')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-notice')), false);
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-file')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-notice')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extNoticeRealtime.spec.ts')),
       false,
     );
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-file')),
       false,
     );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-notice')),
+      false,
+    );
     const prunedRootEnv = fs.readFileSync(path.join(dirPruned, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.match(prunedRootEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
     assert.equal(prunedRootEnv.includes('EXT_FILE'), false);
+    assert.equal(prunedRootEnv.includes('EXT_NOTICE'), false);
+    const prunedSrvEnv = fs.readFileSync(path.join(prunedSrv, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.equal(prunedSrvEnv.includes('EXT_FILE'), false);
+    assert.equal(prunedSrvEnv.includes('EXT_NOTICE'), false);
+    const prunedRoutesJson = fs.readFileSync(path.join(prunedSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8');
+    assert.equal(prunedRoutesJson.includes('ext-file'), false);
+    assert.equal(prunedRoutesJson.includes('ext-notice'), false);
 
     assert.equal(resKept.exitCode, 0);
     assert.equal(resKept.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resKept.report.guardReport.residualHits, []);
     const keptSrv = path.join(dirKept, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(keptSrv, 'acme-erp-ext-file')), true);
+    assert.equal(fs.existsSync(path.join(keptSrv, 'acme-erp-ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(keptSrv, 'ateng-solid-ext-notice')), false);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          keptSrv,
+          'acme-erp-bootstrap',
+          'src',
+          'test',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ExtNoticeInboxAndSseIntegrationTest.java',
+        ),
+      ),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirKept, 'acme-erp-admin-web', 'src', 'modules', 'ext-file')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirKept, 'acme-erp-admin-web', 'src', 'modules', 'ext-notice')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirKept, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-notice')),
+      false,
+    );
+    const keptBootYml = fs.readFileSync(
+      path.join(keptSrv, 'acme-erp-bootstrap', 'src', 'main', 'resources', 'application.yml'),
+      'utf8',
+    );
+    assert.equal(keptBootYml.includes('EXT:NOTICE_CFG'), false);
+    assert.equal(keptBootYml.includes('realtime:'), false);
+    assert.match(keptBootYml, /file:\s*\r?\n\s*enabled:\s*\$\{ACME_ERP_EXT_FILE_ENABLED:false\}/);
+    const keptRoutesJson = JSON.parse(
+      fs.readFileSync(path.join(keptSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(keptRoutesJson.some(r => r.id === 'acme-erp-ext-file'), true);
+    assert.equal(keptRoutesJson.some(r => String(r.id).includes('ext-notice')), false);
+    const keptRootEnv = fs.readFileSync(path.join(dirKept, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.match(keptRootEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
+    assert.equal(keptRootEnv.includes('EXT_NOTICE'), false);
     assert.equal(
       fs.existsSync(
         path.join(
@@ -1364,9 +1479,122 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
       'utf8',
     );
     assert.match(brandBootYml, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:true\}/);
+    assert.match(brandBootYml, /realtime:\s*\r?\n[\s\S]*?enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:false\}/);
+    assert.match(brandBootYml, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:false\}\r?\n\s*realtime-enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:false\}/);
   } finally {
     fs.rmSync(dirPruned, { recursive: true, force: true });
     fs.rmSync(dirKept, { recursive: true, force: true });
     fs.rmSync(dirBrand, { recursive: true, force: true });
+  }
+});
+
+test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--extensions notice) keep all notice assets and switch toggles accurately', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-notice'))) {
+    return;
+  }
+
+  const dirAll = makeTempDir('solid-real-ext-all-');
+  const dirBrandNotice = makeTempDir('solid-real-brand-notice-');
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAll);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandNotice);
+
+    const prevCwd = process.cwd();
+    let resAll;
+    let resBrandNotice;
+    try {
+      process.chdir(dirAll);
+      resAll = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
+      process.chdir(dirBrandNotice);
+      resBrandNotice = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'notice',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    assert.equal(resAll.exitCode, 0);
+    assert.equal(resAll.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAll.report.guardReport.residualHits, []);
+    const allSrv = path.join(dirAll, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-file')), true);
+    assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-notice')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          allSrv,
+          'acme-erp-ext-notice',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'notice',
+          'properties',
+          'AcmeErpExtNoticeProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'src', 'modules', 'ext-notice')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'tests', 'extensions', 'extNoticeRealtime.spec.ts')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirAll, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-notice')),
+      true,
+    );
+    const allRoutesJson = JSON.parse(
+      fs.readFileSync(path.join(allSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-file'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-notice-stream'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-notice'), true);
+    const allRootEnv = fs.readFileSync(path.join(dirAll, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.match(allRootEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_REALTIME_ENABLED=true$/m);
+
+    assert.equal(resBrandNotice.exitCode, 0);
+    assert.equal(resBrandNotice.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandNotice.report.guardReport.residualHits, []);
+    const brandBootYml = fs.readFileSync(
+      path.join(dirBrandNotice, 'ateng-solid-server', 'ateng-solid-bootstrap', 'src', 'main', 'resources', 'application.yml'),
+      'utf8',
+    );
+    assert.match(brandBootYml, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:false\}/);
+    assert.match(brandBootYml, /realtime:\s*\r?\n[\s\S]*?enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:true\}/);
+    assert.match(brandBootYml, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:true\}\r?\n\s*realtime-enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:true\}/);
+    const brandRootEnv = fs.readFileSync(path.join(dirBrandNotice, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.match(brandRootEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_NOTICE_ENABLED=true$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_NOTICE_REALTIME_ENABLED=true$/m);
+  } finally {
+    fs.rmSync(dirAll, { recursive: true, force: true });
+    fs.rmSync(dirBrandNotice, { recursive: true, force: true });
   }
 });
