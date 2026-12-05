@@ -1592,7 +1592,6 @@ TEST_RESTORE_TENANT=""
 TEST_DETECTED_CAPTCHA=""
 TEST_DETECTED_TENANT="false"
 TEST_BASE_SERVER_ARGS=""
-TEST_BASE_SERVER_ARGS_SET=false
 TEST_STARTED_WEB_TARGETS=()
 
 is_managed_server_running() {
@@ -1953,7 +1952,6 @@ cmd_test() {
   fi
 
   TEST_BASE_SERVER_ARGS="$OPT_SERVER_ARGS"
-  TEST_BASE_SERVER_ARGS_SET="$OPT_SERVER_ARGS_SET"
 
   ensure_test_web_targets_running "$e2e_web_target" "$admin_web_port" "$vben_web_port"
 

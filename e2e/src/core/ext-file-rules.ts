@@ -175,15 +175,19 @@ export function assertExtFileAccessUrlContract(
   expected: {
     accessLevel: ExtFileAccessLevel;
     expectedPublicBaseUrl?: string;
+    storageType?: string;
   },
 ): void {
   const url = access.url?.trim() ?? '';
-  if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) {
-    throw new Error(`签发的访问链接不是合法 HTTP/HTTPS 地址: ${access.url}`);
+  const isHttpUrl = url.startsWith('http://') || url.startsWith('https://');
+  const isLocalDownloadPath = url.startsWith('/storage/local/download');
+  if (!url || (!isHttpUrl && !isLocalDownloadPath)) {
+    throw new Error(`签发的访问链接不是合法 HTTP/HTTPS 地址或本地下载路径: ${access.url}`);
   }
 
   const trimmedBase = expected.expectedPublicBaseUrl?.trim().replace(/\/+$/, '') ?? '';
-  if (expected.accessLevel === 'PUBLIC' && trimmedBase !== '') {
+  const isLocalStorage = expected.storageType?.trim().toLowerCase() === 'local';
+  if (expected.accessLevel === 'PUBLIC' && trimmedBase !== '' && !isLocalStorage) {
     if (access.urlType !== 'PUBLIC_DIRECT') {
       throw new Error(`已配置 public-base-url 时 PUBLIC 附件应返回 PUBLIC_DIRECT，实际为 ${access.urlType}`);
     }
@@ -213,6 +217,39 @@ export function assertExtFileAccessUrlContract(
  */
 export function buildValidPngBytes(): Buffer {
   return Buffer.from(VALID_1X1_PNG_BYTES);
+}
+
+/**
+ * 构造最小合法 PDF 1.4 文档二进制字节（可通过 `%PDF` 魔数校验与浏览器 iframe 预览）。
+ *
+ * @return PDF 字节缓冲
+ */
+export function buildValidMinimalPdfBytes(): Buffer {
+  const pdf = [
+    '%PDF-1.4',
+    '1 0 obj',
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    'endobj',
+    '2 0 obj',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    'endobj',
+    '3 0 obj',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>',
+    'endobj',
+    'xref',
+    '0 4',
+    '0000000000 65535 f ',
+    '0000000009 00000 n ',
+    '0000000058 00000 n ',
+    '0000000115 00000 n ',
+    'trailer',
+    '<< /Size 4 /Root 1 0 R >>',
+    'startxref',
+    '190',
+    '%%EOF',
+    '',
+  ].join('\n');
+  return Buffer.from(pdf, 'ascii');
 }
 
 /**

@@ -88,13 +88,22 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       yamlMarkerBlocks: [
         { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'EXT_FILE_CFG' },
         {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'EXT_FILE_CFG',
+        },
+        {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'EXT_FILE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
           markerId: 'EXT_FILE_CFG',
         },
         {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
           markerId: 'EXT_FILE_CFG',
         },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'EXT_FILE_CFG' },
         { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'EXT_FILE_CFG' },
         { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'EXT_FILE_CFG' },
       ],

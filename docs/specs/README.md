@@ -6,7 +6,7 @@
 | :--- | :--- | :--- |
 | [首期 MVP 架构与领域蓝图](./mvp-architecture-and-domain-blueprint.md) | 首期精简技术栈与底座模块范围、二期延后边界、后端基础模块与数据表域归属、前后端联调拓扑（`Spec 5` 演进为 5 模块共享核 + 单体壳 + Cloud 三壳见后端 Spec 5） | 架构师、全端开发、AI Agent |
 | [第二阶段演进战略与首波可插拔扩展架构蓝图](./phase2-pluggable-extensions-blueprint.md) | 第二阶段战略原则、9 项全链路可插拔扩展规范、Wave 1（`ext-file` / `ext-notice` / `ext-openapi` B1）与 Wave 2（`ext-job-local` / `ext-job-snail` / `ext-auth-otp` / `ext-auth-social`）路线图、远期多端防埋坑契约、Compose/E2E 双态矩阵与底座 `B35`–`B40` 准入门禁 | 架构师、全端开发、AI Agent |
-| [底层基础设施待增强清单](./foundation-enhancements-checklist.md) | `ateng-boot`（B1–B40，其中第二阶段 Wave 1 B35/B36/B37/B40 已在 `ateng-boot dev` 闭环待 `v1.2.2` 锁版，Wave 2 B38/B39 预登记）、`ateng-cloud`（C1–C12）与 `ateng-ui`（U0–U22）实测状态、`dev` 闭环核查与发版解锁门禁 | 底座维护者、开发启动前自检 |
+| [底层基础设施待增强清单](./foundation-enhancements-checklist.md) | `ateng-boot`（B1–B40，其中第二阶段 Wave 1 B35/B36/B37/B40 已在 `ateng-boot dev` 闭环待 `v1.2.2` 锁版，Wave 2 B38/B39 预登记）、`ateng-cloud`（C1–C12）与 `ateng-ui`（U0–U23，其中 `U23` `#394` 已于底座 `dev` 修复并经 `yalc` 联调，待发版锁版）实测状态、`dev` 闭环核查与发版解锁门禁 | 底座维护者、开发启动前自检 |
 | [第一阶段编码开工准入检查表](./phase1-coding-readiness-checklist.md) | 跨端 1:1 终审汇总、`V1.0.1` 种子核对表、`Spec 1 ~ Spec 4` 门禁、双模本地联调冒烟规程与编码工单总导航表 | 全端开发、代码评审、AI Agent |
 | [跨端通信协议与数据契约](../agents/contracts.md) | 统一响应信封、6 位分段错误码、雪花 `string` 主键、`tenant_id BIGINT`、`/admin/**` 路由与权限/Excel 协议唯一真源 | 全端开发、代码评审、AI Agent |
 | [编码规范、架构拆解与注释准则](../agents/coding-standards.md) | 公共提取阶梯、大类/大文件拆分线、设计模式选型、事务防 N+1 与文档/逻辑注释规范 | 全端开发、代码评审、AI Agent |

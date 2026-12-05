@@ -75,7 +75,7 @@ test.describe('ext-file 全栈黑盒验收闭环 @ext-file', () => {
     redis,
     registerCleanup,
   }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(process.env.E2E_EXT_FILE_PRESIGNED_MULTIPART === 'true' ? 360_000 : 240_000);
     await preflightTenantMode(api, true);
 
     const reqCtx = await playwrightRequest.newContext();
@@ -304,6 +304,7 @@ test.describe('ext-file 全栈黑盒验收闭环 @ext-file', () => {
     // 5. 上传、魔数安全闸、预览、访问链接与批量清理闭环验收
     const uiFilesToBatchDelete: ExtFileVO[] = [];
     const presignedUrlsBeforeDelete: string[] = [];
+    const remainingPresignedUrlsBeforeDelete: string[] = [];
 
     // 5.1 伪造魔数拦截与 zero-residue 验证：
     // SERVER_PROXY 单片在代理流写入 StorageGuard 时即阻断(40010)；S3 直传在 confirm 8KB 嗅探时阻断(110002)
@@ -449,7 +450,8 @@ test.describe('ext-file 全栈黑盒验收闭环 @ext-file', () => {
       uiFilesToBatchDelete.push(pubUploaded.file);
     }
 
-    // 5.3 SERVER_PROXY 模式下追加 >5MB 多片并发代理上传闭环（验证 totalParts = 2 与大文件入库）
+    // 5.3 SERVER_PROXY 模式下追加 >5MB 多片并发代理上传闭环（验证 totalParts = 2 与大文件入库）；
+    // 开启 E2E_EXT_FILE_PRESIGNED_MULTIPART=true 且为 S3 AUTO 模式时追加 >=20MB 分片预签名直传闭环（totalParts = 5）
     if (uploadMode === 'SERVER_PROXY') {
       const multipartSize = 5 * 1024 * 1024 + 2048;
       const multipartName = `e2e_multipart_${suffix}.txt`;
@@ -470,6 +472,38 @@ test.describe('ext-file 全栈黑盒验收闭环 @ext-file', () => {
         accessLevel: 'PRIVATE',
         fileExt: 'txt',
       });
+    } else if (process.env.E2E_EXT_FILE_PRESIGNED_MULTIPART === 'true') {
+      const multipartSize = 20 * 1024 * 1024 + 2048;
+      const multipartName = `e2e_presigned_mp_${suffix}.txt`;
+      const multipartRes = await extApi.uploadFileComplete({
+        fileName: multipartName,
+        contentType: 'text/plain',
+        bytes: buildLargeTextBytes(multipartSize, `presigned_mp_${suffix}`),
+        accessLevel: 'PRIVATE',
+        bizType: 'e2e_presigned_multipart',
+        auth: { token: tenantLoginWithPerm.tokenValue, tenantId },
+      });
+      expect(multipartRes.init.uploadMode).toBe('PRESIGNED_MULTIPART');
+      expect(multipartRes.init.totalParts).toBe(5);
+      expect(multipartRes.init.partUrls ?? []).toHaveLength(5);
+      expect(Number(multipartRes.file.fileSize)).toBe(multipartSize);
+      createdFileIds.push(multipartRes.file.id);
+      assertExtFileLedgerRecord(multipartRes.file, {
+        tenantId,
+        accessLevel: 'PRIVATE',
+        fileExt: 'txt',
+      });
+      const mpAccessUrl = await extApi.getAccessUrl(multipartRes.file.id, 'attachment');
+      assertExtFileAccessUrlContract(mpAccessUrl, { accessLevel: 'PRIVATE' });
+      const mpGetResp = await tenantCtx.fetch(mpAccessUrl.url, {
+        method: 'GET',
+        timeout: 30_000,
+      });
+      expect(mpGetResp.status(), 'PRESIGNED_MULTIPART 合并后文件应可通过预签名 GET 访问').toBe(200);
+      const mpBody = await mpGetResp.body();
+      expect(mpBody.byteLength).toBe(multipartSize);
+      expect(mpBody.subarray(0, 16).toString('utf8')).toContain('# presigned_mp_');
+      remainingPresignedUrlsBeforeDelete.push(mpAccessUrl.url);
     }
 
     // 5.4 验证不可变台账契约、PRIVATE/PUBLIC 链接契约、UI 复制提示及图片/纯文本原生安全预览
@@ -477,19 +511,33 @@ test.describe('ext-file 全栈黑盒验收闭环 @ext-file', () => {
     assertExtFileLedgerRecord(privFile!, { tenantId, accessLevel: 'PRIVATE', fileExt: 'png' });
     assertExtFileLedgerRecord(pubFile!, { tenantId, accessLevel: 'PUBLIC', fileExt: 'txt' });
 
+    const resolveFetchUrl = (rawUrl: string): string => {
+      const trimmed = rawUrl.trim();
+      if (trimmed.startsWith('/')) {
+        return `${e2eConfig.apiBaseUrl.replace(/\/+$/, '')}${trimmed}`;
+      }
+      return trimmed;
+    };
+
     const privDownloadUrl = await extApi.getAccessUrl(privFile!.id, 'attachment');
-    assertExtFileAccessUrlContract(privDownloadUrl, { accessLevel: 'PRIVATE' });
-    const privDownloadResp = await tenantCtx.fetch(privDownloadUrl.url, { timeout: 15_000 });
+    assertExtFileAccessUrlContract(privDownloadUrl, {
+      accessLevel: 'PRIVATE',
+      storageType: privFile!.storageType,
+    });
+    const privDownloadResp = await tenantCtx.fetch(resolveFetchUrl(privDownloadUrl.url), {
+      timeout: 15_000,
+    });
     expect(privDownloadResp.status(), 'PRIVATE 预签名下载链接应真实可读').toBe(200);
-    presignedUrlsBeforeDelete.push(privDownloadUrl.url);
+    presignedUrlsBeforeDelete.push(resolveFetchUrl(privDownloadUrl.url));
 
     const pubAccessUrl = await extApi.getAccessUrl(pubFile!.id, 'inline');
     assertExtFileAccessUrlContract(pubAccessUrl, {
       accessLevel: 'PUBLIC',
       expectedPublicBaseUrl,
+      storageType: pubFile!.storageType,
     });
     if (pubAccessUrl.urlType === 'PRESIGNED') {
-      presignedUrlsBeforeDelete.push(pubAccessUrl.url);
+      presignedUrlsBeforeDelete.push(resolveFetchUrl(pubAccessUrl.url));
     }
 
     await filterExtFileByNameThroughUi(page, privFile!.originalName);
@@ -529,11 +577,24 @@ test.describe('ext-file 全栈黑盒验收闭环 @ext-file', () => {
         .not.toBe(200);
     }
 
-    // 清理尚未在 UI 批量删除中的剩余文件（如 >5MB 多片测试文件），确保在套餐收回 ext:file:delete 权限前完成存储与台账清理
+    // 清理尚未在 UI 批量删除中的剩余文件（如 >5MB / >=20MB 多片测试文件），确保在套餐收回 ext:file:delete 权限前完成存储与台账清理
     const batchDeletedIds = new Set(uiFilesToBatchDelete.map((item) => item.id));
     const remainingFileIds = createdFileIds.filter((id) => !batchDeletedIds.has(id));
     if (remainingFileIds.length > 0) {
       await extApi.deleteFiles(remainingFileIds);
+      for (const urlBeforeDelete of remainingPresignedUrlsBeforeDelete) {
+        await expect
+          .poll(
+            async () => {
+              const probeResp = await tenantCtx
+                .fetch(urlBeforeDelete, { method: 'GET', timeout: 5_000 })
+                .catch(() => null);
+              return probeResp ? probeResp.status() : 404;
+            },
+            { timeout: 15_000, intervals: [500, 1000] },
+          )
+          .not.toBe(200);
+      }
     }
     createdFileIds.length = 0;
 

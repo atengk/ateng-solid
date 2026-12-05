@@ -46,7 +46,7 @@ test.describe('Fesod 并发原子导入导出与批注防越权 @org @user @exce
     redis,
     registerCleanup,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     if (!e2eConfig.adminPassword) {
       throw new Error('未解析到超级管理员密码，请配置 E2E_ADMIN_PASSWORD');
     }

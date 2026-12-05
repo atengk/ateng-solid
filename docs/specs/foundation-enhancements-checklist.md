@@ -716,6 +716,18 @@
 
 ---
 
+### [U23] 高优先级（已建单待底座修复）：`@atengk/element-plus` `dist/index.css` 存在裸 `.dark` / `:root.dark` 选择器泄漏污染 `<html>` 根节点
+
+- **涉及组件 / 模块**：`ateng-ui`（`@atengk/element-plus` 的 `AtPageContainer` 与 `AtProLayout`）
+- **当前需求场景**：`ateng-solid-admin-web` 全屏无滚动条页面（如 `/login` `100vh` 阶段容器）通过 `initTheme` 切换 `html.dark` 明暗主题时，要求页面保持零垂直溢出与组件零水平跳动。
+- **底座现状与缺口**：经核查 `@atengk/element-plus@1.1.1` 的 `dist/index.css` 及浏览器实测，`AtPageContainer`（`.at-page-container__header.has-blur` 之后）与 `AtProLayout`（`.at-pro-layout__drawer-mask` 之后）各泄漏了一条未绑定组件类名的裸规则：`.dark { background-color: ...; border-bottom: 1px solid var(--el-border-color-darker); box-shadow: 0 2px 12px #00000059; }` 与 `:root.dark, .dark { background-color: #07090eb8; }`。当 `<html class="dark">` 生效时，`html` 根元素被意外注入 `1px` `border-bottom`，导致 `html` 高度由 `800px` 变为 `801px`，立即出现 `6px` 垂直滚动条并将整页居中内容向左挤压 `-3px`。
+- **期望底座能力**：将两处暗黑样式规则严格限定在组件选择器作用域下（如 `:global(.dark) .at-page-container__header.has-blur` 与 `:global(.dark) .at-pro-layout__drawer-mask`），排查 `dist/index.css` 杜绝任何裸 `.dark` / `:root.dark` 组件样式泄漏，并补充 CSS 构建守卫断言。
+- **关联议题**：[`atengk/ateng-ui#394`](https://github.com/atengk/ateng-ui/issues/394)
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-admin-web` 上层覆写覆盖 `.dark { border-bottom: none }` 掩盖底座 CSS 泄漏**。
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#394`](https://github.com/atengk/ateng-ui/issues/394)，提交 `f46e11f`，`baseStyleBundle.test.ts`/`AtengPageContainer.test.ts`/`AtengProLayout.test.ts` `72/72` 通过；待递进正式版发布并锁回正式版后勾选，期间经 `yalc` 本地联调）
+
+---
+
 ## 4. 发版前历史弃用写法净切清理追踪（`v1.2.0` / `v1.1.0` 已全部随正式版生效）
 
 以下净切移除 `@Deprecated` 与旧版兼容包装的 Issue 已全部随三座底座本次正式版发布生效：

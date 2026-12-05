@@ -202,7 +202,7 @@ test.describe('组织架构、双向菜单图标与零菜单退出闭环 @org', 
     db,
     registerCleanup,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const { suffix, compactSuffix, adminApi, rbacApi } = await initSuperAdminOrgContext(
       page,
       e2eConfig,

@@ -215,15 +215,15 @@ flowchart LR
 
 ### 7.2 下一阶段推进顺序与 `Spec ➔ Ticket` 开工准入门禁
 
-Wave 1 四项 `ateng-boot` 通用前置缺口（`B35`、`B36`、`B37`、`B40`）均已在底座 `dev` 分支完成改造并通过 CI，**当前已完全具备进入详细规格设计（`Spec`）与开发工单（`Ticket`）拆解的前置条件**：
+Wave 1 四项 `ateng-boot` 通用前置缺口（`B35`、`B36`、`B37`、`B40`）均已在底座 `dev` 分支完成改造并通过 CI，**当前已完全具备进入详细规格设计（`Spec`）与开发工单（`Ticket`）拆解的前置条件**（`Spec 6A`、`Spec 6B` 已完成双态全栈落地闭环）：
 
-1. **`Spec 6A` — 全链路可插拔基建与 `customize.sh` 1.2**：
+1. **`Spec 6A` — 全链路可插拔基建与 `customize.sh` 1.2（已落地闭环）**：
    - 准入门禁：`B35`（`#1198`）已在 `ateng-boot dev`（`003ea616`）闭环；详规可直接冻结 SPI，编码阶段待 `ateng-boot v1.2.2` 发布或经本地 `-SNAPSHOT` 联调；
    - 交付锚点：`GET /admin/auth/login-config`、`AdminProfileVO.enabledExtensions`、`SolidExtensionDescriptor` + Cloud 并集、菜单前缀过滤与空 `M` 目录剪枝、双端 `SolidSlotRegistry` & 视图 Glob / VBen 归一化修复、`extensions-manifest.mjs` (`SCHEMA_VERSION = '1.2'`) 与 `guards.mjs` 预排除。
-2. **`Spec 6B` — `ext-file` 文件与附件管理中心（标杆扩展）**：
+2. **`Spec 6B` — `ext-file` 文件与附件管理中心（标杆扩展 · 已落地闭环）**：
    - 准入门禁：`Spec 6A` 核心 SPI 与 `B40`（`#1200`，`ateng-boot dev` `23c8a553` 已闭环）就绪，同步完成内核头像守卫解耦。
 3. **`Spec 6C` — `ext-notice` 通知公告与站内信（+ 可选 SSE）**：
    - 准入门禁：`Spec 6A` `header-right` 插槽与 `B36`（`#1199`，`ateng-boot dev` `c35ad27a` 已闭环，开启 SSE 联调前）就绪。
 4. **`Spec 6D` — `ext-openapi` 开发期文档开关（方案 B1）**：
    - 准入门禁：`B37`（`#1201`，`ateng-boot dev` `1ecfcf90` 已闭环）就绪，验证 `prod` 三重熔断与方案 B1 同源 `iframe` 自动鉴权链路。
-5. **联调与发版锁版硬门禁**：编码联调前须先获得 `ateng-boot v1.2.2` 正式版（或经用户确认后严格按 [`foundation-first-gate.md`](./../agents/foundation-first-gate.md) §4 将底座切至递进 `-SNAPSHOT` 如 `1.2.2-SNAPSHOT` 本地 `mvn install`，严禁覆盖已发布的 `1.2.1`）。`dev` 分支允许依赖 `-SNAPSHOT` 推进特性开发与关单，**任何 `main` 合入与正式发版前必须待底座发布正式版并在 `ateng-solid-server/pom.xml` 锁回正式版本号**。
+5. **联调与发版锁版硬门禁**：编码联调前须先获得 `ateng-boot v1.2.2` 正式版（或经用户确认后严格按 [`foundation-first-gate.md`](../agents/foundation-first-gate.md) §4 将底座切至递进 `-SNAPSHOT` 如 `1.2.2-SNAPSHOT` 本地 `mvn install`，严禁覆盖已发布的 `1.2.1`；涉及 `ateng-ui` 修复项如 [`U23`](https://github.com/atengk/ateng-ui/issues/394) 同理经 `pnpm pack` + `yalc` 联调）。`dev` 分支允许依赖 `-SNAPSHOT` / `file:.yalc` 推进特性开发与关单，**任何 `main` 合入与正式发版前必须待底座发布正式版并在 `ateng-solid-server/pom.xml` / `ateng-solid-admin-web/package.json` 锁回正式版本号**。

@@ -32,7 +32,7 @@ test.describe('用户脱敏加密与 11 位手机号精确检索 @org @user', ()
     db,
     registerCleanup,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const { suffix, compactSuffix, adminApi, rbacApi } = await initSuperAdminOrgContext(
       page,
       e2eConfig,

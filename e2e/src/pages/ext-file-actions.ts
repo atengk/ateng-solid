@@ -300,8 +300,9 @@ export async function uploadFileThroughUi(
       if (options.expectRejectedCodes !== undefined) {
         expect(options.expectRejectedCodes).toContain(failedProxyPayload.code);
         await expect(page.locator('[data-testid^="ext-file-upload-task-"]').first()).toContainText(
-          /失败/,
+          /失败|已拒绝/,
         );
+        await expect(page.locator('[data-testid^="ext-file-upload-retry"]').first()).toBeVisible();
         await closeUploadDialog(page, variant);
         return { rejectedEnvelope: failedProxyPayload };
       }
@@ -316,8 +317,9 @@ export async function uploadFileThroughUi(
         `预期上传确认被拦截返回 ${JSON.stringify(options.expectRejectedCodes)}，实际为 ${confirmEnvelope.code}`,
       ).toContain(confirmEnvelope.code);
       await expect(page.locator('[data-testid^="ext-file-upload-task-"]').first()).toContainText(
-        /失败/,
+        /失败|已拒绝/,
       );
+      await expect(page.locator('[data-testid^="ext-file-upload-retry"]').first()).toBeVisible();
       await closeUploadDialog(page, variant);
       return { rejectedEnvelope: confirmEnvelope };
     }
@@ -372,6 +374,7 @@ export async function verifyCopyUrlAndToastThroughUi(
   assertExtFileAccessUrlContract(envelope.data, {
     accessLevel: file.accessLevel,
     expectedPublicBaseUrl,
+    storageType: file.storageType,
   });
 
   if (envelope.data.urlType === 'PUBLIC_DIRECT') {
@@ -421,7 +424,7 @@ export async function verifyPreviewThroughUi(
     await expect(container).toBeVisible();
     const img = container.locator('img').first();
     await expect(img).toBeVisible();
-    await expect(img).toHaveAttribute('src', /^https?:\/\//);
+    await expect(img).toHaveAttribute('src', /^(https?:\/\/|\/storage\/local\/download)/);
   } else {
     const preTestId =
       variant === 'admin-web' ? 'ext-file-text-preview' : 'ext-file-preview-text';

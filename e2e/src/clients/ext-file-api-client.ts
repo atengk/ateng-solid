@@ -383,9 +383,15 @@ export class ExtFileApiClient {
       remark: input.remark,
     });
 
+    const numericPartSize = Number(init.partSize);
+    const numericTotalParts = Math.max(1, Number(init.totalParts) || 1);
+
     if (init.uploadMode === 'SERVER_PROXY') {
-      const partSize = init.partSize > 0 ? init.partSize : input.bytes.byteLength;
-      for (let partNumber = 1; partNumber <= init.totalParts; partNumber += 1) {
+      const partSize =
+        Number.isFinite(numericPartSize) && numericPartSize > 0
+          ? numericPartSize
+          : input.bytes.byteLength;
+      for (let partNumber = 1; partNumber <= numericTotalParts; partNumber += 1) {
         const start = (partNumber - 1) * partSize;
         const end = Math.min(input.bytes.byteLength, start + partSize);
         await this.uploadProxyPart(
@@ -402,14 +408,18 @@ export class ExtFileApiClient {
       await this.uploadPresignedPut(init.uploadUrl, input.bytes, init.uploadHeaders);
     } else if (init.uploadMode === 'PRESIGNED_MULTIPART') {
       const partUrls = init.partUrls ?? [];
-      if (partUrls.length !== init.totalParts) {
+      if (partUrls.length !== numericTotalParts) {
         throw new Error(
-          `PRESIGNED_MULTIPART 分片地址数量不一致: expected=${init.totalParts}, actual=${partUrls.length}`,
+          `PRESIGNED_MULTIPART 分片地址数量不一致: expected=${numericTotalParts}, actual=${partUrls.length}`,
         );
       }
+      const partSize =
+        Number.isFinite(numericPartSize) && numericPartSize > 0
+          ? numericPartSize
+          : input.bytes.byteLength;
       for (const part of partUrls) {
-        const start = (part.partNumber - 1) * init.partSize;
-        const end = Math.min(input.bytes.byteLength, start + init.partSize);
+        const start = (part.partNumber - 1) * partSize;
+        const end = Math.min(input.bytes.byteLength, start + partSize);
         await this.uploadPresignedPut(
           part.uploadUrl,
           input.bytes.subarray(start, end),
