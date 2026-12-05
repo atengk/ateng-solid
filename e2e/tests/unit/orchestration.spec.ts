@@ -154,7 +154,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -169,7 +169,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'false', false, 'matrix', false)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -191,7 +191,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, undefined, undefined)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@ext-file',
+        grepInvert: '@tenant-on|@ext-file|@ext-notice|@notice-degraded',
         requireTenantEnabled: false,
       },
       {
@@ -219,7 +219,7 @@ describe('matrix test orchestration planner', () => {
     );
     const lines = output.trim().split(/\r?\n/);
     expect(lines).toEqual([
-      'all (tenant=false);grep-invert;@tenant-on|@captcha-on|@ext-file;false;false',
+      'all (tenant=false);grep-invert;@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded;false;false',
       'all (tenant=true);grep;@tenant-on;true;false',
       'all (captcha=true);grep;@captcha-on;;true',
     ]);
@@ -262,7 +262,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'monolith')).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@cloud',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@cloud',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -277,7 +277,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'cloud')).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@cloud-tenant',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@cloud-tenant',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -309,6 +309,26 @@ describe('matrix test orchestration planner', () => {
       },
     ]);
   });
+
+  it('resolves ext-notice suite slices cleanly', () => {
+    expect(resolveSuiteExecutionSteps('ext-notice', 'true', true, 'false', false, 'monolith')).toEqual([
+      {
+        label: 'ext-notice (monolith)',
+        grep: '@ext-notice',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('ext-notice', 'true', true, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'ext-notice (cloud)',
+        grep: '@ext-notice',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+  });
 });
 
 describe('scripts/solid.sh test matrix flags', () => {
@@ -320,6 +340,7 @@ describe('scripts/solid.sh test matrix flags', () => {
     expect(res.output).toContain('auth');
     expect(res.output).toContain('matrix');
     expect(res.output).toContain('ext-file');
+    expect(res.output).toContain('ext-notice');
   });
 
   it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', { timeout: 15_000 }, () => {
@@ -369,5 +390,8 @@ describe('scripts/solid.sh test matrix flags', () => {
 
     const captchaWithExtFile = runSolidCli(['test', '--suite', 'ext-file', '--captcha', 'true']);
     expect(captchaWithExtFile.status).not.toBe(0);
+
+    const captchaWithExtNotice = runSolidCli(['test', '--suite', 'ext-notice', '--captcha', 'true']);
+    expect(captchaWithExtNotice.status).not.toBe(0);
   });
 });

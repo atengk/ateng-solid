@@ -7,7 +7,14 @@ import { pathToFileURL } from 'node:url';
  * @since 2026-12-01
  */
 
-export type TestSuiteTier = 'all' | 'smoke' | 'tenant' | 'auth' | 'cloud' | 'ext-file';
+export type TestSuiteTier =
+  | 'all'
+  | 'smoke'
+  | 'tenant'
+  | 'auth'
+  | 'cloud'
+  | 'ext-file'
+  | 'ext-notice';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
 export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
@@ -165,11 +172,13 @@ function buildAllCaptchaOffSteps(
   const cloudExcludeSuffix =
     serverMode === 'monolith' ? '|@cloud' : serverMode === 'cloud' ? '|@cloud-tenant' : '';
   const tenantOffInvert =
-    (withCaptchaFlag ? '@tenant-on|@captcha-on|@ext-file' : '@tenant-on|@ext-file') +
-    cloudExcludeSuffix;
+    (withCaptchaFlag
+      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded'
+      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded') + cloudExcludeSuffix;
   const tenantOnInvert =
-    (withCaptchaFlag ? '@tenant-off|@captcha-on|@ext-file' : '@tenant-off|@ext-file') +
-    (serverMode === 'monolith' ? '|@cloud' : '');
+    (withCaptchaFlag
+      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded'
+      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded') + (serverMode === 'monolith' ? '|@cloud' : '');
   const tenantOnMatrixGrep = serverMode === 'cloud' ? '@tenant-on|@cloud' : '@tenant-on';
 
   if (tenantOption === 'matrix') {
@@ -317,6 +326,17 @@ export function resolveSuiteExecutionSteps(
         {
           label: serverMode === 'cloud' ? 'ext-file (cloud)' : 'ext-file (monolith)',
           grep: '@ext-file',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+      ];
+    }
+    case 'ext-notice': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      return [
+        {
+          label: serverMode === 'cloud' ? 'ext-notice (cloud)' : 'ext-notice (monolith)',
+          grep: '@ext-notice',
           requireTenantEnabled: true,
           ...captchaField,
         },

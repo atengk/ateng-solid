@@ -29,7 +29,7 @@
 | **Spec 3**（RBAC/数据权限/可开关多租户/导入） | **B2** (`#1077`)、**B3** (`#1078`)、**B7** (`#1093`)、**B8** (`#1134`)、**B9** (`#1163`)、**B10** (`#1164`)、**B13** (`#1167`)、**B14** (`#1171`)、**B16** (`#1173`)、**B17** (`#1174`)、**U0** (`#362~#364`)、**U6~U8** (`#370~#372`)、**U11** (`#375`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 级 `@DataScope`、组织与 RBAC、可开关多租户与套餐裁剪、500 行三段式 Fesod 并发导入与批注回写 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 4**（枚举/字典/参数/头像/审计/观测） | **B5** (`#1094`)、**B8** (`#1134`)、**B9** (`#1163`)、**B11** (`#1165`)、**B15** (`#1172`)、**B18~B26**、**U0** (`#362`)、**U4** (`#367`)、**U11~U22** | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 7 项静态枚举接管、字典/参数多租户缓存、操作/登录只读审计、S3/RustFS（含 `local` `#1172` 回退）预签名 `inline` 头像直链、独立管理面端口与 `TwoLevel` 自适应降级 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C12** (`#198~#212`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 模块共享核（含 `ateng-solid-security` 零持久层安全薄模块）+ `cloud-{gateway,auth,system}` 三壳、双层 ArchUnit、`scripts/cloud.sh`、`deploy/nacos/` 与本地 8 场景全链路实测（`#79`/`#80`~`#86` 完结） | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
-| **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`)、**B41** (`#1202`) | 🟢 **B35~B37/B40/B41 均已在 dev 闭环** / ⏳ **待 `v1.2.2` 发版锁版** | B35~B37/B40/B41 均已合入 `ateng-boot dev`（含 `#1202` 提交 `8a770c88`），`Spec 6C`（`#143`）已清除临时 `idle-timeout=35m` 兜底、沿用底座默认 `60s`（SSE 豁免）并保留应用层前置守卫拦截器 | 合入 `main` 与正式发版前须待 `ateng-boot v1.2.2` 正式版发布并锁回正式版本号 |
+| **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`)、**B41** (`#1202`)、**B42** (`#1203`) | ⏳ **B35~B37/B40/B41 已闭环，B42 已建单待修** | B35~B37/B40/B41 均已合入 `ateng-boot dev`；`#151` 全栈 E2E 实测暴露 `Accept: text/event-stream` 下异常处理器 406/500 缺陷（已建单 `B42` `#1203`） | 修复 `B42`（`#1203`）后完成 `#151` 验收；合入 `main` 前待 `ateng-boot v1.2.2` 发布正式版并锁回 |
 | **第二阶段 Wave 2**（`ext-job-local` / `ext-job-snail` / `ext-auth-otp` / `ext-auth-social`） | **B38**（规划预登记）、**B39**（规划预登记） | ⚪ **规划预登记（待 Wave 2 启动前建单）** | 战略路线图已锁定选型与阻塞边界；其中 `ext-job-snail` 另需在 Wave 2 前置调研 SnailJob 控制台 UI 接入与统一授权 | Wave 2 启动前确认提报 `B38` / `B39` 并完成前置 UI 授权调研后开启详规 |
 
 ---
@@ -436,6 +436,24 @@
 - **上层收口与准入纪律**：本地已刷新 `1.2.2-SNAPSHOT` 并清理 `application*.yml` / `nacos` 中临时抬高的 `ateng.boot.realtime.heartbeat.idle-timeout: 35m`；保留 `ExtNoticeSseGuardInterceptor` 负责双开关启用、`ownerTenantId` 租户套餐权限与零容忍禁止任何 `?userId`/`?tenantId` 查参。
 - **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1202`](https://github.com/atengk/ateng-boot/issues/1202)，提交 `8a770c88`；待 `v1.2.2` 发布正式版并回写锁版后勾选，期间经 `1.2.2-SNAPSHOT` 联调）
 
+### [B42] 高优先级（第二阶段 Wave 1 · 已建单待底座修复）：`ateng-boot-web` 与 `ateng-boot-satoken` 修复 `Accept: text/event-stream` 下异常处理器触发 406/500 缺陷
+
+- **涉及组件 / 模块**：`ateng-boot-web`（`GlobalExceptionHandler`）、`ateng-boot-satoken`（`SaTokenExceptionHandler`）与 `ateng-boot-realtime`（`AtengSseController`）
+- **现状与源码锚点**：在 `#151` `ext-notice` 全栈黑盒 E2E 实测中，当标准 SSE 客户端（含前端 `useNoticeCenter.ts` 与探针）仅携带 `Accept: text/event-stream` 访问 `/admin/ext/notice/stream` 且被拦截器拒绝（`ExtNoticeSseGuardInterceptor` 抛 `BusinessException(111009)` 或强退后 `AtengSaTokenInterceptor` 抛 `NotLoginException`）时，两类 `@RestControllerAdvice` 裸返回 `Result<?>` 会触发 Spring MVC `HttpMediaTypeNotAcceptableException` 或 `HttpMessageNotWritableException: No converter for [class Result] with preset Content-Type 'text/event-stream'`，将受控错误升级为 **HTTP 500 + 空响应体**。
+- **期望底座能力**：当请求声明纯流式 `Accept`（如 `text/event-stream`）或请求/响应已附带 `PRODUCIBLE_MEDIA_TYPES_ATTRIBUTE` / `text/event-stream` 内容类型时，统一清除流式媒体类型协商状态并强制以 `application/json;charset=UTF-8` 输出标准 `Result` JSON 载荷。
+- **关联议题**：[`atengk/ateng-boot#1203`](https://github.com/atengk/ateng-boot/issues/1203)（关联 [`atengk/ateng-solid#151`](https://github.com/atengk/ateng-solid/issues/151)）
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-server` 编写针对 `HttpMediaTypeNotAcceptableException` 或拦截器硬写 JSON 的临时补丁掩盖底座缺口**。
+- **核实状态**：- [ ] 已获确认并在 `ateng-boot dev` 本地联调通过（`1.2.2-SNAPSHOT`，待推送锁版后勾选，[`atengk/ateng-boot#1203`](https://github.com/atengk/ateng-boot/issues/1203)）
+
+### [B43] 高优先级（第二阶段 Wave 1 · 已建单待底座修复）：`ateng-boot-satoken` 与 `ateng-boot-realtime` 联动跨服务集群踢出/注销广播切断远端 SSE/WS 长连接
+
+- **涉及组件 / 模块**：`ateng-boot-satoken`（`SaTokenClusterSyncListener` / `SaClusterSecuritySyncEvent`）与 `ateng-boot-realtime`（`RealtimeSaTokenListener` / `AtengRealtimeAutoConfiguration`）
+- **现状与源码锚点**：在 `#151` Cloud 微服务模式下，`DELETE /admin/auth/online/{sessionId}` 执行于无实时组件的 `ateng-solid-cloud-auth`，而用户 SSE 长连接驻留在 `ateng-solid-cloud-system`；`cloud-system` 的 `SaTokenClusterSyncListener#processRemoteMessage` 虽收到 Redis 异地 `KICKOUT` / `LOGOUT` / `REPLACED` / `DISABLE` 广播，但仅失效本地权限缓存，未向本地可选实时组件传递安全下线事件，导致被强退用户的 SSE 长连接在 15s+ 内未关闭。
+- **期望底座能力**：`ateng-boot-satoken` 在 `SaTokenClusterSyncListener` 消费异地强退/注销/顶下线/封禁广播并清除本地缓存后，发布专有远端安全同步 Spring 事件 `SaClusterSecuritySyncEvent`（防自重入且不回环重发集群广播）；`ateng-boot-realtime` 按类路径可选订阅该事件并按 `(loginType, tenantId, targetKey)` 触发 `RealtimeTemplate#kickoutUser(..., USER_KICKED_OUT)`，立即切断长连接。
+- **关联议题**：[`atengk/ateng-boot#1204`](https://github.com/atengk/ateng-boot/issues/1204)（关联 [`atengk/ateng-solid#151`](https://github.com/atengk/ateng-solid/issues/151)）
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-auth` 强引入 `ateng-boot-realtime` 或在 `ateng-solid-cloud-system` 手写 Redis Pub/Sub 拦截补丁**。
+- **核实状态**：- [ ] 已获确认并在 `ateng-boot dev` 本地联调通过（`1.2.2-SNAPSHOT`，待推送锁版后勾选，[`atengk/ateng-boot#1204`](https://github.com/atengk/ateng-boot/issues/1204)）
+
 ---
 
 ## 2. `ateng-cloud`（`1.1.1` 正式锁版 · 对齐 `ateng-boot:1.2.1`）
@@ -503,6 +521,15 @@
 - **关联议题**：[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212)（关联上层跟进验收单 `atengk/ateng-solid#113`）
 - **准入纪律**：**严禁在 `ateng-solid-cloud-gateway` 中通过修改 `DedupeResponseHeader` 配置掩盖底座 `GatewayTraceFilter` 双写问题**。
 - **核实状态**：- [x] 已随 `ateng-cloud v1.1.1`（`d8d98c5`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**（[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212)，提交 `a59261c`）
+
+### [C13] 高优先级（第二阶段 Wave 1 · 已建单待底座修复）：修复 `gatewayHttpClientCustomizer` 全局注入 `HttpClient.responseTimeout` 覆盖路由级 `metadata.response-timeout` 并误杀 SSE 长连接
+
+- **涉及组件 / 模块**：`ateng-cloud-gateway`（`AtengGatewayAutoConfiguration`、`AtengGatewayEnvironmentPostProcessor`）
+- **现状与源码锚点**：在 `#151` `ext-notice` Cloud 模式黑盒 E2E 实测中，`ateng-solid-cloud-gateway` 虽已配置路由 `solid-ext-notice-stream` 的 `metadata.response-timeout: 1800000`（`30m`），但因底座 `AtengGatewayAutoConfiguration#gatewayHttpClientCustomizer` 调用 `client.responseTimeout(properties.getResponseTimeout())`（默认 `10s`）挂载全局 Reactor Netty `ReadTimeoutHandler`，Spring Cloud Gateway `NettyRoutingFilter` 不会覆盖底层 `HttpClient.responseTimeout`，导致等待 `25s` SSE `:keepalive` 心跳的已提交长连接（`ServerHttpResponse already committed (200 OK)`）与超时放宽路由均在 `10s` 处触发 `ReadTimeoutException` 断连。
+- **期望底座能力**：将 `ateng.cloud.gateway.response-timeout` 以最低优先级默认映射至原生 `spring.cloud.gateway.httpclient.response-timeout`，并移除 `gatewayHttpClientCustomizer` 对 Reactor Netty `HttpClient#responseTimeout(...)` 的全局强写，使路由级 `metadata.response-timeout` 与 SSE 零缓冲长连接正常生效。
+- **关联议题**：[`atengk/ateng-cloud#214`](https://github.com/atengk/ateng-cloud/issues/214)（关联 [`atengk/ateng-solid#151`](https://github.com/atengk/ateng-solid/issues/151)）
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-cloud-gateway` 编写自定义 `HttpClientCustomizer` 覆盖或擅自拉大全局 `ateng.cloud.gateway.response-timeout` 掩盖底座缺陷**。
+- **核实状态**：- [ ] 已获确认并在 `ateng-cloud dev` 本地联调通过（`1.1.2-SNAPSHOT`，待推送锁版后勾选，[`atengk/ateng-cloud#214`](https://github.com/atengk/ateng-cloud/issues/214)）
 
 ---
 

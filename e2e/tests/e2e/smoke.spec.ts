@@ -119,6 +119,45 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `ext=off 纯内核模式直访 /admin/ext/file/page 应返回 404，实际 HTTP=${extFileOffRaw.status()} code=${String(extFileOffBody.code)}`,
     ).toBe(true);
 
+    // 同步核验 ext-notice 在 ext=off 纯内核模式下菜单、顶栏铃铛、管理/收件箱及 SSE 端点均稳定不可达
+    await expect(page.getByTestId('notice-bell-trigger')).toHaveCount(0);
+    for (const noticeOffPath of [
+      '/admin/ext/notice/page',
+      '/admin/ext/notice/inbox/page',
+      '/admin/ext/notice/unread-count',
+    ]) {
+      const noticeOffRaw = await adminApi.fetchRaw('GET', noticeOffPath, {
+        params: { current: 1, size: 5 },
+      });
+      const noticeOffBody = (await noticeOffRaw.json().catch(() => ({}))) as { code?: number };
+      expect(
+        noticeOffRaw.status() === 404 || noticeOffBody.code === 404,
+        `ext=off 纯内核模式直访 ${noticeOffPath} 应返回 404，实际 HTTP=${noticeOffRaw.status()} code=${String(noticeOffBody.code)}`,
+      ).toBe(true);
+    }
+    const noticeStreamOffResp = await fetch(
+      `${e2eConfig.apiBaseUrl.replace(/\/+$/, '')}/admin/ext/notice/stream`,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'text/event-stream',
+          'satoken-admin': adminLogin.tokenValue,
+          'X-Tenant-Id': adminLogin.tenantId || '0',
+        },
+        signal: AbortSignal.timeout(5_000),
+      },
+    );
+    const noticeStreamOffBody = (await noticeStreamOffResp.json().catch(() => ({}))) as {
+      code?: number;
+    };
+    expect(
+      noticeStreamOffResp.status === 404 ||
+        noticeStreamOffResp.status === 403 ||
+        noticeStreamOffBody.code === 111009 ||
+        noticeStreamOffBody.code === 404,
+      `ext=off 纯内核模式直访 /admin/ext/notice/stream 应返回 404/403/111009，实际 HTTP=${noticeStreamOffResp.status} code=${String(noticeStreamOffBody.code)}`,
+    ).toBe(true);
+
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
 
