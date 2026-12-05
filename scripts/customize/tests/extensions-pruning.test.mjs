@@ -1257,7 +1257,7 @@ test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual 
     'ateng.boot.realtime.enabled',
   ]);
   assert.deepEqual(noticeSpec.runtimeToggleEnvVars, ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED']);
-  assert.deepEqual(noticeSpec.compose.markerIds, ['EXT_NOTICE_COMPOSE']);
+  assert.deepEqual(noticeSpec.compose.markerIds, ['NOTICE_COMPOSE']);
   assert.deepEqual(noticeSpec.compose.envVars, ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED']);
   assert.deepEqual(noticeSpec.adminWeb.moduleDirs, ['src/modules/ext-notice']);
   assert.deepEqual(noticeSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-notice']);
@@ -1395,8 +1395,10 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedRootEnv.includes('EXT_FILE'), false);
     assert.equal(prunedRootEnv.includes('EXT_NOTICE'), false);
     const prunedSrvEnv = fs.readFileSync(path.join(prunedSrv, 'deploy', 'compose', '.env.example'), 'utf8');
-    assert.equal(prunedSrvEnv.includes('EXT_FILE'), false);
-    assert.equal(prunedSrvEnv.includes('EXT_NOTICE'), false);
+    assert.equal(prunedSrvEnv.includes('EXT:FILE_COMPOSE'), false);
+    assert.equal(prunedSrvEnv.includes('EXT:NOTICE_COMPOSE'), false);
+    assert.equal(/^[A-Z0-9_]*EXT_FILE_/m.test(prunedSrvEnv), false);
+    assert.equal(/^[A-Z0-9_]*EXT_NOTICE_/m.test(prunedSrvEnv), false);
     const prunedRoutesJson = fs.readFileSync(path.join(prunedSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8');
     assert.equal(prunedRoutesJson.includes('ext-file'), false);
     assert.equal(prunedRoutesJson.includes('ext-notice'), false);

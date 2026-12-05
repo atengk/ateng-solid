@@ -59,7 +59,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
     description: '不可变附件台账、三态自适应上传、四步 Fail-Closed 安全闸与原生安全预览',
     requiresServer: true,
     skipProdFiles: false,
-    anchorsExclusionMarkerIds: ['EXT_FILE_DEP', 'EXT_FILE_CFG', 'EXT_FILE_COMPOSE'],
+    anchorsExclusionMarkerIds: ['FILE_DEP', 'FILE_CFG', 'FILE_COMPOSE'],
     runtimeToggleConfigKeys: ['ateng.solid.ext.file.enabled'],
     runtimeToggleEnvVars: ['SOLID_EXT_FILE_ENABLED'],
     server: {
@@ -68,12 +68,12 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
         {
           pomRelPath: 'ateng-solid-bootstrap/pom.xml',
           artifactId: 'ateng-solid-ext-file',
-          markerId: 'EXT_FILE_DEP',
+          markerId: 'FILE_DEP',
         },
         {
           pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
           artifactId: 'ateng-solid-ext-file',
-          markerId: 'EXT_FILE_DEP',
+          markerId: 'FILE_DEP',
         },
       ],
       extraPaths: [
@@ -86,26 +86,26 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       ],
       classSuffixes: ['ExtFileProperties', 'ExtFilePropertiesTest'],
       yamlMarkerBlocks: [
-        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'EXT_FILE_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'FILE_CFG' },
         {
           fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
-          markerId: 'EXT_FILE_CFG',
+          markerId: 'FILE_CFG',
         },
         {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
-          markerId: 'EXT_FILE_CFG',
+          markerId: 'FILE_CFG',
         },
         {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
-          markerId: 'EXT_FILE_CFG',
+          markerId: 'FILE_CFG',
         },
         {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
-          markerId: 'EXT_FILE_CFG',
+          markerId: 'FILE_CFG',
         },
-        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'EXT_FILE_CFG' },
-        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'EXT_FILE_CFG' },
-        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'EXT_FILE_CFG' },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'FILE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'FILE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'FILE_CFG' },
       ],
       gatewayRouteIds: ['solid-ext-file'],
       gatewayExcludePaths: [],
@@ -121,7 +121,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       cspellWords: ['extfile'],
     },
     compose: {
-      markerIds: ['EXT_FILE_COMPOSE'],
+      markerIds: ['FILE_COMPOSE'],
       envVars: ['SOLID_EXT_FILE_ENABLED', 'SOLID_EXT_FILE_PUBLIC_BASE_URL'],
     },
   },
@@ -131,7 +131,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
     description: '平台公告、个人站内信双视角隔离、全员零扇出惰性回执与可控 SSE 实时推送通道',
     requiresServer: true,
     skipProdFiles: false,
-    anchorsExclusionMarkerIds: ['EXT_NOTICE_DEP', 'EXT_NOTICE_CFG', 'EXT_NOTICE_COMPOSE'],
+    anchorsExclusionMarkerIds: ['NOTICE_DEP', 'NOTICE_CFG', 'NOTICE_COMPOSE'],
     runtimeToggleConfigKeys: [
       'ateng.solid.ext.notice.enabled',
       'ateng.solid.ext.notice.realtime-enabled',
@@ -144,12 +144,12 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
         {
           pomRelPath: 'ateng-solid-bootstrap/pom.xml',
           artifactId: 'ateng-solid-ext-notice',
-          markerId: 'EXT_NOTICE_DEP',
+          markerId: 'NOTICE_DEP',
         },
         {
           pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
           artifactId: 'ateng-solid-ext-notice',
-          markerId: 'EXT_NOTICE_DEP',
+          markerId: 'NOTICE_DEP',
         },
       ],
       extraPaths: [
@@ -162,26 +162,26 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       ],
       classSuffixes: ['ExtNoticeProperties', 'ExtNoticePropertiesTest'],
       yamlMarkerBlocks: [
-        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'EXT_NOTICE_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'NOTICE_CFG' },
         {
           fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
-          markerId: 'EXT_NOTICE_CFG',
+          markerId: 'NOTICE_CFG',
         },
         {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
-          markerId: 'EXT_NOTICE_CFG',
+          markerId: 'NOTICE_CFG',
         },
         {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
-          markerId: 'EXT_NOTICE_CFG',
+          markerId: 'NOTICE_CFG',
         },
         {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
-          markerId: 'EXT_NOTICE_CFG',
+          markerId: 'NOTICE_CFG',
         },
-        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'EXT_NOTICE_CFG' },
-        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'EXT_NOTICE_CFG' },
-        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'EXT_NOTICE_CFG' },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'NOTICE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'NOTICE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'NOTICE_CFG' },
       ],
       gatewayRouteIds: ['solid-ext-notice', 'solid-ext-notice-stream'],
       gatewayExcludePaths: [],
@@ -200,7 +200,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       cspellWords: [],
     },
     compose: {
-      markerIds: ['EXT_NOTICE_COMPOSE'],
+      markerIds: ['NOTICE_COMPOSE'],
       envVars: ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED'],
     },
   },
