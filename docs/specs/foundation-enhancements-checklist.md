@@ -29,7 +29,7 @@
 | **Spec 3**（RBAC/数据权限/可开关多租户/导入） | **B2** (`#1077`)、**B3** (`#1078`)、**B7** (`#1093`)、**B8** (`#1134`)、**B9** (`#1163`)、**B10** (`#1164`)、**B13** (`#1167`)、**B14** (`#1171`)、**B16** (`#1173`)、**B17** (`#1174`)、**U0** (`#362~#364`)、**U6~U8** (`#370~#372`)、**U11** (`#375`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 级 `@DataScope`、组织与 RBAC、可开关多租户与套餐裁剪、500 行三段式 Fesod 并发导入与批注回写 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 4**（枚举/字典/参数/头像/审计/观测） | **B5** (`#1094`)、**B8** (`#1134`)、**B9** (`#1163`)、**B11** (`#1165`)、**B15** (`#1172`)、**B18~B26**、**U0** (`#362`)、**U4** (`#367`)、**U11~U22** | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 7 项静态枚举接管、字典/参数多租户缓存、操作/登录只读审计、S3/RustFS（含 `local` `#1172` 回退）预签名 `inline` 头像直链、独立管理面端口与 `TwoLevel` 自适应降级 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C12** (`#198~#212`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 模块共享核（含 `ateng-solid-security` 零持久层安全薄模块）+ `cloud-{gateway,auth,system}` 三壳、双层 ArchUnit、`scripts/cloud.sh`、`deploy/nacos/` 与本地 8 场景全链路实测（`#79`/`#80`~`#86` 完结） | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
-| **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`) | 🟢 **底座 `dev` 已闭环（CI 全绿）** / ⏳ **待 `v1.2.2` 发版锁版** | 4 项底座通用改造已合入 `ateng-boot dev`（`1ecfcf90`）且 GitHub Actions 全绿关单，已解锁 Wave 1 `Spec 6A~6D` 详规编写与经 `-SNAPSHOT` 本地联调 | 合入 `main` 与正式发版前须待 `ateng-boot v1.2.2` 正式版发布并锁回正式版本号 |
+| **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`)、**B41** (`#1202` 已建单) | 🟡 **B35/B36/B37/B40 已闭环，B41 已建单待修** / ⏳ **待 `v1.2.2` 发版锁版** | B35~B37/B40 已合入 `ateng-boot dev`（`1ecfcf90`）且 CI 全绿；B41（`#1202`）已建单，上层 `Spec 6C`（`#143`）通过 `idle-timeout=35m` 与前置拦截器兜底无阻塞推进 | 合入 `main` 与正式发版前须待 `ateng-boot v1.2.2` 正式版发布（含 B41 收口）并锁回正式版本号 |
 | **第二阶段 Wave 2**（`ext-job-local` / `ext-job-snail` / `ext-auth-otp` / `ext-auth-social`） | **B38**（规划预登记）、**B39**（规划预登记） | ⚪ **规划预登记（待 Wave 2 启动前建单）** | 战略路线图已锁定选型与阻塞边界；其中 `ext-job-snail` 另需在 Wave 2 前置调研 SnailJob 控制台 UI 接入与统一授权 | Wave 2 启动前确认提报 `B38` / `B39` 并完成前置 UI 授权调研后开启详规 |
 
 ---
@@ -426,6 +426,16 @@
   2. **S3 与 Local 对称 `contentLength` 锁定**：`PresignedUploadRequest` 新增可选 `Long contentLength`，经 `StorageSecurityUtil#validatePresignedUploadConstraints` 校验正数、上限及禁用冲突头；`S3Driver#getPresignedUploadUrl` 将其签入 `PutObjectRequest.Builder#contentLength`（且 `PresignedUrl.headers` 不回显 `Content-Length` 防浏览器 Fetch Forbidden Header 冲突），`LocalDriver` 与 `LocalStorageUploadController` 对称实施精确字节校验（超限 `413` / 不足 `400` 并清理残留文件）。
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层自建 `S3Presigner` 补丁绕过**。
 - **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1200`](https://github.com/atengk/ateng-boot/issues/1200)，提交 `23c8a553`，`Java CI #46860229021` Java 17/21 全绿并含 `local` 真实 S3 PUT 实测，服务 Wave 1 `ext-file`；待 `v1.2.2` 发布正式版并回写锁版后勾选，期间可经 `-SNAPSHOT` 联调）
+
+### [B41] 中/高优先级（第二阶段 Wave 1 跟进 · 已建单待底座修复）：`ateng-boot-realtime` 修复单向 SSE 被 `GhostConnectionDetector` 60s 误杀及非匿名模式下查询参数覆写鉴权身份缺陷
+
+- **现状与源码锚点**：核查 `ateng-boot:1.2.2-SNAPSHOT` 源码确认：① `GhostConnectionDetector#detectAndHeartbeat`（`L115-L125`、`L141-L143`）对 `ChannelType.SSE` 同样按 `lastActiveTime > idleTimeout`（默认 `60s`）强杀 `IDLE_TIMEOUT`，且发送 `:keepalive` 注释帧成功后未调用 `RealtimeSession#updateActiveTime()`（`L153`），导致纯单向下行 SSE 连接满 `60s` 即被服务端切断；② `AtengSseController#connect`（`L100-L148`）在 `allowAnonymous = false` 时仅当 `?userId=` 参数为空才调用 `authProvider`，且仅当 `?tenantId=` 参数为空才采纳 `payload.getTenantId()`，存在已登录用户借查询参数覆写 `SessionKey` 的越权风险。
+- **目标通用改造（100% 向后兼容）**：
+  1. 对 `ChannelType.SSE` 在 `:keepalive` 注释帧发送成功后刷新 `session.updateActiveTime()`（或仅对双向 WebSocket 适用 `idleTimeout`），使默认配置下健康 SSE 连接可持续至 `sse.defaultTimeout`；
+  2. 当 `allowAnonymous = false` 且存在 `RealtimeAuthHandshakeProvider` 时，强制执行 Token 鉴权并以 `RealtimeAuthPayload` 解析的 `userId`/`tenantId` 为权威身份，拒绝或忽略请求参数冲突覆写。
+- **关联议题**：[`atengk/ateng-boot#1202`](https://github.com/atengk/ateng-boot/issues/1202)（关联 [`atengk/ateng-solid#143`](https://github.com/atengk/ateng-solid/issues/143) `Spec 6C`）
+- **上层联调与准入纪律**：`Spec 6C` 当前阶段通过设置 `ateng.boot.realtime.heartbeat.idle-timeout=35m` 与前置 `HandlerInterceptor` 拒收 `?userId`/`?tenantId` 参数兜底无阻塞推进；待底座修复发布 `v1.2.2` 后按 SOP 收敛并去除临时超时抬高配置。
+- **核实状态**：- [ ] 已向 `atengk/ateng-boot` 建单登记（[`atengk/ateng-boot#1202`](https://github.com/atengk/ateng-boot/issues/1202)，待底座修复并提交 `dev` 后刷新 `-SNAPSHOT` 联调验证）
 
 ---
 

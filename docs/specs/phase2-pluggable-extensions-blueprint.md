@@ -79,7 +79,7 @@ flowchart LR
 | 归属波次 | 扩展标识 / 事项 | 底座选型与核心承载 | 前置门禁与主要约束 |
 | :--- | :--- | :--- | :--- |
 | **Wave 1**（首波落地） | **`ext-file`** | `ateng-boot-storage`（S3/RustFS 优先 + `local` 自动降级） | `B35` + `B40`；头像守卫先解耦；零新增外部中间件（复用已有存储） |
-| **Wave 1**（首波落地） | **`ext-notice`** | 自建 DB 双表 + 可选 `ateng-boot-realtime`（仅 SSE）+ 预留通道 SPI | `B35` + `B36`（SSE 启用时）；`enabled=false` & `realtime-enabled=false`；网关 Route 超时覆写 |
+| **Wave 1**（首波落地） | **`ext-notice`** | 自建 DB 双表 + 可选 `ateng-boot-realtime`（仅 SSE）+ 预留通道 SPI | `B35` + `B36`（SSE 启用时，含 `B41` 登记跟进）；`enabled=false` & `realtime-enabled=false`；网关双独立 Route 超时覆写 |
 | **Wave 1**（首波落地） | **`ext-openapi`** | `ateng-boot-openapi` + 双轨后台内嵌同源 iframe 自动鉴权（方案 B1） | `B37`；零 DB 表零种子；`prod` 三重物理熔断 |
 | **Wave 2**（二波演进） | **`ext-job-local`** | `ateng-boot-job-local` + `ext_job` / `ext_job_log` DB 适配器 | 阻塞依赖 `B38`（Redis `RTopic` 集群动态变更广播） |
 | **Wave 2**（二波演进） | **`ext-job-snail`** | `ateng-boot-job-snail`（`1.10.0`）+ `@AtengSnailRetry` | 零自建业务表；桥接 `TenantListProvider` 与优雅排空；**前置调研 SnailJob 控制台 UI 接入与统一授权** |
@@ -132,7 +132,7 @@ flowchart LR
   - 多租户套餐、观察态与零菜单隔离边界：多租户开启时，**个人侧通知能力**（`AdminProfileVO.enabledExtensions` 是否含 `"notice"` 及 `/admin/ext/notice/{inbox/**,unread-count,stream}` 接口准入校验）按登录人**归属租户（`ownerTenantId`）套餐**是否含 `ext-notice` 节点判定——归属 `"0"` 的平台超管恒定有效，切租户进入**跨租户观察态**时顶栏铃铛、个人收件箱与 SSE 始终锁定归属租户 `"0"` 保持不断连；管理侧 `/ext/notice` 菜单与管理接口仍按**工作租户（`effectiveTenantId`）套餐 + `ext:notice:*` 权限**控制；租户套餐包含后（或单租户模式下），该租户所有已登录非零菜单用户默认享有顶栏铃铛、下拉抽屉、个人收件箱 **`/ext/notice/inbox`**（`ext/notice/inbox/index`）与 SSE 能力，而无任何有效业务菜单的账号继续受 `零菜单安全隔离` 锁定 `/403` 不可绕过；
   - 作为全链路首个接入 **`header-right`** 异步插槽的扩展；在 `extensions-manifest.mjs` 注册为 `id: "notice"`。
 - **三层自定义发信能力与业务不变量（仅内部管理域聚焦）**：
-  1. **后台 UI 发信（`ANNOUNCEMENT` 公告 / `MESSAGE` 站内信）**：正文采用纯文本或前端受控安全 Markdown 渲染（严禁存储及渲染原始未过滤 HTML 防 XSS），支持级别分类（普通/重要/紧急）；可选跳转锚点 `bizUrl` 须经前后端双校验**仅允许站内相对路由**（单 `/` 开头，严禁 `//`、`..` 与 `javascript:`/`data:`/`http:`/`https:` 等协议头）；支持 `DRAFT`/`SCHEDULED`/`PUBLISHED`/`REVOKED` 生命周期——Wave 1 定时发布采用内置轻 `@Scheduled`（如 `30s` 间隔）+ DB 原子 CAS（`SCHEDULED -> PUBLISHED`，零依赖 Wave 2 任务模块），`SCHEDULED` 触发前可退回 `DRAFT` 或修改，**`REVOKED` 为终态**（撤回后立即从全体收件人收件箱与未读数隐藏，禁止直接编辑撤回记录再重发以防篡改历史回执，需重发走新建/复制）；投递对象支持 **`ALL`**（严格限定**当前租户内全体在职用户**，禁止跨租户广播）、**`DEPT`**（按部门，联动子树 `ancestors` 含子部门）、**`ROLE`**（按角色）、**`USER`**（指定用户），定向人群经 `ateng-solid-system-api` 新增只读收件人解析接口跨单体/Dubbo 解析，展开去重人数上限默认 **`5000`**（可配置，超限 **Fail-Fast 拒绝发布并提示改用 `ALL`**）；已读统计口径区分：定向投递精确展示 `已读数 / 投递总数`，`ALL` 公告主指标展示 **`已读人数` + `全员` 标签**（可附发布快照 `snapshot_recipient_count` 作参考，不强算易倒挂比率）；
+  1. **后台 UI 发信（`ANNOUNCEMENT` 公告 / `MESSAGE` 站内信）**：体裁与投递范围正交（UI 仅做默认引导）；正文统一采用纯文本存储与前端 `white-space: pre-wrap` 安全渲染（严禁存储及渲染原始未过滤 HTML，Wave 1 不引入 Markdown 解析库防 XSS 与双端依赖膨胀），支持级别分类（普通/重要/紧急）；可选跳转锚点 `bizUrl` 须经前后端双校验**仅允许站内相对路由**（单 `/` 开头，严禁 `//`、`..` 与 `javascript:`/`data:`/`http:`/`https:` 等协议头）；支持 `DRAFT`/`SCHEDULED`/`PUBLISHED`/`REVOKED` 生命周期——仅 `DRAFT`/`SCHEDULED` 可编辑、仅 `DRAFT`/`REVOKED` 可删除；Wave 1 定时发布采用内置轻 `@Scheduled`（如 `30s` 间隔）+ DB 原子 CAS（`SCHEDULED -> PUBLISHED`，零依赖 Wave 2 任务模块），提交预检后到期切租户实时解析（若超限退回 `DRAFT` 记 `fail_reason` 防死循环，`0` 人正常发布），`SCHEDULED` 触发前可退回 `DRAFT` 或修改，**`REVOKED` 为终态**（撤回后立即从全体收件人收件箱与未读数隐藏，禁止直接编辑撤回记录再重发以防篡改历史回执，需重发走前端复制新建）；投递对象支持 **`ALL`**（严格限定**当前租户内全体在职用户**，禁止跨租户广播）、**`DEPT`**（按部门，联动子树 `ancestors` 含子部门）、**`ROLE`**（按角色）、**`USER`**（指定用户），定向人群经 `ateng-solid-system-api` 新增只读收件人解析接口跨单体/Dubbo 解析（后台在 `ext-notice` 暴露受 `ext:notice:create|update` 保护的只读目标选择器，解耦系统用户列表权限），展开去重人数上限默认 **`5000`**（可配置，超限 **Fail-Fast 拒绝发布并提示改用 `ALL`**）；已读统计口径区分：定向投递精确展示 `已读数 / 投递总数`，`ALL` 公告主指标展示 **`已读人数` + `全员` 标签**（可附发布快照 `snapshot_recipient_count` 作参考，不强算易倒挂比率），管理端回执明细对 `ALL` 仅分页展示已读人员回执；
   2. **业务后端编程接口**：Wave 1 将 `NoticeSendService` 先内聚在 `ateng-solid-ext-notice` 内部（不提前拆空壳 `ext-notice-api`），待 Wave 2 出现真实跨模块/跨服触发源（如任务告警）时再独立抽离 `-api` 与 Dubbo 门面；
   3. **多通道 SPI 预留**：定义轻量 `NoticeChannelSender` SPI 内聚于 `ateng-solid-ext-notice`，Wave 1 仅自带内置站内信通道，后续可独立挂载 `ateng-boot-notification`、邮件或短信通道而不污染主表与核心依赖。
 - **混合双表建模防写爆**：
@@ -141,7 +141,7 @@ flowchart LR
 - **双级开关与仅 SSE 实时推流（独占收口）**：
   - 主开关 `ateng.solid.ext.notice.enabled=false` 控制整套模块装配；子开关 `ateng.solid.ext.notice.realtime-enabled=false` 独立控制 SSE 通道，且**显式关闭 WebSocket**（仅开放轻量 SSE，拒绝多全双工信道复杂性）；Wave 1 不提前拆空壳 `ext-realtime` 模块，由 `ext-notice` 独占承载 `ateng-boot-realtime` SSE 端点以确保裁剪时净除全部依赖；
   - 当实时开关关闭或前端断线降级时，仅在登录成功、超管切租户、窗口重获焦点及可控间隔同步 `GET /admin/ext/notice/unread-count`（零激进高频轮询风暴）；
-  - 开启 SSE 后开放 `GET /admin/ext/notice/stream`：依赖 `ateng-boot-realtime` + [`B36`](https://github.com/atengk/ateng-boot/issues/1199) + Redisson `RTopic` 集群分发；前端使用原生 **`fetch` + `ReadableStream`** 手动消费 SSE 并通过标准 Header 携带 `satoken-admin` 与 `X-Tenant-Id`（**严禁把 Token 放入 URL Query，零额外匿名网关白名单风险**）；后端每 `25s` 发送 `: ping` 保活心跳，Cloud 网关通过独立路由 `solid-ext-notice-stream` 单独覆写长超时响应策略以突破全网默认 `10s` 截断。
+  - 开启 SSE 后开放 `GET /admin/ext/notice/stream`：依赖 `ateng-boot-realtime` + [`B36`](https://github.com/atengk/ateng-boot/issues/1199) + Redisson `RTopic` 集群分发（并配合 `idle-timeout=35m` 与前置参数防伪造 `HandlerInterceptor` 兜底跟进 [`B41`](https://github.com/atengk/ateng-boot/issues/1202)）；前端使用模块级会话作用域单例封装原生 **`fetch` + `ReadableStream`** 手动消费 SSE 并通过标准 Header 携带 `satoken-admin` 与锁定归属租户的 `X-Tenant-Id`（**严禁把 Token 放入 URL Query，零额外匿名网关白名单风险**，且忽略切租户瞬态抖动防断连）；后端每 `25s` 发送 `:keepalive` 保活心跳，Cloud 网关通过独立路由 `solid-ext-notice` 与高优先级长超时路由 `solid-ext-notice-stream` 单独覆写长超时响应策略以突破全网默认 `10s` 截断。
 
 ### 4.3 扩展 `ext-openapi`（开发期接口文档开关 · 方案 B1 后台内嵌自动鉴权）
 
@@ -210,6 +210,7 @@ flowchart LR
 | **`B36`** | `ateng-boot-realtime` | Wave 1 `ext-notice` (SSE) | 🟢 `dev` 已闭环（[`#1199`](https://github.com/atengk/ateng-boot/issues/1199)，提交 `c35ad27a`，待 `v1.2.2` 锁版） | `ateng.boot.realtime.auth.{login-type,token-name}`、`RealtimeStpLogicResolver`/`RealtimeTokenExtractor`/`RealtimeUserIdResolver`（复合 `tenantId_userId` 拆分与租户级 `kickoutUser`）及统一 CORS 校验 |
 | **`B37`** | `ateng-boot-openapi` | Wave 1 `ext-openapi` | 🟢 `dev` 已闭环（[`#1201`](https://github.com/atengk/ateng-boot/issues/1201)，提交 `1ecfcf90`，待 `v1.2.2` 锁版） | `ateng.boot.openapi.satoken.{enabled,login-type,token-name,auto-whitelist}` & `guard.satoken.login-type`、单向退让消重双锁头、`OpenApiEnvironmentPostProcessor` 双关 `springdoc.*` 与最小动态白名单 |
 | **`B40`** | `ateng-boot-storage` | Wave 1 `ext-file` | 🟢 `dev` 已闭环（[`#1200`](https://github.com/atengk/ateng-boot/issues/1200)，提交 `23c8a553`，待 `v1.2.2` 锁版） | `S3StorageProperties#presignEndpoint`（原生 SigV4 签名并跳过 `applyDomain`）+ `PresignedUploadRequest#contentLength` 签入 `PutObjectRequest` 与 `LocalDriver` 对称字节校验 |
+| **`B41`** | `ateng-boot-realtime` | Wave 1 `ext-notice` (SSE) | 🟡 已建单待修（[`#1202`](https://github.com/atengk/ateng-boot/issues/1202)） | 修复单向 SSE 满 `60s` 被 `GhostConnectionDetector` 误杀及非匿名模式下 `?userId`/`?tenantId` 覆写鉴权身份缺陷（`Spec 6C` 暂用 `35m` 空闲阈值与前置拦截器兜底无阻塞推进） |
 | **`B38`** | `ateng-boot-job-local` | Wave 2 `ext-job-local` | ⚪ 规划预登记 | 新增 `LocalJobClusterSyncProvider` SPI 与 Redis `RTopic` 集群动态变更同步广播 |
 | **`B39`** | `ateng-boot-social` | Wave 2 `ext-auth-social` | ⚪ 规划预登记 | 剥离 `dromara-anduin`（Jackson 3.x / Guava 入侵）重构为纯 Spring `RestClient` + 多 `loginType` 非直签模式 |
 
@@ -222,8 +223,8 @@ Wave 1 四项 `ateng-boot` 通用前置缺口（`B35`、`B36`、`B37`、`B40`）
    - 交付锚点：`GET /admin/auth/login-config`、`AdminProfileVO.enabledExtensions`、`SolidExtensionDescriptor` + Cloud 并集、菜单前缀过滤与空 `M` 目录剪枝、双端 `SolidSlotRegistry` & 视图 Glob / VBen 归一化修复、`extensions-manifest.mjs` (`SCHEMA_VERSION = '1.2'`) 与 `guards.mjs` 预排除。
 2. **`Spec 6B` — `ext-file` 文件与附件管理中心（标杆扩展 · 已落地闭环）**：
    - 准入门禁：`Spec 6A` 核心 SPI 与 `B40`（`#1200`，`ateng-boot dev` `23c8a553` 已闭环）就绪，同步完成内核头像守卫解耦。
-3. **`Spec 6C` — `ext-notice` 通知公告与站内信（+ 可选 SSE）**：
-   - 准入门禁：`Spec 6A` `header-right` 插槽与 `B36`（`#1199`，`ateng-boot dev` `c35ad27a` 已闭环，开启 SSE 联调前）就绪。
+3. **`Spec 6C` — `ext-notice` 通知公告与站内信（+ 可选 SSE · [`#143`](https://github.com/atengk/ateng-solid/issues/143)，子工单 `#144 ~ #151` 已拆解就绪）**：
+   - 准入门禁：`Spec 6A` `header-right` 插槽与 `B36`（`#1199`，`ateng-boot dev` `c35ad27a` 已闭环）就绪；已沉淀服务端 [`ADR-0011`](../../ateng-solid-server/docs/adr/0011-ext-notice-hybrid-receipt-and-sse-isolation.md) 与领域词汇表 [`CONTEXT.md`](../../ateng-solid-server/ateng-solid-ext-notice/CONTEXT.md)，并已同步向底座登记 `B41`（[`#1202`](https://github.com/atengk/ateng-boot/issues/1202)），上层以 `idle-timeout=35m` 与前置拦截器兜底无阻塞推进。
 4. **`Spec 6D` — `ext-openapi` 开发期文档开关（方案 B1）**：
    - 准入门禁：`B37`（`#1201`，`ateng-boot dev` `1ecfcf90` 已闭环）就绪，验证 `prod` 三重熔断与方案 B1 同源 `iframe` 自动鉴权链路。
 5. **联调与发版锁版硬门禁**：编码联调前须先获得 `ateng-boot v1.2.2` 正式版（或经用户确认后严格按 [`foundation-first-gate.md`](../agents/foundation-first-gate.md) §4 将底座切至递进 `-SNAPSHOT` 如 `1.2.2-SNAPSHOT` 本地 `mvn install`，严禁覆盖已发布的 `1.2.1`；涉及 `ateng-ui` 修复项如 [`U23`](https://github.com/atengk/ateng-ui/issues/394) 同理经 `pnpm pack` + `yalc` 联调）。`dev` 分支允许依赖 `-SNAPSHOT` / `file:.yalc` 推进特性开发与关单，**任何 `main` 合入与正式发版前必须待底座发布正式版并在 `ateng-solid-server/pom.xml` / `ateng-solid-admin-web/package.json` 锁回正式版本号**。
