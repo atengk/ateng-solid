@@ -211,12 +211,13 @@ flowchart LR
 | **`B37`** | `ateng-boot-openapi` | Wave 1 `ext-openapi` | 🟢 `dev` 已闭环（[`#1201`](https://github.com/atengk/ateng-boot/issues/1201)，提交 `1ecfcf90`，待 `v1.2.2` 锁版） | `ateng.boot.openapi.satoken.{enabled,login-type,token-name,auto-whitelist}` & `guard.satoken.login-type`、单向退让消重双锁头、`OpenApiEnvironmentPostProcessor` 双关 `springdoc.*` 与最小动态白名单 |
 | **`B40`** | `ateng-boot-storage` | Wave 1 `ext-file` | 🟢 `dev` 已闭环（[`#1200`](https://github.com/atengk/ateng-boot/issues/1200)，提交 `23c8a553`，待 `v1.2.2` 锁版） | `S3StorageProperties#presignEndpoint`（原生 SigV4 签名并跳过 `applyDomain`）+ `PresignedUploadRequest#contentLength` 签入 `PutObjectRequest` 与 `LocalDriver` 对称字节校验 |
 | **`B41`** | `ateng-boot-realtime` | Wave 1 `ext-notice` (SSE) | 🟢 `dev` 已闭环（[`#1202`](https://github.com/atengk/ateng-boot/issues/1202)，提交 `8a770c88`，待 `v1.2.2` 锁版） | `GhostConnectionDetector` 豁免 `SSE` 的 `idleTimeout` 误杀（仅写失败/关闭清理），`AtengSseController` 非匿名强制鉴权并拒绝冲突 `?userId`/`?tenantId` 参数 |
+| **`B44`** | `ateng-boot-openapi` | Wave 1 `ext-openapi` | 🟢 `dev` 已闭环（[`#1205`](https://github.com/atengk/ateng-boot/issues/1205)，提交 `cbb98b62`，待 `v1.2.2` 锁版） | 修复全局 `OpenApiCustomizer` 未注入至 `DynamicGroupedOpenApiRegistrar` 动态分组导致 `/v3/api-docs/01-auth` 等缺失 `satoken-admin` 安全方案的问题 |
 | **`B38`** | `ateng-boot-job-local` | Wave 2 `ext-job-local` | ⚪ 规划预登记 | 新增 `LocalJobClusterSyncProvider` SPI 与 Redis `RTopic` 集群动态变更同步广播 |
 | **`B39`** | `ateng-boot-social` | Wave 2 `ext-auth-social` | ⚪ 规划预登记 | 剥离 `dromara-anduin`（Jackson 3.x / Guava 入侵）重构为纯 Spring `RestClient` + 多 `loginType` 非直签模式 |
 
 ### 7.2 下一阶段推进顺序与 `Spec ➔ Ticket` 开工准入门禁
 
-Wave 1 四项 `ateng-boot` 通用前置缺口（`B35`、`B36`、`B37`、`B40`、`B41`）均已在底座 `dev` 分支完成改造并通过 CI，**当前 `Spec 6A`、`Spec 6B`、`Spec 6C` 均已完成双态全栈落地闭环**：
+Wave 1 全部底座通用增强（`B35`、`B36`、`B37`、`B40`、`B41` 及 [`B44`](https://github.com/atengk/ateng-boot/issues/1205)）均已在底座 `dev` 分支完成改造，**当前 `Spec 6A`、`Spec 6B`、`Spec 6C`、`Spec 6D` 均已完成双态全栈落地闭环**：
 
 1. **`Spec 6A` — 全链路可插拔基建与 `customize.sh` 1.2（已落地闭环）**：
    - 准入门禁：`B35`（`#1198`）已在 `ateng-boot dev`（`003ea616`）闭环；详规可直接冻结 SPI，编码阶段待 `ateng-boot v1.2.2` 发布或经本地 `-SNAPSHOT` 联调；
@@ -225,6 +226,6 @@ Wave 1 四项 `ateng-boot` 通用前置缺口（`B35`、`B36`、`B37`、`B40`、
    - 准入门禁：`Spec 6A` 核心 SPI 与 `B40`（`#1200`，`ateng-boot dev` `23c8a553` 已闭环）就绪，同步完成内核头像守卫解耦。
 3. **`Spec 6C` — `ext-notice` 通知公告与站内信（+ 可选 SSE · 已落地闭环）**：
    - 准入门禁与交付锚点：`Spec 6A` `header-right` 插槽与 `B36`（`#1199`）、`B41`（`#1202`）已就绪；已落地后端 [`ateng-solid-ext-notice`](../../ateng-solid-server/ateng-solid-ext-notice/README.md)（[`ADR-0011`](../../ateng-solid-server/docs/adr/0011-ext-notice-hybrid-receipt-and-sse-isolation.md) / [`CONTEXT.md`](../../ateng-solid-server/ateng-solid-ext-notice/CONTEXT.md)）、Cloud 网关 SSE/常规双路由与双管理端 `ext-notice` 模块 + 全栈 E2E 闭环，清除了临时 `idle-timeout` 兜底并保留前置 SSE 拦截器。
-4. **`Spec 6D` — `ext-openapi` 开发期文档开关（方案 B1）**：
-   - 准入门禁：`B37`（`#1201`，`ateng-boot dev` `1ecfcf90` 已闭环）就绪，验证 `prod` 三重熔断与方案 B1 同源 `iframe` 自动鉴权链路。
+4. **`Spec 6D` — `ext-openapi` 开发期文档开关（方案 B1 · 已落地闭环）**：
+   - 准入门禁与交付锚点：`B37`（`#1201`，`ateng-boot dev` `1ecfcf90`）与 `B44`（`#1205`，`ateng-boot dev` `cbb98b62`）已闭环；已落地后端 [`ateng-solid-ext-openapi`](../../ateng-solid-server/ateng-solid-ext-openapi/README.md)（`prod` 三重物理熔断、动态非空三分组、Cloud 双壳直连白名单与零网关聚合）、双管理端 `ext-openapi` 同源 `iframe`（实时注入裸 `satoken-admin` 与观察租户 `X-Tenant-Id`、关闭“跟随当前登录态”时 `credentials: 'omit'` 彻底退让、非超管/零菜单 `/403` 守卫）及根仓 [`e2e/`](../../e2e/README.md) 双端双态全栈黑盒验收闭环。
 5. **联调与发版锁版硬门禁**：编码联调前须先获得 `ateng-boot v1.2.2` 正式版（或经用户确认后严格按 [`foundation-first-gate.md`](../agents/foundation-first-gate.md) §4 将底座切至递进 `-SNAPSHOT` 如 `1.2.2-SNAPSHOT` 本地 `mvn install`，严禁覆盖已发布的 `1.2.1`；涉及 `ateng-ui` 修复项如 [`U23`](https://github.com/atengk/ateng-ui/issues/394) 同理经 `pnpm pack` + `yalc` 联调）。`dev` 分支允许依赖 `-SNAPSHOT` / `file:.yalc` 推进特性开发与关单，**任何 `main` 合入与正式发版前必须待底座发布正式版并在 `ateng-solid-server/pom.xml` / `ateng-solid-admin-web/package.json` 锁回正式版本号**。

@@ -15,6 +15,7 @@ import { DictConfigAuditApiClient } from '../../src/clients/dict-config-audit-ap
 import type { UserDetailResponse } from '../../src/clients/rbac-types';
 import type { UserPageItem } from '../../src/clients/user-excel-api-client';
 import { assertGatewayContractParity } from '../../src/core/cloud-parity-rules';
+import { assertOpenApiEndpointNotFound } from '../../src/core/ext-openapi-rules';
 import {
   assertAdminProfileExtOff,
   assertLoginConfigExtOff,
@@ -253,6 +254,15 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       gwGrantableTree,
       `Cloud 网关 ${targetVariant} /admin/system/role/menu-tree`,
     );
+    await expect(page.getByTestId('openapi-header-trigger')).toHaveCount(0);
+    for (const gwDocOffPath of ['/swagger-ui/index.html', '/v3/api-docs']) {
+      const gwDocOffRaw = await probeAdminApi.fetchRaw('GET', gwDocOffPath);
+      const gwDocOffBody = (await gwDocOffRaw.json().catch(() => ({}))) as { code?: number };
+      assertOpenApiEndpointNotFound(
+        { status: gwDocOffRaw.status(), code: gwDocOffBody.code },
+        `Cloud 网关 ${gwDocOffPath}`,
+      );
+    }
 
     await verifyCoreSystemPagesThroughUi(page, {
       deptName,

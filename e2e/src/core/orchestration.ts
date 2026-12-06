@@ -14,7 +14,8 @@ export type TestSuiteTier =
   | 'auth'
   | 'cloud'
   | 'ext-file'
-  | 'ext-notice';
+  | 'ext-notice'
+  | 'ext-openapi';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
 export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
@@ -173,12 +174,12 @@ function buildAllCaptchaOffSteps(
     serverMode === 'monolith' ? '|@cloud' : serverMode === 'cloud' ? '|@cloud-tenant' : '';
   const tenantOffInvert =
     (withCaptchaFlag
-      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded'
-      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded') + cloudExcludeSuffix;
+      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi'
+      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi') + cloudExcludeSuffix;
   const tenantOnInvert =
     (withCaptchaFlag
-      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded'
-      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded') + (serverMode === 'monolith' ? '|@cloud' : '');
+      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi'
+      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi') + (serverMode === 'monolith' ? '|@cloud' : '');
   const tenantOnMatrixGrep = serverMode === 'cloud' ? '@tenant-on|@cloud' : '@tenant-on';
 
   if (tenantOption === 'matrix') {
@@ -337,6 +338,17 @@ export function resolveSuiteExecutionSteps(
         {
           label: serverMode === 'cloud' ? 'ext-notice (cloud)' : 'ext-notice (monolith)',
           grep: '@ext-notice',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+      ];
+    }
+    case 'ext-openapi': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      return [
+        {
+          label: serverMode === 'cloud' ? 'ext-openapi (cloud)' : 'ext-openapi (monolith)',
+          grep: '@ext-openapi',
           requireTenantEnabled: true,
           ...captchaField,
         },

@@ -1,4 +1,5 @@
 import { RbacApiClient } from '../../src/clients/rbac-api-client';
+import { assertOpenApiEndpointNotFound } from '../../src/core/ext-openapi-rules';
 import {
   assertAdminProfileExtOff,
   assertLoginConfigExtOff,
@@ -158,6 +159,21 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `ext=off 纯内核模式直访 /admin/ext/notice/stream 应返回 404/403/111009，实际 HTTP=${noticeStreamOffResp.status} code=${String(noticeStreamOffBody.code)}`,
     ).toBe(true);
 
+    // 同步核验 ext-openapi 在 ext=off 纯内核模式下顶栏无入口且文档静态/Schema 端点全部返回 404
+    await expect(page.getByTestId('openapi-header-trigger')).toHaveCount(0);
+    for (const openApiOffPath of [
+      '/swagger-ui/index.html',
+      '/v3/api-docs',
+      '/v3/api-docs/01-auth',
+    ]) {
+      const openApiOffRaw = await adminApi.fetchRaw('GET', openApiOffPath);
+      const openApiOffBody = (await openApiOffRaw.json().catch(() => ({}))) as { code?: number };
+      assertOpenApiEndpointNotFound(
+        { status: openApiOffRaw.status(), code: openApiOffBody.code },
+        `ext=off 纯内核模式直访 ${openApiOffPath}`,
+      );
+    }
+
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
 
@@ -247,6 +263,12 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       maskedPhonePrefix: initialPhone.slice(0, 3),
       maskedPhoneSuffix: initialPhone.slice(-4),
     });
+
+    // 验证 ext=off 纯内核模式下直接访问 /ext/openapi 路由落入 404 兜底页
+    await page.goto('/ext/openapi');
+    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
+    await expect(page.getByTestId('openapi-iframe')).toHaveCount(0);
+    await expect(page.getByTestId('openapi-swagger-iframe')).toHaveCount(0);
 
     // 5. 开启独立纯净上下文以测试用户登录个人中心，验证内存真明文保存、头像上传及 Redis 令牌生命周期
     const testUserContext = await browser.newContext({
