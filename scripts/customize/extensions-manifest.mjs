@@ -38,9 +38,11 @@ import path from 'node:path';
  * @property {object} [adminWeb] 自研前端资产声明
  * @property {string[]} [adminWeb.moduleDirs] 自研前端模块目录列表（如 `['src/modules/ext-file']`）
  * @property {string[]} [adminWeb.extraPaths] 自研前端额外文件/目录列表
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWeb.jsMarkerBlocks] 前端 JS/TS 注释围栏块定位清单（`// === EXT:<MARKER>:START/END ===`）
  * @property {object} [adminWebVben] VBen 生态前端资产声明
  * @property {string[]} [adminWebVben.moduleDirs] VBen 前端模块目录列表（如 `['apps/web-solid/src/modules/ext-file']`）
  * @property {string[]} [adminWebVben.extraPaths] VBen 前端额外文件/目录列表
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWebVben.jsMarkerBlocks] VBen 前端 JS/TS 注释围栏块定位清单
  * @property {string[]} [adminWebVben.cspellWords] 需从 VBen `cspell.json` 清理的扩展专有词条
  * @property {object} [compose] 容器编排资产声明
  * @property {string[]} [compose.markerIds] Compose/Env 围栏标记 ID（`# === EXT:<MARKER>:START ===`）
@@ -204,6 +206,114 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       envVars: ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED'],
     },
   },
+  {
+    id: 'openapi',
+    label: '开发期接口文档开关',
+    description: '单开关收敛 Springdoc / Swagger UI、prod 三重物理熔断、动态三分组与超管 B1 同源内嵌文档',
+    requiresServer: true,
+    skipProdFiles: true,
+    anchorsExclusionMarkerIds: ['OPENAPI_DEP', 'OPENAPI_CFG', 'OPENAPI_COMPOSE', 'OPENAPI_PROXY'],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.openapi.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_OPENAPI_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-openapi'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-openapi',
+          markerId: 'OPENAPI_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+          artifactId: 'ateng-solid-ext-openapi',
+          markerId: 'OPENAPI_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-openapi',
+          markerId: 'OPENAPI_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtOpenApiLifecycleAndGuardIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtOpenApiIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtOpenApiIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtOpenApiContractTest.java',
+      ],
+      classSuffixes: ['ExtOpenApiProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'OPENAPI_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-dev.yml', markerId: 'OPENAPI_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-test.yml', markerId: 'OPENAPI_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-prod.yml', markerId: 'OPENAPI_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-dev.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-test.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-prod.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-local.example.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-dev.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-test.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-prod.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'OPENAPI_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'OPENAPI_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'OPENAPI_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'OPENAPI_CFG' },
+      ],
+      gatewayRouteIds: [],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-openapi'],
+      extraPaths: ['tests/extensions/extOpenApiSlotAndViews.spec.ts'],
+      jsMarkerBlocks: [{ fileRelPath: 'vite.config.ts', markerId: 'OPENAPI_PROXY' }],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-openapi'],
+      extraPaths: [],
+      jsMarkerBlocks: [{ fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'OPENAPI_PROXY' }],
+      cspellWords: [],
+    },
+    compose: {
+      markerIds: ['OPENAPI_COMPOSE'],
+      envVars: ['SOLID_EXT_OPENAPI_ENABLED'],
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -283,6 +393,18 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
           }))
       : [];
 
+    const normalizeJsMarkerBlocks = section =>
+      Array.isArray(section.jsMarkerBlocks)
+        ? section.jsMarkerBlocks
+            .filter(b => b && b.fileRelPath && b.markerId)
+            .map(b => ({
+              fileRelPath: String(b.fileRelPath).trim(),
+              markerId: String(b.markerId).trim(),
+            }))
+        : [];
+    const adminWebJsMarkers = normalizeJsMarkerBlocks(adminWeb);
+    const adminWebVbenJsMarkers = normalizeJsMarkerBlocks(adminWebVben);
+
     const classSuffixes = toStringArray(server.classSuffixes || server.classNames).map(normalizeClassSuffix).filter(Boolean);
     const runtimeToggleEnvVars = toStringArray(raw.runtimeToggleEnvVars);
     const composeEnvVars = Array.from(new Set([...toStringArray(compose.envVars), ...runtimeToggleEnvVars]));
@@ -291,6 +413,8 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         ...toStringArray(raw.anchorsExclusionMarkerIds),
         ...hostDependencies.map(d => d.markerId).filter(Boolean),
         ...yamlMarkerBlocks.map(b => b.markerId).filter(Boolean),
+        ...adminWebJsMarkers.map(b => b.markerId).filter(Boolean),
+        ...adminWebVbenJsMarkers.map(b => b.markerId).filter(Boolean),
         ...toStringArray(compose.markerIds),
       ]),
     );
@@ -322,10 +446,12 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
       adminWeb: {
         moduleDirs: toStringArray(adminWeb.moduleDirs),
         extraPaths: toStringArray(adminWeb.extraPaths),
+        jsMarkerBlocks: adminWebJsMarkers,
       },
       adminWebVben: {
         moduleDirs: toStringArray(adminWebVben.moduleDirs),
         extraPaths: toStringArray(adminWebVben.extraPaths),
+        jsMarkerBlocks: adminWebVbenJsMarkers,
         cspellWords: toStringArray(adminWebVben.cspellWords),
       },
       compose: {
@@ -647,6 +773,28 @@ export function stripYamlMarkerBlocks(text, markerIds = []) {
 }
 
 /**
+ * 剥离 JS/TS 文件中的扩展声明注释围栏块（`// === EXT:<MARKER>:START === ... // === EXT:<MARKER>:END ===`）。
+ *
+ * @param {string} text JS/TS 源码原文
+ * @param {string[]} markerIds 围栏标记 ID 列表
+ * @returns {string} 剥离后文本
+ */
+export function stripJsMarkerBlocks(text, markerIds = []) {
+  if (!text || !Array.isArray(markerIds) || markerIds.length === 0) return text;
+  let next = text;
+  for (const markerId of markerIds) {
+    if (!markerId) continue;
+    const idRe = escapeRegExp(markerId);
+    const blockRe = new RegExp(
+      `^[ \\t]*\\/\\/\\s*===\\s*EXT:${idRe}:START\\s*===[ \\t]*\\r?\\n[\\s\\S]*?^[ \\t]*\\/\\/\\s*===\\s*EXT:${idRe}:END\\s*===[ \\t]*(?:\\r?\\n)?`,
+      'gim',
+    );
+    next = next.replace(blockRe, '');
+  }
+  return collapseExcessBlankLines(next);
+}
+
+/**
  * 基于 `JSON.parse` 从 Nacos `gateway-routes.json` 精准剔除未选扩展路由对象。
  *
  * @param {string} jsonText 原始路由配置 JSON 文本
@@ -898,6 +1046,7 @@ export function buildExtensionRouteReplacements(specs = [], projectSlug = '') {
  */
 export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey, ops) {
   if (!frontendDir || !Array.isArray(prunedSpecs) || prunedSpecs.length === 0) return;
+  const jsMarkersByFile = new Map();
   for (const spec of prunedSpecs) {
     const section = spec?.[targetKey];
     if (!section) continue;
@@ -916,5 +1065,16 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
         ops.deleteFile(absExtra);
       }
     }
+    for (const blk of section.jsMarkerBlocks || []) {
+      if (!blk?.fileRelPath || !blk?.markerId) continue;
+      const list = jsMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      jsMarkersByFile.set(blk.fileRelPath, list);
+    }
+  }
+  for (const [fileRel, markerIds] of jsMarkersByFile.entries()) {
+    const absFile = path.join(frontendDir, fileRel);
+    if (!ops.isAlive(absFile)) continue;
+    ops.writeText(absFile, stripJsMarkerBlocks(ops.readText(absFile), markerIds));
   }
 }

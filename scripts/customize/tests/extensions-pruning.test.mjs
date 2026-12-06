@@ -11,7 +11,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { OFFICIAL_EXTENSIONS, removeMavenDependencies } from '../extensions-manifest.mjs';
+import {
+  OFFICIAL_EXTENSIONS,
+  removeMavenDependencies,
+  stripJsMarkerBlocks,
+} from '../extensions-manifest.mjs';
 import { deriveIdentity } from '../derive.mjs';
 import { captureFoundationSnapshot, verifyFoundationIntegrity } from '../guards.mjs';
 import { promptInteractive, runCli } from '../index.mjs';
@@ -1230,12 +1234,14 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(fullNoneEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
   assert.equal(fullNoneEnv.includes('EXT_FILE'), false);
   assert.equal(fullNoneEnv.includes('EXT_NOTICE'), false);
+  assert.equal(fullNoneEnv.includes('EXT_OPENAPI'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
   assert.match(fullFileEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
   assert.match(fullFileEnv, /^ACME_ERP_EXT_FILE_PUBLIC_BASE_URL=$/m);
   assert.equal(fullFileEnv.includes('EXT_NOTICE'), false);
+  assert.equal(fullFileEnv.includes('EXT_OPENAPI'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1243,6 +1249,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_FILE_PUBLIC_BASE_URL=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_NOTICE_REALTIME_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -1394,11 +1401,31 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.match(prunedRootEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
     assert.equal(prunedRootEnv.includes('EXT_FILE'), false);
     assert.equal(prunedRootEnv.includes('EXT_NOTICE'), false);
+    assert.equal(prunedRootEnv.includes('EXT_OPENAPI'), false);
+    assert.equal(prunedRootEnv.includes('EXT:OPENAPI_COMPOSE'), false);
     const prunedSrvEnv = fs.readFileSync(path.join(prunedSrv, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.equal(prunedSrvEnv.includes('EXT:FILE_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:NOTICE_COMPOSE'), false);
+    assert.equal(prunedSrvEnv.includes('EXT:OPENAPI_COMPOSE'), false);
     assert.equal(/^[A-Z0-9_]*EXT_FILE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_NOTICE_/m.test(prunedSrvEnv), false);
+    assert.equal(/^[A-Z0-9_]*EXT_OPENAPI_/m.test(prunedSrvEnv), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-openapi')),
+      false,
+    );
+    const prunedAdminVite = fs.readFileSync(path.join(dirPruned, 'acme-erp-admin-web', 'vite.config.ts'), 'utf8');
+    assert.equal(prunedAdminVite.includes('EXT:OPENAPI_PROXY'), false);
+    assert.equal(prunedAdminVite.includes('/swagger-ui'), false);
+    const prunedVbenVite = fs.readFileSync(
+      path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'vite.config.ts'),
+      'utf8',
+    );
+    assert.equal(prunedVbenVite.includes('EXT:OPENAPI_PROXY'), false);
+    assert.equal(prunedVbenVite.includes('/swagger-ui'), false);
     const prunedRoutesJson = fs.readFileSync(path.join(prunedSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8');
     assert.equal(prunedRoutesJson.includes('ext-file'), false);
     assert.equal(prunedRoutesJson.includes('ext-notice'), false);
@@ -1580,6 +1607,42 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(allRootEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_REALTIME_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_OPENAPI_ENABLED=true$/m);
+    if (fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-openapi'))) {
+      assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-openapi')), true);
+      assert.equal(
+        fs.existsSync(
+          path.join(
+            allSrv,
+            'acme-erp-ext-openapi',
+            'src',
+            'main',
+            'java',
+            'com',
+            'acme',
+            'erp',
+            'ext',
+            'openapi',
+            'properties',
+            'AcmeErpExtOpenApiProperties.java',
+          ),
+        ),
+        true,
+      );
+      const springFactories = fs.readFileSync(
+        path.join(allSrv, 'acme-erp-ext-openapi', 'src', 'main', 'resources', 'META-INF', 'spring.factories'),
+        'utf8',
+      );
+      assert.match(springFactories, /com\.acme\.erp\.ext\.openapi\.env\.ExtOpenApiEnvironmentPostProcessor/);
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-openapi')),
+        true,
+      );
+    }
 
     assert.equal(resBrandNotice.exitCode, 0);
     assert.equal(resBrandNotice.report.guardReport.foundationIntegrityOk, true);
@@ -1595,8 +1658,195 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(brandRootEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_NOTICE_ENABLED=true$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_NOTICE_REALTIME_ENABLED=true$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
   } finally {
     fs.rmSync(dirAll, { recursive: true, force: true });
     fs.rmSync(dirBrandNotice, { recursive: true, force: true });
+  }
+});
+
+test('REAL-EXT-5: OFFICIAL_EXTENSIONS registers openapi with skipProdFiles=true and stripJsMarkerBlocks strips proxy fences cleanly', () => {
+  const openapiSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'openapi');
+  assert.ok(openapiSpec);
+  assert.equal(openapiSpec.skipProdFiles, true);
+  assert.deepEqual(openapiSpec.server.mavenModules, ['ateng-solid-ext-openapi']);
+  assert.deepEqual(openapiSpec.server.classSuffixes, ['ExtOpenApiProperties']);
+  assert.deepEqual(openapiSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.openapi.enabled']);
+  assert.deepEqual(openapiSpec.runtimeToggleEnvVars, ['SOLID_EXT_OPENAPI_ENABLED']);
+  assert.deepEqual(openapiSpec.compose.markerIds, ['OPENAPI_COMPOSE']);
+  assert.deepEqual(openapiSpec.compose.envVars, ['SOLID_EXT_OPENAPI_ENABLED']);
+  assert.deepEqual(openapiSpec.adminWeb.moduleDirs, ['src/modules/ext-openapi']);
+  assert.deepEqual(openapiSpec.adminWeb.extraPaths, ['tests/extensions/extOpenApiSlotAndViews.spec.ts']);
+  assert.deepEqual(openapiSpec.adminWeb.jsMarkerBlocks, [{ fileRelPath: 'vite.config.ts', markerId: 'OPENAPI_PROXY' }]);
+  assert.deepEqual(openapiSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-openapi']);
+  assert.deepEqual(openapiSpec.adminWebVben.jsMarkerBlocks, [
+    { fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'OPENAPI_PROXY' },
+  ]);
+  assert.deepEqual(
+    openapiSpec.server.hostDependencies.map(d => d.pomRelPath),
+    [
+      'ateng-solid-bootstrap/pom.xml',
+      'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+    ],
+  );
+  assert.equal(openapiSpec.server.yamlMarkerBlocks.length, 18);
+
+  const sampleViteTs = [
+    'const proxy = {',
+    "  '/admin': { target: 'http://127.0.0.1:28100' },",
+    '  // === EXT:OPENAPI_PROXY:START ===',
+    "  '/swagger-ui': { target: 'http://127.0.0.1:28100' },",
+    "  '/v3/api-docs': { target: 'http://127.0.0.1:28100' },",
+    '  // === EXT:OPENAPI_PROXY:END ===',
+    '};',
+  ].join('\n');
+  const strippedVite = stripJsMarkerBlocks(sampleViteTs, ['OPENAPI_PROXY']);
+  assert.equal(strippedVite.includes('EXT:OPENAPI_PROXY'), false);
+  assert.equal(strippedVite.includes('/swagger-ui'), false);
+  assert.match(strippedVite, /'\/admin':/);
+});
+
+test('REAL-EXT-6: real workspace prunes openapi cleanly on --extensions file,notice and keeps all prod configs false on --mode brand --extensions openapi', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-openapi'))) {
+    return;
+  }
+
+  const dirFileNoticeOnly = makeTempDir('solid-real-ext-fn-');
+  const dirBrandOpenApi = makeTempDir('solid-real-brand-openapi-');
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirFileNoticeOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandOpenApi);
+
+    const prevCwd = process.cwd();
+    let resFileNoticeOnly;
+    let resBrandOpenApi;
+    try {
+      process.chdir(dirFileNoticeOnly);
+      resFileNoticeOnly = await runCli(commonCliArgs(['--extensions', 'file,notice', '--allow-prerelease']));
+      process.chdir(dirBrandOpenApi);
+      resBrandOpenApi = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'openapi',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    assert.equal(resFileNoticeOnly.exitCode, 0);
+    assert.equal(resFileNoticeOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resFileNoticeOnly.report.guardReport.residualHits, []);
+
+    const fnSrv = path.join(dirFileNoticeOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(fnSrv, 'acme-erp-ext-file')), true);
+    assert.equal(fs.existsSync(path.join(fnSrv, 'acme-erp-ext-notice')), true);
+    assert.equal(fs.existsSync(path.join(fnSrv, 'ateng-solid-ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(fnSrv, 'acme-erp-ext-openapi')), false);
+
+    for (const pomRel of [
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomContent = fs.readFileSync(path.join(fnSrv, pomRel), 'utf8');
+      assert.equal(pomContent.includes('ext-openapi'), false);
+      assert.equal(pomContent.includes('EXT:OPENAPI_DEP'), false);
+    }
+
+    for (const yamlRel of [
+      'acme-erp-bootstrap/src/main/resources/application-dev.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-dev.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-dev.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-prod.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-prod.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      const yamlContent = fs.readFileSync(path.join(fnSrv, yamlRel), 'utf8');
+      assert.equal(yamlContent.includes('EXT:OPENAPI_CFG'), false);
+    }
+
+    const fnAuthDev = fs.readFileSync(
+      path.join(fnSrv, 'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-dev.yml'),
+      'utf8',
+    );
+    assert.equal(fnAuthDev.includes('/swagger-ui'), false);
+    assert.equal(fs.existsSync(path.join(dirFileNoticeOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
+    assert.equal(
+      fs.existsSync(
+        path.join(dirFileNoticeOnly, 'acme-erp-admin-web', 'tests', 'extensions', 'extOpenApiSlotAndViews.spec.ts'),
+      ),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirFileNoticeOnly, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-openapi'),
+      ),
+      false,
+    );
+    const fnAdminVite = fs.readFileSync(path.join(dirFileNoticeOnly, 'acme-erp-admin-web', 'vite.config.ts'), 'utf8');
+    const fnVbenVite = fs.readFileSync(
+      path.join(dirFileNoticeOnly, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'vite.config.ts'),
+      'utf8',
+    );
+    assert.equal(fnAdminVite.includes('EXT:OPENAPI_PROXY'), false);
+    assert.equal(fnAdminVite.includes('/v3/api-docs'), false);
+    assert.equal(fnVbenVite.includes('EXT:OPENAPI_PROXY'), false);
+    assert.equal(fnVbenVite.includes('/swagger-ui'), false);
+
+    const fnRootEnv = fs.readFileSync(path.join(dirFileNoticeOnly, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.equal(fnRootEnv.includes('EXT_OPENAPI'), false);
+    assert.equal(fnRootEnv.includes('EXT:OPENAPI_COMPOSE'), false);
+
+    // brand --extensions openapi：非 prod 开关随指令切为 true，但三壳 prod 与 Nacos 模板必须保持 false 零改动
+    assert.equal(resBrandOpenApi.exitCode, 0);
+    assert.equal(resBrandOpenApi.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandOpenApi.report.guardReport.residualHits, []);
+    const brandSrv = path.join(dirBrandOpenApi, 'ateng-solid-server');
+
+    for (const prodRel of [
+      'ateng-solid-bootstrap/src/main/resources/application-prod.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-prod.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-prod.yml',
+    ]) {
+      const prodContent = fs.readFileSync(path.join(brandSrv, prodRel), 'utf8');
+      assert.match(prodContent, /ateng:[\s\S]*?boot:[\s\S]*?openapi:\s*\r?\n\s*enabled:\s*false/);
+      assert.match(prodContent, /solid:\s*[\s\S]*?ext:\s*[\s\S]*?openapi:\s*\r?\n\s*enabled:\s*false/);
+    }
+    for (const nacosRel of [
+      'deploy/nacos/ateng-solid-cloud-auth.yaml',
+      'deploy/nacos/ateng-solid-cloud-system.yaml',
+    ]) {
+      const nacosContent = fs.readFileSync(path.join(brandSrv, nacosRel), 'utf8');
+      assert.match(nacosContent, /openapi:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_OPENAPI_ENABLED:false\}/);
+    }
+
+    const brandBootBase = fs.readFileSync(
+      path.join(brandSrv, 'ateng-solid-bootstrap/src/main/resources/application.yml'),
+      'utf8',
+    );
+    assert.match(brandBootBase, /openapi:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_OPENAPI_ENABLED:true\}/);
+    assert.match(brandBootBase, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:false\}/);
+    assert.match(brandBootBase, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:false\}/);
+  } finally {
+    fs.rmSync(dirFileNoticeOnly, { recursive: true, force: true });
+    fs.rmSync(dirBrandOpenApi, { recursive: true, force: true });
   }
 });

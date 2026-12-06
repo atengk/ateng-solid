@@ -514,6 +514,13 @@ function adaptSelectedExtensionResources(modDir, oldModName, id, ops, javaAndCon
       safeReplaceWithProtection(ops.readText(autoConfigImports), javaAndConfigReplacements, { replaceAuthor }),
     );
   }
+  const springFactories = path.join(modDir, 'src', 'main', 'resources', 'META-INF', 'spring.factories');
+  if (isFull && ops.isAlive(springFactories)) {
+    ops.writeText(
+      springFactories,
+      safeReplaceWithProtection(ops.readText(springFactories), javaAndConfigReplacements, { replaceAuthor }),
+    );
+  }
 
   for (const scope of ['main', 'test']) {
     const resDir = path.join(modDir, 'src', scope, 'resources');
