@@ -54,6 +54,16 @@ function renderBrandTs(id, customLogoUrl, storagePrefix) {
  * @since 2026-11-29
  */
 
+import { version as rawPackageVersion } from '../../package.json';
+
+function resolveBrandVersion(rawVersion: string): string {
+  const trimmed = rawVersion.trim();
+  if (!trimmed) {
+    return 'v1.1.0';
+  }
+  return trimmed.startsWith('v') ? trimmed : \`v\${trimmed}\`;
+}
+
 /**
  * 品牌图形主标渲染模式。
  */
@@ -97,7 +107,7 @@ export const BRAND_CONFIG: Readonly<BrandConfig> = {
   slogan: ${JSON.stringify(id.slogan)},
   subSlogan: ${JSON.stringify(id.subSlogan)},
   footerBrandText: ${JSON.stringify(id.footerText)},
-  version: 'v0.1.0',
+  version: resolveBrandVersion(rawPackageVersion),
   markMode: ${JSON.stringify(markMode)},
   customLogoUrl: ${JSON.stringify(customLogoUrl)},
   showLoginWatermark: false,

@@ -17,7 +17,9 @@
 | 只读审计与 `@RateLimiter` | `@audit` `@ratelimit` | 操作/登录日志写接口 `405` 与零写按钮、异步落库真实操作人/`browser`/`os` 及 `[EXCLUDED]` 脱敏渲染；高频并发突发触发 `429` + `X-RateLimit-*`/`Retry-After` 与 `rate_limit:` 测后键清理 | `audit-readonly-actions.ts` · `dict-config-audit-rules.ts` | [`audit-ratelimit.spec.ts`](./tests/e2e/audit-ratelimit.spec.ts) |
 | 多租户开关双态与观察态 | `@tenant` `@tenant-off` `@tenant-on` | 关闭态隐藏开关、阻断非 `"0"` 视角；开启态 `platform_only` `102006`、4 步原子初始化、配额 `102006`、套餐 `shrink-preview` 裁剪与缓存清理、跨租户观察态与 `sys.user.initPassword` `"0"` 兜底、过期/停用 `101005`/`401` 与超管 `100002` 复位、软删非级联归档边界 | `tenant-api-client.ts` · `tenant-actions.ts` | [`tenant-disabled.spec.ts`](./tests/e2e/tenant-disabled.spec.ts) · [`tenant-enabled.spec.ts`](./tests/e2e/tenant-enabled.spec.ts) |
 | Cloud 微服务双态等效与零信任 | `@cloud` `@cloud-base` `@cloud-tenant` | 经 `cloud-gateway` `/admin/**` 匿名 `login-config` 与双管理端契约等效（`X-Trace-Id` 透传、CORS 去重、`enabledExtensions: []`、纯内核菜单树与列表脱敏）、绕过网关直击 `cloud-auth`/`cloud-system` 缺 `SA-SAME-TOKEN` 返 `403`、Dubbo 跨壳异步登录/个人中心操作审计落库；网关态 `allow-header: false` 防伪造、`101005` 强退与 `100002` 透传 | `cloud-probe-client.ts` · `cloud-parity-rules.ts` · `extension-off-rules.ts` | [`cloud-parity.spec.ts`](./tests/e2e/cloud-parity.spec.ts) · [`cloud-tenant-parity.spec.ts`](./tests/e2e/cloud-tenant-parity.spec.ts) |
-| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 `ext=off` 纯内核断言（9 文件 45 条） | `orchestration.ts` · `config.ts` · `guards.ts` · `extension-off-rules.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
+| 可插拔扩展：`ext-file` 附件中心 | `@ext-file` | 租户套餐门控与菜单显现、头像独立 `2MB` 守卫、`SERVER_PROXY`/`AUTO` 三态上传、8KB 魔数安全闸、公开/预签名访问外链、安全预览、批量删除与 Cloud 网关穿透防护 | `ext-file-api-client.ts` · `ext-file-actions.ts` · `ext-file-rules.ts` | [`ext-file.spec.ts`](./tests/e2e/ext-file.spec.ts) · [`ext-file-longtail.spec.ts`](./tests/e2e/ext-file-longtail.spec.ts) |
+| 可插拔扩展：`ext-notice` 通知与 SSE | `@ext-notice` `@notice-degraded` | 租户套餐门控、零菜单 `/403` 防绕过、正交体裁生命周期与 `bizUrl` 校验、全员零扇出及新用户过滤、个人隐藏不伪造已读、超管观察态锁定 `"0"`、`realtime=true` Header 鉴权 SSE 收信/强退断连与 `realtime=false` 降级同步 | `ext-notice-api-client.ts` · `ext-notice-actions.ts` · `ext-notice-rules.ts` | [`ext-notice.spec.ts`](./tests/e2e/ext-notice.spec.ts) · [`ext-notice-degraded.spec.ts`](./tests/e2e/ext-notice-degraded.spec.ts) |
+| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与扩展纯规则断言（11 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `ext-*-rules.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
 
 ---
 
@@ -53,8 +55,8 @@ flowchart LR
 | [`src/clients/`](./src/clients/api-client.ts) | 强类型 `/admin/**` 客户端群与 Cloud 内部壳直击零信任探针 | 统一校验 `Result<T>` 信封，写删接口内建 `e2e_` 前缀与超管保护校验 |
 | [`src/pages/`](./src/pages/admin-actions.ts) | 双端界面动作适配器（Element Plus 与 Antdv-Next / VxeGrid 选择器与防重等待收口） | 不跨业务仓抽取源码，双前端并行复用统一动作接口 |
 | [`src/fixtures/test-fixtures.ts`](./src/fixtures/test-fixtures.ts) | 自动注入 `e2eConfig`、`targetVariant`、`invariants`、`db`、`redis`、`api`、`registerCleanup` | 每条用例结束自动执行 LIFO 逆序清理并断言零 `pageerror`/`console.error`/`5xx` |
-| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 9 个离线单测套件（45 条测试） | 免 DB/Redis/浏览器毫秒级执行 |
-| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 14 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
+| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 11 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
+| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 18 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
 
 ---
 
@@ -184,7 +186,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 ```bash
 # 包级脚本 (e2e/package.json)
 pnpm --dir e2e run typecheck          # tsc --noEmit 静态类型检查
-pnpm --dir e2e run test:unit          # Vitest 运行 9 文件 45 条离线单测
+pnpm --dir e2e run test:unit          # Vitest 运行全部离线单测套件
 pnpm --dir e2e run test:smoke         # 仅运行 @smoke 用例
 pnpm --dir e2e run test:tenant        # 仅运行 @tenant 用例
 pnpm --dir e2e run test               # 运行 Playwright 全量测试
