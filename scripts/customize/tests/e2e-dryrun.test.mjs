@@ -25,6 +25,7 @@ function buildMinimalWorkspaceFixture(rootDir, { prerelease = false } = {}) {
   fs.writeFileSync(rootDir + '/.gitignore', '/ateng-solid-server/\n/ateng-solid-admin-web/\n');
   fs.writeFileSync(path.join(rootDir, 'scripts', 'workspace.sh'), 'REPOS=("ateng-solid-server|https://github.com/atengk/ateng-solid-server.git" "ateng-solid-admin-web|https://github.com/atengk/ateng-solid-admin-web.git")\n');
   fs.writeFileSync(path.join(rootDir, 'scripts', 'solid.sh'), '# ateng-solid-server\nSERVER_DIR="$ROOT_DIR/ateng-solid-server"\nADMIN_WEB_DIR="$ROOT_DIR/ateng-solid-admin-web"\n');
+  fs.writeFileSync(path.join(rootDir, 'scripts', 'README.md'), '# scripts\nateng-solid 脚本指南\nSOLID_SERVER_PORT=28100\n');
   fs.writeFileSync(path.join(rootDir, 'docs', 'agents', 'foundation-first-gate.md'), '# gate\n');
   fs.writeFileSync(path.join(rootDir, 'docs', 'agents', 'issue-tracker.md'), '-R atengk/ateng-solid\n');
   fs.writeFileSync(path.join(rootDir, 'docs', 'adr', '0001-demo.md'), '# adr\n');
@@ -151,4 +152,8 @@ test('blocks prerelease fixture when allow-prerelease is omitted and succeeds on
   assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'project-customize')), false);
   assert.equal(fs.existsSync(path.join(tmpDir, 'docs', 'agents', 'foundation-first-gate.md')), false);
   assert.equal(fs.existsSync(path.join(tmpDir, 'docs', 'agents', 'extension-guide.md')), true);
+  const rewrittenScriptsReadme = fs.readFileSync(path.join(tmpDir, 'scripts', 'README.md'), 'utf8');
+  assert.ok(rewrittenScriptsReadme.includes('acme-erp'));
+  assert.ok(rewrittenScriptsReadme.includes('acme-erp.sh'));
+  assert.ok(!rewrittenScriptsReadme.includes('ateng-solid'));
 });

@@ -304,6 +304,91 @@ function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
 }
 
 /**
+ * 构建根工作区二开态 scripts/README.md（仅保留当前架构与拓扑下生效的脚本说明，严禁包含原厂标识）。
+ *
+ * @param {object} id 派生标识对象
+ * @param {boolean} willSelfClean 是否在脱壳后自清理定制工具
+ * @returns {string} Markdown 正文
+ */
+function renderRootScriptsReadmeMd(id, willSelfClean) {
+  const runtimeScript = `${id.artifactPrefix}.sh`;
+  const isMono = id.topology === 'monorepo';
+  const hasAnyWeb = id.keepAdminWeb || id.keepAdminWebVben;
+  const targets = [
+    id.keepServer && hasAnyWeb ? 'all' : '',
+    id.keepServer ? 'server' : '',
+    id.keepAdminWeb ? 'admin-web' : '',
+    id.keepAdminWebVben && (id.keepBothFrontends || !id.keepAdminWeb) ? 'admin-web-vben' : '',
+  ]
+    .filter(Boolean)
+    .join(' / ');
+
+  const runtimeSubcmds = id.keepE2e
+    ? '`start` / `stop` / `restart` / `status` / `logs` / `build` / `check` / `test` / `help`'
+    : '`start` / `stop` / `restart` / `status` / `logs` / `build` / `check` / `help`';
+
+  const wsSubcmds = isMono
+    ? '`init` / `status` / `sync-rules` / `check-rules` / `help`'
+    : willSelfClean
+      ? '`status` / `init` / `sync` / `sync-rules` / `check-rules` / `checkout` / `help`'
+      : '`status` / `init` / `sync` / `sync-rules` / `check-rules` / `sync-tools` / `check-tools` / `customize` / `checkout` / `help`';
+
+  const rows = [
+    `| [\`workspace.sh\`](./workspace.sh) | 工作区治理与规范检查 | ${wsSubcmds} |`,
+    `| [\`${runtimeScript}\`](./${runtimeScript}) | 本地运行时与构建编排（目标: ${targets || 'all'}） | ${runtimeSubcmds} |`,
+    '| [`commit.sh`](./commit.sh) | Conventional Commits 规范化提交助手 | `-t` / `-s` / `-m` / `-l` / `-c` / `-p` / `-r` / `-y` |',
+    '| [`release.sh`](./release.sh) | SemVer 语义化发版防呆脚本 | `[版本号]` / `-y` / `--dry-run` |',
+  ];
+  if (!willSelfClean) {
+    rows.push('| [`customize.sh`](./customize.sh) | 白标定制引擎入口 | `--config` / `--dry-run` / `--json` / `-i` |');
+  }
+
+  const modeNote =
+    id.serverMode === 'both'
+      ? '支持 `--mode monolith`（单体）与 `--mode cloud`（微服务三壳）双态切换'
+      : id.serverMode === 'cloud'
+        ? '运行后端微服务三壳形态'
+        : id.serverMode === 'monolith'
+          ? '运行后端单体形态'
+          : '仅保留管理端前端工程';
+
+  const e2eExample = id.keepE2e
+    ? `\n# 运行全栈 E2E 结合测试（详见 ../e2e/README.md）\nbash scripts/${runtimeScript} test all --smoke\n`
+    : '';
+
+  return `# scripts · ${id.appTitle} 工作区脚本手册
+
+> 一句话定位：位于 \`${id.projectSlug}\` 工作区的 POSIX Bash 脚本集合，提供工程治理、本地全栈启停编排（${modeNote}）、规范化提交与 SemVer 发版能力。
+
+## 脚本全景矩阵
+
+| 脚本 | 核心职责 | 主要子命令 / 选项 |
+| :--- | :--- | :--- |
+${rows.join('\n')}
+
+## 常用操作命令
+
+\`\`\`bash
+# 1. 工作区初始化与状态检查
+bash scripts/workspace.sh init
+bash scripts/workspace.sh status
+
+# 2. 本地环境巡检、构建与启停编排（${id.envPrefix}_* 环境变量控制配置前缀）
+bash scripts/${runtimeScript} check
+bash scripts/${runtimeScript} start
+bash scripts/${runtimeScript} status
+bash scripts/${runtimeScript} logs -f
+bash scripts/${runtimeScript} stop
+${e2eExample}
+# 3. 规范化提交与语义化发版
+git add <file-path>
+bash scripts/commit.sh -t feat -s core -m "实现业务功能" -y
+bash scripts/release.sh v1.0.0 --dry-run
+\`\`\`
+`;
+}
+
+/**
  * 执行根工作区脱壳、架构形态物理裁剪及拓扑收敛。
  *
  * @param {object} context 运行上下文
@@ -470,6 +555,10 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
   ops.writeText(path.join(rootDir, 'README.md'), renderRootReadmeMd(id));
   ops.writeText(path.join(rootDir, 'CONTEXT-MAP.md'), renderRootContextMapMd(id));
   ops.writeText(path.join(rootDir, 'llms.txt'), renderRootLlmsTxt(id));
+  const rootScriptsReadmePath = path.join(rootDir, 'scripts', 'README.md');
+  if (fs.existsSync(rootScriptsReadmePath)) {
+    ops.writeText(rootScriptsReadmePath, renderRootScriptsReadmeMd(id, willSelfClean));
+  }
   if (id.keepAdminWeb) {
     adaptSolidAdminUxSkill(rootDir, id, ops);
   }

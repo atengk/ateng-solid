@@ -17,9 +17,10 @@
 | 只读审计与 `@RateLimiter` | `@audit` `@ratelimit` | 操作/登录日志写接口 `405` 与零写按钮、异步落库真实操作人/`browser`/`os` 及 `[EXCLUDED]` 脱敏渲染；高频并发突发触发 `429` + `X-RateLimit-*`/`Retry-After` 与 `rate_limit:` 测后键清理 | `audit-readonly-actions.ts` · `dict-config-audit-rules.ts` | [`audit-ratelimit.spec.ts`](./tests/e2e/audit-ratelimit.spec.ts) |
 | 多租户开关双态与观察态 | `@tenant` `@tenant-off` `@tenant-on` | 关闭态隐藏开关、阻断非 `"0"` 视角；开启态 `platform_only` `102006`、4 步原子初始化、配额 `102006`、套餐 `shrink-preview` 裁剪与缓存清理、跨租户观察态与 `sys.user.initPassword` `"0"` 兜底、过期/停用 `101005`/`401` 与超管 `100002` 复位、软删非级联归档边界 | `tenant-api-client.ts` · `tenant-actions.ts` | [`tenant-disabled.spec.ts`](./tests/e2e/tenant-disabled.spec.ts) · [`tenant-enabled.spec.ts`](./tests/e2e/tenant-enabled.spec.ts) |
 | Cloud 微服务双态等效与零信任 | `@cloud` `@cloud-base` `@cloud-tenant` | 经 `cloud-gateway` `/admin/**` 匿名 `login-config` 与双管理端契约等效（`X-Trace-Id` 透传、CORS 去重、`enabledExtensions: []`、纯内核菜单树与列表脱敏）、绕过网关直击 `cloud-auth`/`cloud-system` 缺 `SA-SAME-TOKEN` 返 `403`、Dubbo 跨壳异步登录/个人中心操作审计落库；网关态 `allow-header: false` 防伪造、`101005` 强退与 `100002` 透传 | `cloud-probe-client.ts` · `cloud-parity-rules.ts` · `extension-off-rules.ts` | [`cloud-parity.spec.ts`](./tests/e2e/cloud-parity.spec.ts) · [`cloud-tenant-parity.spec.ts`](./tests/e2e/cloud-tenant-parity.spec.ts) |
-| 可插拔扩展：`ext-file` 附件中心 | `@ext-file` | 租户套餐门控与菜单显现、头像独立 `2MB` 守卫、`SERVER_PROXY`/`AUTO` 三态上传、8KB 魔数安全闸、公开/预签名访问外链、安全预览、批量删除与 Cloud 网关穿透防护 | `ext-file-api-client.ts` · `ext-file-actions.ts` · `ext-file-rules.ts` | [`ext-file.spec.ts`](./tests/e2e/ext-file.spec.ts) · [`ext-file-longtail.spec.ts`](./tests/e2e/ext-file-longtail.spec.ts) |
+| 可插拔扩展：`ext-file` 附件中心 | `@ext-file` `@ext-file-longtail` | 租户套餐门控与菜单显现、头像独立 `2MB` 守卫、`SERVER_PROXY`/`AUTO` 三态上传、8KB 魔数安全闸、公开/预签名外链、安全预览、批量删除、Cloud 网关穿透防护；队列取消/重试、切租户中止与 `110004`、PDF 原生预览与超 50 条批删防呆 | `ext-file-api-client.ts` · `ext-file-actions.ts` · `ext-file-rules.ts` | [`ext-file.spec.ts`](./tests/e2e/ext-file.spec.ts) · [`ext-file-longtail.spec.ts`](./tests/e2e/ext-file-longtail.spec.ts) |
 | 可插拔扩展：`ext-notice` 通知与 SSE | `@ext-notice` `@notice-degraded` | 租户套餐门控、零菜单 `/403` 防绕过、正交体裁生命周期与 `bizUrl` 校验、全员零扇出及新用户过滤、个人隐藏不伪造已读、超管观察态锁定 `"0"`、`realtime=true` Header 鉴权 SSE 收信/强退断连与 `realtime=false` 降级同步 | `ext-notice-api-client.ts` · `ext-notice-actions.ts` · `ext-notice-rules.ts` | [`ext-notice.spec.ts`](./tests/e2e/ext-notice.spec.ts) · [`ext-notice-degraded.spec.ts`](./tests/e2e/ext-notice-degraded.spec.ts) |
-| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与扩展纯规则断言（11 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `ext-*-rules.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
+| 可插拔扩展：`ext-openapi` 接口文档 | `@ext-openapi` | 单体 B1 态超管顶栏入口与 `/ext/openapi` 同源 Swagger UI iframe 实时携带 `satoken-admin` / 观察租户 `X-Tenant-Id`、关闭跟随开关退让 `401`、普通租户与零菜单 `/403` 守卫；Cloud 零网关聚合 `404`、直连内部壳独立分组（`01-auth` / `02-system`）与缺 `SA-SAME-TOKEN` `403` | `ext-openapi-actions.ts` · `ext-openapi-rules.ts` · `cloud-probe-client.ts` | [`ext-openapi.spec.ts`](./tests/e2e/ext-openapi.spec.ts) |
+| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 3 个扩展纯规则断言（12 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `ext-*-rules.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
 
 ---
 
@@ -29,6 +30,19 @@
 - **运行栈与版本真源**：基于 Node.js 22+ 与 pnpm，精确依赖包版本（`@playwright/test`、`vitest`、`typescript`、`mysql2`、`pg`、`ioredis`、`js-yaml`）均以 [`package.json`](./package.json) 为唯一真源；
 - **领域词汇表**：术语约定（双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离、测试前缀隔离）详见 [`CONTEXT.md`](./CONTEXT.md)；
 - **非强制门禁定位**：仅 [`typecheck`](./package.json)（`tsc --noEmit`）、离线单元测试（`test:unit`）与工作区脚本检查挂入根仓 CI；全矩阵 Playwright 结合测试作为按需验证与发布前基准门禁，通过 [`../scripts/solid.sh`](../scripts/solid.sh) `test` 子命令调度。
+
+### 首次环境准备与浏览器依赖
+
+```bash
+# 1. 安装 e2e 工程依赖（须使用 pnpm 11+ / Node 22+）
+pnpm --dir e2e install
+
+# 2. 按需创建本地配置（不创建时自动读取 ateng-solid-bootstrap/src/main/resources/application-local.yml）
+cp e2e/.env.example e2e/.env.local
+
+# 3. 浏览器通道准备（Windows 默认复用本机 Chrome；Linux 或无 Chrome 环境请安装 Chromium）
+pnpm --dir e2e exec playwright install chromium
+```
 
 ---
 
@@ -55,8 +69,8 @@ flowchart LR
 | [`src/clients/`](./src/clients/api-client.ts) | 强类型 `/admin/**` 客户端群与 Cloud 内部壳直击零信任探针 | 统一校验 `Result<T>` 信封，写删接口内建 `e2e_` 前缀与超管保护校验 |
 | [`src/pages/`](./src/pages/admin-actions.ts) | 双端界面动作适配器（Element Plus 与 Antdv-Next / VxeGrid 选择器与防重等待收口） | 不跨业务仓抽取源码，双前端并行复用统一动作接口 |
 | [`src/fixtures/test-fixtures.ts`](./src/fixtures/test-fixtures.ts) | 自动注入 `e2eConfig`、`targetVariant`、`invariants`、`db`、`redis`、`api`、`registerCleanup` | 每条用例结束自动执行 LIFO 逆序清理并断言零 `pageerror`/`console.error`/`5xx` |
-| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 11 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
-| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 18 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
+| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 12 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
+| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 19 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
 
 ---
 
@@ -92,7 +106,20 @@ bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --te
 bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
 ```
 
-3. **边界与防御**：
+3. **分层切片路由表（`--suite` 全量 8 档）**：
+
+| `--suite` 值 | 对应标签过滤 (`grep` / `grepInvert`) | 默认开关约定 | 备注与约束 |
+| :--- | :--- | :--- | :--- |
+| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
+| `smoke` | `--grep @smoke`（等价 `--smoke`） | 要求 `captcha=false` | 快速核验双端登录、纯内核路由菜单与 `e2e_` 基础 CRUD |
+| `tenant` | `@tenant-off` / `@tenant-on` | 要求 `captcha=false`；支持 `--tenant matrix` | 全生命周期验证多租户关闭/开启双态 |
+| `auth` | `@captcha-on` / `@auth-security` | 支持 `--captcha matrix`（先开后关） | 覆盖图形验证码开启态与防枚举/锁定/改密强退安全态 |
+| `cloud` | `@cloud-base`（`tenant=false`） / `@cloud`（`tenant=true`） | 仅允许 `--mode cloud` 且 `captcha=false` | 检验网关等效、零信任 `403`、Dubbo 审计与网关态多租户透传 |
+| `ext-file` | `--grep @ext-file` | 自动默认 `tenant=true`、`captcha=false`、`SOLID_EXT_FILE_ENABLED=true` | 同时覆盖 `ext-file.spec.ts` 与 `ext-file-longtail.spec.ts`，支持 `--mode monolith \| cloud` |
+| `ext-notice` | `--grep @ext-notice` | 自动默认 `tenant=true`、`captcha=false`、`SOLID_EXT_NOTICE_ENABLED=true`、`SOLID_EXT_NOTICE_REALTIME_ENABLED=true` | 若需实跑 `realtime=false` 降级专项 `@notice-degraded`，见 3.6 节专项命令 |
+| `ext-openapi` | `--grep @ext-openapi` | 自动默认 `tenant=true`、`captcha=false`、`SOLID_EXT_OPENAPI_ENABLED=true` | 同时验证单体 B1 同源内嵌与 Cloud 零网关聚合边界 |
+
+4. **边界与防御**：
    - `orchestration.ts` 对 `monolith` 全量默认排除 `@cloud`（`grepInvert` 追加 `@cloud`），防止误连接未启动的 `28101`/`28102` 内部端口；`--suite cloud` 与 `--mode monolith` 显式组合时脚本前置拒绝；
    - `solid.sh` 在 `cloud` 启动/重启后轮询网关 `/admin/auth/captcha` 最长 `25s`，防止 Nacos/LoadBalancer 实例订阅冷启动窗口触发瞬态 `503`；测后由 `EXIT`/`INT`/`TERM` trap 停止临时拉起的前后端或还原初始模式与开关状态。
 
@@ -145,6 +172,38 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 3. **边界与防御**：
    - 若直接调用 Playwright 跑 `@cloud` 而内部壳未就绪，[`assertCloudInternalShellsReady`](./src/clients/cloud-probe-client.ts) 先行探测 `/actuator/health/readiness` 并立即报错提示标准启动命令，避免误报晦涩连接异常。
 
+### 3.6 可插拔扩展三域验收闭环 (`ext-file` / `ext-notice` / `ext-openapi`)
+
+1. **专属配置**（通过 `scripts/solid.sh` 自动切配并测后还原，或通过环境变量注入）：
+   - 当执行 `--suite ext-file`、`--suite ext-notice` 或 `--suite ext-openapi` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`，并自动开启对应扩展开关（`SOLID_EXT_FILE_ENABLED` / `SOLID_EXT_NOTICE_ENABLED` + `SOLID_EXT_NOTICE_REALTIME_ENABLED` / `SOLID_EXT_OPENAPI_ENABLED`），测后自动恢复初始状态。
+2. **真实调用与断言切片**：
+
+```bash
+# 1. ext-file 附件中心（含长尾队列取消/重试、切租户中止、PDF 预览与超 50 条批删防呆）
+bash scripts/solid.sh test all --suite ext-file
+bash scripts/solid.sh test all --mode cloud --suite ext-file
+
+# 2. ext-notice 通知公告与实时 SSE 通道
+bash scripts/solid.sh test all --suite ext-notice
+bash scripts/solid.sh test all --mode cloud --suite ext-notice
+
+# 3. ext-notice realtime=false 降级轮询与 SSE Fail-Closed 专项（@notice-degraded）
+SOLID_EXT_NOTICE_ENABLED=true SOLID_EXT_NOTICE_REALTIME_ENABLED=false \
+  bash scripts/solid.sh test all --tenant true --captcha false \
+  --server-args "--ateng.solid.ext.notice.enabled=true --ateng.solid.ext.notice.realtime-enabled=false --ateng.boot.realtime.enabled=false" \
+  -- --grep @notice-degraded
+
+# 4. ext-openapi 接口文档（单体 B1 同源内嵌 + Cloud 零网关聚合边界）
+bash scripts/solid.sh test all --suite ext-openapi
+bash scripts/solid.sh test all --mode cloud --suite ext-openapi
+```
+
+   - **`ext-file`**：校验未购套餐菜单隐藏与 `403` 拦截、个人中心头像 `<=2MB` 图片防线 `100004`、`SERVER_PROXY`/`AUTO` 上传、8KB 魔数安全闸、公开/预签名外链与 XSS 转义预览，以及 [`ext-file-longtail.spec.ts`](./tests/e2e/ext-file-longtail.spec.ts) 中的实时取消 `abort`/重试、上传中途切租户中止与 `uploadToken` 篡改 `110004`、PDF `iframe` 预览及选中超 50 条禁止发起 `DELETE`；
+   - **`ext-notice`**：校验正交体裁（`ANNOUNCEMENT`/`MESSAGE`）、定时发布/退回草稿/不可逆 `REVOKED`、`bizUrl` 防外链 `111005`、全员零扇出及新用户过滤入职前公告、个人隐藏不伪造已读、超管跨租户观察态锁定 `"0"` 且 SSE 不断连，以及 `@notice-degraded` 降级态下直连 `/admin/ext/notice/stream` 被 `111009`/`403`/`404` 拒绝而页面交互零异常；
+   - **`ext-openapi`**：在单体模式下校验超管顶栏入口与 `/ext/openapi` 同源 `iframe` 随登录态及观察租户切换实时携带 `satoken-admin` 和 `X-Tenant-Id` 调通 `/admin/auth/info`、关闭“跟随当前登录态”开关后退让返回 `401`、普通租户管理员与零菜单账号跳转 `/403`；在 Cloud 模式下校验双端 `enabledExtensions` 不含 `"openapi"`、网关访问文档路径稳定返 `404`，而直连 `cloud-auth` (`28101`) / `cloud-system` (`28102`) 各自仅暴露所属分组且 `/admin/**` 保持缺 `SA-SAME-TOKEN` `403` 零信任保护。
+3. **边界与防御**：
+   - `ext-openapi` 仅在非 `prod` Profile 下生效；当服务处于 `realtime=false` 时，`@notice-degraded` 须通过 `-- --grep @notice-degraded` 单独触发，避免与 `@ext-notice` 实时流断言混淆。
+
 ---
 
 ## 4. 安全护栏与非功能边界
@@ -179,23 +238,34 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 | `SOLID_DB_URL` | `jdbc:mysql://YOUR_DB_HOST:3306/ateng_solid` | 只读 DB 探针 JDBC URL | 自动适配 `jdbc:mysql://` 与 `jdbc:postgresql://` |
 | `SOLID_DB_USERNAME` / `SOLID_DB_PASSWORD` | `YOUR_DB_USERNAME` / `YOUR_DB_PASSWORD` | 只读 DB 探针凭据 | 缺省读取本地 gitignored `application-local.yml` |
 | `SOLID_REDIS_HOST` / `PORT` / `PASSWORD` / `DATABASE` | `127.0.0.1` / `6379` / `YOUR_REDIS_PASSWORD` / `0` | Redis 探针连接参数 | 缺省读取本地 gitignored `application-local.yml` |
-| `SOLID_REDIS_KEY_PREFIX` | `solid:` | 全局业务缓存键前缀 | 与后端 `ateng.boot.redis.key-prefix` 对齐 |
+| `SOLID_REDIS_KEY_PREFIX` | 默认 `solid:` | 全局业务缓存键前缀 | 与后端 `ateng.boot.redis.key-prefix` 对齐 |
 
-### 5.2 包级脚本与全局编排常用指令
+### 5.2 包级脚本、透传调试与排查常用指令
 
 ```bash
-# 包级脚本 (e2e/package.json)
+# 1. 包级脚本 (e2e/package.json)
 pnpm --dir e2e run typecheck          # tsc --noEmit 静态类型检查
-pnpm --dir e2e run test:unit          # Vitest 运行全部离线单测套件
+pnpm --dir e2e run test:unit          # Vitest 运行全部 12 个离线单测套件
 pnpm --dir e2e run test:smoke         # 仅运行 @smoke 用例
 pnpm --dir e2e run test:tenant        # 仅运行 @tenant 用例
-pnpm --dir e2e run test               # 运行 Playwright 全量测试
-pnpm --dir e2e run report             # 打开 Playwright HTML 报告
+pnpm --dir e2e run test:tenant:off    # 仅运行 @tenant-off 用例
+pnpm --dir e2e run test:tenant:on     # 仅运行 @tenant-on 用例
+pnpm --dir e2e run test               # 直调 Playwright 全量套件（需服务已就绪）
+pnpm --dir e2e run report             # 打开 Playwright HTML 报告（playwright-report/）
 
-# 根工作区全栈编排 (scripts/solid.sh)
-bash scripts/solid.sh test admin-web --smoke                      # 单端冒烟
+# 2. 根工作区全栈编排 (scripts/solid.sh)
+bash scripts/solid.sh test admin-web --smoke                      # 仅针对自研端跑冒烟
 bash scripts/solid.sh test all --suite auth --captcha matrix      # 验证码双态认证矩阵
 bash scripts/solid.sh test all --suite tenant --tenant matrix     # 多租户双态矩阵
 bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
+bash scripts/solid.sh test all --suite ext-file                   # 扩展：附件中心双端验收
+bash scripts/solid.sh test all --suite ext-notice                 # 扩展：通知公告与 SSE 双端验收
+bash scripts/solid.sh test all --suite ext-openapi                # 扩展：接口文档双端双态验收
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
+
+# 3. 尾随 -- 透传 Playwright 调试参数（单文件、有头浏览器、指定单 Project）
+bash scripts/solid.sh test admin-web --suite ext-openapi -- --headed --project=admin-web
+bash scripts/solid.sh test all --captcha false --tenant false -- tests/e2e/smoke.spec.ts --grep "个人中心"
 ```
+
+> **失败排查产物**：`playwright.config.ts` 默认在失败时自动保存截图（`screenshot: 'only-on-failure'`）至 `e2e/test-results/`，并生成报告至 `e2e/playwright-report/`（可通过 `pnpm --dir e2e run report` 查看）；编排拉起的服务端与前端日志分别归集在根目录 `logs/` 下。
