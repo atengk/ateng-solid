@@ -454,6 +454,15 @@
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-auth` 强引入 `ateng-boot-realtime` 或在 `ateng-solid-cloud-system` 手写 Redis Pub/Sub 拦截补丁**。
 - **核实状态**：- [ ] 已获确认并在 `ateng-boot dev` 本地联调通过（`1.2.2-SNAPSHOT`，待推送锁版后勾选，[`atengk/ateng-boot#1204`](https://github.com/atengk/ateng-boot/issues/1204)）
 
+### [B44] 高优先级（第二阶段 Wave 1 · 已获确认并已在 `ateng-boot dev` 本地修复联调）：`ateng-boot-openapi` 6 个核心定制器改实现 `GlobalOpenApiCustomizer` / `GlobalOperationCustomizer` 生效至 `GroupedOpenApi` 分组
+
+- **涉及组件 / 模块**：`ateng-boot-openapi`（`SaTokenSecurityCustomizer`、`SecuritySchemesCustomizer`、`ResultCodeDictionaryCustomizer`、`GlobalHeaderCustomizer`、`OperationGovernanceCustomizer`、`StandardApiResponseCustomizer`）
+- **现状与源码锚点**：`ateng-boot-openapi` 通过 `DynamicGroupedOpenApiRegistrar` 注册默认或配置化 `GroupedOpenApi` 后，SpringDoc `MultipleOpenApiResource` 仅对各分组装配 `GlobalOpenApiCustomizer` 与 `GlobalOperationCustomizer`；原 6 个定制器仅实现非全局 `OpenApiCustomizer` / `OperationCustomizer`，导致 `/v3/api-docs/{group}` 均缺失 `securitySchemes`（含 `satoken-admin`）、全局请求头、治理契约、标准响应说明与状态码字典。
+- **目标通用改造**：在 SpringDoc 2.x 中 `GlobalOpenApiCustomizer extends OpenApiCustomizer`、`GlobalOperationCustomizer extends OperationCustomizer`，将上述 6 个定制器分别升级实现对应 `Global*` 接口（100% 向后兼容），并补齐多分组 `/v3/api-docs/{group}` MockMvc 集成测试。
+- **关联议题**：[`atengk/ateng-boot#1205`](https://github.com/atengk/ateng-boot/issues/1205)（关联 [`atengk/ateng-solid#153`](https://github.com/atengk/ateng-solid/issues/153) / [`#156`](https://github.com/atengk/ateng-solid/issues/156)）
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-ext-openapi` 重写分组定制器或包装 `GroupedOpenApi` 打补丁**。
+- **核实状态**：- [ ] 已在 `ateng-boot dev` 本地修复、单测通过并安装至本地 `1.2.2-SNAPSHOT` 验证（[`atengk/ateng-boot#1205`](https://github.com/atengk/ateng-boot/issues/1205)，待底座随 `v1.2.2` 发版并锁版后勾选）
+
 ---
 
 ## 2. `ateng-cloud`（`1.1.1` 正式锁版 · 对齐 `ateng-boot:1.2.1`）
