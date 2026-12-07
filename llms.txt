@@ -22,8 +22,9 @@
 
 - [设计规范总索引](./docs/specs/README.md): 全端架构蓝图、PRD（00~04）、底座清单与后端/前端详规总入口
 - [首期 MVP 架构与领域蓝图](./docs/specs/mvp-architecture-and-domain-blueprint.md): 首期精简技术栈、核心表归属与 Spec 0~5 演进路线
-- [第二阶段演进战略与首波可插拔扩展架构蓝图](./docs/specs/phase2-pluggable-extensions-blueprint.md): 9 项全链路可插拔扩展规范、Wave 1（`ext-file` / `ext-notice` / `ext-openapi` B1）与 Wave 2 演进路线、远期多端顺位防埋坑契约、Compose/E2E 双态矩阵及 `Spec 6A~6D` 开工门禁
-- [底层基础设施待增强清单](./docs/specs/foundation-enhancements-checklist.md): `ateng-boot`（含 Wave 1 `B35`/`B36`/`B37`/`B40`/`B41` 与 Wave 2 预登记 `B38`/`B39`） / `ateng-cloud` / `ateng-ui` 底座 Issue 状态与解锁门禁
+- [第二阶段演进战略与首波可插拔扩展架构蓝图](./docs/specs/phase2-pluggable-extensions-blueprint.md): 9 项全链路可插拔扩展规范、Wave 1（`ext-file` / `ext-notice` / `ext-openapi` B1）全栈落地方案、远期多端顺位防埋坑契约、Compose/E2E 双态矩阵及 `Spec 6A~6D` 交付闭环
+- [第二阶段 Wave 2 可插拔扩展架构蓝图](./docs/specs/phase2-wave2-extensions-blueprint.md): Wave 2 范围收敛（`ext-auth-otp` / `ext-auth-social` / `ext-job-local`，裁出 `ext-job-snail`）、6 项共享内核深接缝、全局配额、`Spec 7A~7C` 实施顺位及 `B38`/`B39`/`B45`–`B47` 准入门禁
+- [底层基础设施待增强清单](./docs/specs/foundation-enhancements-checklist.md): `ateng-boot`（含 Wave 1 `B35`–`B37`/`B40`–`B44` 与 Wave 2 `B38`/`B39`/`B45`–`B47`） / `ateng-cloud` / `ateng-ui` 底座 Issue 状态与解锁门禁
 - [第一阶段编码开工准入检查表](./docs/specs/phase1-coding-readiness-checklist.md): 跨端 1:1 终审结论、第一阶段种子数据核对表与 `Spec 1~4` 准入门禁
 - [第一阶段 PRD 与设计系统](./docs/specs/prd/00-overview-and-ux-standards.md): `Precision Slate & Cobalt` 设计令牌（[design-system.md](./docs/specs/prd/design-system.md)）、品牌图形真源（[ateng-solid-mark.svg](./docs/assets/brand/ateng-solid-mark.svg)）及 01~04 分域产品需求文档
 - [第一阶段高保真交互原型套件](./docs/prototypes/phase1/README.md): 全站 17 路由与品牌选型离线可交互 HTML 原型与 10 维边界覆盖矩阵
