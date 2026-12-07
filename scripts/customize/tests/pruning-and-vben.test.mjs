@@ -25,7 +25,10 @@ function writeTextFile(filePath, content) {
 }
 
 function assertBashSyntaxOk(shPath) {
-  execFileSync('bash', ['-n', shPath], { stdio: 'pipe' });
+  execFileSync('bash', ['-n', path.basename(shPath)], {
+    cwd: path.dirname(shPath),
+    stdio: 'pipe',
+  });
 }
 
 /**

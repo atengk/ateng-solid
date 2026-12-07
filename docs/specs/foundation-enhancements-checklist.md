@@ -29,8 +29,8 @@
 | **Spec 3**（RBAC/数据权限/可开关多租户/导入） | **B2** (`#1077`)、**B3** (`#1078`)、**B7** (`#1093`)、**B8** (`#1134`)、**B9** (`#1163`)、**B10** (`#1164`)、**B13** (`#1167`)、**B14** (`#1171`)、**B16** (`#1173`)、**B17** (`#1174`)、**U0** (`#362~#364`)、**U6~U8** (`#370~#372`)、**U11** (`#375`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 级 `@DataScope`、组织与 RBAC、可开关多租户与套餐裁剪、500 行三段式 Fesod 并发导入与批注回写 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 4**（枚举/字典/参数/头像/审计/观测） | **B5** (`#1094`)、**B8** (`#1134`)、**B9** (`#1163`)、**B11** (`#1165`)、**B15** (`#1172`)、**B18~B26**、**U0** (`#362`)、**U4** (`#367`)、**U11~U22** | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 7 项静态枚举接管、字典/参数多租户缓存、操作/登录只读审计、S3/RustFS（含 `local` `#1172` 回退）预签名 `inline` 头像直链、独立管理面端口与 `TwoLevel` 自适应降级 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C12** (`#198~#212`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 模块共享核（含 `ateng-solid-security` 零持久层安全薄模块）+ `cloud-{gateway,auth,system}` 三壳、双层 ArchUnit、`scripts/cloud.sh`、`deploy/nacos/` 与本地 8 场景全链路实测（`#79`/`#80`~`#86` 完结） | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
-| **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`)、**B41** (`#1202`)、**B42** (`#1203`) | ⏳ **B35~B37/B40/B41 已闭环，B42 已建单待修** | B35~B37/B40/B41 均已合入 `ateng-boot dev`；`#151` 全栈 E2E 实测暴露 `Accept: text/event-stream` 下异常处理器 406/500 缺陷（已建单 `B42` `#1203`） | 修复 `B42`（`#1203`）后完成 `#151` 验收；合入 `main` 前待 `ateng-boot v1.2.2` 发布正式版并锁回 |
-| **第二阶段 Wave 2**（`ext-auth-otp` / `ext-job-local` / `ext-auth-social`；`ext-job-snail` 与 `ext-job-xxl` 已裁出） | **B38** (`#1206`)、**B39** (`#1207`)、**B45** (`#1208`)、**B46** (`#1209`)、**B47** (`#1210`)、**B48** (`#1211`) | ⚪ **已全部对外提单（待底座研发）** | Wave 2 架构蓝图已定稿（[`#159`](https://github.com/atengk/ateng-solid/issues/159)）；`Spec 7A`（`ext-auth-otp` + 共享认证内核）可先行推进，`B38`/`B39` 在底座并行推进 | `Spec 7B` 待 `B38`、`Spec 7C` 待 `B39` 在底座 `dev` 闭环后解锁；合入 `main` 前仍须锁回底座正式版 |
+| **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`)、**B41** (`#1202`)、**B42** (`#1203`)、**B43** (`#1204`)、**B44** (`#1205`)、**C13** (`#214`) | 🟢 **底座 dev 已全量闭环（`-SNAPSHOT` 联调中）** | 上述 `ateng-boot` / `ateng-cloud` 议题均已合入各自 `dev` 并完成局部 `1.2.2-SNAPSHOT` / `1.1.2-SNAPSHOT` 刷新，支持 `#151` 与 Wave 1 模块推进 | 合入 `main` 前待 `ateng-boot v1.2.2` / `ateng-cloud v1.1.2` 发布正式版并锁回 |
+| **第二阶段 Wave 2**（`ext-auth-otp` / `ext-job-local` / `ext-auth-social`；`ext-job-snail` 与 `ext-job-xxl` 已裁出） | **B38** (`#1206`)、**B39** (`#1207`)、**B45** (`#1208`)、**B46** (`#1209`)、**B47** (`#1210`)、**B48** (`#1211`)、**B49** (`#1216`) | ⏳ **B38/B39/B45~B48 已合入底座 dev，B49 本地已修待提交** | Wave 2 架构蓝图已定稿（[`#159`](https://github.com/atengk/ateng-solid/issues/159)）；`B38`（`f8940d6f`）、`B39`（`60b8a425..44ae956c`）与 `B45~B48` 均已在 `ateng-boot dev` 闭环，`B49`（`MailResultCode` `52001~52012` 重编）已在本地工作区修复并刷新至 `1.2.2-SNAPSHOT` | `Spec 7B` / `Spec 7C` 已具备 `dev` 联调解锁条件；`B49` 提交 `ateng-boot dev` 并关单；合入 `main` 前仍须锁回底座正式版 |
 
 ---
 
@@ -402,16 +402,16 @@
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)。
 - **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1201`](https://github.com/atengk/ateng-boot/issues/1201)，提交 `1ecfcf90`，`Java CI #46908831773` Java 17/21 全绿，服务 Wave 1 `ext-openapi`；待 `v1.2.2` 发布正式版并回写锁版后勾选，期间可经 `-SNAPSHOT` 联调）
 
-### [B38] 高优先级（第二阶段 Wave 2 · 已向 `atengk/ateng-boot` 提单 [`#1206`](https://github.com/atengk/ateng-boot/issues/1206)）：`ateng-boot-job-local` 支持轻量 Redis Pub/Sub 集群动态同步 SPI 与 4 项生产缺陷修补
+### [B38] 高优先级（第二阶段 Wave 2 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-job-local` 支持轻量 Redis Pub/Sub 集群动态同步 SPI 与 4 项生产缺陷修补
 
 - **现状与源码锚点**：核查 `ateng-boot` `dev` 源码（`LocalJobRegistry.java:L207-L229,L335-L504`、`ScheduledJobTask.java:L300-L318,L330,L412,L1157-L1187`、`JobContext.java:L118-L137`、`AtengJobLocalAutoConfiguration.java:L152`、`RedisJobClusterLockProvider.java:L108-L111`，详见 [phase2-wave2-job-and-snailjob-capabilities.md](./_research/phase2-wave2-job-and-snailjob-capabilities.md) §1~§2）确认：① 动态变更方法仅改本机内存且缺按 `jobName` 细粒度 `ReentrantLock`；② `job-local` 刻意零 Redisson 依赖（集群锁纯用 `StringRedisTemplate`）；③ `ScheduledJobTask` 直接信任 `params` 覆写 `traceId`/`userId`/`tenantId`（且缺 `null` 判空）并在每次执行同步调用 `cleanExpiredLogs`、落盘 `SKIPPED_CLUSTER_LOCKED` 噪声；④ `JobContext.log` 无单行截断上限、`preferDatabaseConfig` 仅保留 5 个字段会静默覆写 DB 配置、`cluster-lock.type=REDIS` 缺 Redis 未 Fail-Fast 且异常误报锁跳过。
 - **目标通用改造（100% 向后兼容 · 保持零 Redisson）**：
   1. 新增 `LocalJobClusterSyncProvider` SPI 与基于 `StringRedisTemplate#convertAndSend` + `RedisMessageListenerContainer` 的默认 Pub/Sub 实现（无 Redis 自动降级 `Noop`）；覆盖 `PAUSE`/`RESUME`/`UPDATE_*`/`REMOVE` 与动态新建重建 `RELOAD(jobName)`（禁广播 `trigger`），内置 `sourceNodeId` 自过滤、`LocalJobRegistry` 纯本地应用路径、按 `jobName` 细粒度锁及消费端回查仓储防乱序；
   2. 同步修复 4 项缺陷：`params` 上下文覆写安全开关与空值校验、热路径解耦 `cleanExpiredLogs` 与跳过抢锁噪声开关、`JobContext.log` 单行长度截断上限、`preferDatabaseConfig` 完整保留可配置字段，以及 `type=REDIS` 缺失 Fail-Fast 与故障告警区分。
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层长期自行魔改本地调度同步补丁**。
-- **核实状态**：- [ ] 已向 `atengk/ateng-boot` 正式提单（[`atengk/ateng-boot#1206`](https://github.com/atengk/ateng-boot/issues/1206)，关联 [`atengk/ateng-solid#164`](https://github.com/atengk/ateng-solid/issues/164) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)，阻塞 `Spec 7B` `ext-job-local`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1206`](https://github.com/atengk/ateng-boot/issues/1206)，提交 `f8940d6f`，关联 [`atengk/ateng-solid#164`](https://github.com/atengk/ateng-solid/issues/164) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)，已随本地 `1.2.2-SNAPSHOT` 解锁 `Spec 7B`；待 `v1.2.2` 发布正式版并回写锁版后勾选）
 
-### [B39] 高优先级（第二阶段 Wave 2 · 已向 `atengk/ateng-boot` 提单 [`#1207`](https://github.com/atengk/ateng-boot/issues/1207)）：`ateng-boot-social` 去重依赖架构重构（剥离 Anduin/Jackson 3.x/Guava 及 BOM 覆写并切纯 Spring 6 `RestClient` + 7 平台）
+### [B39] 高优先级（第二阶段 Wave 2 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-social` 去重依赖架构重构（剥离 Anduin/Jackson 3.x/Guava 及 BOM 覆写并切纯 Spring 6 `RestClient` + 7 平台）
 
 - **现状与源码锚点**：核查 `ateng-boot` 源码（`ateng-boot-social/pom.xml:L26-L60`、`ateng-boot/pom.xml:L107,L113-L119`、`ateng-boot-bom/pom.xml:L217-L220,L352-L364`、`SocialAuthController.java:L253`、`SocialAuthTemplate.java:L401,L630-L672,L915,L931`、`SpringRestClientHttpImpl.java:L128-L143,L227-L271`，详见 [phase2-wave2-auth-otp-social-seams.md](./_research/phase2-wave2-auth-otp-social-seams.md) §3）确认，因依赖 `dromara-anduin:2.3.0` 传递拉入 `guava:33.4.0-jre`、`tools.jackson.core:jackson-databind:3.2.4`（Jackson 3.x）与 `caffeine`，并迫使全局 BOM 覆写 `commons-lang3:3.18.0` 与 `jackson-annotations:2.22`；同时内置控制器硬编码 `StpUtil`，默认直接签发会话绕过宿主认证链；而 `SpringRestClientHttpImpl` 已纯用 Spring 6 `RestClient` 写出。
 - **目标通用改造（利用未正式启用窗口进行底座彻底瘦身重构）**：
@@ -419,7 +419,7 @@
   2. 抽象 `SocialOAuthProvider` SPI、`SocialStateStore`（支持 `state`、PKCE `S256`、OIDC `nonce`/`id_token` 基础校验与上下文携带）及纯化 `SocialUser`；默认走非直签纯换码解析模式（显式启用内置会话时支持多 `loginType`）；
   3. 首批内置 7 类官方适配器（企微扫码、钉钉新版 OAuth2、飞书、微信开放平台网站扫码、GitHub、Gitee、标准通用 OIDC 多实例）并保持 SPI 可扩展。
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)。
-- **核实状态**：- [ ] 已向 `atengk/ateng-boot` 正式提单（[`atengk/ateng-boot#1207`](https://github.com/atengk/ateng-boot/issues/1207)，关联 [`atengk/ateng-solid#163`](https://github.com/atengk/ateng-solid/issues/163) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)，阻塞 `Spec 7C` `ext-auth-social`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1207`](https://github.com/atengk/ateng-boot/issues/1207)，提交 `60b8a425`..`44ae956c`，关联子单 [`#1212`](https://github.com/atengk/ateng-boot/issues/1212)~[`#1215`](https://github.com/atengk/ateng-boot/issues/1215) 与 [`atengk/ateng-solid#163`](https://github.com/atengk/ateng-solid/issues/163) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)，已随本地 `1.2.2-SNAPSHOT` 解锁 `Spec 7C`；待 `v1.2.2` 发布正式版并回写锁版后勾选）
 
 ### [B40] 高优先级（第二阶段 Wave 1 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-storage` `S3Driver` 支持独立公网 `presignEndpoint` 签名与单文件预签名直传 `contentLength` 锁定
 
@@ -439,56 +439,64 @@
 - **上层收口与准入纪律**：本地已刷新 `1.2.2-SNAPSHOT` 并清理 `application*.yml` / `nacos` 中临时抬高的 `ateng.boot.realtime.heartbeat.idle-timeout: 35m`；保留 `ExtNoticeSseGuardInterceptor` 负责双开关启用、`ownerTenantId` 租户套餐权限与零容忍禁止任何 `?userId`/`?tenantId` 查参。
 - **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1202`](https://github.com/atengk/ateng-boot/issues/1202)，提交 `8a770c88`；待 `v1.2.2` 发布正式版并回写锁版后勾选，期间经 `1.2.2-SNAPSHOT` 联调）
 
-### [B42] 高优先级（第二阶段 Wave 1 · 已建单待底座修复）：`ateng-boot-web` 与 `ateng-boot-satoken` 修复 `Accept: text/event-stream` 下异常处理器触发 406/500 缺陷
+### [B42] 高优先级（第二阶段 Wave 1 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-web` 与 `ateng-boot-satoken` 修复 `Accept: text/event-stream` 下异常处理器触发 406/500 缺陷
 
 - **涉及组件 / 模块**：`ateng-boot-web`（`GlobalExceptionHandler`）、`ateng-boot-satoken`（`SaTokenExceptionHandler`）与 `ateng-boot-realtime`（`AtengSseController`）
 - **现状与源码锚点**：在 `#151` `ext-notice` 全栈黑盒 E2E 实测中，当标准 SSE 客户端（含前端 `useNoticeCenter.ts` 与探针）仅携带 `Accept: text/event-stream` 访问 `/admin/ext/notice/stream` 且被拦截器拒绝（`ExtNoticeSseGuardInterceptor` 抛 `BusinessException(111009)` 或强退后 `AtengSaTokenInterceptor` 抛 `NotLoginException`）时，两类 `@RestControllerAdvice` 裸返回 `Result<?>` 会触发 Spring MVC `HttpMediaTypeNotAcceptableException` 或 `HttpMessageNotWritableException: No converter for [class Result] with preset Content-Type 'text/event-stream'`，将受控错误升级为 **HTTP 500 + 空响应体**。
 - **期望底座能力**：当请求声明纯流式 `Accept`（如 `text/event-stream`）或请求/响应已附带 `PRODUCIBLE_MEDIA_TYPES_ATTRIBUTE` / `text/event-stream` 内容类型时，统一清除流式媒体类型协商状态并强制以 `application/json;charset=UTF-8` 输出标准 `Result` JSON 载荷。
 - **关联议题**：[`atengk/ateng-boot#1203`](https://github.com/atengk/ateng-boot/issues/1203)（关联 [`atengk/ateng-solid#151`](https://github.com/atengk/ateng-solid/issues/151)）
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-server` 编写针对 `HttpMediaTypeNotAcceptableException` 或拦截器硬写 JSON 的临时补丁掩盖底座缺口**。
-- **核实状态**：- [ ] 已获确认并在 `ateng-boot dev` 本地联调通过（`1.2.2-SNAPSHOT`，待推送锁版后勾选，[`atengk/ateng-boot#1203`](https://github.com/atengk/ateng-boot/issues/1203)）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1203`](https://github.com/atengk/ateng-boot/issues/1203)，提交 `8669ea2f` / `67c526e9`，已安装至本地 `1.2.2-SNAPSHOT`；待 `v1.2.2` 发布正式版并锁回后勾选）
 
-### [B43] 高优先级（第二阶段 Wave 1 · 已建单待底座修复）：`ateng-boot-satoken` 与 `ateng-boot-realtime` 联动跨服务集群踢出/注销广播切断远端 SSE/WS 长连接
+### [B43] 高优先级（第二阶段 Wave 1 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-satoken` 与 `ateng-boot-realtime` 联动跨服务集群踢出/注销广播切断远端 SSE/WS 长连接
 
 - **涉及组件 / 模块**：`ateng-boot-satoken`（`SaTokenClusterSyncListener` / `SaClusterSecuritySyncEvent`）与 `ateng-boot-realtime`（`RealtimeSaTokenListener` / `AtengRealtimeAutoConfiguration`）
 - **现状与源码锚点**：在 `#151` Cloud 微服务模式下，`DELETE /admin/auth/online/{sessionId}` 执行于无实时组件的 `ateng-solid-cloud-auth`，而用户 SSE 长连接驻留在 `ateng-solid-cloud-system`；`cloud-system` 的 `SaTokenClusterSyncListener#processRemoteMessage` 虽收到 Redis 异地 `KICKOUT` / `LOGOUT` / `REPLACED` / `DISABLE` 广播，但仅失效本地权限缓存，未向本地可选实时组件传递安全下线事件，导致被强退用户的 SSE 长连接在 15s+ 内未关闭。
 - **期望底座能力**：`ateng-boot-satoken` 在 `SaTokenClusterSyncListener` 消费异地强退/注销/顶下线/封禁广播并清除本地缓存后，发布专有远端安全同步 Spring 事件 `SaClusterSecuritySyncEvent`（防自重入且不回环重发集群广播）；`ateng-boot-realtime` 按类路径可选订阅该事件并按 `(loginType, tenantId, targetKey)` 触发 `RealtimeTemplate#kickoutUser(..., USER_KICKED_OUT)`，立即切断长连接。
 - **关联议题**：[`atengk/ateng-boot#1204`](https://github.com/atengk/ateng-boot/issues/1204)（关联 [`atengk/ateng-solid#151`](https://github.com/atengk/ateng-solid/issues/151)）
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-auth` 强引入 `ateng-boot-realtime` 或在 `ateng-solid-cloud-system` 手写 Redis Pub/Sub 拦截补丁**。
-- **核实状态**：- [ ] 已获确认并在 `ateng-boot dev` 本地联调通过（`1.2.2-SNAPSHOT`，待推送锁版后勾选，[`atengk/ateng-boot#1204`](https://github.com/atengk/ateng-boot/issues/1204)）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1204`](https://github.com/atengk/ateng-boot/issues/1204)，提交 `e49feca0`，已安装至本地 `1.2.2-SNAPSHOT`；待 `v1.2.2` 发布正式版并锁回后勾选）
 
-### [B44] 高优先级（第二阶段 Wave 1 · 已获确认并已在 `ateng-boot dev` 本地修复联调）：`ateng-boot-openapi` 6 个核心定制器改实现 `GlobalOpenApiCustomizer` / `GlobalOperationCustomizer` 生效至 `GroupedOpenApi` 分组
+### [B44] 高优先级（第二阶段 Wave 1 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-openapi` 6 个核心定制器改实现 `GlobalOpenApiCustomizer` / `GlobalOperationCustomizer` 生效至 `GroupedOpenApi` 分组
 
 - **涉及组件 / 模块**：`ateng-boot-openapi`（`SaTokenSecurityCustomizer`、`SecuritySchemesCustomizer`、`ResultCodeDictionaryCustomizer`、`GlobalHeaderCustomizer`、`OperationGovernanceCustomizer`、`StandardApiResponseCustomizer`）
 - **现状与源码锚点**：`ateng-boot-openapi` 通过 `DynamicGroupedOpenApiRegistrar` 注册默认或配置化 `GroupedOpenApi` 后，SpringDoc `MultipleOpenApiResource` 仅对各分组装配 `GlobalOpenApiCustomizer` 与 `GlobalOperationCustomizer`；原 6 个定制器仅实现非全局 `OpenApiCustomizer` / `OperationCustomizer`，导致 `/v3/api-docs/{group}` 均缺失 `securitySchemes`（含 `satoken-admin`）、全局请求头、治理契约、标准响应说明与状态码字典。
 - **目标通用改造**：在 SpringDoc 2.x 中 `GlobalOpenApiCustomizer extends OpenApiCustomizer`、`GlobalOperationCustomizer extends OperationCustomizer`，将上述 6 个定制器分别升级实现对应 `Global*` 接口（100% 向后兼容），并补齐多分组 `/v3/api-docs/{group}` MockMvc 集成测试。
 - **关联议题**：[`atengk/ateng-boot#1205`](https://github.com/atengk/ateng-boot/issues/1205)（关联 [`atengk/ateng-solid#153`](https://github.com/atengk/ateng-solid/issues/153) / [`#156`](https://github.com/atengk/ateng-solid/issues/156)）
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-ext-openapi` 重写分组定制器或包装 `GroupedOpenApi` 打补丁**。
-- **核实状态**：- [ ] 已在 `ateng-boot dev` 本地修复、单测通过并安装至本地 `1.2.2-SNAPSHOT` 验证（[`atengk/ateng-boot#1205`](https://github.com/atengk/ateng-boot/issues/1205)，待底座随 `v1.2.2` 发版并锁版后勾选）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1205`](https://github.com/atengk/ateng-boot/issues/1205)，提交 `cbb98b62` / `9085ee4c`，已安装至本地 `1.2.2-SNAPSHOT`；待底座随 `v1.2.2` 发版并锁版后勾选）
 
-### [B45] 高优先级（第二阶段 Wave 2 · 已向 `atengk/ateng-boot` 提单 [`#1208`](https://github.com/atengk/ateng-boot/issues/1208)）：`ateng-boot-sms` 验证码/限流键租户隔离、独立 IP 限流阈值与 `prod` 禁 `mock` 巡检
+### [B45] 高优先级（第二阶段 Wave 2 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-sms` 验证码/限流键租户隔离、独立 IP 限流阈值与 `prod` 禁 `mock` 巡检
 
 - **现状与源码锚点**：`RedisSmsVerifyCodeRepository.java:L194-L196` 与 `RedisSmsRateLimiter.java:L25` 缺租户/命名空间维度隔离；`SmsRateLimiter.java:L67-L73` 让 IP 与单手机号共用 `1/分、5/时、10/天` 极严阈值且失败不退还配额；`SmsProperties.java:L31`、`SmsChannelRegistry.java:L185-L193`、`MockSmsProvider.java:L64-L111` 与 `ProductionSanityChecker.java:L83-L111` 在 `prod` 下缺少禁 `mock` 巡检与 Fail-Fast 防呆。
 - **目标通用改造**：支持可选 `tenantId`/`namespace` 隔离重载、独立 `ipPerMinute/Hour/Day` 限流参数及 `prod` Profile 禁 `mock` 防呆与启动巡检（上层 `ext-auth-otp` 通过内聚 `OtpCodeStore` + 自检先导并行推进，不阻塞 `Spec 7A`）。
-- **核实状态**：- [ ] 已向 `atengk/ateng-boot` 正式提单（[`atengk/ateng-boot#1208`](https://github.com/atengk/ateng-boot/issues/1208)，关联 [`atengk/ateng-solid#161`](https://github.com/atengk/ateng-solid/issues/161) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1208`](https://github.com/atengk/ateng-boot/issues/1208)，提交 `1c10b636`，关联 [`atengk/ateng-solid#161`](https://github.com/atengk/ateng-solid/issues/161) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)；待 `v1.2.2` 发布正式版并锁回后勾选）
 
-### [B46] 中优先级（第二阶段 Wave 2 · 已向 `atengk/ateng-boot` 提单 [`#1209`](https://github.com/atengk/ateng-boot/issues/1209)）：`ateng-boot-mail` 修复仅开 `sandbox.log-only` 且无真实账号时 `sendInternal` 抛 `MAIL_ACCOUNT_NOT_FOUND`
+### [B46] 中优先级（第二阶段 Wave 2 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-mail` 修复仅开 `sandbox.log-only` 且无真实账号时 `sendInternal` 抛 `MAIL_ACCOUNT_NOT_FOUND`
 
 - **现状与源码锚点**：`MailConfiguredCondition.java:L40-L91` 允许仅配 `sandbox.log-only=true` 或 `allow-empty-accounts=true` 时注册 `MailTemplate`，但 `MailTemplate.java:L259,L426-L435` 在进入 `MailSandboxInterceptor` 短路前先调用 `resolveAccount(message)` 触发 `MailAccountRegistry.java:L133-L142` 抛 `MAIL_ACCOUNT_NOT_FOUND`。
 - **目标通用改造**：允许 `sandbox.log-only=true` 在无真实账号时安全短路或使用虚拟占位账号完成日志模拟投递，并补齐单元测试。
-- **核实状态**：- [ ] 已向 `atengk/ateng-boot` 正式提单（[`atengk/ateng-boot#1209`](https://github.com/atengk/ateng-boot/issues/1209)，关联 [`atengk/ateng-solid#161`](https://github.com/atengk/ateng-solid/issues/161) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1209`](https://github.com/atengk/ateng-boot/issues/1209)，提交 `11815020`，关联 [`atengk/ateng-solid#161`](https://github.com/atengk/ateng-solid/issues/161) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)；待 `v1.2.2` 发布正式版并锁回后勾选）
 
-### [B47] 中/高优先级（底座质量加固 · 已向 `atengk/ateng-boot` 提单 [`#1210`](https://github.com/atengk/ateng-boot/issues/1210)）：`ateng-boot-job-snail` 修复假激活 `Health.down()`、默认值覆写、优雅停机顺序倒挂与入参上下文防伪造
+### [B47] 中/高优先级（底座质量加固 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-job-snail` 修复假激活 `Health.down()`、默认值覆写、优雅停机顺序倒挂与入参上下文防伪造
 
 - **现状与源码锚点**：`SnailJobProperties.java:L32,L42,L47` 硬编码默认 `server="127.0.0.1:17888"` 引发未配置假激活并令 `SnailJobHealthIndicator` 报 `Health.down()`、`namespace`/`token` 默认值与官方 `1.10.0` 失配、多节点 CSV 被截断；`GracefulDrainStateMachine` 缺失 `PreStop` 且 `ContextClosedEvent` 早于 `SmartLifecycle.stop()` 导致官方强杀 gRPC 并遗留线程；`SnailJobContextAspect.java:L838-L933` `PARAM` 模式直接信任入参覆写上下文。
 - **目标通用改造**：`server` 默认改空串并在未配时完整旁路包装与探针、修正默认值覆写、理顺 `PreStop` 与停机排空顺序、增加入参上下文安全开关与空值防护（注：`ext-job-snail` 已裁出 `ateng-solid` 官方扩展，本单用于夯实底座自身质量）。
-- **核实状态**：- [ ] 已向 `atengk/ateng-boot` 正式提单（[`atengk/ateng-boot#1210`](https://github.com/atengk/ateng-boot/issues/1210)，关联 [`atengk/ateng-solid#160`](https://github.com/atengk/ateng-solid/issues/160) / [`#165`](https://github.com/atengk/ateng-solid/issues/165) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1210`](https://github.com/atengk/ateng-boot/issues/1210)，提交 `b3e453e6`，关联 [`atengk/ateng-solid#160`](https://github.com/atengk/ateng-solid/issues/160) / [`#165`](https://github.com/atengk/ateng-solid/issues/165) / [`#166`](https://github.com/atengk/ateng-solid/issues/166)；待 `v1.2.2` 发布正式版并锁回后勾选）
 
-### [B48] 中/高优先级（底座质量加固 · 已向 `atengk/ateng-boot` 提单 [`#1211`](https://github.com/atengk/ateng-boot/issues/1211)）：`ateng-boot-job-xxl` 修复 GLUE 缺开关、`extractTenantId` 误吞入参、Watchdog 日志失效、Netty 线程池 `core=0` 与高基数指标等 6 项缺陷
+### [B48] 中/高优先级（底座质量加固 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-job-xxl` 修复 GLUE 缺开关、`extractTenantId` 误吞入参、Watchdog 日志失效、Netty 线程池 `core=0` 与高基数指标等 6 项缺陷
 
 - **现状与源码锚点**：① `XxlJobExecutor`（`xxl-job-core:3.5.0`）默认 `glueEnabled = true`，`XxlJobProperties` 与 `AtengXxlJobAutoConfiguration.java:L93-L116` 未暴露并透传关闭开关；② `XxlJobContextAspect.java:L195,L968-L971` 默认 `PARAM` 模式直接将无空格普通单串入参写入 `TenantContextHolder`，且入参提取上下文缺安全开关；③ `LocalWatchdog.java:L95-L98` 在时间轮守护线程调 `XxlJobHelper.handleTimeout/log` 因缺失工作线程 `XxlJobContext` 静默失效；④ `AtengEmbedServer.java:L59-L68` 业务线程池 `corePoolSize = 0` 配 `LinkedBlockingQueue<>(2000)` 导致队列满前单线程串行阻塞；⑤ `XxlJobMetricsBinder.java:L39,L61-L70` 将 `tenant` 纳入 Tag 且缓存无界；⑥ `AtengXxlJobAutoConfiguration.java:L58,L140-L146,L247-L283` 与 `XxlJobHealthIndicator.java:L45-L50` 在未配 `admin-addresses` 时仍挂 ROOT Logback Appender、暴露写端点与报告 `Health.unknown()`。
 - **目标通用改造**：暴露并透传 `glue-enabled`（建议默认关闭）、收敛 `extractTenantId` 单串回退并增加上下文提取开关、`LocalWatchdog` 透传绑定 `XxlJobContext`、修正 `AtengEmbedServer` 非零核心线程数、提供指标 `tenant` Tag 开关与有界缓存，以及完善未配置 `admin-addresses` 时的旁路退让边界与单元测试（注：`ext-job-xxl` 经评估已裁出 `ateng-solid` 官方扩展，推荐下游 `biz-*` 服务按需接入 `ateng-boot-job-xxl`，本单用于夯实底座自身质量）。
-- **核实状态**：- [ ] 已向 `atengk/ateng-boot` 正式提单（[`atengk/ateng-boot#1211`](https://github.com/atengk/ateng-boot/issues/1211)）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1211`](https://github.com/atengk/ateng-boot/issues/1211)，提交 `c4c3e9c6`；待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B49] 高优先级（第二阶段 Wave 2 / 全仓错误码唯一性 · 本地 `ateng-boot dev` 已修复待提交）：`ateng-boot-mail` `MailResultCode` 重编至独立号段 `52001~52012` 消除与 `StorageResultCode` / `CommonResultCode` / `HttpResultCode` 冲突
+
+- **现状与源码锚点**：`ateng-solid-server` `ResultCodeSegmentTest.shouldHaveZeroCollisionAcrossSolidAndBoot` 全量唯一性扫描发现 `ateng-boot-mail` `MailResultCode` 原占用的 `50001~50003` 与 `StorageResultCode`（`50001~50003`）及 `HttpResultCode` 碰撞，`40001~40009` 与 `HttpResultCode` / `CommonResultCode.REPEAT_SUBMIT(40003)` 碰撞。
+- **实际落地通用改造**：按声明顺序将 `MailResultCode` 12 个枚举常量整体重编至全仓未占用的独立号段 **`52001~52012`**（`MAIL_SEND_ERROR`~`MAIL_IDEMPOTENT_REJECTED`），同步更新 `ateng-boot-mail` 与 `ateng-boot-sample-mail` 单测、`GuardDemoResponse` 注释及文档。
+- **关联议题**：[`atengk/ateng-boot#1216`](https://github.com/atengk/ateng-boot/issues/1216)（关联 `Spec 7A` [`atengk/ateng-solid#167`](https://github.com/atengk/ateng-solid/issues/167) 回归测试）
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ResultCodeSegmentTest` 中屏蔽或跳过 `MailResultCode` 掩盖冲突**。
+- **核实状态**：- [ ] 已获确认并在 `ateng-boot dev` 本地工作区修复（`ateng-boot-mail` 216/216、`ateng-boot-sample-mail` 41/41 通过并已安装至本地 `1.2.2-SNAPSHOT`，待提交底座 `dev` 并关闭 `#1216`，待 `v1.2.2` 发布正式版并锁回后勾选）
 
 ---
 
@@ -558,14 +566,14 @@
 - **准入纪律**：**严禁在 `ateng-solid-cloud-gateway` 中通过修改 `DedupeResponseHeader` 配置掩盖底座 `GatewayTraceFilter` 双写问题**。
 - **核实状态**：- [x] 已随 `ateng-cloud v1.1.1`（`d8d98c5`）正式发布至 Maven Central ➔ **`ateng-solid-server` 已正式锁版 `1.1.1`**（[`atengk/ateng-cloud#212`](https://github.com/atengk/ateng-cloud/issues/212)，提交 `a59261c`）
 
-### [C13] 高优先级（第二阶段 Wave 1 · 已建单待底座修复）：修复 `gatewayHttpClientCustomizer` 全局注入 `HttpClient.responseTimeout` 覆盖路由级 `metadata.response-timeout` 并误杀 SSE 长连接
+### [C13] 高优先级（第二阶段 Wave 1 · `ateng-cloud dev` 已闭环 ➔ 待 `v1.1.2` 发版锁版）：修复 `gatewayHttpClientCustomizer` 全局注入 `HttpClient.responseTimeout` 覆盖路由级 `metadata.response-timeout` 并误杀 SSE 长连接
 
 - **涉及组件 / 模块**：`ateng-cloud-gateway`（`AtengGatewayAutoConfiguration`、`AtengGatewayEnvironmentPostProcessor`）
 - **现状与源码锚点**：在 `#151` `ext-notice` Cloud 模式黑盒 E2E 实测中，`ateng-solid-cloud-gateway` 虽已配置路由 `solid-ext-notice-stream` 的 `metadata.response-timeout: 1800000`（`30m`），但因底座 `AtengGatewayAutoConfiguration#gatewayHttpClientCustomizer` 调用 `client.responseTimeout(properties.getResponseTimeout())`（默认 `10s`）挂载全局 Reactor Netty `ReadTimeoutHandler`，Spring Cloud Gateway `NettyRoutingFilter` 不会覆盖底层 `HttpClient.responseTimeout`，导致等待 `25s` SSE `:keepalive` 心跳的已提交长连接（`ServerHttpResponse already committed (200 OK)`）与超时放宽路由均在 `10s` 处触发 `ReadTimeoutException` 断连。
 - **期望底座能力**：将 `ateng.cloud.gateway.response-timeout` 以最低优先级默认映射至原生 `spring.cloud.gateway.httpclient.response-timeout`，并移除 `gatewayHttpClientCustomizer` 对 Reactor Netty `HttpClient#responseTimeout(...)` 的全局强写，使路由级 `metadata.response-timeout` 与 SSE 零缓冲长连接正常生效。
 - **关联议题**：[`atengk/ateng-cloud#214`](https://github.com/atengk/ateng-cloud/issues/214)（关联 [`atengk/ateng-solid#151`](https://github.com/atengk/ateng-solid/issues/151)）
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-cloud-gateway` 编写自定义 `HttpClientCustomizer` 覆盖或擅自拉大全局 `ateng.cloud.gateway.response-timeout` 掩盖底座缺陷**。
-- **核实状态**：- [ ] 已获确认并在 `ateng-cloud dev` 本地联调通过（`1.1.2-SNAPSHOT`，待推送锁版后勾选，[`atengk/ateng-cloud#214`](https://github.com/atengk/ateng-cloud/issues/214)）
+- **核实状态**：- [ ] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#214`](https://github.com/atengk/ateng-cloud/issues/214)，提交 `351e50c`，已刷新至本地 `1.1.2-SNAPSHOT`；待 `v1.1.2` 发布正式版并锁回后勾选）
 
 ---
 
@@ -788,7 +796,7 @@
 
 ---
 
-### [U23] 高优先级（已建单待底座修复）：`@atengk/element-plus` `dist/index.css` 存在裸 `.dark` / `:root.dark` 选择器泄漏污染 `<html>` 根节点
+### [U23] 高优先级（`ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/element-plus` `dist/index.css` 存在裸 `.dark` / `:root.dark` 选择器泄漏污染 `<html>` 根节点
 
 - **涉及组件 / 模块**：`ateng-ui`（`@atengk/element-plus` 的 `AtPageContainer` 与 `AtProLayout`）
 - **当前需求场景**：`ateng-solid-admin-web` 全屏无滚动条页面（如 `/login` `100vh` 阶段容器）通过 `initTheme` 切换 `html.dark` 明暗主题时，要求页面保持零垂直溢出与组件零水平跳动。
