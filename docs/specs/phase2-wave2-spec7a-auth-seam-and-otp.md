@@ -565,7 +565,7 @@ flowchart TD
 3. **表单交互与内联图形码流**：
    - 表单字段：`target`（短信为 11 位手机号，邮箱为合法邮箱）、内联图形验证码行（仅 `captchaEnabled=true` 时显示，样式与原账密页签 1:1 对齐，**无额外弹出模态框**）、`code`（4~8 位数字验证码，右侧配“获取验证码”按钮）；
    - 点击“获取验证码”先局部校验 `tenantCode`（若多租户启用）、`target` 与 `captchaCode`（若启用图形码）➔ 调用 `POST /admin/ext/auth-otp/send`：
-     - 成功：启动 `resendCooldownSeconds`（从返回结果读取）按钮倒计时并清空错误；
+     - 成功：启动 `resendCooldownSeconds`（从返回结果读取）按钮倒计时、展示中性防枚举提示并清空错误；若启用图形码，冷却期间保持当前图形码输入值为已验证禁用态（不立即清空刷新），仅在冷却倒计时归零或切换登录页签时自动清空并刷新；
      - 遇 `112005`（冷却中）：从异常载体读取 `data.retryAfterSeconds` 直接同步续接按钮倒计时并展示提示，若启用图形码自动调用 `refreshCaptcha()`；
      - 遇 `101001`（图形码失效） / `101004`（IP 或目标已锁定） / `101005`（租户不可用） / `112006` / `112007`：调用宿主 `reportError(err)` 统一展示（命中 `101004` 宿主激活锁定倒计时横幅，命中 `101005` 聚焦租户框），且在 `captchaEnabled=true` 时自动刷新图形码；
    - 点击“登录”校验 `target` 与 `code` 非空➔ 调用宿主 `submitGrantLogin({ grantType: channel, extras: { target, code } })`（**不传也不二次校验图形码**）。

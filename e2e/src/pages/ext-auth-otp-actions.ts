@@ -261,12 +261,13 @@ export async function refreshOtpCaptchaThroughUi(
 }
 
 /**
- * 在 OTP 页签内填写入参后点击获取验证码，捕获 `/admin/ext/auth-otp/send` 响应并等待图形码自动刷新。
+ * 在 OTP 页签内填写入参后点击获取验证码，捕获 `/admin/ext/auth-otp/send` 响应并按结果校验图形码状态：
+ * 成功时在冷却期保留输入并置为已验证禁用态（不立即刷新），失败时等待图形码自动清空并刷新。
  *
  * @param page    Playwright 页面实例
  * @param tracker 图形验证码追踪器
  * @param input   可选租户编码、手机号/邮箱及内联图形码
- * @return 发码响应状态、原始文本、信封与刷新后的新 `captchaKey`
+ * @return 发码响应状态、原始文本、信封及当前有效 `captchaKey`
  */
 export async function triggerOtpSendThroughUi<T = unknown>(
   page: Page,
@@ -283,22 +284,45 @@ export async function triggerOtpSendThroughUi<T = unknown>(
   await fillTestIdInput(page, 'login-otp-captcha-input', input.captchaCode);
 
   const prevKey = tracker.getLatestKey();
-  const sendRespPromise = page.waitForResponse(
-    (resp) => resp.url().includes('/admin/ext/auth-otp/send') && resp.request().method() === 'POST',
-  );
-  const nextKeyPromise = tracker.waitForNextKey(prevKey);
+  const captchaRequestsDuringSend: string[] = [];
+  const onCaptchaRequest = (req: Request) => {
+    if (req.url().includes('/admin/auth/captcha') && req.method() === 'GET') {
+      captchaRequestsDuringSend.push(req.url());
+    }
+  };
+  page.on('request', onCaptchaRequest);
 
-  const sendBtn = page.getByTestId('login-otp-send-btn');
-  await expect(sendBtn).toBeEnabled();
-  await sendBtn.click();
+  try {
+    const sendRespPromise = page.waitForResponse(
+      (resp) => resp.url().includes('/admin/ext/auth-otp/send') && resp.request().method() === 'POST',
+    );
 
-  const [sendResp, nextCaptchaKey] = await Promise.all([sendRespPromise, nextKeyPromise]);
-  const status = sendResp.status();
-  const rawBody = await sendResp.text();
-  const envelope = JSON.parse(rawBody) as ResultEnvelope<T>;
+    const sendBtn = page.getByTestId('login-otp-send-btn');
+    await expect(sendBtn).toBeEnabled();
+    await sendBtn.click();
 
-  await expect(await resolveInputLocator(page, 'login-otp-captcha-input')).toHaveValue('');
-  return { status, rawBody, envelope, nextCaptchaKey };
+    const sendResp = await sendRespPromise;
+    const status = sendResp.status();
+    const rawBody = await sendResp.text();
+    const envelope = JSON.parse(rawBody) as ResultEnvelope<T>;
+    const captchaInput = await resolveInputLocator(page, 'login-otp-captcha-input');
+
+    if (status === 200 && envelope.code === 200) {
+      await expect(captchaInput).toHaveValue(input.captchaCode.trim());
+      await expect(captchaInput).toBeDisabled();
+      await expect(page.getByTestId('login-otp-captcha-verified-hint')).toBeVisible();
+      expect(tracker.getLatestKey()).toBe(prevKey);
+      expect(captchaRequestsDuringSend).toHaveLength(0);
+      return { status, rawBody, envelope, nextCaptchaKey: prevKey };
+    }
+
+    const nextCaptchaKey = await tracker.waitForNextKey(prevKey);
+    await expect(captchaInput).toHaveValue('');
+    await expect(captchaInput).toBeEnabled();
+    return { status, rawBody, envelope, nextCaptchaKey };
+  } finally {
+    page.off('request', onCaptchaRequest);
+  }
 }
 
 /**
@@ -322,8 +346,6 @@ export async function submitOtpLoginExpectingSuccessThroughUi(
     }
   }
   await fillTestIdInput(page, 'login-otp-target-input', input.target);
-  const otpCaptchaInput = await resolveInputLocator(page, 'login-otp-captcha-input');
-  await expect(otpCaptchaInput).toHaveValue('');
   await fillTestIdInput(page, 'login-otp-code-input', input.code);
 
   const redundantCaptchaUrls: string[] = [];
