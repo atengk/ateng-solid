@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, type Locator, type Page, type Request, type Response } from '@playwright/test';
 import type {
   AdminLoginResponse,
   AdminProfileResponse,
@@ -7,11 +7,16 @@ import type {
   RouteMenuResponse,
 } from '../clients/api-client';
 import {
+  assertOtpSendRejectedExtOff,
+  assertUnsupportedGrantTypeRejected,
+} from '../core/ext-auth-otp-rules';
+import {
   assertAdminProfileExtOff,
   assertLoginConfigExtOff,
   assertMenuTreePureKernelExtOff,
   type LoginConfigExtOffOptions,
 } from '../core/extension-off-rules';
+import type { SolidApiClient } from '../clients/api-client';
 
 /**
  * 双轨管理端（`admin-web` 与 `admin-web-vben`）页面交互适配器：统一封装登录、工作台、个人中心与核心管理页浏览器动作。
@@ -100,13 +105,83 @@ export async function waitForLoginConfigResponse(
 }
 
 /**
- * 校验 `ext=off` 模式下登录页主体完成挂载且未渲染扩展注入插槽。
+ * 校验 `ext=off` 模式下登录页主体完成挂载且未渲染扩展注入插槽与 OTP 登录页签。
  *
  * @param page Playwright 页面实例
  */
 export async function assertLoginExtOffUiClean(page: Page): Promise<void> {
   await expect(page.getByTestId('login-submit-btn')).toBeVisible();
   await expect(page.getByTestId('extension-slot-login-extra')).toHaveCount(0);
+  await expect(page.getByTestId('login-tabs')).toHaveCount(0);
+  await expect(page.locator('[role="tablist"][aria-label="登录方式"]')).toHaveCount(0);
+  await expect(page.getByTestId('login-tab-password')).toHaveCount(0);
+  await expect(page.getByTestId('login-tab-sms')).toHaveCount(0);
+  await expect(page.getByTestId('login-tab-email')).toHaveCount(0);
+  await expect(page.getByTestId('login-otp-target-input')).toHaveCount(0);
+  await expect(page.getByTestId('login-otp-send-btn')).toHaveCount(0);
+}
+
+/**
+ * 校验 `ext=off` 纯内核状态下 `ext-auth-otp` 发码端点（匿名 `401/404`、已登录 `404`）及 `sms`/`email` 授权模式（`100001`）均被拒绝。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关非白名单子路径探测开关
+ */
+export async function verifyOtpExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayNonWhitelist?: boolean } = {},
+): Promise<void> {
+  const anonSendRaw = await anonApi.fetchRaw('POST', '/admin/ext/auth-otp/send', {
+    data: { channel: 'sms', target: '13800138000', tenantCode: '000000' },
+  });
+  const anonSendBody = (await anonSendRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+  assertOtpSendRejectedExtOff(
+    { status: anonSendRaw.status(), code: anonSendBody.code, msg: anonSendBody.msg },
+    'anonymous',
+    `${contextLabel} 匿名 POST /admin/ext/auth-otp/send`,
+  );
+
+  const authSendRaw = await authApi.fetchRaw('POST', '/admin/ext/auth-otp/send', {
+    data: { channel: 'sms', target: '13800138000', tenantCode: '000000' },
+  });
+  const authSendBody = (await authSendRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+  assertOtpSendRejectedExtOff(
+    { status: authSendRaw.status(), code: authSendBody.code, msg: authSendBody.msg },
+    'authenticated',
+    `${contextLabel} 已登录 POST /admin/ext/auth-otp/send`,
+  );
+
+  if (options.checkGatewayNonWhitelist) {
+    const anonStatusRaw = await anonApi.fetchRaw('GET', '/admin/ext/auth-otp/status');
+    const anonStatusBody = (await anonStatusRaw.json().catch(() => ({}))) as { code?: number };
+    expect(
+      anonStatusRaw.status() === 401 || anonStatusBody.code === 401,
+      `${contextLabel} 非白名单子路径 /admin/ext/auth-otp/status 应被网关拦截返回 401，实际 HTTP=${anonStatusRaw.status()} code=${String(anonStatusBody.code)}`,
+    ).toBe(true);
+  }
+
+  for (const grantType of ['sms', 'email'] as const) {
+    const loginRaw = await anonApi.fetchRaw('POST', '/admin/auth/login', {
+      data: {
+        grantType,
+        tenantCode: '000000',
+        extras: {
+          target: grantType === 'sms' ? '13800138000' : 'extoff@example.com',
+          code: '123456',
+        },
+      },
+    });
+    const loginBody = (await loginRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertUnsupportedGrantTypeRejected(
+      { status: loginRaw.status(), code: loginBody.code, msg: loginBody.msg },
+      grantType,
+      `${contextLabel} /admin/auth/login`,
+    );
+  }
 }
 
 /**
@@ -363,13 +438,31 @@ export async function filterPageByPlaceholder<T>(
 ): Promise<T> {
   const input = page.getByPlaceholder(placeholder).first();
   await expect(input).toBeVisible();
+  const vxeLoading = page.locator('.vxe-loading:visible').first();
+  if ((await vxeLoading.count()) > 0) {
+    await vxeLoading.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => {});
+  }
   await input.fill(keyword);
 
-  const respPromise = page.waitForResponse(
-    (resp) => resp.url().includes(endpointFragment) && resp.request().method() === 'GET',
-  );
-  await input.press('Enter');
-  const resp = await respPromise;
+  const isTargetResp = (resp: Response): boolean =>
+    resp.url().includes(endpointFragment) && resp.request().method() === 'GET';
+  let [resp] = await Promise.all([
+    page.waitForResponse(isTargetResp, { timeout: 12_000 }).catch(() => null),
+    input.press('Enter'),
+  ]);
+  if (!resp) {
+    const searchBtn = page
+      .locator('main')
+      .getByRole('button', { name: /^(搜\s*索|查\s*询)$/ })
+      .first();
+    const fallbackPromise = page.waitForResponse(isTargetResp, { timeout: 30_000 });
+    if (await searchBtn.isVisible().catch(() => false)) {
+      await searchBtn.click();
+    } else {
+      await input.press('Enter');
+    }
+    resp = await fallbackPromise;
+  }
   expect(resp.status()).toBe(200);
   const envelope = (await resp.json()) as ResultEnvelope<T>;
   expect(envelope.code).toBe(200);

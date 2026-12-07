@@ -15,7 +15,8 @@ export type TestSuiteTier =
   | 'cloud'
   | 'ext-file'
   | 'ext-notice'
-  | 'ext-openapi';
+  | 'ext-openapi'
+  | 'ext-auth-otp';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
 export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
@@ -174,12 +175,14 @@ function buildAllCaptchaOffSteps(
     serverMode === 'monolith' ? '|@cloud' : serverMode === 'cloud' ? '|@cloud-tenant' : '';
   const tenantOffInvert =
     (withCaptchaFlag
-      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi'
-      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi') + cloudExcludeSuffix;
+      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp'
+      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp') +
+    cloudExcludeSuffix;
   const tenantOnInvert =
     (withCaptchaFlag
-      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi'
-      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi') + (serverMode === 'monolith' ? '|@cloud' : '');
+      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp'
+      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp') +
+    (serverMode === 'monolith' ? '|@cloud' : '');
   const tenantOnMatrixGrep = serverMode === 'cloud' ? '@tenant-on|@cloud' : '@tenant-on';
 
   if (tenantOption === 'matrix') {
@@ -351,6 +354,16 @@ export function resolveSuiteExecutionSteps(
           grep: '@ext-openapi',
           requireTenantEnabled: true,
           ...captchaField,
+        },
+      ];
+    }
+    case 'ext-auth-otp': {
+      return [
+        {
+          label: serverMode === 'cloud' ? 'ext-auth-otp (cloud)' : 'ext-auth-otp (monolith)',
+          grep: '@ext-auth-otp',
+          requireTenantEnabled: true,
+          requireCaptchaEnabled: true,
         },
       ];
     }

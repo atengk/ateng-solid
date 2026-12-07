@@ -1,3 +1,5 @@
+import { request as playwrightRequest } from '@playwright/test';
+import { SolidApiClient } from '../../src/clients/api-client';
 import { RbacApiClient } from '../../src/clients/rbac-api-client';
 import { assertOpenApiEndpointNotFound } from '../../src/core/ext-openapi-rules';
 import {
@@ -10,6 +12,7 @@ import {
   loginThroughUi,
   verifyAndUpdateProfileThroughUi,
   verifyCoreSystemPagesThroughUi,
+  verifyOtpExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
 import type { DbProbe } from '../../src/probes/db-probe';
 
@@ -173,6 +176,15 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
         `ext=off 纯内核模式直访 ${openApiOffPath}`,
       );
     }
+
+    // 同步核验 ext-auth-otp 在 ext=off 纯内核模式下发码接口（匿名 401/404、已登录 404）与短信/邮箱授权模式（100001）均被拒绝
+    const anonOtpCtx = await playwrightRequest.newContext();
+    registerCleanup(async () => anonOtpCtx.dispose());
+    await verifyOtpExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
 
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);

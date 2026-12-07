@@ -1,6 +1,6 @@
 # 第二阶段 Wave 2 详细实施规格 — Spec 7A：认证共享内核深接缝与双通道验证码登录 (`ext-auth-otp`)
 
-> **文档状态**：`待审阅 · Blueprint ➔ Spec ➔ Ticket`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；本规格经 `/grill-with-docs` 访谈收敛，待审阅确认后按文末有序工单 `T1 ~ T6` 推进编码实现）。
+> **文档状态**：`已落地 · T1 ~ T6 已完成并通过全栈 E2E 验收（待提交合入）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；本规格按有序工单 `T1 ~ T6` 实现并在单体与 Cloud 双端双态黑盒验收全部通过后完成逆向文档同步）。
 >
 > **上游蓝图与决策真源**：[Wave 2 总蓝图](./phase2-wave2-extensions-blueprint.md) · [R2 一手认证接缝调研](./_research/phase2-wave2-auth-otp-social-seams.md) · [`ADR-0005`](../adr/0005-kernel-plus-pluggable-extensions.md) · [`ADR-0013`（后端认证接缝与 OTP 存储决策）](../../ateng-solid-server/docs/adr/0013-auth-kernel-seam-and-ext-auth-otp-store.md) · [`contracts.md`](../agents/contracts.md) · [`foundation-enhancements-checklist.md`](./foundation-enhancements-checklist.md)
 >

@@ -154,7 +154,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -169,7 +169,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'false', false, 'matrix', false)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -191,7 +191,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, undefined, undefined)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi',
+        grepInvert: '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp',
         requireTenantEnabled: false,
       },
       {
@@ -219,7 +219,7 @@ describe('matrix test orchestration planner', () => {
     );
     const lines = output.trim().split(/\r?\n/);
     expect(lines).toEqual([
-      'all (tenant=false);grep-invert;@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi;false;false',
+      'all (tenant=false);grep-invert;@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp;false;false',
       'all (tenant=true);grep;@tenant-on;true;false',
       'all (captcha=true);grep;@captcha-on;;true',
     ]);
@@ -262,7 +262,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'monolith')).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@cloud',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@cloud',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -277,7 +277,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'cloud')).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@cloud-tenant',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@cloud-tenant',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -349,6 +349,26 @@ describe('matrix test orchestration planner', () => {
       },
     ]);
   });
+
+  it('resolves ext-auth-otp suite slices cleanly', () => {
+    expect(resolveSuiteExecutionSteps('ext-auth-otp', 'true', true, 'true', true, 'monolith')).toEqual([
+      {
+        label: 'ext-auth-otp (monolith)',
+        grep: '@ext-auth-otp',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: true,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('ext-auth-otp', 'true', true, 'true', true, 'cloud')).toEqual([
+      {
+        label: 'ext-auth-otp (cloud)',
+        grep: '@ext-auth-otp',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: true,
+      },
+    ]);
+  });
 });
 
 describe('scripts/solid.sh test matrix flags', () => {
@@ -362,6 +382,7 @@ describe('scripts/solid.sh test matrix flags', () => {
     expect(res.output).toContain('ext-file');
     expect(res.output).toContain('ext-notice');
     expect(res.output).toContain('ext-openapi');
+    expect(res.output).toContain('ext-auth-otp');
   });
 
   it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', { timeout: 15_000 }, () => {
@@ -417,5 +438,8 @@ describe('scripts/solid.sh test matrix flags', () => {
 
     const captchaWithExtOpenApi = runSolidCli(['test', '--suite', 'ext-openapi', '--captcha', 'true']);
     expect(captchaWithExtOpenApi.status).not.toBe(0);
+
+    const noCaptchaWithExtAuthOtp = runSolidCli(['test', '--suite', 'ext-auth-otp', '--captcha', 'false']);
+    expect(noCaptchaWithExtAuthOtp.status).not.toBe(0);
   });
 });

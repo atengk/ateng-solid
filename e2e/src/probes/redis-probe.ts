@@ -103,6 +103,29 @@ export class RedisProbe {
   }
 
   /**
+   * 只读获取 Hash 指定字段的字符串值（键或字段不存在时返回 `null`）。
+   *
+   * @param relativeKey 业务键名或原始完整键名
+   * @param field       Hash 字段名
+   * @param usePrefix   是否自动拼接全局 `key-prefix`（默认 `true`；扩展专属固定前缀键传 `false`）
+   * @return 字段字符串值或 `null`
+   */
+  async hget(relativeKey: string, field: string, usePrefix = true): Promise<string | null> {
+    return this.client.hget(this.resolveKey(relativeKey, usePrefix), field);
+  }
+
+  /**
+   * 只读读取指定 Hash 键全部字段与值（键不存在时返回空对象）。
+   *
+   * @param relativeKey 业务键名或原始完整键名
+   * @param usePrefix   是否自动拼接全局 `key-prefix`（默认 `true`；扩展专属固定前缀键传 `false`）
+   * @return Hash 字段映射对象
+   */
+  async hgetall(relativeKey: string, usePrefix = true): Promise<Record<string, string>> {
+    return this.client.hgetall(this.resolveKey(relativeKey, usePrefix));
+  }
+
+  /**
    * 查询指定键的剩余生存时间（秒）：`-2` 表示不存在，`-1` 表示永不过期。
    *
    * @param relativeKey 业务键名或原始完整键名
