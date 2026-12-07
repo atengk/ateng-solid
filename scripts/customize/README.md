@@ -13,7 +13,7 @@
 | [`index.mjs`](./index.mjs) | 根仓 + 三子仓同步 | CLI 入口、运行上下文探测（4 模式）、参数合并、交互向导、`--dry-run` / `--json` / `--verify` 主调度 | `runCli`、`promptInteractive` |
 | [`schema.mjs`](./schema.mjs) | 根仓 + 三子仓同步 | Schema v1.2 契约校验（`slug`/`javaPackage`/口令策略/Hex 主色/图标资产/形态约束）与模板生成 | `SCHEMA_VERSION`、`validateAndNormalizeInput`、`generateExampleConfig` |
 | [`derive.mjs`](./derive.mjs) | 根仓 + 三子仓同步 | 由 5 核心参数派生 15+ 工程标识、单选 VBen 仓库名收敛、扩展类后缀与 Light/Dark/Element Plus 色阶计算 | `deriveIdentity`、`computeBrandColorPalette` |
-| [`extensions-manifest.mjs`](./extensions-manifest.mjs) | 根仓 + 三子仓同步 | `OFFICIAL_EXTENSIONS` 声明清单（`file`/`notice`/`openapi`）、扩展选择解析、POM/YAML/JS/JSON/`cspell.json`/Env 裁剪与运行期开关调优 | `OFFICIAL_EXTENSIONS`、`parseExtensionSelection`、`pruneFrontendExtensionAssets` |
+| [`extensions-manifest.mjs`](./extensions-manifest.mjs) | 根仓 + 三子仓同步 | `OFFICIAL_EXTENSIONS` 声明清单（`file`/`notice`/`openapi`/`auth-otp`）、扩展选择解析、POM/YAML/JS/JSON/`cspell.json`/Env 裁剪与运行期开关调优 | `OFFICIAL_EXTENSIONS`、`parseExtensionSelection`、`pruneFrontendExtensionAssets` |
 | [`guards.mjs`](./guards.mjs) | 根仓 + 三子仓同步 | 前置 Git 洁净度门禁、未锁版底座检测（`-SNAPSHOT`/`.yalc`）、改造前后底座锚点快照比对、全仓残留扫描 | `checkGitClean`、`checkPrereleaseFoundation`、`captureFoundationSnapshot`、`verifyFoundationIntegrity`、`scanResiduals` |
 | [`fs-ops.mjs`](./fs-ops.mjs) | 根仓 + 三子仓同步 | `OpRecorder` 演练/落盘记录器、Java 包目录迁移、上游底座只读哨兵保护替换、YAML `ateng.solid` 重组、Git 操作与工具自清理 | `OpRecorder`、`safeReplaceWithProtection`、`rewriteSolidConfigYamlBlock`、`cleanupCustomizerTools` |
 | [`adapters/server.mjs`](./adapters/server.mjs) | 根仓 + `server` 子仓 | 后端脱壳、`monolith`/`cloud`/`both` 形态裁剪、`ext-*` 模块裁剪、Flyway/YAML/Nacos/Dockerfile/Compose/CI 改造 | `customizeServer` |
@@ -223,6 +223,7 @@ flowchart TD
 | `file` | 文件与附件管理中心 | `ateng-solid-ext-file`（挂入 `bootstrap` & `cloud-system`） | `src/modules/ext-file` / `apps/web-solid/src/modules/ext-file`（含 VBen `cspellWords`: `extfile`） | `FILE_DEP`、`FILE_CFG`、`FILE_COMPOSE` | `solid-ext-file` | `ateng.solid.ext.file.enabled` / `SOLID_EXT_FILE_ENABLED`（另含 `SOLID_EXT_FILE_PUBLIC_BASE_URL`） |
 | `notice` | 通知公告与站内信中心 | `ateng-solid-ext-notice`（挂入 `bootstrap` & `cloud-system`） | `src/modules/ext-notice` / `apps/web-solid/src/modules/ext-notice` | `NOTICE_DEP`、`NOTICE_CFG`、`NOTICE_COMPOSE` | `solid-ext-notice`、`solid-ext-notice-stream` | `ateng.solid.ext.notice.enabled`、`ateng.solid.ext.notice.realtime-enabled`、`ateng.boot.realtime.enabled` / `SOLID_EXT_NOTICE_ENABLED`、`SOLID_EXT_NOTICE_REALTIME_ENABLED` |
 | `openapi` | 开发期接口文档开关（`skipProdFiles: true`） | `ateng-solid-ext-openapi`（挂入 `bootstrap` & `cloud-auth` & `cloud-system`） | `src/modules/ext-openapi` / `apps/web-solid/src/modules/ext-openapi`（含 `vite.config.ts` 代理） | `OPENAPI_DEP`、`OPENAPI_CFG`、`OPENAPI_COMPOSE`、`OPENAPI_PROXY` | — | `ateng.solid.ext.openapi.enabled` / `SOLID_EXT_OPENAPI_ENABLED` |
+| `auth-otp` | 双通道验证码登录 | `ateng-solid-ext-auth-otp`（挂入 `bootstrap` & `cloud-auth`） | `src/modules/ext-auth-otp` / `apps/web-solid/src/modules/ext-auth-otp` | `AUTH_OTP_DEP`、`AUTH_OTP_CFG`、`AUTH_OTP_COMPOSE` | `solid-ext-auth-otp` | `ateng.solid.ext.auth-otp.enabled`、`ateng.solid.ext.auth-otp.sms.enabled`、`ateng.solid.ext.auth-otp.email.enabled` / `SOLID_EXT_AUTH_OTP_ENABLED`、`SOLID_EXT_AUTH_OTP_SMS_ENABLED`、`SOLID_EXT_AUTH_OTP_EMAIL_ENABLED` |
 
 ### 5.2 选择规则与双模式行为差异
 

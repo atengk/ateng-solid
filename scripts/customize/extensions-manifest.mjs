@@ -314,6 +314,93 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       envVars: ['SOLID_EXT_OPENAPI_ENABLED'],
     },
   },
+  {
+    id: 'auth-otp',
+    label: '双通道验证码登录',
+    description: '基于短信与邮箱的统一验证码登录，共享多租户隔离存储与防爆破锁定',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['AUTH_OTP_DEP', 'AUTH_OTP_CFG', 'AUTH_OTP_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.boot\.sms\./g, /ateng-boot-(?:sms|mail)/g],
+    runtimeToggleConfigKeys: [
+      'ateng.solid.ext.auth-otp.enabled',
+      'ateng.solid.ext.auth-otp.sms.enabled',
+      'ateng.solid.ext.auth-otp.email.enabled',
+    ],
+    runtimeToggleEnvVars: [
+      'SOLID_EXT_AUTH_OTP_ENABLED',
+      'SOLID_EXT_AUTH_OTP_SMS_ENABLED',
+      'SOLID_EXT_AUTH_OTP_EMAIL_ENABLED',
+    ],
+    server: {
+      mavenModules: ['ateng-solid-ext-auth-otp'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-otp',
+          markerId: 'AUTH_OTP_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-otp',
+          markerId: 'AUTH_OTP_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAuthOtpLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtAuthOtpIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAuthOtpContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAuthOtpRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtAuthOtpProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'AUTH_OTP_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'AUTH_OTP_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+          markerId: 'AUTH_OTP_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-local.example.yml',
+          markerId: 'AUTH_OTP_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'AUTH_OTP_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'AUTH_OTP_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'AUTH_OTP_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'AUTH_OTP_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-auth-otp'],
+      gatewayExcludePaths: ['/admin/ext/auth-otp/send'],
+      securityExcludePaths: ['/admin/ext/auth-otp/send'],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-auth-otp'],
+      extraPaths: ['tests/extensions/extAuthOtpLogin.spec.ts'],
+      jsMarkerBlocks: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-auth-otp'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: [],
+    },
+    compose: {
+      markerIds: ['AUTH_OTP_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_AUTH_OTP_ENABLED',
+        'SOLID_EXT_AUTH_OTP_SMS_ENABLED',
+        'SOLID_EXT_AUTH_OTP_EMAIL_ENABLED',
+      ],
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;

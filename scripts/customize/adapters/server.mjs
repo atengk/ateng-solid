@@ -474,25 +474,75 @@ function pruneServerExtensionsFull(serverDir, id, ops) {
           ops.writeText(gwAbs, removeYamlExcludePaths(ops.readText(gwAbs), prunedGatewayExcludePaths));
         }
       }
+      for (const gwTestRel of [
+        path.join(
+          'ateng-solid-cloud',
+          'ateng-solid-cloud-gateway',
+          'src',
+          'test',
+          'java',
+          'io',
+          'github',
+          'atengk',
+          'solid',
+          'cloud',
+          'gateway',
+          'CloudConfigTemplatesContractTest.java',
+        ),
+        path.join(
+          'ateng-solid-cloud',
+          'ateng-solid-cloud-gateway',
+          'src',
+          'test',
+          'java',
+          'io',
+          'github',
+          'atengk',
+          'solid',
+          'cloud',
+          'gateway',
+          'GatewayYamlBaselineTest.java',
+        ),
+      ]) {
+        const gwTestAbs = path.join(serverDir, gwTestRel);
+        if (ops.isAlive(gwTestAbs)) {
+          ops.writeText(gwTestAbs, removeJavaExcludePaths(ops.readText(gwTestAbs), prunedGatewayExcludePaths));
+        }
+      }
     }
   }
 
   if (prunedSecurityExcludePaths.length > 0) {
-    const secCfgAbs = path.join(
-      serverDir,
-      'ateng-solid-security',
-      'src',
-      'main',
-      'java',
-      'io',
-      'github',
-      'atengk',
-      'solid',
-      'security',
-      'SolidSecurityWebMvcConfigurer.java',
-    );
-    if (ops.isAlive(secCfgAbs)) {
-      ops.writeText(secCfgAbs, removeJavaExcludePaths(ops.readText(secCfgAbs), prunedSecurityExcludePaths));
+    for (const secRel of [
+      path.join(
+        'ateng-solid-security',
+        'src',
+        'main',
+        'java',
+        'io',
+        'github',
+        'atengk',
+        'solid',
+        'security',
+        'SolidSecurityWebMvcConfigurer.java',
+      ),
+      path.join(
+        'ateng-solid-security',
+        'src',
+        'test',
+        'java',
+        'io',
+        'github',
+        'atengk',
+        'solid',
+        'security',
+        'SolidSecuritySpiTest.java',
+      ),
+    ]) {
+      const secAbs = path.join(serverDir, secRel);
+      if (ops.isAlive(secAbs)) {
+        ops.writeText(secAbs, removeJavaExcludePaths(ops.readText(secAbs), prunedSecurityExcludePaths));
+      }
     }
   }
 }

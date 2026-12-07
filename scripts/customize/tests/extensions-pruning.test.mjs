@@ -1235,6 +1235,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_FILE'), false);
   assert.equal(fullNoneEnv.includes('EXT_NOTICE'), false);
   assert.equal(fullNoneEnv.includes('EXT_OPENAPI'), false);
+  assert.equal(fullNoneEnv.includes('EXT_AUTH_OTP'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1242,6 +1243,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(fullFileEnv, /^ACME_ERP_EXT_FILE_PUBLIC_BASE_URL=$/m);
   assert.equal(fullFileEnv.includes('EXT_NOTICE'), false);
   assert.equal(fullFileEnv.includes('EXT_OPENAPI'), false);
+  assert.equal(fullFileEnv.includes('EXT_AUTH_OTP'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1250,6 +1252,9 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_NOTICE_REALTIME_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_OTP_SMS_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_OTP_EMAIL_ENABLED=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -1403,18 +1408,33 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedRootEnv.includes('EXT_NOTICE'), false);
     assert.equal(prunedRootEnv.includes('EXT_OPENAPI'), false);
     assert.equal(prunedRootEnv.includes('EXT:OPENAPI_COMPOSE'), false);
+    assert.equal(prunedRootEnv.includes('EXT_AUTH_OTP'), false);
+    assert.equal(prunedRootEnv.includes('EXT:AUTH_OTP_COMPOSE'), false);
     const prunedSrvEnv = fs.readFileSync(path.join(prunedSrv, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.equal(prunedSrvEnv.includes('EXT:FILE_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:NOTICE_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:OPENAPI_COMPOSE'), false);
+    assert.equal(prunedSrvEnv.includes('EXT:AUTH_OTP_COMPOSE'), false);
     assert.equal(/^[A-Z0-9_]*EXT_FILE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_NOTICE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_OPENAPI_/m.test(prunedSrvEnv), false);
+    assert.equal(/^[A-Z0-9_]*EXT_AUTH_OTP_/m.test(prunedSrvEnv), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-auth-otp')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthOtpLogin.spec.ts')),
+      false,
+    );
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-openapi')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-auth-otp')),
       false,
     );
     const prunedAdminVite = fs.readFileSync(path.join(dirPruned, 'acme-erp-admin-web', 'vite.config.ts'), 'utf8');
@@ -1429,6 +1449,7 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     const prunedRoutesJson = fs.readFileSync(path.join(prunedSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8');
     assert.equal(prunedRoutesJson.includes('ext-file'), false);
     assert.equal(prunedRoutesJson.includes('ext-notice'), false);
+    assert.equal(prunedRoutesJson.includes('ext-auth-otp'), false);
 
     assert.equal(resKept.exitCode, 0);
     assert.equal(resKept.report.guardReport.foundationIntegrityOk, true);
@@ -1603,11 +1624,50 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-file'), true);
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-notice-stream'), true);
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-notice'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-auth-otp'), true);
     const allRootEnv = fs.readFileSync(path.join(dirAll, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.match(allRootEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_REALTIME_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_OPENAPI_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_AUTH_OTP_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_AUTH_OTP_SMS_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_AUTH_OTP_EMAIL_ENABLED=true$/m);
+    if (fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-auth-otp'))) {
+      assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-auth-otp')), true);
+      assert.equal(
+        fs.existsSync(
+          path.join(
+            allSrv,
+            'acme-erp-ext-auth-otp',
+            'src',
+            'main',
+            'java',
+            'com',
+            'acme',
+            'erp',
+            'ext',
+            'auth',
+            'otp',
+            'properties',
+            'AcmeErpExtAuthOtpProperties.java',
+          ),
+        ),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthOtpLogin.spec.ts')),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-auth-otp')),
+        true,
+      );
+    }
     if (fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-openapi'))) {
       assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-openapi')), true);
       assert.equal(
@@ -1659,6 +1719,9 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(brandRootEnv, /^SOLID_EXT_NOTICE_ENABLED=true$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_NOTICE_REALTIME_ENABLED=true$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_AUTH_OTP_SMS_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_AUTH_OTP_EMAIL_ENABLED=false$/m);
   } finally {
     fs.rmSync(dirAll, { recursive: true, force: true });
     fs.rmSync(dirBrandNotice, { recursive: true, force: true });
@@ -1848,5 +1911,299 @@ test('REAL-EXT-6: real workspace prunes openapi cleanly on --extensions file,not
   } finally {
     fs.rmSync(dirFileNoticeOnly, { recursive: true, force: true });
     fs.rmSync(dirBrandOpenApi, { recursive: true, force: true });
+  }
+});
+
+test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles triple switches across full and brand compose env', () => {
+  const otpSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'auth-otp');
+  assert.ok(otpSpec);
+  assert.equal(otpSpec.requiresServer, true);
+  assert.equal(otpSpec.skipProdFiles, false);
+  assert.deepEqual(otpSpec.server.mavenModules, ['ateng-solid-ext-auth-otp']);
+  assert.deepEqual(
+    otpSpec.server.hostDependencies.map(d => d.pomRelPath),
+    ['ateng-solid-bootstrap/pom.xml', 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml'],
+  );
+  assert.equal(otpSpec.server.extraPaths.length, 4);
+  assert.deepEqual(otpSpec.server.classSuffixes, ['ExtAuthOtpProperties']);
+  assert.equal(otpSpec.server.yamlMarkerBlocks.length, 8);
+  assert.deepEqual(otpSpec.server.gatewayRouteIds, ['solid-ext-auth-otp']);
+  assert.deepEqual(otpSpec.server.gatewayExcludePaths, ['/admin/ext/auth-otp/send']);
+  assert.deepEqual(otpSpec.server.securityExcludePaths, ['/admin/ext/auth-otp/send']);
+  assert.deepEqual(otpSpec.runtimeToggleConfigKeys, [
+    'ateng.solid.ext.auth-otp.enabled',
+    'ateng.solid.ext.auth-otp.sms.enabled',
+    'ateng.solid.ext.auth-otp.email.enabled',
+  ]);
+  assert.deepEqual(otpSpec.runtimeToggleEnvVars, [
+    'SOLID_EXT_AUTH_OTP_ENABLED',
+    'SOLID_EXT_AUTH_OTP_SMS_ENABLED',
+    'SOLID_EXT_AUTH_OTP_EMAIL_ENABLED',
+  ]);
+  assert.deepEqual(otpSpec.compose.markerIds, ['AUTH_OTP_COMPOSE']);
+  assert.deepEqual(otpSpec.compose.envVars, [
+    'SOLID_EXT_AUTH_OTP_ENABLED',
+    'SOLID_EXT_AUTH_OTP_SMS_ENABLED',
+    'SOLID_EXT_AUTH_OTP_EMAIL_ENABLED',
+  ]);
+  assert.deepEqual(otpSpec.anchorsExclusionMarkerIds, ['AUTH_OTP_DEP', 'AUTH_OTP_CFG', 'AUTH_OTP_COMPOSE']);
+  assert.deepEqual(otpSpec.adminWeb.moduleDirs, ['src/modules/ext-auth-otp']);
+  assert.deepEqual(otpSpec.adminWeb.extraPaths, ['tests/extensions/extAuthOtpLogin.spec.ts']);
+  assert.deepEqual(otpSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-auth-otp']);
+
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AUTH_OTP_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AUTH_OTP_SMS_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AUTH_OTP_EMAIL_ENABLED=true$/m);
+  assert.equal(fullAllEnv.includes('SOLID_EXT_AUTH_OTP'), false);
+
+  const fullOtpOnlyEnv = buildEnv('full', 'auth-otp');
+  assert.match(fullOtpOnlyEnv, /^ACME_ERP_EXT_AUTH_OTP_ENABLED=true$/m);
+  assert.match(fullOtpOnlyEnv, /^ACME_ERP_EXT_AUTH_OTP_SMS_ENABLED=true$/m);
+  assert.match(fullOtpOnlyEnv, /^ACME_ERP_EXT_AUTH_OTP_EMAIL_ENABLED=true$/m);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_FILE'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_NOTICE'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_OPENAPI'), false);
+
+  const brandOtpEnv = buildEnv('brand', 'auth-otp');
+  assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=true$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_AUTH_OTP_SMS_ENABLED=true$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_AUTH_OTP_EMAIL_ENABLED=true$/m);
+});
+
+test('REAL-EXT-8: real workspace prunes auth-otp cleanly on --extensions file,notice,openapi, keeps only auth-otp on --extensions auth-otp, and switches brand toggles cleanly', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-auth-otp'))) {
+    return;
+  }
+
+  const dirNoAuthOtp = makeTempDir('solid-real-ext-no-otp-');
+  const dirAuthOtpOnly = makeTempDir('solid-real-ext-otp-only-');
+  const dirBrandAuthOtp = makeTempDir('solid-real-brand-otp-');
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNoAuthOtp);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAuthOtpOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandAuthOtp);
+
+    const prevCwd = process.cwd();
+    let resNoAuthOtp;
+    let resAuthOtpOnly;
+    let resBrandAuthOtp;
+    try {
+      process.chdir(dirNoAuthOtp);
+      resNoAuthOtp = await runCli(commonCliArgs(['--extensions', 'file,notice,openapi', '--allow-prerelease']));
+      process.chdir(dirAuthOtpOnly);
+      resAuthOtpOnly = await runCli(commonCliArgs(['--extensions', 'auth-otp', '--allow-prerelease']));
+      process.chdir(dirBrandAuthOtp);
+      resBrandAuthOtp = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'auth-otp',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：--extensions file,notice,openapi 物理净除全部 auth-otp 资产与引用
+    assert.equal(resNoAuthOtp.exitCode, 0);
+    assert.equal(resNoAuthOtp.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNoAuthOtp.report.guardReport.residualHits, []);
+
+    const noOtpSrv = path.join(dirNoAuthOtp, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(noOtpSrv, 'ateng-solid-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(noOtpSrv, 'acme-erp-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(dirNoAuthOtp, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirNoAuthOtp, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthOtpLogin.spec.ts')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirNoAuthOtp, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-auth-otp')),
+      false,
+    );
+
+    for (const removedTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtAuthOtpLifecycleAndApiIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/test/java/com/acme/erp/cloud/auth/CloudAuthExtAuthOtpIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtAuthOtpContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtAuthOtpRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(noOtpSrv, removedTestRel)), false);
+    }
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-auth/pom.xml']) {
+      const pomContent = fs.readFileSync(path.join(noOtpSrv, pomRel), 'utf8');
+      assert.equal(pomContent.includes('ext-auth-otp'), false);
+      assert.equal(pomContent.includes('EXT:AUTH_OTP_DEP'), false);
+    }
+
+    for (const yamlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const yamlContent = fs.readFileSync(path.join(noOtpSrv, yamlRel), 'utf8');
+      assert.equal(yamlContent.includes('EXT:AUTH_OTP_CFG'), false);
+      assert.equal(yamlContent.includes('/admin/ext/auth-otp/send'), false);
+    }
+
+    const noOtpRoutesJson = fs.readFileSync(path.join(noOtpSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8');
+    assert.equal(noOtpRoutesJson.includes('ext-auth-otp'), false);
+
+    for (const cleanedJavaRel of [
+      'acme-erp-security/src/main/java/com/acme/erp/security/AcmeErpSecurityWebMvcConfigurer.java',
+      'acme-erp-security/src/test/java/com/acme/erp/security/AcmeErpSecuritySpiTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+    ]) {
+      const javaContent = fs.readFileSync(path.join(noOtpSrv, cleanedJavaRel), 'utf8');
+      assert.equal(javaContent.includes('/admin/ext/auth-otp/send'), false);
+      assert.equal(/,\s*\)/.test(javaContent), false);
+    }
+
+    const noOtpRootEnv = fs.readFileSync(path.join(dirNoAuthOtp, 'deploy', 'compose', '.env.example'), 'utf8');
+    const noOtpSrvEnv = fs.readFileSync(path.join(noOtpSrv, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.equal(noOtpRootEnv.includes('EXT_AUTH_OTP'), false);
+    assert.equal(noOtpRootEnv.includes('EXT:AUTH_OTP_COMPOSE'), false);
+    assert.equal(noOtpSrvEnv.includes('EXT_AUTH_OTP'), false);
+    assert.equal(noOtpSrvEnv.includes('EXT:AUTH_OTP_COMPOSE'), false);
+
+    // 2. 组合 2：--extensions auth-otp 仅保留 auth-otp 并裁剪其余三个扩展
+    assert.equal(resAuthOtpOnly.exitCode, 0);
+    assert.equal(resAuthOtpOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAuthOtpOnly.report.guardReport.residualHits, []);
+
+    const otpOnlySrv = path.join(dirAuthOtpOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-auth-otp')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          otpOnlySrv,
+          'acme-erp-ext-auth-otp',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'auth',
+          'otp',
+          'properties',
+          'AcmeErpExtAuthOtpProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-file')), false);
+    assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(dirAuthOtpOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirAuthOtpOnly, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthOtpLogin.spec.ts')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirAuthOtpOnly, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-auth-otp')),
+      true,
+    );
+    assert.equal(fs.existsSync(path.join(dirAuthOtpOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-file')), false);
+    assert.equal(fs.existsSync(path.join(dirAuthOtpOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(dirAuthOtpOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
+
+    const otpOnlyRoutes = JSON.parse(fs.readFileSync(path.join(otpOnlySrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'));
+    assert.equal(otpOnlyRoutes.some(r => r.id === 'acme-erp-ext-auth-otp'), true);
+    assert.equal(otpOnlyRoutes.some(r => String(r.id).includes('ext-file')), false);
+    assert.equal(otpOnlyRoutes.some(r => String(r.id).includes('ext-notice')), false);
+
+    const otpOnlyRootEnv = fs.readFileSync(path.join(dirAuthOtpOnly, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.match(otpOnlyRootEnv, /^ACME_ERP_EXT_AUTH_OTP_ENABLED=true$/m);
+    assert.match(otpOnlyRootEnv, /^ACME_ERP_EXT_AUTH_OTP_SMS_ENABLED=true$/m);
+    assert.match(otpOnlyRootEnv, /^ACME_ERP_EXT_AUTH_OTP_EMAIL_ENABLED=true$/m);
+    assert.equal(otpOnlyRootEnv.includes('EXT_FILE'), false);
+    assert.equal(otpOnlyRootEnv.includes('EXT_NOTICE'), false);
+    assert.equal(otpOnlyRootEnv.includes('EXT_OPENAPI'), false);
+
+    // 3. 组合 3：--mode brand --extensions auth-otp 精确切换三重开关且不误改 ateng.boot.sms.enabled
+    assert.equal(resBrandAuthOtp.exitCode, 0);
+    assert.equal(resBrandAuthOtp.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandAuthOtp.report.guardReport.residualHits, []);
+
+    const brandOtpSrv = path.join(dirBrandAuthOtp, 'ateng-solid-server');
+    for (const ymlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+      'deploy/nacos/ateng-solid-cloud-auth.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandOtpSrv, ymlRel), 'utf8');
+      assert.match(ymlText, /auth-otp:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AUTH_OTP_ENABLED:true\}/);
+      assert.match(ymlText, /auth-otp:[\s\S]*?sms:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AUTH_OTP_SMS_ENABLED:true\}/);
+      assert.match(ymlText, /auth-otp:[\s\S]*?email:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:true\}/);
+      assert.match(ymlText, /\r?\n[ \t]*sms:\s*\r?\n[ \t]*enabled:\s*\$\{SOLID_SMS_ENABLED:false\}/);
+    }
+
+    const brandBootBaseYml = fs.readFileSync(
+      path.join(brandOtpSrv, 'ateng-solid-bootstrap/src/main/resources/application.yml'),
+      'utf8',
+    );
+    assert.match(brandBootBaseYml, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:false\}/);
+    assert.match(brandBootBaseYml, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:false\}/);
+    assert.match(brandBootBaseYml, /openapi:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_OPENAPI_ENABLED:false\}/);
+
+    for (const envPath of [
+      path.join(dirBrandAuthOtp, 'deploy', 'compose', '.env.example'),
+      path.join(brandOtpSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envContent = fs.readFileSync(envPath, 'utf8');
+      assert.match(envContent, /^SOLID_EXT_AUTH_OTP_ENABLED=true$/m);
+      assert.match(envContent, /^SOLID_EXT_AUTH_OTP_SMS_ENABLED=true$/m);
+      assert.match(envContent, /^SOLID_EXT_AUTH_OTP_EMAIL_ENABLED=true$/m);
+      assert.match(envContent, /^SOLID_EXT_FILE_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
+    }
+  } finally {
+    fs.rmSync(dirNoAuthOtp, { recursive: true, force: true });
+    fs.rmSync(dirAuthOtpOnly, { recursive: true, force: true });
+    fs.rmSync(dirBrandAuthOtp, { recursive: true, force: true });
   }
 });
