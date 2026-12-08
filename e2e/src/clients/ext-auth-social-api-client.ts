@@ -281,8 +281,10 @@ export class OidcMockIdpControlClient {
 
   /**
    * 重置 Mock IdP 统计计数器与内存临时授权码/访问令牌。
+   *
+   * @param options 可选重置策略；跨前端轮次复用同一后端 JVM 缓存时可保留 Discovery/JWKS 累计计数
    */
-  async reset(): Promise<void> {
-    await this.requestJson<{ ok: boolean }>('POST', '/__mock/reset', {});
+  async reset(options?: { preserveDiscoveryStats?: boolean }): Promise<void> {
+    await this.requestJson<{ ok: boolean }>('POST', '/__mock/reset', options ?? {});
   }
 }

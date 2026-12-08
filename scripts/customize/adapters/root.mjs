@@ -292,20 +292,31 @@ function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
 
   const snake = id.projectSlug.replaceAll('-', '_');
   const finalBootModule = id.keepMonolith ? id.moduleNames.bootstrap : id.moduleNames.coreTests;
+  const configPrefixParts = id.configPrefix.split('.').filter(Boolean);
+  const configPathLiteral = configPrefixParts.map(seg => `'${seg}'`).join(', ');
+  const yamlPrefixLines = configPrefixParts.map((seg, idx) => `'${'  '.repeat(idx)}${seg}:',`).join('\n');
+  const initIndent = '  '.repeat(configPrefixParts.length);
   const e2eReplacements = [
     ...rootReplacements,
+    [/\['ateng',\s*'solid',\s*'init'/g, `[${configPathLiteral}, 'init'`],
+    [
+      /'ateng:',\r?\n\s*' {2}solid:',\r?\n\s*' {4}init:',\r?\n\s*' {6}super-admin-username: superadmin',\r?\n\s*' {6}super-admin-password: YamlPassword@1',/g,
+      `${yamlPrefixLines}\n        '${initIndent}init:',\n        '${initIndent}  super-admin-username: superadmin',\n        '${initIndent}  super-admin-password: YamlPassword@1',`,
+    ],
+    [
+      /\bSolid(Application|Constants|TenantProperties|AuthProperties|SystemProperties|DataPermissionHandler|UserRolePermissionLoader|OperateLogStorageProvider|SecurityAutoConfiguration|SecurityWebMvcConfigurer|CloudGatewayApplication|CloudAuthApplication|CloudSystemApplication)\b/g,
+      `${id.classPrefix}$1`,
+    ],
     [/ateng-solid-bootstrap/g, finalBootModule],
     [/ateng-solid-cloud/g, id.moduleNames.cloud],
     [/solid-vben/g, id.vbenNamespace],
+    [/\bsolid-auth-social-pending-bind\b/g, `${id.storagePrefix}-auth-social-pending-bind`],
     [/\bAteng Solid\b/g, id.brandShortName],
     [/Ateng@2026/g, id.initPassword],
     [/\bsolid\.sh\b/g, `${id.artifactPrefix}.sh`],
     [/\bsolid_test\b/g, `${snake}_test`],
     [/ateng_solid/g, id.dbName],
-    [/:solid:/g, `:${id.redisKeyPrefix}`],
-    [/'solid:'/g, `'${id.redisKeyPrefix}'`],
-    [/=solid:/g, `=${id.redisKeyPrefix}`],
-    [/默认 `solid:`/g, `默认 \`${id.redisKeyPrefix}\``],
+    ...(id.redisKeyPrefix !== 'solid:' ? [[/(?<![a-zA-Z0-9_-])solid:/g, id.redisKeyPrefix]] : []),
   ];
 
   for (const file of walkFiles(e2eDir, ignoreDirs)) {
@@ -452,6 +463,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
         [/@ateng-solid\/web-solid/g, id.vbenAppPkgName],
         [/apps\/web-solid/g, id.vbenAppDir],
         [/ateng-solid-cloud/g, id.moduleNames.cloud],
+        [/ateng\.solid/g, id.configPrefix],
         [/solid\.sh/g, `${id.artifactPrefix}.sh`],
         [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
         [/\bateng-solid\b/g, id.projectSlug],

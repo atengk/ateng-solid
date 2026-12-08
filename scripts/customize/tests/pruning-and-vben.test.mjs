@@ -24,8 +24,31 @@ function writeTextFile(filePath, content) {
   fs.writeFileSync(filePath, content, 'utf8');
 }
 
+function resolveBashExecutable() {
+  if (process.platform === 'win32') {
+    const candidates = [
+      process.env.GIT_BASH_PATH,
+      process.env.ProgramFiles ? path.join(process.env.ProgramFiles, 'Git', 'bin', 'bash.exe') : undefined,
+      process.env['ProgramFiles(x86)']
+        ? path.join(process.env['ProgramFiles(x86)'], 'Git', 'bin', 'bash.exe')
+        : undefined,
+      process.env.LOCALAPPDATA
+        ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Git', 'bin', 'bash.exe')
+        : undefined,
+    ];
+    for (const candidate of candidates) {
+      if (candidate && fs.existsSync(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return 'bash';
+}
+
+const BASH_BIN = resolveBashExecutable();
+
 function assertBashSyntaxOk(shPath) {
-  execFileSync('bash', ['-n', path.basename(shPath)], {
+  execFileSync(BASH_BIN, ['-n', path.basename(shPath)], {
     cwd: path.dirname(shPath),
     stdio: 'pipe',
   });

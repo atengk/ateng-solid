@@ -81,13 +81,17 @@ const DEFAULT_CLIENT_SECRET = 'e2e-oidc-test-secret';
 const JWK_KEY_ID = 'oidc-e2e-rs256-1';
 const CODE_TTL_MS = 5 * 60 * 1000;
 const TOKEN_TTL_MS = 10 * 60 * 1000;
+const MOCK_AVATAR_PNG_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
 
-function createDefaultSubject(): OidcMockSubjectProfile {
+function createDefaultSubject(baseIssuer = ''): OidcMockSubjectProfile {
   return {
     sub: 'oidc-e2e-sub-default',
     name: 'OIDC 测试用户',
     preferredUsername: 'oidc_e2e_user',
-    picture: 'https://avatars.example.com/oidc-e2e-default.png',
+    picture: baseIssuer ? `${baseIssuer}/__mock/avatar/oidc-e2e-default.png` : undefined,
     email: 'oidc-e2e-default@example.com',
     emailVerified: true,
     phoneNumber: '+8613800138000',
@@ -292,6 +296,16 @@ export async function startOidcMockIdp(
       return;
     }
 
+    // 2b. 本地环回模拟头像图片（避免真实浏览器加载外部保留域名触发控制台网络报错）
+    if (method === 'GET' && pathname.startsWith('/__mock/avatar/')) {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Content-Length', String(MOCK_AVATAR_PNG_BYTES.byteLength));
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(MOCK_AVATAR_PNG_BYTES);
+      return;
+    }
+
     // 3. 授权端点（支持同意授权 code 下发与取消授权 error 回跳）
     if (method === 'GET' && pathname === '/authorize') {
       stats.authorizeCount += 1;
@@ -480,13 +494,25 @@ export async function startOidcMockIdp(
     }
 
     if (method === 'POST' && pathname === '/__mock/reset') {
+      const rawBody = await readRequestBodyText(req);
+      let preserveDiscoveryStats = false;
+      if (rawBody.trim()) {
+        try {
+          const parsed = JSON.parse(rawBody) as { preserveDiscoveryStats?: unknown };
+          preserveDiscoveryStats = parsed.preserveDiscoveryStats === true;
+        } catch {
+          preserveDiscoveryStats = false;
+        }
+      }
       authCodes.clear();
       accessTokens.clear();
       currentSubject = options.initialSubject
         ? { outcome: 'approve', ...options.initialSubject }
-        : createDefaultSubject();
-      stats.discoveryCount = 0;
-      stats.jwksCount = 0;
+        : createDefaultSubject(issuer);
+      if (!preserveDiscoveryStats) {
+        stats.discoveryCount = 0;
+        stats.jwksCount = 0;
+      }
       stats.authorizeCount = 0;
       stats.tokenCount = 0;
       stats.userinfoCount = 0;

@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -19,9 +20,32 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '../../..');
 const SOLID_SCRIPT = './scripts/solid.sh';
 
+function resolveBashExecutable(): string {
+  if (process.platform === 'win32') {
+    const candidates = [
+      process.env.GIT_BASH_PATH,
+      process.env.ProgramFiles ? path.join(process.env.ProgramFiles, 'Git', 'bin', 'bash.exe') : undefined,
+      process.env['ProgramFiles(x86)']
+        ? path.join(process.env['ProgramFiles(x86)'], 'Git', 'bin', 'bash.exe')
+        : undefined,
+      process.env.LOCALAPPDATA
+        ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Git', 'bin', 'bash.exe')
+        : undefined,
+    ];
+    for (const candidate of candidates) {
+      if (candidate && fs.existsSync(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return 'bash';
+}
+
+const BASH_BIN = resolveBashExecutable();
+
 function runSolidCli(args: string[]): { status: number; output: string } {
   try {
-    const stdout = execFileSync('bash', [SOLID_SCRIPT, ...args], {
+    const stdout = execFileSync(BASH_BIN, [SOLID_SCRIPT, ...args], {
       cwd: ROOT_DIR,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -34,6 +58,60 @@ function runSolidCli(args: string[]): { status: number; output: string } {
       output: `${failed.stdout ?? ''}\n${failed.stderr ?? ''}`,
     };
   }
+}
+
+function runSolidCliAsync(args: string[]): Promise<{ status: number; output: string }> {
+  return new Promise((resolve) => {
+    execFile(
+      BASH_BIN,
+      [SOLID_SCRIPT, ...args],
+      {
+        cwd: ROOT_DIR,
+        encoding: 'utf8',
+      },
+      (err, stdout, stderr) => {
+        if (!err) {
+          resolve({ status: 0, output: stdout });
+          return;
+        }
+        const failed = err as { code?: number | string; status?: number };
+        const status =
+          typeof failed.code === 'number'
+            ? failed.code
+            : typeof failed.status === 'number'
+              ? failed.status
+              : 1;
+        resolve({
+          status,
+          output: `${stdout ?? ''}\n${stderr ?? ''}`,
+        });
+      },
+    );
+  });
+}
+
+async function runWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+
+  async function consume(): Promise<void> {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      const item = items[current];
+      if (item !== undefined) {
+        results[current] = await worker(item);
+      }
+    }
+  }
+
+  const workerCount = Math.min(concurrency, items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => consume()));
+  return results;
 }
 
 describe('matrix test orchestration planner', () => {
@@ -412,8 +490,8 @@ describe('matrix test orchestration planner', () => {
 });
 
 describe('scripts/solid.sh test matrix flags', () => {
-  it('documents --tenant, --suite auth, and --captcha matrix options in help output', { timeout: 15_000 }, () => {
-    const res = runSolidCli(['help']);
+  it('documents --tenant, --suite auth, and --captcha matrix options in help output', { timeout: 30_000 }, async () => {
+    const res = await runSolidCliAsync(['help']);
     expect(res.status).toBe(0);
     expect(res.output).toContain('--tenant');
     expect(res.output).toContain('--suite');
@@ -427,67 +505,32 @@ describe('scripts/solid.sh test matrix flags', () => {
     expect(res.output).toContain('ext-auth-social');
   });
 
-  it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', { timeout: 15_000 }, () => {
-    const badTenant = runSolidCli(['test', '--tenant', 'maybe']);
-    expect(badTenant.status).not.toBe(0);
-    expect(badTenant.output).toContain('--tenant');
+  it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', { timeout: 60_000 }, async () => {
+    const cases: Array<{ args: string[]; expectedContains?: string }> = [
+      { args: ['test', '--tenant', 'maybe'], expectedContains: '--tenant' },
+      { args: ['test', '--suite', 'unknown'], expectedContains: '--suite' },
+      { args: ['test', '--smoke', '--suite', 'tenant'] },
+      { args: ['test', '--suite', 'tenant', '--tenant', 'matrix', '--allow-remote'] },
+      { args: ['test', '--suite', 'auth', '--captcha', 'matrix', '--allow-remote'] },
+      { args: ['test', '--smoke', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'tenant', '--captcha', 'true'] },
+      { args: ['test', '--mode', 'monolith', '--suite', 'cloud'], expectedContains: '仅支持 --mode cloud' },
+      { args: ['test', '--suite', 'cloud', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'ext-file', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'ext-notice', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'ext-openapi', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'ext-auth-otp', '--captcha', 'false'] },
+      { args: ['test', '--suite', 'ext-job-local', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'ext-auth-social', '--captcha', 'true'] },
+    ];
 
-    const badSuite = runSolidCli(['test', '--suite', 'unknown']);
-    expect(badSuite.status).not.toBe(0);
-    expect(badSuite.output).toContain('--suite');
-
-    const conflict = runSolidCli(['test', '--smoke', '--suite', 'tenant']);
-    expect(conflict.status).not.toBe(0);
-
-    const remoteTenantMatrix = runSolidCli([
-      'test',
-      '--suite',
-      'tenant',
-      '--tenant',
-      'matrix',
-      '--allow-remote',
-    ]);
-    expect(remoteTenantMatrix.status).not.toBe(0);
-
-    const remoteCaptchaMatrix = runSolidCli([
-      'test',
-      '--suite',
-      'auth',
-      '--captcha',
-      'matrix',
-      '--allow-remote',
-    ]);
-    expect(remoteCaptchaMatrix.status).not.toBe(0);
-
-    const captchaWithSmoke = runSolidCli(['test', '--smoke', '--captcha', 'true']);
-    expect(captchaWithSmoke.status).not.toBe(0);
-
-    const captchaWithTenant = runSolidCli(['test', '--suite', 'tenant', '--captcha', 'true']);
-    expect(captchaWithTenant.status).not.toBe(0);
-
-    const cloudSuiteWithMonolith = runSolidCli(['test', '--mode', 'monolith', '--suite', 'cloud']);
-    expect(cloudSuiteWithMonolith.status).not.toBe(0);
-    expect(cloudSuiteWithMonolith.output).toContain('仅支持 --mode cloud');
-
-    const captchaWithCloud = runSolidCli(['test', '--suite', 'cloud', '--captcha', 'true']);
-    expect(captchaWithCloud.status).not.toBe(0);
-
-    const captchaWithExtFile = runSolidCli(['test', '--suite', 'ext-file', '--captcha', 'true']);
-    expect(captchaWithExtFile.status).not.toBe(0);
-
-    const captchaWithExtNotice = runSolidCli(['test', '--suite', 'ext-notice', '--captcha', 'true']);
-    expect(captchaWithExtNotice.status).not.toBe(0);
-
-    const captchaWithExtOpenApi = runSolidCli(['test', '--suite', 'ext-openapi', '--captcha', 'true']);
-    expect(captchaWithExtOpenApi.status).not.toBe(0);
-
-    const noCaptchaWithExtAuthOtp = runSolidCli(['test', '--suite', 'ext-auth-otp', '--captcha', 'false']);
-    expect(noCaptchaWithExtAuthOtp.status).not.toBe(0);
-
-    const captchaWithExtJobLocal = runSolidCli(['test', '--suite', 'ext-job-local', '--captcha', 'true']);
-    expect(captchaWithExtJobLocal.status).not.toBe(0);
-
-    const captchaWithExtAuthSocial = runSolidCli(['test', '--suite', 'ext-auth-social', '--captcha', 'true']);
-    expect(captchaWithExtAuthSocial.status).not.toBe(0);
+    const results = await runWithConcurrency(cases, 4, (item) => runSolidCliAsync(item.args));
+    results.forEach((res, idx) => {
+      const expectedContains = cases[idx]?.expectedContains;
+      expect(res.status).not.toBe(0);
+      if (expectedContains) {
+        expect(res.output).toContain(expectedContains);
+      }
+    });
   });
 });

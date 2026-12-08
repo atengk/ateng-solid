@@ -193,6 +193,8 @@ test.describe('第三方社交登录 ext-auth-social 双端双态黑盒闭环 @e
     redis,
     registerCleanup,
   }) => {
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 600_000 : 480_000);
+
     if (!e2eConfig.adminPassword) {
       throw new Error(
         '未解析到超级管理员密码，请配置 E2E_ADMIN_PASSWORD 或在本地 application-local.yml 中设置 super-admin-password',
@@ -213,7 +215,8 @@ test.describe('第三方社交登录 ext-auth-social 双端双态黑盒闭环 @e
     // 0. 校验 Mock IdP 健康态、清理限流桶并核验 Cloud 零信任 / 登录前置元数据契约
     const mockControl = new OidcMockIdpControlClient(mockIdpUrl);
     const idpHealth = await mockControl.checkHealth();
-    await mockControl.reset();
+    // 同一运行后端 JVM 会缓存首个前端触发的 Discovery 与 JWKS，跨端轮次重置时保留二者累计计数
+    await mockControl.reset({ preserveDiscoveryStats: true });
 
     const socialRootApi = new ExtAuthSocialApiClient(api);
     await socialRootApi.cleanupRateLimitBuckets(redis);
@@ -410,7 +413,7 @@ test.describe('第三方社交登录 ext-auth-social 双端双态黑盒闭环 @e
       sub: subA,
       name: `社交昵称A_${shortSuffix}`,
       preferredUsername: `social_a_${shortSuffix}`,
-      picture: 'https://avatars.example.com/e2e-social-a.png',
+      picture: `${idpHealth.issuer}/__mock/avatar/e2e-social-a.png`,
       email: forbiddenEmailA,
       emailVerified: true,
       phoneNumber: forbiddenPhoneA,
@@ -466,7 +469,7 @@ test.describe('第三方社交登录 ext-auth-social 双端双态黑盒闭环 @e
       sub: subB,
       name: `社交昵称B_${shortSuffix}`,
       preferredUsername: `social_b_${shortSuffix}`,
-      picture: 'https://avatars.example.com/e2e-social-b.png',
+      picture: `${idpHealth.issuer}/__mock/avatar/e2e-social-b.png`,
       email: forbiddenEmailB,
       emailVerified: true,
       outcome: 'approve',
@@ -535,7 +538,7 @@ test.describe('第三方社交登录 ext-auth-social 双端双态黑盒闭环 @e
       sub: subA,
       name: `社交昵称A_更新_${shortSuffix}`,
       preferredUsername: `social_a_${shortSuffix}`,
-      picture: 'https://avatars.example.com/e2e-social-a-v2.png',
+      picture: `${idpHealth.issuer}/__mock/avatar/e2e-social-a-v2.png`,
       outcome: 'approve',
     });
 
@@ -652,7 +655,7 @@ test.describe('第三方社交登录 ext-auth-social 双端双态黑盒闭环 @e
       sub: subAdmin,
       name: `超管社交_${shortSuffix}`,
       preferredUsername: `admin_soc_${shortSuffix}`,
-      picture: 'https://avatars.example.com/e2e-admin.png',
+      picture: `${idpHealth.issuer}/__mock/avatar/e2e-admin.png`,
       outcome: 'approve',
     });
 

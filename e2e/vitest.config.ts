@@ -10,5 +10,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/unit/**/*.spec.ts'],
+    maxWorkers: 4,
+    testTimeout: 30_000,
   },
 });

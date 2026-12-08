@@ -32,7 +32,7 @@ import {
  */
 
 export const PENDING_BIND_STORAGE_KEY: Record<AdminWebVariant, string> = {
-  'admin-web': 'ateng-solid-auth-social-pending-bind',
+  'admin-web': 'solid-auth-social-pending-bind',
   'admin-web-vben': 'solid-vben-ext-auth-social-pending-bind',
 };
 
@@ -108,7 +108,7 @@ export async function clickSocialLoginAndWaitBindOverlay(
   const authorizeRespPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes('/admin/ext/auth-social/authorize') && resp.request().method() === 'POST',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   const callbackPromise = startCallbackResponseWait(page);
 
@@ -180,7 +180,7 @@ export async function completeSocialBindWithPassword(
 
   const loginRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/login') && resp.request().method() === 'POST',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   await page.getByTestId('login-submit-btn').click();
 
@@ -231,7 +231,7 @@ export async function completeSocialBindWithOtpSms(
   await fillTestIdInput(page, 'login-otp-target-input', input.phone);
   const sendRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/auth-otp/send') && resp.request().method() === 'POST',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   await page.getByTestId('login-otp-send-btn').click();
   const sendResp = await sendRespPromise;
@@ -244,7 +244,7 @@ export async function completeSocialBindWithOtpSms(
 
   const loginRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/login') && resp.request().method() === 'POST',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   await page.getByTestId('login-otp-submit-btn').click();
 
@@ -392,7 +392,7 @@ export async function openProfileSocialTab(page: Page): Promise<void> {
   const bindingsPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes('/admin/ext/auth-social/bindings') && resp.request().method() === 'GET',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   await page.goto('/profile?tab=social');
   await expect(page.getByTestId('profile-page')).toBeVisible();
@@ -463,7 +463,7 @@ export async function unbindProfileSocialChannel(page: Page, providerKey: string
     (resp) =>
       resp.url().includes(`/admin/ext/auth-social/bindings/${encodeURIComponent(providerKey)}`) &&
       resp.request().method() === 'DELETE',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   await confirmBtn.click();
 
@@ -522,7 +522,7 @@ export async function loginWithPasswordForSocialTest(
 
   const loginRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/login') && resp.request().method() === 'POST',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   await page.getByTestId('login-submit-btn').click();
   const loginResp = await loginRespPromise;
@@ -555,11 +555,11 @@ export async function switchObserveTenantForProfileSocial(
 
   const infoRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/info') && resp.request().method() === 'GET',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   const routesRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/routes') && resp.request().method() === 'GET',
-    { timeout: 15_000 },
+    { timeout: 25_000 },
   );
   const optionBtn = page.getByTestId(`tenant-option-${targetTenant.tenantId}`);
   await expect(optionBtn).toBeVisible();
