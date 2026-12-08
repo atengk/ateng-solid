@@ -47,6 +47,7 @@ import path from 'node:path';
  * @property {object} [compose] 容器编排资产声明
  * @property {string[]} [compose.markerIds] Compose/Env 围栏标记 ID（`# === EXT:<MARKER>:START ===`）
  * @property {string[]} [compose.envVars] 需从 `.env.example` 清理的扩展专属环境变量名
+ * @property {Record<string, string>} [compose.envDefaults] 非布尔开关类环境变量在生成 `.env.example` 时的安全默认值映射
  */
 
 /**
@@ -401,6 +402,106 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       ],
     },
   },
+  {
+    id: 'job-local',
+    label: '轻量定时任务管理',
+    description: '平台级静态与白名单动态定时任务台账、异步手动触发、集群同步与分批清理执行日志',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['JOB_LOCAL_DEP', 'JOB_LOCAL_CFG', 'JOB_LOCAL_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.boot\.job\.local\./g, /ateng-boot-job-local/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.job-local.enabled', 'ateng.boot.job.local.cluster-sync.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_JOB_LOCAL_ENABLED', 'SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-job-local'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-job-local',
+          markerId: 'JOB_LOCAL_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-job-local',
+          markerId: 'JOB_LOCAL_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtJobLocalLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtJobLocalAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtJobLocalEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtJobLocalContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtJobLocalRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtJobLocalProperties', 'LocalJobHandler'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'JOB_LOCAL_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-dev.yml', markerId: 'JOB_LOCAL_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-test.yml', markerId: 'JOB_LOCAL_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-prod.yml', markerId: 'JOB_LOCAL_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'JOB_LOCAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'JOB_LOCAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-dev.yml',
+          markerId: 'JOB_LOCAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-test.yml',
+          markerId: 'JOB_LOCAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-prod.yml',
+          markerId: 'JOB_LOCAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'JOB_LOCAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'JOB_LOCAL_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'JOB_LOCAL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'JOB_LOCAL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'JOB_LOCAL_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-job-local'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-job-local'],
+      extraPaths: ['tests/extensions/extJobLocalViews.spec.ts'],
+      jsMarkerBlocks: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-job-local'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: [],
+    },
+    compose: {
+      markerIds: ['JOB_LOCAL_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_JOB_LOCAL_ENABLED',
+        'SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS',
+        'SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED',
+        'SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED',
+      ],
+      envDefaults: {
+        SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS: '30',
+        SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED: 'false',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -495,6 +596,14 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
     const classSuffixes = toStringArray(server.classSuffixes || server.classNames).map(normalizeClassSuffix).filter(Boolean);
     const runtimeToggleEnvVars = toStringArray(raw.runtimeToggleEnvVars);
     const composeEnvVars = Array.from(new Set([...toStringArray(compose.envVars), ...runtimeToggleEnvVars]));
+    const composeEnvDefaults = {};
+    if (compose.envDefaults && typeof compose.envDefaults === 'object' && !Array.isArray(compose.envDefaults)) {
+      for (const [rawKey, rawVal] of Object.entries(compose.envDefaults)) {
+        const cleanKey = String(rawKey || '').trim();
+        if (!cleanKey || rawVal === undefined || rawVal === null) continue;
+        composeEnvDefaults[cleanKey] = String(rawVal);
+      }
+    }
     const markerIds = Array.from(
       new Set([
         ...toStringArray(raw.anchorsExclusionMarkerIds),
@@ -544,6 +653,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
       compose: {
         markerIds: toStringArray(compose.markerIds),
         envVars: composeEnvVars,
+        envDefaults: composeEnvDefaults,
       },
     });
   }

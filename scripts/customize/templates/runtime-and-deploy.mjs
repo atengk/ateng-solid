@@ -2175,19 +2175,15 @@ function renderExtensionEnvTogglesSection(id) {
   const blocks = [];
   for (const spec of targetSpecs) {
     const specLines = [];
-    const toggleVars = spec.runtimeToggleEnvVars || [];
-    const emittedSet = new Set();
+    const toggleVarSet = new Set(spec.runtimeToggleEnvVars || []);
+    const envDefaults = spec.compose?.envDefaults || {};
+    const orderedVars = Array.from(new Set([...(spec.compose?.envVars || []), ...toggleVarSet]));
     const enabledVal = !isFull && !id.extensionsExplicit ? 'false' : selectedSet.has(spec.id) ? 'true' : 'false';
-    for (const rawVar of toggleVars) {
-      emittedSet.add(rawVar);
+    for (const rawVar of orderedVars) {
+      if (!rawVar) continue;
       const envKey = isFull && rawVar.startsWith('SOLID_') ? `${ep}_${rawVar.slice('SOLID_'.length)}` : rawVar;
-      specLines.push(`${envKey}=${enabledVal}`);
-    }
-    for (const rawExtra of spec.compose?.envVars || []) {
-      if (!rawExtra || emittedSet.has(rawExtra)) continue;
-      emittedSet.add(rawExtra);
-      const envKey = isFull && rawExtra.startsWith('SOLID_') ? `${ep}_${rawExtra.slice('SOLID_'.length)}` : rawExtra;
-      specLines.push(`${envKey}=`);
+      const value = toggleVarSet.has(rawVar) ? enabledVal : (envDefaults[rawVar] ?? '');
+      specLines.push(`${envKey}=${value}`);
     }
     if (specLines.length === 0) continue;
     const markerId = spec.compose?.markerIds?.[0];

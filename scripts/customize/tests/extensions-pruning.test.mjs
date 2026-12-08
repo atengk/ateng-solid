@@ -1236,6 +1236,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_NOTICE'), false);
   assert.equal(fullNoneEnv.includes('EXT_OPENAPI'), false);
   assert.equal(fullNoneEnv.includes('EXT_AUTH_OTP'), false);
+  assert.equal(fullNoneEnv.includes('EXT_JOB_LOCAL'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1244,6 +1245,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_NOTICE'), false);
   assert.equal(fullFileEnv.includes('EXT_OPENAPI'), false);
   assert.equal(fullFileEnv.includes('EXT_AUTH_OTP'), false);
+  assert.equal(fullFileEnv.includes('EXT_JOB_LOCAL'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1255,6 +1257,10 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_OTP_SMS_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_OTP_EMAIL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -1410,23 +1416,34 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedRootEnv.includes('EXT:OPENAPI_COMPOSE'), false);
     assert.equal(prunedRootEnv.includes('EXT_AUTH_OTP'), false);
     assert.equal(prunedRootEnv.includes('EXT:AUTH_OTP_COMPOSE'), false);
+    assert.equal(prunedRootEnv.includes('EXT_JOB_LOCAL'), false);
+    assert.equal(prunedRootEnv.includes('EXT:JOB_LOCAL_COMPOSE'), false);
     const prunedSrvEnv = fs.readFileSync(path.join(prunedSrv, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.equal(prunedSrvEnv.includes('EXT:FILE_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:NOTICE_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:OPENAPI_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:AUTH_OTP_COMPOSE'), false);
+    assert.equal(prunedSrvEnv.includes('EXT:JOB_LOCAL_COMPOSE'), false);
     assert.equal(/^[A-Z0-9_]*EXT_FILE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_NOTICE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_OPENAPI_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_AUTH_OTP_/m.test(prunedSrvEnv), false);
+    assert.equal(/^[A-Z0-9_]*EXT_JOB_LOCAL_/m.test(prunedSrvEnv), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-auth-otp')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-job-local')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-job-local')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-job-local')), false);
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthOtpLogin.spec.ts')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extJobLocalViews.spec.ts')),
       false,
     );
     assert.equal(
@@ -1435,6 +1452,10 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     );
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-auth-otp')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-job-local')),
       false,
     );
     const prunedAdminVite = fs.readFileSync(path.join(dirPruned, 'acme-erp-admin-web', 'vite.config.ts'), 'utf8');
@@ -1450,6 +1471,7 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedRoutesJson.includes('ext-file'), false);
     assert.equal(prunedRoutesJson.includes('ext-notice'), false);
     assert.equal(prunedRoutesJson.includes('ext-auth-otp'), false);
+    assert.equal(prunedRoutesJson.includes('ext-job-local'), false);
 
     assert.equal(resKept.exitCode, 0);
     assert.equal(resKept.report.guardReport.foundationIntegrityOk, true);
@@ -1625,6 +1647,7 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-notice-stream'), true);
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-notice'), true);
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-auth-otp'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-job-local'), true);
     const allRootEnv = fs.readFileSync(path.join(dirAll, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.match(allRootEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_ENABLED=true$/m);
@@ -1633,6 +1656,10 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(allRootEnv, /^ACME_ERP_EXT_AUTH_OTP_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_AUTH_OTP_SMS_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_AUTH_OTP_EMAIL_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
     if (fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-auth-otp'))) {
       assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-auth-otp')), true);
       assert.equal(
@@ -1703,6 +1730,66 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
         true,
       );
     }
+    if (fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-job-local'))) {
+      assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-job-local')), true);
+      assert.equal(
+        fs.existsSync(
+          path.join(
+            allSrv,
+            'acme-erp-ext-job-local',
+            'src',
+            'main',
+            'java',
+            'com',
+            'acme',
+            'erp',
+            'ext',
+            'job',
+            'local',
+            'properties',
+            'AcmeErpExtJobLocalProperties.java',
+          ),
+        ),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(
+          path.join(
+            allSrv,
+            'acme-erp-ext-job-local',
+            'src',
+            'main',
+            'java',
+            'com',
+            'acme',
+            'erp',
+            'ext',
+            'job',
+            'local',
+            'spi',
+            'AcmeErpLocalJobHandler.java',
+          ),
+        ),
+        true,
+      );
+      const jobLocalFactories = fs.readFileSync(
+        path.join(allSrv, 'acme-erp-ext-job-local', 'src', 'main', 'resources', 'META-INF', 'spring.factories'),
+        'utf8',
+      );
+      assert.match(jobLocalFactories, /com\.acme\.erp\.ext\.job\.local\.env\.ExtJobLocalEnvironmentPostProcessor/);
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'src', 'modules', 'ext-job-local')),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'tests', 'extensions', 'extJobLocalViews.spec.ts')),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-job-local')),
+        true,
+      );
+    }
 
     assert.equal(resBrandNotice.exitCode, 0);
     assert.equal(resBrandNotice.report.guardReport.foundationIntegrityOk, true);
@@ -1722,6 +1809,10 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(brandRootEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_AUTH_OTP_SMS_ENABLED=false$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_AUTH_OTP_EMAIL_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
   } finally {
     fs.rmSync(dirAll, { recursive: true, force: true });
     fs.rmSync(dirBrandNotice, { recursive: true, force: true });
@@ -1980,6 +2071,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_FILE'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_NOTICE'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_OPENAPI'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_JOB_LOCAL'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -1988,6 +2080,10 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.match(brandOtpEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=true$/m);
   assert.match(brandOtpEnv, /^SOLID_EXT_AUTH_OTP_SMS_ENABLED=true$/m);
   assert.match(brandOtpEnv, /^SOLID_EXT_AUTH_OTP_EMAIL_ENABLED=true$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_JOB_LOCAL_ENABLED=false$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
 });
 
 test('REAL-EXT-8: real workspace prunes auth-otp cleanly on --extensions file,notice,openapi, keeps only auth-otp on --extensions auth-otp, and switches brand toggles cleanly', async () => {
@@ -2205,5 +2301,372 @@ test('REAL-EXT-8: real workspace prunes auth-otp cleanly on --extensions file,no
     fs.rmSync(dirNoAuthOtp, { recursive: true, force: true });
     fs.rmSync(dirAuthOtpOnly, { recursive: true, force: true });
     fs.rmSync(dirBrandAuthOtp, { recursive: true, force: true });
+  }
+});
+
+test('REAL-EXT-9: OFFICIAL_EXTENSIONS registers job-local cleanly and emits safe non-boolean defaults across full/brand compose env', () => {
+  const jobSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'job-local');
+  assert.ok(jobSpec);
+  assert.deepEqual(jobSpec.requiresExtensions, []);
+  assert.equal(jobSpec.requiresServer, true);
+  assert.equal(jobSpec.skipProdFiles, false);
+  assert.deepEqual(jobSpec.anchorsExclusionMarkerIds, ['JOB_LOCAL_DEP', 'JOB_LOCAL_CFG', 'JOB_LOCAL_COMPOSE']);
+  assert.equal(jobSpec.anchorsExclusionPatterns.length, 2);
+  assert.deepEqual(jobSpec.runtimeToggleConfigKeys, [
+    'ateng.solid.ext.job-local.enabled',
+    'ateng.boot.job.local.cluster-sync.enabled',
+  ]);
+  assert.deepEqual(jobSpec.runtimeToggleEnvVars, [
+    'SOLID_EXT_JOB_LOCAL_ENABLED',
+    'SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED',
+  ]);
+  assert.deepEqual(jobSpec.server.mavenModules, ['ateng-solid-ext-job-local']);
+  assert.deepEqual(
+    jobSpec.server.hostDependencies.map(d => d.pomRelPath),
+    ['ateng-solid-bootstrap/pom.xml', 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml'],
+  );
+  assert.equal(jobSpec.server.extraPaths.length, 5);
+  assert.deepEqual(jobSpec.server.classSuffixes, ['ExtJobLocalProperties', 'LocalJobHandler']);
+  assert.equal(jobSpec.server.yamlMarkerBlocks.length, 14);
+  assert.deepEqual(jobSpec.server.gatewayRouteIds, ['solid-ext-job-local']);
+  assert.deepEqual(jobSpec.server.gatewayExcludePaths, []);
+  assert.deepEqual(jobSpec.server.securityExcludePaths, []);
+  assert.deepEqual(jobSpec.adminWeb.moduleDirs, ['src/modules/ext-job-local']);
+  assert.deepEqual(jobSpec.adminWeb.extraPaths, ['tests/extensions/extJobLocalViews.spec.ts']);
+  assert.deepEqual(jobSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-job-local']);
+  assert.deepEqual(jobSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(jobSpec.adminWebVben.cspellWords, []);
+  assert.deepEqual(jobSpec.compose.markerIds, ['JOB_LOCAL_COMPOSE']);
+  assert.deepEqual(jobSpec.compose.envVars, [
+    'SOLID_EXT_JOB_LOCAL_ENABLED',
+    'SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS',
+    'SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED',
+    'SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED',
+  ]);
+  assert.deepEqual(jobSpec.compose.envDefaults, {
+    SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS: '30',
+    SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED: 'false',
+  });
+
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_JOB_LOCAL_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+  assert.equal(fullAllEnv.includes('SOLID_EXT_JOB_LOCAL'), false);
+
+  const fullJobOnlyEnv = buildEnv('full', 'job-local');
+  assert.match(fullJobOnlyEnv, /^ACME_ERP_EXT_JOB_LOCAL_ENABLED=true$/m);
+  assert.match(fullJobOnlyEnv, /^ACME_ERP_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+  assert.match(fullJobOnlyEnv, /^ACME_ERP_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=true$/m);
+  assert.match(fullJobOnlyEnv, /^ACME_ERP_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+  assert.equal(fullJobOnlyEnv.includes('EXT_FILE'), false);
+  assert.equal(fullJobOnlyEnv.includes('EXT_NOTICE'), false);
+  assert.equal(fullJobOnlyEnv.includes('EXT_OPENAPI'), false);
+  assert.equal(fullJobOnlyEnv.includes('EXT_AUTH_OTP'), false);
+
+  const brandJobEnv = buildEnv('brand', 'job-local');
+  assert.match(brandJobEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
+  assert.match(brandJobEnv, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
+  assert.match(brandJobEnv, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
+  assert.match(brandJobEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
+  assert.match(brandJobEnv, /^SOLID_EXT_JOB_LOCAL_ENABLED=true$/m);
+  assert.match(brandJobEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+  assert.match(brandJobEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=true$/m);
+  assert.match(brandJobEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+});
+
+test('REAL-EXT-10: real workspace prunes job-local cleanly on --extensions file,notice,openapi,auth-otp, keeps only job-local on --extensions job-local, and switches brand toggles safely', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-job-local'))) {
+    return;
+  }
+
+  const dirNoJobLocal = makeTempDir('solid-real-ext-no-job-');
+  const dirJobLocalOnly = makeTempDir('solid-real-ext-job-only-');
+  const dirBrandJobLocal = makeTempDir('solid-real-brand-job-');
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNoJobLocal);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirJobLocalOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandJobLocal);
+
+    const prevCwd = process.cwd();
+    let resNoJobLocal;
+    let resJobLocalOnly;
+    let resBrandJobLocal;
+    try {
+      process.chdir(dirNoJobLocal);
+      resNoJobLocal = await runCli(commonCliArgs(['--extensions', 'file,notice,openapi,auth-otp', '--allow-prerelease']));
+      process.chdir(dirJobLocalOnly);
+      resJobLocalOnly = await runCli(commonCliArgs(['--extensions', 'job-local', '--allow-prerelease']));
+      process.chdir(dirBrandJobLocal);
+      resBrandJobLocal = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'job-local',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：--extensions file,notice,openapi,auth-otp 物理净除全部 job-local 资产与引用
+    assert.equal(resNoJobLocal.exitCode, 0);
+    assert.equal(resNoJobLocal.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNoJobLocal.report.guardReport.residualHits, []);
+
+    const noJobSrv = path.join(dirNoJobLocal, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(noJobSrv, 'ateng-solid-ext-job-local')), false);
+    assert.equal(fs.existsSync(path.join(noJobSrv, 'acme-erp-ext-job-local')), false);
+    assert.equal(fs.existsSync(path.join(dirNoJobLocal, 'acme-erp-admin-web', 'src', 'modules', 'ext-job-local')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirNoJobLocal, 'acme-erp-admin-web', 'tests', 'extensions', 'extJobLocalViews.spec.ts')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirNoJobLocal, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-job-local'),
+      ),
+      false,
+    );
+
+    for (const removedTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtJobLocalLifecycleAndApiIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtJobLocalAssemblyIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtJobLocalEnabledIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtJobLocalContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtJobLocalRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(noJobSrv, removedTestRel)), false);
+    }
+
+    for (const pomRel of ['pom.xml', 'acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomContent = fs.readFileSync(path.join(noJobSrv, pomRel), 'utf8');
+      assert.equal(pomContent.includes('ext-job-local'), false);
+      assert.equal(pomContent.includes('EXT:JOB_LOCAL_DEP'), false);
+    }
+
+    for (const yamlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-dev.yml',
+      'acme-erp-bootstrap/src/main/resources/application-test.yml',
+      'acme-erp-bootstrap/src/main/resources/application-prod.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-dev.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-test.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-prod.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const yamlContent = fs.readFileSync(path.join(noJobSrv, yamlRel), 'utf8');
+      assert.equal(yamlContent.includes('EXT:JOB_LOCAL_CFG'), false);
+      assert.equal(yamlContent.includes('job-local:'), false);
+      assert.equal(yamlContent.includes('cluster-sync:'), false);
+      assert.equal(yamlContent.includes('/admin/ext/job-local'), false);
+    }
+
+    const noJobRoutesJson = fs.readFileSync(path.join(noJobSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8');
+    assert.equal(noJobRoutesJson.includes('ext-job-local'), false);
+
+    const noJobRootEnv = fs.readFileSync(path.join(dirNoJobLocal, 'deploy', 'compose', '.env.example'), 'utf8');
+    const noJobSrvEnv = fs.readFileSync(path.join(noJobSrv, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.equal(noJobRootEnv.includes('EXT_JOB_LOCAL'), false);
+    assert.equal(noJobRootEnv.includes('EXT:JOB_LOCAL_COMPOSE'), false);
+    assert.equal(noJobSrvEnv.includes('EXT_JOB_LOCAL'), false);
+    assert.equal(noJobSrvEnv.includes('EXT:JOB_LOCAL_COMPOSE'), false);
+
+    // 2. 组合 2：--extensions job-local 仅保留 job-local 并彻底裁剪其余 4 个扩展
+    assert.equal(resJobLocalOnly.exitCode, 0);
+    assert.equal(resJobLocalOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resJobLocalOnly.report.guardReport.residualHits, []);
+
+    const jobOnlySrv = path.join(dirJobLocalOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-job-local')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          jobOnlySrv,
+          'acme-erp-ext-job-local',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'job',
+          'local',
+          'properties',
+          'AcmeErpExtJobLocalProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          jobOnlySrv,
+          'acme-erp-ext-job-local',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'job',
+          'local',
+          'spi',
+          'AcmeErpLocalJobHandler.java',
+        ),
+      ),
+      true,
+    );
+    const jobOnlyFactories = fs.readFileSync(
+      path.join(jobOnlySrv, 'acme-erp-ext-job-local', 'src', 'main', 'resources', 'META-INF', 'spring.factories'),
+      'utf8',
+    );
+    assert.match(jobOnlyFactories, /com\.acme\.erp\.ext\.job\.local\.env\.ExtJobLocalEnvironmentPostProcessor/);
+
+    assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-file')), false);
+    assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-auth-otp')), false);
+
+    assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-job-local')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'tests', 'extensions', 'extJobLocalViews.spec.ts')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirJobLocalOnly, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-job-local'),
+      ),
+      true,
+    );
+    assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-file')), false);
+    assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), false);
+
+    const jobOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(jobOnlySrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(jobOnlyRoutes.some(r => r.id === 'acme-erp-ext-job-local'), true);
+    assert.equal(jobOnlyRoutes.some(r => String(r.id).includes('ext-file')), false);
+    assert.equal(jobOnlyRoutes.some(r => String(r.id).includes('ext-notice')), false);
+    assert.equal(jobOnlyRoutes.some(r => String(r.id).includes('ext-auth-otp')), false);
+
+    const jobOnlyRootEnv = fs.readFileSync(path.join(dirJobLocalOnly, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.match(jobOnlyRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_ENABLED=true$/m);
+    assert.match(jobOnlyRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+    assert.match(jobOnlyRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=true$/m);
+    assert.match(jobOnlyRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+    assert.equal(jobOnlyRootEnv.includes('EXT_FILE'), false);
+    assert.equal(jobOnlyRootEnv.includes('EXT_NOTICE'), false);
+    assert.equal(jobOnlyRootEnv.includes('EXT_OPENAPI'), false);
+    assert.equal(jobOnlyRootEnv.includes('EXT_AUTH_OTP'), false);
+
+    // 3. 组合 3：--mode brand --extensions job-local 精确切换开关并保持日志保留与 demo-handler 安全默认
+    assert.equal(resBrandJobLocal.exitCode, 0);
+    assert.equal(resBrandJobLocal.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandJobLocal.report.guardReport.residualHits, []);
+
+    const brandJobSrv = path.join(dirBrandJobLocal, 'ateng-solid-server');
+    for (const ymlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/ateng-solid-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandJobSrv, ymlRel), 'utf8');
+      assert.match(ymlText, /job-local:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_JOB_LOCAL_ENABLED:true\}/);
+      assert.match(ymlText, /cluster-sync:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED:true\}/);
+      assert.match(ymlText, /log-retention-days:\s*\$\{SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS:30\}/);
+      assert.match(ymlText, /demo-handler-enabled:\s*\$\{SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:false\}/);
+    }
+
+    for (const prodRel of [
+      'ateng-solid-bootstrap/src/main/resources/application-prod.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-prod.yml',
+    ]) {
+      const prodText = fs.readFileSync(path.join(brandJobSrv, prodRel), 'utf8');
+      assert.match(prodText, /demo-handler-enabled:\s*\$\{SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:false\}/);
+    }
+
+    for (const devRel of [
+      'ateng-solid-bootstrap/src/main/resources/application-dev.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-dev.yml',
+    ]) {
+      const devText = fs.readFileSync(path.join(brandJobSrv, devRel), 'utf8');
+      assert.match(devText, /demo-handler-enabled:\s*\$\{SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:true\}/);
+    }
+
+    const brandBootBaseYml = fs.readFileSync(
+      path.join(brandJobSrv, 'ateng-solid-bootstrap/src/main/resources/application.yml'),
+      'utf8',
+    );
+    assert.match(brandBootBaseYml, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:false\}/);
+    assert.match(brandBootBaseYml, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:false\}/);
+    assert.match(brandBootBaseYml, /openapi:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_OPENAPI_ENABLED:false\}/);
+    assert.match(brandBootBaseYml, /auth-otp:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AUTH_OTP_ENABLED:false\}/);
+
+    for (const envPath of [
+      path.join(dirBrandJobLocal, 'deploy', 'compose', '.env.example'),
+      path.join(brandJobSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envContent = fs.readFileSync(envPath, 'utf8');
+      assert.match(envContent, /^SOLID_EXT_JOB_LOCAL_ENABLED=true$/m);
+      assert.match(envContent, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
+      assert.match(envContent, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=true$/m);
+      assert.match(envContent, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_FILE_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
+    }
+  } finally {
+    fs.rmSync(dirNoJobLocal, { recursive: true, force: true });
+    fs.rmSync(dirJobLocalOnly, { recursive: true, force: true });
+    fs.rmSync(dirBrandJobLocal, { recursive: true, force: true });
   }
 });
