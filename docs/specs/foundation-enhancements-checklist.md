@@ -30,7 +30,7 @@
 | **Spec 4**（枚举/字典/参数/头像/审计/观测） | **B5** (`#1094`)、**B8** (`#1134`)、**B9** (`#1163`)、**B11** (`#1165`)、**B15** (`#1172`)、**B18~B26**、**U0** (`#362`)、**U4** (`#367`)、**U11~U22** | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 7 项静态枚举接管、字典/参数多租户缓存、操作/登录只读审计、S3/RustFS（含 `local` `#1172` 回退）预签名 `inline` 头像直链、独立管理面端口与 `TwoLevel` 自适应降级 | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C12** (`#198~#212`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 模块共享核（含 `ateng-solid-security` 零持久层安全薄模块）+ `cloud-{gateway,auth,system}` 三壳、双层 ArchUnit、`scripts/cloud.sh`、`deploy/nacos/` 与本地 8 场景全链路实测（`#79`/`#80`~`#86` 完结） | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`)、**B41** (`#1202`)、**B42** (`#1203`)、**B43** (`#1204`)、**B44** (`#1205`)、**C13** (`#214`) | 🟢 **底座 dev 已全量闭环（`-SNAPSHOT` 联调中）** | 上述 `ateng-boot` / `ateng-cloud` 议题均已合入各自 `dev` 并完成局部 `1.2.2-SNAPSHOT` / `1.1.2-SNAPSHOT` 刷新，支持 `#151` 与 Wave 1 模块推进 | 合入 `main` 前待 `ateng-boot v1.2.2` / `ateng-cloud v1.1.2` 发布正式版并锁回 |
-| **第二阶段 Wave 2**（`ext-auth-otp` / `ext-job-local` / `ext-auth-social`；`ext-job-snail` 与 `ext-job-xxl` 已裁出） | **B38** (`#1206`)、**B39** (`#1207`)、**B45** (`#1208`)、**B46** (`#1209`)、**B47** (`#1210`)、**B48** (`#1211`)、**B49** (`#1216`) | ⏳ **B38/B39/B45~B48 已合入底座 dev，B49 本地已修待提交** | Wave 2 架构蓝图已定稿（[`#159`](https://github.com/atengk/ateng-solid/issues/159)）；`B38`（`f8940d6f`）、`B39`（`60b8a425..44ae956c`）与 `B45~B48` 均已在 `ateng-boot dev` 闭环，`B49`（`MailResultCode` `52001~52012` 重编）已在本地工作区修复并刷新至 `1.2.2-SNAPSHOT` | `Spec 7B` / `Spec 7C` 已具备 `dev` 联调解锁条件；`B49` 提交 `ateng-boot dev` 并关单；合入 `main` 前仍须锁回底座正式版 |
+| **第二阶段 Wave 2**（`ext-auth-otp` / `ext-job-local` / `ext-auth-social`；`ext-job-snail` 与 `ext-job-xxl` 已裁出） | **B38** (`#1206`)、**B39** (`#1207`)、**B45** (`#1208`)、**B46** (`#1209`)、**B47** (`#1210`)、**B48** (`#1211`)、**B49** (`#1216`)、**B50** (`#1217`) | 🟢 **底座 dev 已全量闭环（`1.2.2-SNAPSHOT` 已刷新）** | Wave 2 架构蓝图已定稿（[`#159`](https://github.com/atengk/ateng-solid/issues/159)），`Spec 7C` 详规与 `ADR-0015` 已定稿；`B38`（`f8940d6f`）、`B39`（`60b8a425..44ae956c`）、`B45~B48`、`B49`（`119db7fd`）与 `B50`（`cb775999`）均已在 `ateng-boot dev` 闭环并刷新本地 `1.2.2-SNAPSHOT`（外部 `ateng-boot` 源码保持只读） | `Spec 7A/7B/7C` 均已具备本地 `-SNAPSHOT` 联调与编码条件；合入 `main` 前仍须待 `ateng-boot v1.2.2` 发布正式版、关闭 `#1217` 并锁回正式版本号 |
 
 ---
 
@@ -490,13 +490,24 @@
 - **目标通用改造**：暴露并透传 `glue-enabled`（建议默认关闭）、收敛 `extractTenantId` 单串回退并增加上下文提取开关、`LocalWatchdog` 透传绑定 `XxlJobContext`、修正 `AtengEmbedServer` 非零核心线程数、提供指标 `tenant` Tag 开关与有界缓存，以及完善未配置 `admin-addresses` 时的旁路退让边界与单元测试（注：`ext-job-xxl` 经评估已裁出 `ateng-solid` 官方扩展，推荐下游 `biz-*` 服务按需接入 `ateng-boot-job-xxl`，本单用于夯实底座自身质量）。
 - **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1211`](https://github.com/atengk/ateng-boot/issues/1211)，提交 `c4c3e9c6`；待 `v1.2.2` 发布正式版并锁回后勾选）
 
-### [B49] 高优先级（第二阶段 Wave 2 / 全仓错误码唯一性 · 本地 `ateng-boot dev` 已修复待提交）：`ateng-boot-mail` `MailResultCode` 重编至独立号段 `52001~52012` 消除与 `StorageResultCode` / `CommonResultCode` / `HttpResultCode` 冲突
+### [B49] 高优先级（第二阶段 Wave 2 / 全仓错误码唯一性 · `ateng-boot dev` 已闭环 ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-mail` `MailResultCode` 重编至独立号段 `52001~52012` 消除与 `StorageResultCode` / `CommonResultCode` / `HttpResultCode` 冲突
 
 - **现状与源码锚点**：`ateng-solid-server` `ResultCodeSegmentTest.shouldHaveZeroCollisionAcrossSolidAndBoot` 全量唯一性扫描发现 `ateng-boot-mail` `MailResultCode` 原占用的 `50001~50003` 与 `StorageResultCode`（`50001~50003`）及 `HttpResultCode` 碰撞，`40001~40009` 与 `HttpResultCode` / `CommonResultCode.REPEAT_SUBMIT(40003)` 碰撞。
 - **实际落地通用改造**：按声明顺序将 `MailResultCode` 12 个枚举常量整体重编至全仓未占用的独立号段 **`52001~52012`**（`MAIL_SEND_ERROR`~`MAIL_IDEMPOTENT_REJECTED`），同步更新 `ateng-boot-mail` 与 `ateng-boot-sample-mail` 单测、`GuardDemoResponse` 注释及文档。
 - **关联议题**：[`atengk/ateng-boot#1216`](https://github.com/atengk/ateng-boot/issues/1216)（关联 `Spec 7A` [`atengk/ateng-solid#167`](https://github.com/atengk/ateng-solid/issues/167) 回归测试）
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ResultCodeSegmentTest` 中屏蔽或跳过 `MailResultCode` 掩盖冲突**。
-- **核实状态**：- [ ] 已获确认并在 `ateng-boot dev` 本地工作区修复（`ateng-boot-mail` 216/216、`ateng-boot-sample-mail` 41/41 通过并已安装至本地 `1.2.2-SNAPSHOT`，待提交底座 `dev` 并关闭 `#1216`，待 `v1.2.2` 发布正式版并锁回后勾选）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1216`](https://github.com/atengk/ateng-boot/issues/1216)，提交 `119db7fd`，已安装至本地 `1.2.2-SNAPSHOT`；待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B50] 中/高优先级（第二阶段 Wave 2 / Spec 7C · `ateng-boot dev` 已提交并刷新本地 `1.2.2-SNAPSHOT` ➔ 待 `v1.2.2` 发版锁版）：`ateng-boot-social` 支持按次覆写 OAuth2 `callbackRedirectUri` 并在换码阶段一致回放
+
+- **现状与源码锚点**：核查 `ateng-boot-social:1.2.2-SNAPSHOT` 全部 7 个内置适配器（`WecomOAuthProvider`、`DingtalkOAuthProvider`、`FeishuOAuthProvider`、`WechatOpenOAuthProvider`、`GithubOAuthProvider`、`GiteeOAuthProvider`、`OidcOAuthProvider`）及 `SocialAuthorizeContext` / `StateContext` / `SocialAuthTemplate#getAuthorizeUrl` / `SocialRedirectUriValidator` 源码确认，`buildAuthorizeUrl` 与 `exchangeUser` 均硬读取静态 `appConfig.getRedirectUri()`，而 `StateContext.redirectUrl` 仅记录授权完成后的前端站内深链且不会传给第三方 IdP；在双轨管理端（`28000` / `28001`）或多域名 SPA 场景下，同一个 `appKey` 无法按当前来访 Origin 动态切换回调地址。
+- **目标通用改造（100% 向后兼容）**：
+  1. 在 `SocialAuthorizeContext`、`StateContext`、`SocialExchangeContext`（含 `resolveCallbackRedirectUri()`）与 `SocialAuthTemplate#getAuthorizeUrl` 增加可选字段 `callbackRedirectUri`（缺省 `null` 时回退 `appConfig.getRedirectUri()`）；
+  2. 新增 `SocialRedirectUriValidator#validateAbsoluteCallbackUri`（保留原 `validate` 对站内相对路径的兼容行为），当传入非空 `callbackRedirectUri` 时强制校验合法绝对 `http(s)` URL 与 `allowedRedirectDomains` 白名单，拒绝相对路径并随 `StateContext` 固化存续；
+  3. 7 个内置 `SocialOAuthProvider` 通过 `AbstractOAuth2Provider#resolveCallbackRedirectUri` 在 `buildAuthorizeUrl` 与 `exchangeUser` 阶段统一按 `firstNonBlank(override, config.getRedirectUri())` 解析 `redirect_uri`，确保授权请求与 Token 换码严格回放同一地址（符合 RFC 6749 §4.1.3）。
+- **关联议题**：[`atengk/ateng-boot#1217`](https://github.com/atengk/ateng-boot/issues/1217) · 关联 [`atengk/ateng-solid#163`](https://github.com/atengk/ateng-solid/issues/163)（`Spec 7C`）与 [`atengk/ateng-boot#1207`](https://github.com/atengk/ateng-boot/issues/1207)（`B39`）
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-ext-auth-social` 中通过 `ThreadLocal` 侵入 `SocialAppConfigProvider` 打临时补丁绕过**；未经用户明确确认严禁直接修改外部 `ateng-boot` 源码。
+- **核实状态**：- [ ] 已在 `ateng-boot dev` 实现（[`atengk/ateng-boot#1217`](https://github.com/atengk/ateng-boot/issues/1217)，提交 `cb775999`）并刷新本地 `1.2.2-SNAPSHOT`；待关闭 `#1217` 并在 `v1.2.2` 发布正式版并锁回后勾选
 
 ---
 
