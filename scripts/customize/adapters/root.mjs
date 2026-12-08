@@ -275,6 +275,21 @@ function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
     }
   }
 
+  for (const spec of id.prunedExtensionSpecs || []) {
+    for (const e2eRel of spec.e2e?.extraPaths || []) {
+      const normalizedRel = e2eRel.replaceAll('\\', '/').replace(/^\/+/, '');
+      const absTarget = normalizedRel.startsWith('e2e/')
+        ? path.join(rootDir, normalizedRel)
+        : path.join(e2eDir, normalizedRel);
+      if (!ops.isAlive(absTarget)) continue;
+      if (fs.existsSync(absTarget) && fs.statSync(absTarget).isDirectory()) {
+        ops.deleteDir(absTarget);
+      } else {
+        ops.deleteFile(absTarget);
+      }
+    }
+  }
+
   const snake = id.projectSlug.replaceAll('-', '_');
   const finalBootModule = id.keepMonolith ? id.moduleNames.bootstrap : id.moduleNames.coreTests;
   const e2eReplacements = [
@@ -294,6 +309,7 @@ function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
   ];
 
   for (const file of walkFiles(e2eDir, ignoreDirs)) {
+    if (!ops.isAlive(file)) continue;
     const posix = toPosix(file);
     const base = path.basename(posix);
     if (base === 'pnpm-lock.yaml' || base === '.env.local' || base.endsWith('.png') || base.endsWith('.jpg')) {

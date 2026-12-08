@@ -1237,6 +1237,8 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_OPENAPI'), false);
   assert.equal(fullNoneEnv.includes('EXT_AUTH_OTP'), false);
   assert.equal(fullNoneEnv.includes('EXT_JOB_LOCAL'), false);
+  assert.equal(fullNoneEnv.includes('EXT_AUTH_SOCIAL'), false);
+  assert.equal(fullNoneEnv.includes('SOCIAL_BOOT'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1246,6 +1248,8 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_OPENAPI'), false);
   assert.equal(fullFileEnv.includes('EXT_AUTH_OTP'), false);
   assert.equal(fullFileEnv.includes('EXT_JOB_LOCAL'), false);
+  assert.equal(fullFileEnv.includes('EXT_AUTH_SOCIAL'), false);
+  assert.equal(fullFileEnv.includes('SOCIAL_BOOT'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1261,6 +1265,9 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_SOCIAL_BOOT_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_SOCIAL_GITHUB_CLIENT_ID=YOUR_SOCIAL_GITHUB_CLIENT_ID$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -1418,32 +1425,47 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedRootEnv.includes('EXT:AUTH_OTP_COMPOSE'), false);
     assert.equal(prunedRootEnv.includes('EXT_JOB_LOCAL'), false);
     assert.equal(prunedRootEnv.includes('EXT:JOB_LOCAL_COMPOSE'), false);
+    assert.equal(prunedRootEnv.includes('EXT_AUTH_SOCIAL'), false);
+    assert.equal(prunedRootEnv.includes('EXT:AUTH_SOCIAL_COMPOSE'), false);
     const prunedSrvEnv = fs.readFileSync(path.join(prunedSrv, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.equal(prunedSrvEnv.includes('EXT:FILE_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:NOTICE_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:OPENAPI_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:AUTH_OTP_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:JOB_LOCAL_COMPOSE'), false);
+    assert.equal(prunedSrvEnv.includes('EXT:AUTH_SOCIAL_COMPOSE'), false);
     assert.equal(/^[A-Z0-9_]*EXT_FILE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_NOTICE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_OPENAPI_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_AUTH_OTP_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_JOB_LOCAL_/m.test(prunedSrvEnv), false);
+    assert.equal(/^[A-Z0-9_]*EXT_AUTH_SOCIAL_/m.test(prunedSrvEnv), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-auth-otp')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-auth-otp')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-job-local')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-job-local')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-auth-social-api')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-auth-social-auth')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-auth-social-storage')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-auth-social-api')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-auth-social-auth')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-auth-social-storage')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-job-local')), false);
+    assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-social')), false);
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthOtpLogin.spec.ts')),
       false,
     );
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extJobLocalViews.spec.ts')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthSocialViews.spec.ts')),
       false,
     );
     assert.equal(
@@ -1456,6 +1478,10 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     );
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-job-local')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-auth-social')),
       false,
     );
     const prunedAdminVite = fs.readFileSync(path.join(dirPruned, 'acme-erp-admin-web', 'vite.config.ts'), 'utf8');
@@ -1472,6 +1498,7 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedRoutesJson.includes('ext-notice'), false);
     assert.equal(prunedRoutesJson.includes('ext-auth-otp'), false);
     assert.equal(prunedRoutesJson.includes('ext-job-local'), false);
+    assert.equal(prunedRoutesJson.includes('ext-auth-social'), false);
 
     assert.equal(resKept.exitCode, 0);
     assert.equal(resKept.report.guardReport.foundationIntegrityOk, true);
@@ -1648,6 +1675,8 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-notice'), true);
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-auth-otp'), true);
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-job-local'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-auth-social-bindings'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-auth-social'), true);
     const allRootEnv = fs.readFileSync(path.join(dirAll, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.match(allRootEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_ENABLED=true$/m);
@@ -1660,6 +1689,8 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(allRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_AUTH_SOCIAL_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_SOCIAL_BOOT_ENABLED=true$/m);
     if (fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-auth-otp'))) {
       assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-auth-otp')), true);
       assert.equal(
@@ -1790,6 +1821,46 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
         true,
       );
     }
+    if (fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-auth-social-api'))) {
+      assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-auth-social-api')), true);
+      assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-auth-social-auth')), true);
+      assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-auth-social-storage')), true);
+      assert.equal(
+        fs.existsSync(
+          path.join(
+            allSrv,
+            'acme-erp-ext-auth-social-auth',
+            'src',
+            'main',
+            'java',
+            'com',
+            'acme',
+            'erp',
+            'ext',
+            'auth',
+            'social',
+            'auth',
+            'properties',
+            'AcmeErpExtAuthSocialProperties.java',
+          ),
+        ),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-social')),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(path.join(dirAll, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthSocialViews.spec.ts')),
+        true,
+      );
+      assert.equal(
+        fs.existsSync(
+          path.join(dirAll, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-auth-social'),
+        ),
+        true,
+      );
+    }
 
     assert.equal(resBrandNotice.exitCode, 0);
     assert.equal(resBrandNotice.report.guardReport.foundationIntegrityOk, true);
@@ -1813,6 +1884,8 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_SOCIAL_BOOT_ENABLED=false$/m);
   } finally {
     fs.rmSync(dirAll, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandNotice, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -2072,6 +2145,8 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_NOTICE'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_OPENAPI'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_JOB_LOCAL'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_AUTH_SOCIAL'), false);
+  assert.equal(fullOtpOnlyEnv.includes('SOCIAL_BOOT'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -2084,6 +2159,8 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.match(brandOtpEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
   assert.match(brandOtpEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
   assert.match(brandOtpEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+  assert.match(brandOtpEnv, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=false$/m);
+  assert.match(brandOtpEnv, /^SOLID_SOCIAL_BOOT_ENABLED=false$/m);
 });
 
 test('REAL-EXT-8: real workspace prunes auth-otp cleanly on --extensions file,notice,openapi, keeps only auth-otp on --extensions auth-otp, and switches brand toggles cleanly', async () => {
@@ -2233,6 +2310,9 @@ test('REAL-EXT-8: real workspace prunes auth-otp cleanly on --extensions file,no
     assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-file')), false);
     assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-notice')), false);
     assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-openapi')), false);
+    assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-auth-social-api')), false);
+    assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-auth-social-auth')), false);
+    assert.equal(fs.existsSync(path.join(otpOnlySrv, 'acme-erp-ext-auth-social-storage')), false);
     assert.equal(fs.existsSync(path.join(dirAuthOtpOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), true);
     assert.equal(
       fs.existsSync(path.join(dirAuthOtpOnly, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthOtpLogin.spec.ts')),
@@ -2380,6 +2460,8 @@ test('REAL-EXT-9: OFFICIAL_EXTENSIONS registers job-local cleanly and emits safe
   assert.equal(fullJobOnlyEnv.includes('EXT_NOTICE'), false);
   assert.equal(fullJobOnlyEnv.includes('EXT_OPENAPI'), false);
   assert.equal(fullJobOnlyEnv.includes('EXT_AUTH_OTP'), false);
+  assert.equal(fullJobOnlyEnv.includes('EXT_AUTH_SOCIAL'), false);
+  assert.equal(fullJobOnlyEnv.includes('SOCIAL_BOOT'), false);
 
   const brandJobEnv = buildEnv('brand', 'job-local');
   assert.match(brandJobEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -2390,12 +2472,16 @@ test('REAL-EXT-9: OFFICIAL_EXTENSIONS registers job-local cleanly and emits safe
   assert.match(brandJobEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
   assert.match(brandJobEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=true$/m);
   assert.match(brandJobEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+  assert.match(brandJobEnv, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=false$/m);
+  assert.match(brandJobEnv, /^SOLID_SOCIAL_BOOT_ENABLED=false$/m);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_SOCIAL_BOOT_ENABLED=false$/m);
 });
 
 test('REAL-EXT-10: real workspace prunes job-local cleanly on --extensions file,notice,openapi,auth-otp, keeps only job-local on --extensions job-local, and switches brand toggles safely', async () => {
@@ -2572,6 +2658,9 @@ test('REAL-EXT-10: real workspace prunes job-local cleanly on --extensions file,
     assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-notice')), false);
     assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-auth-social-api')), false);
+    assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-auth-social-auth')), false);
+    assert.equal(fs.existsSync(path.join(jobOnlySrv, 'acme-erp-ext-auth-social-storage')), false);
 
     assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-job-local')), true);
     assert.equal(
@@ -2588,6 +2677,7 @@ test('REAL-EXT-10: real workspace prunes job-local cleanly on --extensions file,
     assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-notice')), false);
     assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(dirJobLocalOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-social')), false);
 
     const jobOnlyRoutes = JSON.parse(
       fs.readFileSync(path.join(jobOnlySrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
@@ -2596,6 +2686,7 @@ test('REAL-EXT-10: real workspace prunes job-local cleanly on --extensions file,
     assert.equal(jobOnlyRoutes.some(r => String(r.id).includes('ext-file')), false);
     assert.equal(jobOnlyRoutes.some(r => String(r.id).includes('ext-notice')), false);
     assert.equal(jobOnlyRoutes.some(r => String(r.id).includes('ext-auth-otp')), false);
+    assert.equal(jobOnlyRoutes.some(r => String(r.id).includes('ext-auth-social')), false);
 
     const jobOnlyRootEnv = fs.readFileSync(path.join(dirJobLocalOnly, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.match(jobOnlyRootEnv, /^ACME_ERP_EXT_JOB_LOCAL_ENABLED=true$/m);
@@ -2606,6 +2697,7 @@ test('REAL-EXT-10: real workspace prunes job-local cleanly on --extensions file,
     assert.equal(jobOnlyRootEnv.includes('EXT_NOTICE'), false);
     assert.equal(jobOnlyRootEnv.includes('EXT_OPENAPI'), false);
     assert.equal(jobOnlyRootEnv.includes('EXT_AUTH_OTP'), false);
+    assert.equal(jobOnlyRootEnv.includes('EXT_AUTH_SOCIAL'), false);
 
     // 3. 组合 3：--mode brand --extensions job-local 精确切换开关并保持日志保留与 demo-handler 安全默认
     assert.equal(resBrandJobLocal.exitCode, 0);
@@ -2663,10 +2755,490 @@ test('REAL-EXT-10: real workspace prunes job-local cleanly on --extensions file,
       assert.match(envContent, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
       assert.match(envContent, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
       assert.match(envContent, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_SOCIAL_BOOT_ENABLED=false$/m);
     }
   } finally {
     fs.rmSync(dirNoJobLocal, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirJobLocalOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandJobLocal, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-11: OFFICIAL_EXTENSIONS registers auth-social completely and renders safe compose env defaults', () => {
+  const socialSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'auth-social');
+  assert.ok(socialSpec);
+  assert.deepEqual(socialSpec.requiresExtensions, []);
+  assert.equal(socialSpec.requiresServer, true);
+  assert.equal(socialSpec.skipProdFiles, false);
+  assert.deepEqual(socialSpec.anchorsExclusionMarkerIds, ['AUTH_SOCIAL_DEP', 'AUTH_SOCIAL_CFG', 'AUTH_SOCIAL_COMPOSE']);
+  assert.equal(socialSpec.anchorsExclusionPatterns.length, 2);
+  assert.deepEqual(socialSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.auth-social.enabled', 'ateng.boot.social.enabled']);
+  assert.deepEqual(socialSpec.runtimeToggleEnvVars, ['SOLID_EXT_AUTH_SOCIAL_ENABLED', 'SOLID_SOCIAL_BOOT_ENABLED']);
+  assert.deepEqual(socialSpec.server.mavenModules, [
+    'ateng-solid-ext-auth-social-api',
+    'ateng-solid-ext-auth-social-auth',
+    'ateng-solid-ext-auth-social-storage',
+  ]);
+  assert.equal(socialSpec.server.hostDependencies.length, 4);
+  assert.equal(socialSpec.server.extraPaths.length, 8);
+  assert.deepEqual(socialSpec.server.classSuffixes, ['ExtAuthSocialProperties', 'SocialAppConfigProvider']);
+  assert.equal(socialSpec.server.yamlMarkerBlocks.length, 11);
+  assert.deepEqual(socialSpec.server.gatewayRouteIds, ['solid-ext-auth-social-bindings', 'solid-ext-auth-social']);
+  assert.deepEqual(socialSpec.server.gatewayExcludePaths, ['/admin/ext/auth-social/authorize', '/admin/ext/auth-social/callback']);
+  assert.deepEqual(socialSpec.server.securityExcludePaths, ['/admin/ext/auth-social/authorize', '/admin/ext/auth-social/callback']);
+  assert.deepEqual(socialSpec.adminWeb.moduleDirs, ['src/modules/ext-auth-social']);
+  assert.deepEqual(socialSpec.adminWeb.extraPaths, ['tests/extensions/extAuthSocialViews.spec.ts']);
+  assert.deepEqual(socialSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-auth-social']);
+  assert.deepEqual(socialSpec.adminWebVben.cspellWords, ['dingtalk', 'feishu', 'gitee', 'oidc', 'wecom']);
+  assert.equal(socialSpec.e2e.extraPaths.length, 6);
+  assert.deepEqual(socialSpec.compose.markerIds, ['AUTH_SOCIAL_COMPOSE']);
+  assert.equal(socialSpec.compose.envVars.length, 13);
+  assert.equal(Object.keys(socialSpec.compose.envDefaults).length, 11);
+
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AUTH_SOCIAL_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_BOOT_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AUTH_SOCIAL_ALLOWED_REDIRECT_ORIGINS=$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_GITHUB_CLIENT_ID=YOUR_SOCIAL_GITHUB_CLIENT_ID$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_WECOM_CORP_ID=YOUR_SOCIAL_WECOM_CORP_ID$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_OIDC_CLIENT_SECRET=YOUR_SOCIAL_OIDC_CLIENT_SECRET$/m);
+  assert.equal(fullAllEnv.includes('SOLID_EXT_AUTH_SOCIAL'), false);
+  assert.equal(fullAllEnv.includes('SOLID_SOCIAL_'), false);
+
+  const fullSocialOnlyEnv = buildEnv('full', 'auth-social');
+  assert.match(fullSocialOnlyEnv, /^ACME_ERP_EXT_AUTH_SOCIAL_ENABLED=true$/m);
+  assert.match(fullSocialOnlyEnv, /^ACME_ERP_SOCIAL_BOOT_ENABLED=true$/m);
+  assert.match(fullSocialOnlyEnv, /^ACME_ERP_SOCIAL_GITEE_CLIENT_ID=YOUR_SOCIAL_GITEE_CLIENT_ID$/m);
+  assert.equal(fullSocialOnlyEnv.includes('EXT_FILE'), false);
+  assert.equal(fullSocialOnlyEnv.includes('EXT_NOTICE'), false);
+  assert.equal(fullSocialOnlyEnv.includes('EXT_OPENAPI'), false);
+  assert.equal(fullSocialOnlyEnv.includes('EXT_AUTH_OTP'), false);
+  assert.equal(fullSocialOnlyEnv.includes('EXT_JOB_LOCAL'), false);
+
+  const brandSocialEnv = buildEnv('brand', 'auth-social');
+  assert.match(brandSocialEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
+  assert.match(brandSocialEnv, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
+  assert.match(brandSocialEnv, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
+  assert.match(brandSocialEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
+  assert.match(brandSocialEnv, /^SOLID_EXT_JOB_LOCAL_ENABLED=false$/m);
+  assert.match(brandSocialEnv, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=true$/m);
+  assert.match(brandSocialEnv, /^SOLID_SOCIAL_BOOT_ENABLED=true$/m);
+  assert.match(brandSocialEnv, /^SOLID_SOCIAL_GITHUB_CLIENT_SECRET=YOUR_SOCIAL_GITHUB_CLIENT_SECRET$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_SOCIAL_BOOT_ENABLED=false$/m);
+});
+
+test('REAL-EXT-12: real workspace prunes auth-social and synthetic e2e paths cleanly, keeps UserDeletedEvent, and supports auth-social-only and brand modes', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-auth-social-api'))) {
+    return;
+  }
+
+  const dirNoAuthSocial = makeTempDir('solid-real-ext-no-social-');
+  const dirAuthSocialOnly = makeTempDir('solid-real-ext-social-only-');
+  const dirBrandAuthSocial = makeTempDir('solid-real-brand-social-');
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNoAuthSocial);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAuthSocialOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandAuthSocial);
+
+    // 为裁剪黑盒用例预置 T6 预留路径占位，验证 customize.sh --mode full --keep-e2e 可精准删除 auth-social 专属 E2E 文件
+    for (const rel of [
+      'e2e/src/mocks/oidc-mock-idp.ts',
+      'e2e/src/clients/ext-auth-social-api-client.ts',
+      'e2e/src/core/ext-auth-social-rules.ts',
+      'e2e/src/pages/ext-auth-social-actions.ts',
+      'e2e/tests/e2e/ext-auth-social.spec.ts',
+      'e2e/tests/unit/ext-auth-social-rules.spec.ts',
+    ]) {
+      writeFile(path.join(dirNoAuthSocial, rel), 'export const socialFixture = "ateng-solid";\n');
+    }
+
+    const prevCwd = process.cwd();
+    let resNoAuthSocial;
+    let resAuthSocialOnly;
+    let resBrandAuthSocial;
+    try {
+      process.chdir(dirNoAuthSocial);
+      resNoAuthSocial = await runCli(
+        commonCliArgs(['--extensions', 'file,notice,openapi,auth-otp,job-local', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirAuthSocialOnly);
+      resAuthSocialOnly = await runCli(commonCliArgs(['--extensions', 'auth-social', '--allow-prerelease']));
+      process.chdir(dirBrandAuthSocial);
+      resBrandAuthSocial = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'auth-social',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：仅裁除 auth-social（保留其余 5 个扩展、UserDeletedEvent 与非社交 E2E）
+    assert.equal(resNoAuthSocial.exitCode, 0);
+    assert.equal(resNoAuthSocial.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNoAuthSocial.report.guardReport.residualHits, []);
+
+    const noSocialSrv = path.join(dirNoAuthSocial, 'acme-erp-server');
+    const userDeletedEventPath = path.join(
+      noSocialSrv,
+      'acme-erp-common',
+      'src',
+      'main',
+      'java',
+      'com',
+      'acme',
+      'erp',
+      'common',
+      'event',
+      'UserDeletedEvent.java',
+    );
+    assert.equal(fs.existsSync(userDeletedEventPath), true);
+
+    for (const modName of [
+      'ateng-solid-ext-auth-social-api',
+      'ateng-solid-ext-auth-social-auth',
+      'ateng-solid-ext-auth-social-storage',
+      'acme-erp-ext-auth-social-api',
+      'acme-erp-ext-auth-social-auth',
+      'acme-erp-ext-auth-social-storage',
+    ]) {
+      assert.equal(fs.existsSync(path.join(noSocialSrv, modName)), false);
+    }
+
+    for (const extraRel of [
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/java/com/acme/erp/cloud/auth/config/ExtAuthSocialDubboReferenceConfiguration.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/java/com/acme/erp/cloud/system/facade/RemoteSocialBindingDubboFacade.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtAuthSocialLifecycleAndApiIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/test/java/com/acme/erp/cloud/auth/CloudAuthExtAuthSocialIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtAuthSocialAssemblyIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtAuthSocialEnabledIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtAuthSocialContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtAuthSocialRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(noSocialSrv, extraRel)), false);
+    }
+
+    for (const pomRel of [
+      'pom.xml',
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(noSocialSrv, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-auth-social'), false);
+      assert.equal(pomText.includes('EXT:AUTH_SOCIAL_DEP'), false);
+    }
+
+    for (const yamlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const yamlText = fs.readFileSync(path.join(noSocialSrv, yamlRel), 'utf8');
+      assert.equal(yamlText.includes('EXT:AUTH_SOCIAL_CFG'), false);
+      assert.equal(yamlText.includes('auth-social:'), false);
+      assert.equal(yamlText.includes('ateng.boot.social'), false);
+      assert.equal(yamlText.includes('SOLID_SOCIAL_'), false);
+      assert.equal(yamlText.includes('ACME_ERP_SOCIAL_'), false);
+      assert.equal(yamlText.includes('/admin/ext/auth-social/'), false);
+    }
+
+    const noSocialRoutesJson = fs.readFileSync(
+      path.join(noSocialSrv, 'deploy', 'nacos', 'gateway-routes.json'),
+      'utf8',
+    );
+    assert.equal(noSocialRoutesJson.includes('ext-auth-social'), false);
+
+    for (const coreJavaRel of [
+      'acme-erp-security/src/main/java/com/acme/erp/security/AcmeErpSecurityWebMvcConfigurer.java',
+      'acme-erp-security/src/test/java/com/acme/erp/security/AcmeErpSecuritySpiTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemFacadeAndGuardTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/RemoteDubboFacadesUnitTest.java',
+    ]) {
+      const javaText = fs.readFileSync(path.join(noSocialSrv, coreJavaRel), 'utf8');
+      assert.equal(javaText.includes('/admin/ext/auth-social/'), false);
+      assert.equal(javaText.includes('RemoteSocialBindingDubboFacade'), false);
+      assert.equal(javaText.includes('ExtAuthSocial'), false);
+      assert.equal(javaText.includes('ext-auth-social'), false);
+      assert.equal(/,\s*\)/.test(javaText), false);
+    }
+
+    assert.equal(
+      fs.existsSync(path.join(dirNoAuthSocial, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-social')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirNoAuthSocial, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthSocialViews.spec.ts'),
+      ),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          dirNoAuthSocial,
+          'acme-erp-admin-web-vben',
+          'apps',
+          'web-admin',
+          'src',
+          'modules',
+          'ext-auth-social',
+        ),
+      ),
+      false,
+    );
+
+    const noSocialVbenCspell = JSON.parse(
+      fs.readFileSync(path.join(dirNoAuthSocial, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    for (const removedWord of ['dingtalk', 'feishu', 'gitee', 'oidc', 'wecom']) {
+      assert.equal(noSocialVbenCspell.words.includes(removedWord), false);
+    }
+    assert.equal(noSocialVbenCspell.words.includes('satoken'), true);
+
+    const noSocialRootEnv = fs.readFileSync(path.join(dirNoAuthSocial, 'deploy', 'compose', '.env.example'), 'utf8');
+    const noSocialSrvEnv = fs.readFileSync(path.join(noSocialSrv, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.equal(noSocialRootEnv.includes('EXT_AUTH_SOCIAL'), false);
+    assert.equal(noSocialRootEnv.includes('SOCIAL_BOOT'), false);
+    assert.equal(noSocialRootEnv.includes('EXT:AUTH_SOCIAL_COMPOSE'), false);
+    assert.equal(noSocialSrvEnv.includes('EXT:AUTH_SOCIAL_COMPOSE'), false);
+    assert.equal(/^[A-Z0-9_]*EXT_AUTH_SOCIAL_/m.test(noSocialSrvEnv), false);
+    assert.equal(/^[A-Z0-9_]*SOCIAL_GITHUB_/m.test(noSocialSrvEnv), false);
+
+    for (const prunedE2eRel of [
+      'e2e/src/mocks/oidc-mock-idp.ts',
+      'e2e/src/clients/ext-auth-social-api-client.ts',
+      'e2e/src/core/ext-auth-social-rules.ts',
+      'e2e/src/pages/ext-auth-social-actions.ts',
+      'e2e/tests/e2e/ext-auth-social.spec.ts',
+      'e2e/tests/unit/ext-auth-social-rules.spec.ts',
+    ]) {
+      assert.equal(fs.existsSync(path.join(dirNoAuthSocial, prunedE2eRel)), false);
+    }
+    assert.equal(fs.existsSync(path.join(dirNoAuthSocial, 'e2e', 'tests', 'e2e', 'ext-file.spec.ts')), true);
+
+    // 2. 组合 2：--extensions auth-social 仅保留 auth-social 并裁剪其余 5 个扩展
+    assert.equal(resAuthSocialOnly.exitCode, 0);
+    assert.equal(resAuthSocialOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAuthSocialOnly.report.guardReport.residualHits, []);
+
+    const socialOnlySrv = path.join(dirAuthSocialOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(socialOnlySrv, 'acme-erp-ext-auth-social-api')), true);
+    assert.equal(fs.existsSync(path.join(socialOnlySrv, 'acme-erp-ext-auth-social-auth')), true);
+    assert.equal(fs.existsSync(path.join(socialOnlySrv, 'acme-erp-ext-auth-social-storage')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          socialOnlySrv,
+          'acme-erp-ext-auth-social-auth',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'auth',
+          'social',
+          'auth',
+          'properties',
+          'AcmeErpExtAuthSocialProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          socialOnlySrv,
+          'acme-erp-ext-auth-social-auth',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'auth',
+          'social',
+          'auth',
+          'config',
+          'AcmeErpSocialAppConfigProvider.java',
+        ),
+      ),
+      true,
+    );
+    const ticketStoreJava = fs.readFileSync(
+      path.join(
+        socialOnlySrv,
+        'acme-erp-ext-auth-social-auth',
+        'src',
+        'main',
+        'java',
+        'com',
+        'acme',
+        'erp',
+        'ext',
+        'auth',
+        'social',
+        'auth',
+        'store',
+        'RedisSocialTicketStore.java',
+      ),
+      'utf8',
+    );
+    assert.equal(ticketStoreJava.includes('"acme_erp:ext:auth-social:login-ticket:"'), true);
+    assert.equal(ticketStoreJava.includes('"acme_erp:ext:auth-social:bind-ticket:"'), true);
+
+    for (const removedMod of [
+      'acme-erp-ext-file',
+      'acme-erp-ext-notice',
+      'acme-erp-ext-openapi',
+      'acme-erp-ext-auth-otp',
+      'acme-erp-ext-job-local',
+    ]) {
+      assert.equal(fs.existsSync(path.join(socialOnlySrv, removedMod)), false);
+    }
+
+    assert.equal(
+      fs.existsSync(path.join(dirAuthSocialOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-social')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirAuthSocialOnly, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthSocialViews.spec.ts'),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          dirAuthSocialOnly,
+          'acme-erp-admin-web-vben',
+          'apps',
+          'web-admin',
+          'src',
+          'modules',
+          'ext-auth-social',
+        ),
+      ),
+      true,
+    );
+    const socialOnlyVbenCspell = JSON.parse(
+      fs.readFileSync(path.join(dirAuthSocialOnly, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    for (const keptWord of ['dingtalk', 'feishu', 'gitee', 'oidc', 'satoken', 'wecom']) {
+      assert.equal(socialOnlyVbenCspell.words.includes(keptWord), true);
+    }
+
+    const socialOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(socialOnlySrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(socialOnlyRoutes.some(r => r.id === 'acme-erp-ext-auth-social-bindings'), true);
+    assert.equal(socialOnlyRoutes.some(r => r.id === 'acme-erp-ext-auth-social'), true);
+    assert.equal(socialOnlyRoutes.some(r => String(r.id).includes('ext-file')), false);
+    assert.equal(socialOnlyRoutes.some(r => String(r.id).includes('ext-job-local')), false);
+
+    const socialOnlyRootEnv = fs.readFileSync(
+      path.join(dirAuthSocialOnly, 'deploy', 'compose', '.env.example'),
+      'utf8',
+    );
+    assert.match(socialOnlyRootEnv, /^ACME_ERP_EXT_AUTH_SOCIAL_ENABLED=true$/m);
+    assert.match(socialOnlyRootEnv, /^ACME_ERP_SOCIAL_BOOT_ENABLED=true$/m);
+    assert.match(socialOnlyRootEnv, /^ACME_ERP_SOCIAL_GITHUB_CLIENT_ID=YOUR_SOCIAL_GITHUB_CLIENT_ID$/m);
+    assert.equal(socialOnlyRootEnv.includes('EXT_FILE'), false);
+    assert.equal(socialOnlyRootEnv.includes('EXT_NOTICE'), false);
+    assert.equal(socialOnlyRootEnv.includes('EXT_OPENAPI'), false);
+    assert.equal(socialOnlyRootEnv.includes('EXT_AUTH_OTP'), false);
+    assert.equal(socialOnlyRootEnv.includes('EXT_JOB_LOCAL'), false);
+
+    // 3. 组合 3：--mode brand --extensions auth-social 切换双开关并保持 cloud-system 零私钥/零 ateng.boot.social
+    assert.equal(resBrandAuthSocial.exitCode, 0);
+    assert.equal(resBrandAuthSocial.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandAuthSocial.report.guardReport.residualHits, []);
+
+    const brandSocialSrv = path.join(dirBrandAuthSocial, 'ateng-solid-server');
+    for (const authYmlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+      'deploy/nacos/ateng-solid-cloud-auth.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandSocialSrv, authYmlRel), 'utf8');
+      assert.match(ymlText, /social:\s*\r?\n(?:\s*#[^\r\n]*\r?\n)*\s*enabled:\s*\$\{SOLID_SOCIAL_BOOT_ENABLED:true\}/);
+      assert.match(ymlText, /auth-social:\s*\r?\n(?:\s*#[^\r\n]*\r?\n)*\s*enabled:\s*\$\{SOLID_EXT_AUTH_SOCIAL_ENABLED:true\}/);
+    }
+    for (const sysYmlRel of [
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/ateng-solid-cloud-system.yaml',
+    ]) {
+      const sysYmlText = fs.readFileSync(path.join(brandSocialSrv, sysYmlRel), 'utf8');
+      assert.match(sysYmlText, /auth-social:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AUTH_SOCIAL_ENABLED:true\}/);
+      assert.equal(sysYmlText.includes('ateng.boot.social'), false);
+      assert.equal(sysYmlText.includes('providers:'), false);
+    }
+
+    for (const envPath of [
+      path.join(dirBrandAuthSocial, 'deploy', 'compose', '.env.example'),
+      path.join(brandSocialSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envContent = fs.readFileSync(envPath, 'utf8');
+      assert.match(envContent, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=true$/m);
+      assert.match(envContent, /^SOLID_SOCIAL_BOOT_ENABLED=true$/m);
+      assert.match(envContent, /^SOLID_EXT_FILE_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_JOB_LOCAL_ENABLED=false$/m);
+    }
+  } finally {
+    fs.rmSync(dirNoAuthSocial, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAuthSocialOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandAuthSocial, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

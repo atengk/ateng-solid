@@ -48,6 +48,8 @@ import path from 'node:path';
  * @property {string[]} [compose.markerIds] Compose/Env 围栏标记 ID（`# === EXT:<MARKER>:START ===`）
  * @property {string[]} [compose.envVars] 需从 `.env.example` 清理的扩展专属环境变量名
  * @property {Record<string, string>} [compose.envDefaults] 非布尔开关类环境变量在生成 `.env.example` 时的安全默认值映射
+ * @property {object} [e2e] E2E 测试套件扩展资产声明
+ * @property {string[]} [e2e.extraPaths] 需随扩展一并删除的 E2E 文件/目录列表（相对于仓库根目录，如 `e2e/src/mocks/oidc-mock-idp.ts`）
  */
 
 /**
@@ -502,6 +504,145 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'auth-social',
+    label: '第三方社交登录与账号绑定',
+    description: '基于 ateng-boot-social 的 7 平台 OAuth2/OIDC 登录、一次票据绑定与双壳绑定解绑管理',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['AUTH_SOCIAL_DEP', 'AUTH_SOCIAL_CFG', 'AUTH_SOCIAL_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.boot\.social\./g, /ateng-boot-social/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.auth-social.enabled', 'ateng.boot.social.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_AUTH_SOCIAL_ENABLED', 'SOLID_SOCIAL_BOOT_ENABLED'],
+    server: {
+      mavenModules: [
+        'ateng-solid-ext-auth-social-api',
+        'ateng-solid-ext-auth-social-auth',
+        'ateng-solid-ext-auth-social-storage',
+      ],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-social-auth',
+          markerId: 'AUTH_SOCIAL_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-social-storage',
+          markerId: 'AUTH_SOCIAL_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-social-auth',
+          markerId: 'AUTH_SOCIAL_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-social-storage',
+          markerId: 'AUTH_SOCIAL_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/java/io/github/atengk/solid/cloud/auth/config/ExtAuthSocialDubboReferenceConfiguration.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteSocialBindingDubboFacade.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAuthSocialLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtAuthSocialIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtAuthSocialAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtAuthSocialEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAuthSocialContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAuthSocialRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtAuthSocialProperties', 'SocialAppConfigProvider'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'AUTH_SOCIAL_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'AUTH_SOCIAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+          markerId: 'AUTH_SOCIAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-local.example.yml',
+          markerId: 'AUTH_SOCIAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'AUTH_SOCIAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'AUTH_SOCIAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'AUTH_SOCIAL_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'AUTH_SOCIAL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'AUTH_SOCIAL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'AUTH_SOCIAL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'AUTH_SOCIAL_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-auth-social-bindings', 'solid-ext-auth-social'],
+      gatewayExcludePaths: ['/admin/ext/auth-social/authorize', '/admin/ext/auth-social/callback'],
+      securityExcludePaths: ['/admin/ext/auth-social/authorize', '/admin/ext/auth-social/callback'],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-auth-social'],
+      extraPaths: ['tests/extensions/extAuthSocialViews.spec.ts'],
+      jsMarkerBlocks: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-auth-social'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: ['dingtalk', 'feishu', 'gitee', 'oidc', 'wecom'],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/mocks/oidc-mock-idp.ts',
+        'e2e/src/clients/ext-auth-social-api-client.ts',
+        'e2e/src/core/ext-auth-social-rules.ts',
+        'e2e/src/pages/ext-auth-social-actions.ts',
+        'e2e/tests/e2e/ext-auth-social.spec.ts',
+        'e2e/tests/unit/ext-auth-social-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['AUTH_SOCIAL_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_AUTH_SOCIAL_ENABLED',
+        'SOLID_SOCIAL_BOOT_ENABLED',
+        'SOLID_EXT_AUTH_SOCIAL_ALLOWED_REDIRECT_ORIGINS',
+        'SOLID_SOCIAL_GITHUB_CLIENT_ID',
+        'SOLID_SOCIAL_GITHUB_CLIENT_SECRET',
+        'SOLID_SOCIAL_GITEE_CLIENT_ID',
+        'SOLID_SOCIAL_GITEE_CLIENT_SECRET',
+        'SOLID_SOCIAL_WECOM_CORP_ID',
+        'SOLID_SOCIAL_WECOM_AGENT_ID',
+        'SOLID_SOCIAL_WECOM_CLIENT_SECRET',
+        'SOLID_SOCIAL_OIDC_ISSUER_URI',
+        'SOLID_SOCIAL_OIDC_CLIENT_ID',
+        'SOLID_SOCIAL_OIDC_CLIENT_SECRET',
+      ],
+      envDefaults: {
+        SOLID_EXT_AUTH_SOCIAL_ALLOWED_REDIRECT_ORIGINS: '',
+        SOLID_SOCIAL_GITHUB_CLIENT_ID: 'YOUR_SOCIAL_GITHUB_CLIENT_ID',
+        SOLID_SOCIAL_GITHUB_CLIENT_SECRET: 'YOUR_SOCIAL_GITHUB_CLIENT_SECRET',
+        SOLID_SOCIAL_GITEE_CLIENT_ID: 'YOUR_SOCIAL_GITEE_CLIENT_ID',
+        SOLID_SOCIAL_GITEE_CLIENT_SECRET: 'YOUR_SOCIAL_GITEE_CLIENT_SECRET',
+        SOLID_SOCIAL_WECOM_CORP_ID: 'YOUR_SOCIAL_WECOM_CORP_ID',
+        SOLID_SOCIAL_WECOM_AGENT_ID: 'YOUR_SOCIAL_WECOM_AGENT_ID',
+        SOLID_SOCIAL_WECOM_CLIENT_SECRET: 'YOUR_SOCIAL_WECOM_CLIENT_SECRET',
+        SOLID_SOCIAL_OIDC_ISSUER_URI: '',
+        SOLID_SOCIAL_OIDC_CLIENT_ID: 'YOUR_SOCIAL_OIDC_CLIENT_ID',
+        SOLID_SOCIAL_OIDC_CLIENT_SECRET: 'YOUR_SOCIAL_OIDC_CLIENT_SECRET',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -560,6 +701,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
     const server = raw.server && typeof raw.server === 'object' ? raw.server : {};
     const adminWeb = raw.adminWeb && typeof raw.adminWeb === 'object' ? raw.adminWeb : {};
     const adminWebVben = raw.adminWebVben && typeof raw.adminWebVben === 'object' ? raw.adminWebVben : {};
+    const e2e = raw.e2e && typeof raw.e2e === 'object' ? raw.e2e : {};
     const compose = raw.compose && typeof raw.compose === 'object' ? raw.compose : {};
 
     const hostDependencies = Array.isArray(server.hostDependencies)
@@ -649,6 +791,9 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         extraPaths: toStringArray(adminWebVben.extraPaths),
         jsMarkerBlocks: adminWebVbenJsMarkers,
         cspellWords: toStringArray(adminWebVben.cspellWords),
+      },
+      e2e: {
+        extraPaths: toStringArray(e2e.extraPaths),
       },
       compose: {
         markerIds: toStringArray(compose.markerIds),
