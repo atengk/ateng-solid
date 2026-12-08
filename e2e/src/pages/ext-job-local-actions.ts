@@ -93,22 +93,11 @@ async function isJobStatusSwitchChecked(switchLocator: ReturnType<Page['locator'
   });
 }
 
-async function clickFormDrawerSave(page: Page, variant: AdminWebVariant): Promise<void> {
-  if (variant === 'admin-web-vben') {
-    const submitBtn = page.getByTestId('job-local-form-submit');
-    await expect(submitBtn).toBeVisible();
-    await expect(submitBtn).toBeEnabled();
-    await submitBtn.click();
-    return;
-  }
-  const drawerContainer = page
-    .locator('.el-drawer:visible')
-    .filter({ has: page.getByTestId('job-local-form-drawer') })
-    .last();
-  const confirmBtn = drawerContainer.getByRole('button', { name: /^确\s*定$/ }).last();
-  await expect(confirmBtn).toBeVisible();
-  await expect(confirmBtn).toBeEnabled();
-  await confirmBtn.click();
+async function clickFormDrawerSave(page: Page, _variant: AdminWebVariant): Promise<void> {
+  const submitBtn = page.getByTestId('job-local-form-submit').last();
+  await expect(submitBtn).toBeVisible();
+  await expect(submitBtn).toBeEnabled();
+  await submitBtn.click();
 }
 
 async function fillDescriptionInFormDrawer(
@@ -165,12 +154,15 @@ export async function loginJobLocalThroughUi(
 
   const loginRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/login') && resp.request().method() === 'POST',
+    { timeout: 20_000 },
   );
   const infoRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/info') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   const routesRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/routes') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
 
   await page.getByTestId('login-submit-btn').click();
@@ -236,9 +228,11 @@ export async function switchTenantForJobLocalObservationThroughUi(
 
   const infoRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/info') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   const routesRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/routes') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
 
   const optionBtn = page.getByTestId(`tenant-option-${targetTenant.tenantId}`);
@@ -281,9 +275,11 @@ export async function resetFromJobLocalObservationThroughUi(
 
   const infoRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/info') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   const routesRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/auth/routes') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   await resetBtn.click();
 
@@ -313,9 +309,11 @@ export async function openJobLocalPageThroughUi(
 ): Promise<{ clusterStatus: JobClusterStatusVO; pageData: PageResult<JobInfoVO> }> {
   const clusterRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/job-local/cluster-status') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   const pageRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/job-local/page') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
 
   // 若父目录“基础配置”尚未展开，先尝试展开后再点击子菜单“定时任务”；兜底直接跳转路由
@@ -372,10 +370,17 @@ export async function createDynamicJobThroughUi(
   await selectDropdownOption(page, variant, 'job-local-handler-select', options.handlerCode);
 
   const previewRespPromise = page.waitForResponse(
-    (resp) =>
-      resp.url().includes('/admin/ext/job-local/cron-preview') &&
-      resp.request().method() === 'GET' &&
-      decodeURIComponent(resp.url()).includes(expectedCron),
+    (resp) => {
+      if (!resp.url().includes('/admin/ext/job-local/cron-preview') || resp.request().method() !== 'GET') {
+        return false;
+      }
+      try {
+        return new URL(resp.url()).searchParams.get('cron')?.trim() === expectedCron;
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 20_000 },
   );
   if (variant === 'admin-web') {
     await page.getByTestId(`job-local-cron-preset-${presetLabel}`).click();
@@ -412,9 +417,11 @@ export async function createDynamicJobThroughUi(
 
   const createRespPromise = page.waitForResponse(
     (resp) => resp.url().endsWith('/admin/ext/job-local') && resp.request().method() === 'POST',
+    { timeout: 20_000 },
   );
   const refreshRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/job-local/page') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   await clickFormDrawerSave(page, variant);
 
@@ -459,6 +466,7 @@ export async function triggerJobThroughUi(
   const triggerRespPromise = page.waitForResponse(
     (resp) =>
       /\/admin\/ext\/job-local\/\d+\/trigger/.test(resp.url()) && resp.request().method() === 'POST',
+    { timeout: 20_000 },
   );
   await page.getByTestId('job-local-trigger-submit').click();
 
@@ -494,6 +502,7 @@ export async function inspectJobLogDetailThroughUi(
 ): Promise<{ detail: JobLogDetailVO; preTexts: string[] }> {
   const logsPageRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/job-local/logs/page') && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   const logBtn = visibleByTestId(page, `job-local-log-btn-${options.jobName}`);
   await expect(logBtn).toBeVisible();
@@ -513,6 +522,7 @@ export async function inspectJobLogDetailThroughUi(
     (resp) =>
       resp.url().includes(`/admin/ext/job-local/logs/${encodeURIComponent(options.logId)}`) &&
       resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   await detailBtn.click();
 
@@ -570,6 +580,7 @@ export async function toggleJobStatusThroughUi(
   const statusRespPromise = page.waitForResponse(
     (resp) =>
       /\/admin\/ext\/job-local\/\d+\/status/.test(resp.url()) && resp.request().method() === 'PUT',
+    { timeout: 20_000 },
   );
   await sw.click();
 
@@ -607,6 +618,7 @@ export async function editDynamicJobDescriptionThroughUi(
   const detailRespPromise = page.waitForResponse(
     (resp) =>
       /\/admin\/ext\/job-local\/\d+$/.test(resp.url()) && resp.request().method() === 'GET',
+    { timeout: 20_000 },
   );
   await editBtn.click();
 
@@ -623,6 +635,7 @@ export async function editDynamicJobDescriptionThroughUi(
 
   const updateRespPromise = page.waitForResponse(
     (resp) => /\/admin\/ext\/job-local\/\d+$/.test(resp.url()) && resp.request().method() === 'PUT',
+    { timeout: 20_000 },
   );
   await clickFormDrawerSave(page, variant);
 
@@ -654,6 +667,7 @@ export async function deleteDynamicJobThroughUi(
   const deleteRespPromise = page.waitForResponse(
     (resp) =>
       /\/admin\/ext\/job-local\/[^/]+$/.test(resp.url()) && resp.request().method() === 'DELETE',
+    { timeout: 20_000 },
   );
   await deleteBtn.click();
   await confirmActionModal(page, variant, /确认删除/);

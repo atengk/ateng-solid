@@ -739,8 +739,8 @@ test('E2E-EXT-1: omitting --extensions and 1.1 schema default to keeping all ext
     assert.equal(res2.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(res2.report.guardReport.residualHits, []);
   } finally {
-    fs.rmSync(dirDefault, { recursive: true, force: true });
-    fs.rmSync(dirLegacy11, { recursive: true, force: true });
+    fs.rmSync(dirDefault, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirLegacy11, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -847,7 +847,7 @@ test('E2E-EXT-2: --mode full --extensions alpha physically prunes beta across se
     assert.equal(srvEnv.includes('EXT_BETA'), false);
     assert.ok(srvEnv.includes('ACME_ERP_EXT_ALPHA_BUCKET'));
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -888,7 +888,7 @@ test('E2E-EXT-3: --mode full --extensions none prunes all extensions cleanly', a
     const cspell = JSON.parse(fs.readFileSync(path.join(dir, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'));
     assert.deepEqual(cspell.words, ['vben']);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -1017,9 +1017,9 @@ test('E2E-EXT-4: --mode brand preserves all extension files while flipping non-p
     assert.match(implicitRootEnv, /^SOLID_EXT_ALPHA_ENABLED=false$/m);
     assert.match(implicitRootEnv, /^SOLID_EXT_BETA_ENABLED=false$/m);
   } finally {
-    fs.rmSync(dirAlpha, { recursive: true, force: true });
-    fs.rmSync(dirNone, { recursive: true, force: true });
-    fs.rmSync(dirImplicitPruned, { recursive: true, force: true });
+    fs.rmSync(dirAlpha, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirImplicitPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -1101,7 +1101,7 @@ test('E2E-EXT-5: verifyFoundationIntegrity still rejects non-extension anchor dr
     assert.equal(integrity.ok, false);
     assert.ok(integrity.diffs.some(d => d.anchor === '@atengk/vue'));
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -1182,8 +1182,8 @@ test('E2E-EXT-6: single-repo contexts (single-server & single-admin-web-vben) su
     const vbenCspell = JSON.parse(fs.readFileSync(path.join(vbenWs, 'ateng-solid-admin-web-vben', 'cspell.json'), 'utf8'));
     assert.deepEqual(vbenCspell.words, ['vben', 'extalpha']);
   } finally {
-    fs.rmSync(srvWs, { recursive: true, force: true });
-    fs.rmSync(vbenWs, { recursive: true, force: true });
+    fs.rmSync(srvWs, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(vbenWs, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -1554,9 +1554,9 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.match(brandBootYml, /realtime:\s*\r?\n[\s\S]*?enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:false\}/);
     assert.match(brandBootYml, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:false\}\r?\n\s*realtime-enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:false\}/);
   } finally {
-    fs.rmSync(dirPruned, { recursive: true, force: true });
-    fs.rmSync(dirKept, { recursive: true, force: true });
-    fs.rmSync(dirBrand, { recursive: true, force: true });
+    fs.rmSync(dirPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirKept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrand, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -1814,8 +1814,8 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED=false$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false$/m);
   } finally {
-    fs.rmSync(dirAll, { recursive: true, force: true });
-    fs.rmSync(dirBrandNotice, { recursive: true, force: true });
+    fs.rmSync(dirAll, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandNotice, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -2000,8 +2000,8 @@ test('REAL-EXT-6: real workspace prunes openapi cleanly on --extensions file,not
     assert.match(brandBootBase, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:false\}/);
     assert.match(brandBootBase, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:false\}/);
   } finally {
-    fs.rmSync(dirFileNoticeOnly, { recursive: true, force: true });
-    fs.rmSync(dirBrandOpenApi, { recursive: true, force: true });
+    fs.rmSync(dirFileNoticeOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandOpenApi, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -2298,9 +2298,9 @@ test('REAL-EXT-8: real workspace prunes auth-otp cleanly on --extensions file,no
       assert.match(envContent, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
     }
   } finally {
-    fs.rmSync(dirNoAuthOtp, { recursive: true, force: true });
-    fs.rmSync(dirAuthOtpOnly, { recursive: true, force: true });
-    fs.rmSync(dirBrandAuthOtp, { recursive: true, force: true });
+    fs.rmSync(dirNoAuthOtp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAuthOtpOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandAuthOtp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -2665,8 +2665,8 @@ test('REAL-EXT-10: real workspace prunes job-local cleanly on --extensions file,
       assert.match(envContent, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
     }
   } finally {
-    fs.rmSync(dirNoJobLocal, { recursive: true, force: true });
-    fs.rmSync(dirJobLocalOnly, { recursive: true, force: true });
-    fs.rmSync(dirBrandJobLocal, { recursive: true, force: true });
+    fs.rmSync(dirNoJobLocal, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirJobLocalOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandJobLocal, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

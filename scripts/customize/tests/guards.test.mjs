@@ -21,7 +21,7 @@ import { validateAndNormalizeInput } from '../schema.mjs';
 
 test('blocks prerelease SNAPSHOT and yalc dependencies unless allowPrerelease is true', t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-guard-test-'));
-  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   const srvDir = path.join(tmpDir, 'server');
   const webDir = path.join(tmpDir, 'web');
@@ -41,7 +41,7 @@ test('blocks prerelease SNAPSHOT and yalc dependencies unless allowPrerelease is
 
 test('verifies foundation integrity and catches residual solid identifiers while ignoring allowed tokens', t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-res-test-'));
-  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   const srcDir = path.join(tmpDir, 'src');
   fs.mkdirSync(srcDir, { recursive: true });
@@ -76,7 +76,7 @@ public class Demo {}
 
 test('brand mode scanResiduals ignores Ateng@Test2026 and docs/ while catching runtime Ateng@2026 leaks', t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-brand-guard-'));
-  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   const docsDir = path.join(tmpDir, 'docs', 'specs');
   const srcDir = path.join(tmpDir, 'src', 'test');

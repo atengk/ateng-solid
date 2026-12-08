@@ -1,4 +1,5 @@
 import { expect, request as playwrightRequest } from '@playwright/test';
+import { SolidApiClient } from '../../src/clients/api-client';
 import {
   assertCloudInternalShellsReady,
   callThroughGatewayAndVerifyHeaders,
@@ -67,8 +68,6 @@ const BASE_TENANT_PACKAGE_MENU_IDS = [
   '1500',
   '1501',
   '2000',
-  '2100',
-  '2101',
   '2200',
   '2201',
 ];
@@ -197,8 +196,9 @@ test.describe('ext-job-local 全栈黑盒验收闭环 @ext-job-local', () => {
         '/admin/ext/job-local/cluster-status',
       );
 
-      // Cloud 网关针对 /admin/ext/job-local/** 零匿名白名单，匿名直访必被拦 401
-      const anonGwJobProbe = await new ExtJobLocalApiClient(api).probeRaw(
+      // Cloud 网关针对 /admin/ext/job-local/** 零匿名白名单，匿名直访必被拦 401（独立隔离 Cookie 上下文）
+      const anonGwApi = new SolidApiClient(reqCtx, e2eConfig.apiBaseUrl);
+      const anonGwJobProbe = await new ExtJobLocalApiClient(anonGwApi).probeRaw(
         'GET',
         '/admin/ext/job-local/page',
         { params: { current: 1, size: 5 } },

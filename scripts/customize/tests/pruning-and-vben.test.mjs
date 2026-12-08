@@ -328,7 +328,7 @@ test('base container images and @vben/* packages are protected and ignored by re
     }).config);
     assert.deepEqual(scanResiduals([tmp], id), []);
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -369,7 +369,7 @@ test('E2E-1: monolith + admin-web prunes cloud, vben and e2e cleanly', async () 
     const ciText = fs.readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
     assert.ok(!ciText.includes('verify-e2e-static'));
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -419,7 +419,7 @@ test('E2E-2: cloud + admin-web-vben converges single vben name and retains core-
     assertBashSyntaxOk(path.join(root, 'scripts', 'nova-cloud.sh'));
     assertBashSyntaxOk(path.join(root, 'deploy', 'compose', 'deploy.sh'));
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -440,7 +440,7 @@ test('E2E-3 & E2E-4: both+both --keep-e2e and monorepo monolith+vben both pass g
     assertBashSyntaxOk(path.join(f3.root, 'scripts', 'omni-hub.sh'));
     assertBashSyntaxOk(path.join(f3.root, 'deploy', 'compose', 'deploy.sh'));
   } finally {
-    fs.rmSync(f3.root, { recursive: true, force: true });
+    fs.rmSync(f3.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 
   const f4 = createFullStackFixture();
@@ -459,7 +459,7 @@ test('E2E-3 & E2E-4: both+both --keep-e2e and monorepo monolith+vben both pass g
     assert.ok(fs.existsSync(path.join(f4.root, 'mono-erp-admin-web', 'docs', 'agents', 'vben-and-antdv-next.md')));
     assertBashSyntaxOk(path.join(f4.root, 'scripts', 'workspace.sh'));
   } finally {
-    fs.rmSync(f4.root, { recursive: true, force: true });
+    fs.rmSync(f4.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -485,7 +485,7 @@ test('E2E-5..7: brand pruning, single-side none, and prerelease scoping', async 
     assert.ok(fs.existsSync(path.join(f5.root, 'ateng-solid-admin-web-vben', 'apps', 'web-solid')));
     assertBashSyntaxOk(path.join(f5.root, 'scripts', 'solid.sh'));
   } finally {
-    fs.rmSync(f5.root, { recursive: true, force: true });
+    fs.rmSync(f5.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 
   const f6 = createFullStackFixture();
@@ -501,7 +501,7 @@ test('E2E-5..7: brand pruning, single-side none, and prerelease scoping', async 
     assert.equal(fs.existsSync(path.join(f6.root, 'deploy')), false);
     assertBashSyntaxOk(path.join(f6.root, 'scripts', 'ui-only.sh'));
   } finally {
-    fs.rmSync(f6.root, { recursive: true, force: true });
+    fs.rmSync(f6.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 
   // Scoped prerelease gate ignores pruned repos/cloud modules
@@ -520,7 +520,7 @@ test('E2E-5..7: brand pruning, single-side none, and prerelease scoping', async 
     assert.equal(before['io.github.atengk.cloud.'], undefined);
     assert.equal(verifyFoundationIntegrity(before, before).ok, true);
   } finally {
-    fs.rmSync(f7.root, { recursive: true, force: true });
+    fs.rmSync(f7.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -538,7 +538,7 @@ test('single-repo contexts (single-server cloud & single-admin-web-vben) and mon
     assert.ok(fs.existsSync(path.join(fSingleSrv.srv, 'srv-cloud-core-tests', 'src', 'test', 'java', 'com', 'srv', 'cloud', 'SrvCloudApplication.java')));
     assert.equal(fs.existsSync(path.join(fSingleSrv.srv, 'scripts', 'server.sh')), false);
   } finally {
-    fs.rmSync(fSingleSrv.root, { recursive: true, force: true });
+    fs.rmSync(fSingleSrv.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 
   const fSingleVben = createFullStackFixture();
@@ -558,7 +558,7 @@ test('single-repo contexts (single-server cloud & single-admin-web-vben) and mon
     const brandSpec = fs.readFileSync(path.join(fSingleVben.vben, 'apps', 'web-admin', 'src', '__tests__', 'brand-and-layout.spec.ts'), 'utf8');
     assert.ok(brandSpec.includes("public/favicon.png"));
   } finally {
-    fs.rmSync(fSingleVben.root, { recursive: true, force: true });
+    fs.rmSync(fSingleVben.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 
   const fSrvOnly = createFullStackFixture();
@@ -577,6 +577,6 @@ test('single-repo contexts (single-server cloud & single-admin-web-vben) and mon
     assert.equal(fs.existsSync(path.join(fSrvOnly.root, 'deploy', 'compose')), false);
     assertBashSyntaxOk(path.join(fSrvOnly.root, 'scripts', 'api-core.sh'));
   } finally {
-    fs.rmSync(fSrvOnly.root, { recursive: true, force: true });
+    fs.rmSync(fSrvOnly.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

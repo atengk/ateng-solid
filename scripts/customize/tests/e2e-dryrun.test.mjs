@@ -79,7 +79,7 @@ function buildMinimalWorkspaceFixture(rootDir, { prerelease = false } = {}) {
 
 test('dry-run outputs valid JSON and performs zero disk writes', async t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-dryrun-'));
-  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   buildMinimalWorkspaceFixture(tmpDir, { prerelease: false });
 
   const { exitCode, report } = await runCli([
@@ -109,7 +109,7 @@ test('dry-run outputs valid JSON and performs zero disk writes', async t => {
 
 test('blocks prerelease fixture when allow-prerelease is omitted and succeeds on execution with flag', async t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-exec-'));
-  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   buildMinimalWorkspaceFixture(tmpDir, { prerelease: true });
 
   const blocked = await runCli([
