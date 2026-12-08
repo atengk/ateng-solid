@@ -10,6 +10,10 @@ import {
   assertOtpSendRejectedExtOff,
   assertUnsupportedGrantTypeRejected,
 } from '../core/ext-auth-otp-rules';
+import {
+  assertSocialEndpointRejectedExtOff,
+  assertSocialGrantRejectedExtOff,
+} from '../core/ext-auth-social-rules';
 import { assertJobLocalEndpointNotFoundExtOff } from '../core/ext-job-local-rules';
 import {
   assertAdminProfileExtOff,
@@ -120,6 +124,9 @@ export async function assertLoginExtOffUiClean(page: Page): Promise<void> {
   await expect(page.getByTestId('login-tab-email')).toHaveCount(0);
   await expect(page.getByTestId('login-otp-target-input')).toHaveCount(0);
   await expect(page.getByTestId('login-otp-send-btn')).toHaveCount(0);
+  await expect(page.getByTestId('login-social-section')).toHaveCount(0);
+  await expect(page.getByTestId('login-overlay-banner')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="login-social-btn-"]')).toHaveCount(0);
 }
 
 /**
@@ -226,6 +233,108 @@ export async function verifyJobLocalExtOffEndpointsRejected(
       `${contextLabel} 匿名直访 /admin/ext/job-local/page 应被网关拦截返回 401，实际 HTTP=${anonRaw.status()} code=${String(anonBody.code)}`,
     ).toBe(true);
   }
+}
+
+/**
+ * 校验 `ext=off` 纯内核状态下 `ext-auth-social` 授权/回调/绑定管理端点与 `social` 授权模式均被拒绝；
+ * Cloud 模式下同步核验网关对 `/admin/ext/auth-social/bindings` 的匿名 `401` 拦截。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名探测开关
+ */
+export async function verifySocialExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const anonAuthorizeRaw = await anonApi.fetchRaw('POST', '/admin/ext/auth-social/authorize', {
+    data: { providerKey: 'oidc-e2e', mode: 'login' },
+  });
+  const anonAuthorizeBody = (await anonAuthorizeRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertSocialEndpointRejectedExtOff(
+    {
+      status: anonAuthorizeRaw.status(),
+      code: anonAuthorizeBody.code,
+      msg: anonAuthorizeBody.msg,
+    },
+    'anonymous',
+    `${contextLabel} 匿名 POST /admin/ext/auth-social/authorize`,
+  );
+
+  const anonCallbackRaw = await anonApi.fetchRaw('POST', '/admin/ext/auth-social/callback', {
+    data: { state: 'extoff-state', code: 'extoff-code' },
+  });
+  const anonCallbackBody = (await anonCallbackRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertSocialEndpointRejectedExtOff(
+    {
+      status: anonCallbackRaw.status(),
+      code: anonCallbackBody.code,
+      msg: anonCallbackBody.msg,
+    },
+    'anonymous',
+    `${contextLabel} 匿名 POST /admin/ext/auth-social/callback`,
+  );
+
+  for (const reqSpec of [
+    {
+      method: 'POST' as const,
+      path: '/admin/ext/auth-social/authorize',
+      data: { providerKey: 'oidc-e2e', mode: 'login' },
+    },
+    {
+      method: 'POST' as const,
+      path: '/admin/ext/auth-social/callback',
+      data: { state: 'extoff-state', code: 'extoff-code' },
+    },
+    { method: 'GET' as const, path: '/admin/ext/auth-social/bindings' },
+    { method: 'DELETE' as const, path: '/admin/ext/auth-social/bindings/oidc-e2e' },
+  ]) {
+    const authRaw = await authApi.fetchRaw(
+      reqSpec.method,
+      reqSpec.path,
+      reqSpec.data ? { data: reqSpec.data } : {},
+    );
+    const authBody = (await authRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertSocialEndpointRejectedExtOff(
+      { status: authRaw.status(), code: authBody.code, msg: authBody.msg },
+      'authenticated',
+      `${contextLabel} 已登录 ${reqSpec.method} ${reqSpec.path}`,
+    );
+  }
+
+  if (options.checkGatewayAnonymous) {
+    const anonBindingsRaw = await anonApi.fetchRaw('GET', '/admin/ext/auth-social/bindings');
+    const anonBindingsBody = (await anonBindingsRaw.json().catch(() => ({}))) as { code?: number };
+    expect(
+      anonBindingsRaw.status() === 401 || anonBindingsBody.code === 401,
+      `${contextLabel} 匿名直访 /admin/ext/auth-social/bindings 应被网关拦截返回 401，实际 HTTP=${anonBindingsRaw.status()} code=${String(anonBindingsBody.code)}`,
+    ).toBe(true);
+  }
+
+  const socialGrantRaw = await anonApi.fetchRaw('POST', '/admin/auth/login', {
+    data: {
+      grantType: 'social',
+      tenantCode: '000000',
+      extras: { ticket: 'extoff-ticket' },
+    },
+  });
+  const socialGrantBody = (await socialGrantRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertSocialGrantRejectedExtOff(
+    { status: socialGrantRaw.status(), code: socialGrantBody.code, msg: socialGrantBody.msg },
+    `${contextLabel} /admin/auth/login`,
+  );
 }
 
 /**
