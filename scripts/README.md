@@ -146,7 +146,7 @@ bash scripts/workspace.sh checkout dev
 | `-n`, `--lines` | `logs` | `100` | 显示末尾日志行数 |
 | `--error` | `logs` | `false` | 仅查看后端 `prod` 错误日志（`*-error.log`） |
 | `--smoke` | `test` | `false` | 等价 `--suite smoke`，仅运行 `@smoke` 冒烟分层 |
-| `--suite` | `test` | `all` | 指定测试分层：`all`、`smoke`、`tenant`、`auth`、`cloud`、`ext-file`、`ext-notice`、`ext-openapi` |
+| `--suite` | `test` | `all` | 指定测试分层：`all`、`smoke`、`tenant`、`auth`、`cloud`、`ext-file`、`ext-notice`、`ext-openapi`、`ext-auth-otp`、`ext-job-local` |
 | `--with-unit` | `test` | `false` | 运行 Playwright 前同步执行 `pnpm --dir e2e run test:unit` |
 | `--browser` | `test` | Windows 默认 `chrome` / 其它 `chromium` | 指定 Playwright 浏览器通道：`chrome`、`msedge`、`chromium` |
 | `--captcha` | `test` | 复用当前探测或 `matrix` 切换 | 控制图形验证码开关：`true`、`false`、`matrix`（依次实跑双态，测后自动还原） |
@@ -169,7 +169,7 @@ bash scripts/workspace.sh checkout dev
 | `SOLID_GATEWAY_PORT` / `SOLID_AUTH_PORT` / `SOLID_SYSTEM_PORT` | `28100` / `28101` / `28102` | Cloud / E2E | Cloud 微服务三壳监听与 E2E 探测端口 |
 | `APP_JAR` / `JAVA_OPTS` | 空 | 后端运行 | 自定义可执行 JAR 与 JVM 启动选项 |
 | `SOLID_APP_ARGS` / `SOLID_WEB_ARGS` | 空 | 启停编排 | 后端应用参数与前端 Vite CLI 参数环境变量兜底 |
-| `SOLID_EXT_FILE_ENABLED` / `SOLID_EXT_NOTICE_ENABLED` / `SOLID_EXT_NOTICE_REALTIME_ENABLED` / `SOLID_EXT_OPENAPI_ENABLED` | `false`（对应 `--suite` 时默认开为 `true`） | E2E 服务编排 | 测中注入与测后还原后端扩展模块运行时开关 |
+| `SOLID_EXT_FILE_ENABLED` / `SOLID_EXT_NOTICE_ENABLED` / `SOLID_EXT_NOTICE_REALTIME_ENABLED` / `SOLID_EXT_OPENAPI_ENABLED` / `SOLID_EXT_AUTH_OTP_*` / `SOLID_EXT_JOB_LOCAL_ENABLED` / `SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED` | `false`（对应 `--suite` 时默认开为 `true`） | E2E 服务编排 | 测中注入与测后还原后端扩展模块运行时开关 |
 
 2. **四层参数优先级与冲突拦截**：
    - **后端应用参数**：`SOLID_APP_ARGS` 兜底 ➔ `--server-args "..."` 覆盖 ➔ 单端 `server` 末尾 `-- <args...>` 追加在最后；
@@ -205,6 +205,8 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 bash scripts/solid.sh test all --suite ext-file
 bash scripts/solid.sh test all --suite ext-notice
 bash scripts/solid.sh test all --suite ext-openapi
+bash scripts/solid.sh test all --suite ext-auth-otp
+bash scripts/solid.sh test all --suite ext-job-local
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 ```
 

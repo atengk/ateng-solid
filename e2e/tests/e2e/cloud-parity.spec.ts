@@ -34,6 +34,7 @@ import {
   loginThroughUi,
   verifyAndUpdateProfileThroughUi,
   verifyCoreSystemPagesThroughUi,
+  verifyJobLocalExtOffEndpointsRejected,
   verifyOtpExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
 import {
@@ -272,6 +273,12 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       probeAdminApi,
       `Cloud 网关 ${targetVariant}`,
       { checkGatewayNonWhitelist: true },
+    );
+    await verifyJobLocalExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
     );
 
     await verifyCoreSystemPagesThroughUi(page, {

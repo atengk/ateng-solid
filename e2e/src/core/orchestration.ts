@@ -16,7 +16,8 @@ export type TestSuiteTier =
   | 'ext-file'
   | 'ext-notice'
   | 'ext-openapi'
-  | 'ext-auth-otp';
+  | 'ext-auth-otp'
+  | 'ext-job-local';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
 export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
@@ -175,13 +176,13 @@ function buildAllCaptchaOffSteps(
     serverMode === 'monolith' ? '|@cloud' : serverMode === 'cloud' ? '|@cloud-tenant' : '';
   const tenantOffInvert =
     (withCaptchaFlag
-      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp'
-      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp') +
+      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local'
+      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local') +
     cloudExcludeSuffix;
   const tenantOnInvert =
     (withCaptchaFlag
-      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp'
-      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp') +
+      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local'
+      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local') +
     (serverMode === 'monolith' ? '|@cloud' : '');
   const tenantOnMatrixGrep = serverMode === 'cloud' ? '@tenant-on|@cloud' : '@tenant-on';
 
@@ -364,6 +365,17 @@ export function resolveSuiteExecutionSteps(
           grep: '@ext-auth-otp',
           requireTenantEnabled: true,
           requireCaptchaEnabled: true,
+        },
+      ];
+    }
+    case 'ext-job-local': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      return [
+        {
+          label: serverMode === 'cloud' ? 'ext-job-local (cloud)' : 'ext-job-local (monolith)',
+          grep: '@ext-job-local',
+          requireTenantEnabled: true,
+          ...captchaField,
         },
       ];
     }

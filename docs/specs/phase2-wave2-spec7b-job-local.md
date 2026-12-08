@@ -1,6 +1,6 @@
 # 第二阶段 Wave 2 详细实施规格 — Spec 7B：平台级轻量定时任务与执行日志管理 (`ext-job-local`)
 
-> **文档状态**：`待编码 · 已完成 /grill-with-docs 与 /to-spec 评审（关联主工单 #175）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；本规格细化承接下游实施工单 `T1 ~ T6`，严守无业务源码提前侵入）。
+> **文档状态**：`已落地 · T1 ~ T6 已完成（关联主工单 #175；依据 AGENTS.md 重型任务门禁完成全栈实现、E2E 验收套件与四仓索引文档 1:1 逆向收口）`。
 >
 > **上游蓝图与决策真源**：[Wave 2 总蓝图](./phase2-wave2-extensions-blueprint.md) · [R1 一手任务调度调研](./_research/phase2-wave2-job-and-snailjob-capabilities.md) · [`ADR-0005`](../adr/0005-kernel-plus-pluggable-extensions.md) · [`ADR-0014`（轻量定时任务白名单执行、异步日志与集群同步架构决策）](../../ateng-solid-server/docs/adr/0014-ext-job-local-whitelist-and-sync-architecture.md) · [`ateng-solid-ext-job-local/CONTEXT.md`](../../ateng-solid-server/ateng-solid-ext-job-local/CONTEXT.md) · [`contracts.md`](../agents/contracts.md) · [`foundation-enhancements-checklist.md`](./foundation-enhancements-checklist.md)
 >

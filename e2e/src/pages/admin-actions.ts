@@ -10,6 +10,7 @@ import {
   assertOtpSendRejectedExtOff,
   assertUnsupportedGrantTypeRejected,
 } from '../core/ext-auth-otp-rules';
+import { assertJobLocalEndpointNotFoundExtOff } from '../core/ext-job-local-rules';
 import {
   assertAdminProfileExtOff,
   assertLoginConfigExtOff,
@@ -181,6 +182,49 @@ export async function verifyOtpExtOffEndpointsRejected(
       grantType,
       `${contextLabel} /admin/auth/login`,
     );
+  }
+}
+
+/**
+ * 校验 `ext=off` 纯内核状态下 `/admin/ext/job-local/**` 已登录访问均稳定返回 `404`；
+ * Cloud 模式下可选核验匿名请求在网关侧即被拦截返回 `401`。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选网关匿名拦截验证开关
+ */
+export async function verifyJobLocalExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  for (const jobOffPath of [
+    '/admin/ext/job-local/page',
+    '/admin/ext/job-local/cluster-status',
+    '/admin/ext/job-local/handlers',
+    '/admin/ext/job-local/logs/page',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', jobOffPath, {
+      params: jobOffPath.endsWith('/page') ? { current: 1, size: 5 } : undefined,
+    });
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertJobLocalEndpointNotFoundExtOff(
+      { status: raw.status(), code: body.code, msg: body.msg },
+      `${contextLabel} 直访 ${jobOffPath}`,
+    );
+  }
+
+  if (options.checkGatewayAnonymous) {
+    const anonRaw = await anonApi.fetchRaw('GET', '/admin/ext/job-local/page', {
+      params: { current: 1, size: 5 },
+    });
+    const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number };
+    expect(
+      anonRaw.status() === 401 || anonBody.code === 401,
+      `${contextLabel} 匿名直访 /admin/ext/job-local/page 应被网关拦截返回 401，实际 HTTP=${anonRaw.status()} code=${String(anonBody.code)}`,
+    ).toBe(true);
   }
 }
 
