@@ -2793,8 +2793,8 @@ test('REAL-EXT-11: OFFICIAL_EXTENSIONS registers auth-social completely and rend
   assert.deepEqual(socialSpec.adminWebVben.cspellWords, ['dingtalk', 'feishu', 'gitee', 'oidc', 'wecom']);
   assert.equal(socialSpec.e2e.extraPaths.length, 6);
   assert.deepEqual(socialSpec.compose.markerIds, ['AUTH_SOCIAL_COMPOSE']);
-  assert.equal(socialSpec.compose.envVars.length, 13);
-  assert.equal(Object.keys(socialSpec.compose.envDefaults).length, 11);
+  assert.equal(socialSpec.compose.envVars.length, 20);
+  assert.equal(Object.keys(socialSpec.compose.envDefaults).length, 18);
 
   const buildEnv = (mode, extensions) => {
     const { valid, errors, config } = validateAndNormalizeInput({
@@ -2818,6 +2818,9 @@ test('REAL-EXT-11: OFFICIAL_EXTENSIONS registers auth-social completely and rend
   assert.match(fullAllEnv, /^ACME_ERP_EXT_AUTH_SOCIAL_ALLOWED_REDIRECT_ORIGINS=$/m);
   assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_GITHUB_CLIENT_ID=YOUR_SOCIAL_GITHUB_CLIENT_ID$/m);
   assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_WECOM_CORP_ID=YOUR_SOCIAL_WECOM_CORP_ID$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_DINGTALK_CLIENT_ID=YOUR_SOCIAL_DINGTALK_CLIENT_ID$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_FEISHU_CLIENT_ID=YOUR_SOCIAL_FEISHU_CLIENT_ID$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_WECHAT_OPEN_CLIENT_ID=YOUR_SOCIAL_WECHAT_OPEN_CLIENT_ID$/m);
   assert.match(fullAllEnv, /^ACME_ERP_SOCIAL_OIDC_CLIENT_SECRET=YOUR_SOCIAL_OIDC_CLIENT_SECRET$/m);
   assert.equal(fullAllEnv.includes('SOLID_EXT_AUTH_SOCIAL'), false);
   assert.equal(fullAllEnv.includes('SOLID_SOCIAL_'), false);
@@ -2826,6 +2829,9 @@ test('REAL-EXT-11: OFFICIAL_EXTENSIONS registers auth-social completely and rend
   assert.match(fullSocialOnlyEnv, /^ACME_ERP_EXT_AUTH_SOCIAL_ENABLED=true$/m);
   assert.match(fullSocialOnlyEnv, /^ACME_ERP_SOCIAL_BOOT_ENABLED=true$/m);
   assert.match(fullSocialOnlyEnv, /^ACME_ERP_SOCIAL_GITEE_CLIENT_ID=YOUR_SOCIAL_GITEE_CLIENT_ID$/m);
+  assert.match(fullSocialOnlyEnv, /^ACME_ERP_SOCIAL_DINGTALK_CLIENT_ID=YOUR_SOCIAL_DINGTALK_CLIENT_ID$/m);
+  assert.match(fullSocialOnlyEnv, /^ACME_ERP_SOCIAL_FEISHU_CLIENT_ID=YOUR_SOCIAL_FEISHU_CLIENT_ID$/m);
+  assert.match(fullSocialOnlyEnv, /^ACME_ERP_SOCIAL_WECHAT_OPEN_CLIENT_ID=YOUR_SOCIAL_WECHAT_OPEN_CLIENT_ID$/m);
   assert.equal(fullSocialOnlyEnv.includes('EXT_FILE'), false);
   assert.equal(fullSocialOnlyEnv.includes('EXT_NOTICE'), false);
   assert.equal(fullSocialOnlyEnv.includes('EXT_OPENAPI'), false);
