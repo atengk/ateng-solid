@@ -14,6 +14,10 @@ import {
   assertSocialEndpointRejectedExtOff,
   assertSocialGrantRejectedExtOff,
 } from '../core/ext-auth-social-rules';
+import {
+  assertMfaEndpointRejectedExtOff,
+  assertMfaGrantRejectedExtOff,
+} from '../core/ext-auth-mfa-rules';
 import { assertJobLocalEndpointNotFoundExtOff } from '../core/ext-job-local-rules';
 import {
   assertAdminProfileExtOff,
@@ -126,6 +130,7 @@ export async function assertLoginExtOffUiClean(page: Page): Promise<void> {
   await expect(page.getByTestId('login-otp-send-btn')).toHaveCount(0);
   await expect(page.getByTestId('login-social-section')).toHaveCount(0);
   await expect(page.getByTestId('login-overlay-banner')).toHaveCount(0);
+  await expect(page.getByTestId('login-challenge-panel')).toHaveCount(0);
   await expect(page.locator('[data-testid^="login-social-btn-"]')).toHaveCount(0);
 }
 
@@ -333,6 +338,94 @@ export async function verifySocialExtOffEndpointsRejected(
   };
   assertSocialGrantRejectedExtOff(
     { status: socialGrantRaw.status(), code: socialGrantBody.code, msg: socialGrantBody.msg },
+    `${contextLabel} /admin/auth/login`,
+  );
+}
+
+/**
+ * 校验 `ext=off` 纯内核状态下 `ext-auth-mfa` 全部端点（`/setup/init`、`/personal/*`、`/admin/*`）
+ * 与 `grantType = "mfa"` 授权模式均被拒绝；Cloud 模式下同步校验网关拦截非白名单子路径返回 `401`。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名探测开关
+ */
+export async function verifyMfaExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const anonSetupRaw = await anonApi.fetchRaw('POST', '/admin/ext/auth-mfa/setup/init', {
+    data: { challengeToken: 'extoff-setup-token' },
+  });
+  const anonSetupBody = (await anonSetupRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertMfaEndpointRejectedExtOff(
+    { status: anonSetupRaw.status(), code: anonSetupBody.code, msg: anonSetupBody.msg },
+    'anonymous',
+    `${contextLabel} 匿名 POST /admin/ext/auth-mfa/setup/init`,
+  );
+
+  for (const reqSpec of [
+    {
+      method: 'POST' as const,
+      path: '/admin/ext/auth-mfa/setup/init',
+      data: { challengeToken: 'extoff-setup-token' },
+    },
+    { method: 'GET' as const, path: '/admin/ext/auth-mfa/personal/status' },
+    { method: 'POST' as const, path: '/admin/ext/auth-mfa/personal/bind/init' },
+    { method: 'GET' as const, path: '/admin/ext/auth-mfa/admin/policy' },
+    {
+      method: 'GET' as const,
+      path: '/admin/ext/auth-mfa/admin/page',
+      params: { current: 1, size: 5 },
+    },
+  ]) {
+    const authRaw = await authApi.fetchRaw(reqSpec.method, reqSpec.path, {
+      data: reqSpec.data,
+      params: reqSpec.params,
+    });
+    const authBody = (await authRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertMfaEndpointRejectedExtOff(
+      { status: authRaw.status(), code: authBody.code, msg: authBody.msg },
+      'authenticated',
+      `${contextLabel} 已登录 ${reqSpec.method} ${reqSpec.path}`,
+    );
+  }
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwProtectedPath of [
+      '/admin/ext/auth-mfa/personal/status',
+      '/admin/ext/auth-mfa/admin/page',
+    ]) {
+      const anonProtectedRaw = await anonApi.fetchRaw('GET', gwProtectedPath);
+      const anonProtectedBody = (await anonProtectedRaw.json().catch(() => ({}))) as {
+        code?: number;
+      };
+      expect(
+        anonProtectedRaw.status() === 401 || anonProtectedBody.code === 401,
+        `${contextLabel} 匿名直访 ${gwProtectedPath} 应被网关拦截返回 401，实际 HTTP=${anonProtectedRaw.status()} code=${String(anonProtectedBody.code)}`,
+      ).toBe(true);
+    }
+  }
+
+  const mfaGrantRaw = await anonApi.fetchRaw('POST', '/admin/auth/login', {
+    data: {
+      grantType: 'mfa',
+      tenantCode: '000000',
+      extras: { challengeToken: 'extoff-mfa-token', method: 'totp', code: '123456' },
+    },
+  });
+  const mfaGrantBody = (await mfaGrantRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertMfaGrantRejectedExtOff(
+    { status: mfaGrantRaw.status(), code: mfaGrantBody.code, msg: mfaGrantBody.msg },
     `${contextLabel} /admin/auth/login`,
   );
 }

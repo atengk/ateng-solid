@@ -23,6 +23,12 @@ export interface AdminLoginResponse {
   expireIn: number;
   tenantId: string;
   tenantName: string;
+  mfaRequired?: boolean;
+  mfaSetupRequired?: boolean;
+  mfaChallengeToken?: string;
+  mfaMethods?: string[];
+  mfaChallengeExpireSeconds?: number;
+  mfaRecoveryCodes?: string[];
 }
 
 export interface DictDataResponse {

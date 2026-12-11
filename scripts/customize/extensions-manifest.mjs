@@ -739,8 +739,11 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
     e2e: {
       extraPaths: [
         'e2e/src/clients/ext-auth-mfa-api-client.ts',
+        'e2e/src/core/ext-auth-mfa-rules.ts',
+        'e2e/src/pages/ext-auth-mfa-actions.ts',
         'e2e/src/utils/totp.ts',
         'e2e/tests/e2e/ext-auth-mfa.spec.ts',
+        'e2e/tests/unit/ext-auth-mfa-rules.spec.ts',
       ],
     },
     compose: {

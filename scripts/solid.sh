@@ -15,7 +15,7 @@
 #   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
 #   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
 #   check   [all|server|admin-web|admin-web-vben] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -154,7 +154,7 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
       --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
@@ -358,9 +358,9 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social) ;;
+      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa) ;;
       *)
-        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local 或 ext-auth-social（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social 或 ext-auth-mfa（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -382,7 +382,7 @@ validate_runtime_args() {
     OPT_MODE="cloud"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" ) ]]; then
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) ]]; then
     log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
     exit 1
   fi
@@ -1606,6 +1606,7 @@ TEST_SOCIAL_MOCK_IDP_URL=""
 TEST_SOCIAL_PROVIDER_KEY="${E2E_SOCIAL_PROVIDER_KEY:-oidc-e2e}"
 TEST_SOCIAL_CLIENT_ID="${E2E_SOCIAL_MOCK_CLIENT_ID:-e2e-oidc-client}"
 TEST_SOCIAL_CLIENT_SECRET="${E2E_SOCIAL_MOCK_CLIENT_SECRET:-e2e-oidc-test-secret}"
+TEST_PREAUTH_ADMIN_TOKEN=""
 
 stop_social_mock_idp() {
   local msys_pid="$TEST_MOCK_IDP_PID"
@@ -1635,6 +1636,7 @@ start_social_mock_idp() {
   TEST_SOCIAL_PROVIDER_KEY="${E2E_SOCIAL_PROVIDER_KEY:-oidc-e2e}"
   TEST_SOCIAL_CLIENT_ID="${E2E_SOCIAL_MOCK_CLIENT_ID:-e2e-oidc-client}"
   TEST_SOCIAL_CLIENT_SECRET="${E2E_SOCIAL_MOCK_CLIENT_SECRET:-e2e-oidc-test-secret}"
+TEST_PREAUTH_ADMIN_TOKEN=""
 
   if [[ -n "${E2E_SOCIAL_MOCK_IDP_URL:-}" ]]; then
     TEST_SOCIAL_MOCK_IDP_URL="${E2E_SOCIAL_MOCK_IDP_URL%/}"
@@ -1770,6 +1772,8 @@ invoke_server_for_mode_with_flags() {
   local ext_job_local_arg="${12:-}"
   local ext_job_local_demo_arg="${13:-}"
   local ext_auth_social_arg="${14:-}"
+  local ext_auth_mfa_arg="${15:-}"
+  local ext_auth_mfa_policy_arg="${16:-}"
   local prev_mode="$OPT_MODE"
   local prev_server_args="$OPT_SERVER_ARGS"
   local prev_server_args_set="$OPT_SERVER_ARGS_SET"
@@ -1803,7 +1807,7 @@ invoke_server_for_mode_with_flags() {
   local ext_auth_otp_val="${ext_auth_otp_arg:-${SOLID_EXT_AUTH_OTP_ENABLED:-false}}"
   local ext_auth_otp_sms_val="${ext_auth_otp_sms_arg:-${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}}"
   local ext_auth_otp_email_val="${ext_auth_otp_email_arg:-${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}}"
-  if [[ "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-auth-social" ]]; then
+  if [[ "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ]]; then
     if [[ -z "$ext_auth_otp_arg" && -z "${SOLID_EXT_AUTH_OTP_ENABLED:-}" ]]; then
       ext_auth_otp_val="true"
     fi
@@ -1825,9 +1829,14 @@ invoke_server_for_mode_with_flags() {
     fi
   fi
   local ext_auth_social_val="${ext_auth_social_arg:-${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}}"
-  if [[ "$OPT_TEST_SUITE" == "ext-auth-social" && -z "$ext_auth_social_arg" && -z "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-}" ]]; then
+  if [[ ( "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) && -z "$ext_auth_social_arg" && -z "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-}" ]]; then
     ext_auth_social_val="true"
   fi
+  local ext_auth_mfa_val="${ext_auth_mfa_arg:-${SOLID_EXT_AUTH_MFA_ENABLED:-false}}"
+  if [[ "$OPT_TEST_SUITE" == "ext-auth-mfa" && -z "$ext_auth_mfa_arg" && -z "${SOLID_EXT_AUTH_MFA_ENABLED:-}" ]]; then
+    ext_auth_mfa_val="true"
+  fi
+  local ext_auth_mfa_policy_val="${ext_auth_mfa_policy_arg:-${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}}"
   local flag_args="--ateng.solid.auth.captcha-enabled=${captcha_val} --ateng.solid.tenant.enabled=${tenant_val} --ateng.boot.mybatis-plus.tenant.enabled=${tenant_val}"
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.file.enabled="* ]]; then
     flag_args="${flag_args} --ateng.solid.ext.file.enabled=${ext_file_val}"
@@ -1861,6 +1870,15 @@ invoke_server_for_mode_with_flags() {
   fi
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.auth-social.enabled="* ]]; then
     flag_args="${flag_args} --ateng.solid.ext.auth-social.enabled=${ext_auth_social_val}"
+  fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.auth-mfa.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.solid.ext.auth-mfa.enabled=${ext_auth_mfa_val}"
+  fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.auth-mfa.enforce-policy="* ]]; then
+    flag_args="${flag_args} --ateng.solid.ext.auth-mfa.enforce-policy=${ext_auth_mfa_policy_val}"
+  fi
+  if [[ "$ext_auth_mfa_val" == "true" && "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.mfa.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.boot.mfa.enabled=true"
   fi
   local social_boot_enabled_env="${SOLID_SOCIAL_ENABLED:-false}"
   if [[ "$ext_auth_social_val" == "true" ]]; then
@@ -1918,7 +1936,7 @@ invoke_server_for_mode_with_flags() {
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.auth-otp.rate-limit.ip-per-day="* ]]; then
       flag_args="${flag_args} --ateng.solid.ext.auth-otp.rate-limit.ip-per-day=500"
     fi
-    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.satoken.login-defense.max-retry-count="* ]]; then
+    if [[ "$OPT_TEST_SUITE" == "ext-auth-otp" && "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.satoken.login-defense.max-retry-count="* ]]; then
       flag_args="${flag_args} --ateng.boot.satoken.login-defense.max-retry-count=6"
     fi
   fi
@@ -1942,6 +1960,8 @@ invoke_server_for_mode_with_flags() {
   SOLID_EXT_JOB_LOCAL_ENABLED="$ext_job_local_val" \
   SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED="$ext_job_local_demo_val" \
   SOLID_EXT_AUTH_SOCIAL_ENABLED="$ext_auth_social_val" \
+  SOLID_EXT_AUTH_MFA_ENABLED="$ext_auth_mfa_val" \
+  SOLID_EXT_AUTH_MFA_ENFORCE_POLICY="$ext_auth_mfa_policy_val" \
   SOLID_SOCIAL_ENABLED="$social_boot_enabled_env" \
   SOLID_SMS_ENABLED="$sms_enabled_env" \
   SOLID_SMS_DEFAULT_CHANNEL="$sms_default_channel_env" \
@@ -1983,6 +2003,7 @@ cleanup_test_server_state() {
   local srv_cleanup_mode="$TEST_CLEANUP_MODE"
   local started_srv_mode="$TEST_STARTED_SERVER_MODE"
   local restore_prev_mode="$TEST_RESTORE_PREV_MODE"
+  local preauth_token="$TEST_PREAUTH_ADMIN_TOKEN"
   local web_targets=()
   if [[ "${#TEST_STARTED_WEB_TARGETS[@]}" -gt 0 ]]; then
     web_targets=("${TEST_STARTED_WEB_TARGETS[@]}")
@@ -1991,8 +2012,16 @@ cleanup_test_server_state() {
   TEST_CLEANUP_MODE=""
   TEST_STARTED_SERVER_MODE=""
   TEST_RESTORE_PREV_MODE=""
+  TEST_PREAUTH_ADMIN_TOKEN=""
   TEST_STARTED_WEB_TARGETS=()
   TEST_CLEANUP_REGISTERED=false
+  unset E2E_PREAUTH_ADMIN_TOKEN || true
+
+  if [[ -n "$preauth_token" ]]; then
+    run_orchestration_cli "$ROOT_DIR/e2e" revoke-admin-token \
+      "--api-base=${E2E_API_BASE_URL:-http://127.0.0.1:28100}" \
+      "--token=${preauth_token}" >/dev/null 2>&1 || true
+  fi
 
   local web_variant
   if [[ "${#web_targets[@]}" -gt 0 ]]; then
@@ -2014,7 +2043,7 @@ cleanup_test_server_state() {
     restart)
       log_info "正在还原后端开关配置并重启服务 (captcha=$TEST_RESTORE_CAPTCHA, tenant=$TEST_RESTORE_TENANT)..."
       OPT_BUILD=false
-      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" || {
+      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" || {
         log_warn "还原重启后端服务失败，请手动检查服务状态"
       }
       ;;
@@ -2024,7 +2053,7 @@ cleanup_test_server_state() {
       invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" stop "" "" || {
         log_warn "停止临时切换模式后端失败，请手动检查服务状态"
       }
-      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" || {
+      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" || {
         log_warn "还原初始后端模式 ($restore_prev_mode) 失败，请手动检查服务状态"
       }
       ;;
@@ -2082,7 +2111,7 @@ prepare_test_server_flags() {
   local action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
   IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
 
-  if [[ "$action" == "reuse" && "$OPT_TEST_SUITE" == "ext-auth-social" && "$OPT_TEST_ALLOW_REMOTE" != "true" && "$TEST_MOCK_IDP_STARTED" == "true" ]]; then
+  if [[ "$action" == "reuse" && ( "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) && "$OPT_TEST_ALLOW_REMOTE" != "true" && "$TEST_MOCK_IDP_STARTED" == "true" ]]; then
     action="restart"
     restore_mode="restart"
     target_captcha="${desired_captcha:-${cur_captcha:-false}}"
@@ -2134,6 +2163,7 @@ prepare_test_server_flags() {
       local flag_ext_file="" flag_ext_notice="" flag_ext_notice_rt="" flag_ext_openapi=""
       local flag_ext_auth_otp="" flag_ext_auth_otp_sms="" flag_ext_auth_otp_email=""
       local flag_ext_job_local="" flag_ext_job_local_demo="" flag_ext_auth_social=""
+      local flag_ext_auth_mfa="" flag_ext_auth_mfa_policy=""
       if [[ "$OPT_TEST_SUITE" == "ext-file" ]]; then
         flag_ext_file="${SOLID_EXT_FILE_ENABLED:-true}"
       elif [[ "$OPT_TEST_SUITE" == "ext-notice" ]]; then
@@ -2153,9 +2183,16 @@ prepare_test_server_flags() {
         flag_ext_auth_otp="${SOLID_EXT_AUTH_OTP_ENABLED:-true}"
         flag_ext_auth_otp_sms="${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-true}"
         flag_ext_auth_otp_email="${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-true}"
+      elif [[ "$OPT_TEST_SUITE" == "ext-auth-mfa" ]]; then
+        flag_ext_auth_mfa="${SOLID_EXT_AUTH_MFA_ENABLED:-true}"
+        flag_ext_auth_mfa_policy="${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}"
+        flag_ext_auth_social="${SOLID_EXT_AUTH_SOCIAL_ENABLED:-true}"
+        flag_ext_auth_otp="${SOLID_EXT_AUTH_OTP_ENABLED:-true}"
+        flag_ext_auth_otp_sms="${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-true}"
+        flag_ext_auth_otp_email="${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-true}"
       fi
       log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
-      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social"
+      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy"
       TEST_DETECTED_CAPTCHA="${target_captcha:-true}"
       TEST_DETECTED_TENANT="${target_tenant:-false}"
       ;;
@@ -2263,18 +2300,18 @@ cmd_test() {
   local initial_desired_tenant="" initial_desired_captcha=""
   if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
     initial_desired_tenant="$OPT_TEST_TENANT"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ]]; then
     initial_desired_tenant="true"
   fi
   if [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]]; then
     initial_desired_captcha="$OPT_TEST_CAPTCHA"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ]]; then
     initial_desired_captcha="false"
   elif [[ "$OPT_TEST_SUITE" == "ext-auth-otp" ]]; then
     initial_desired_captcha="true"
   fi
 
-  if [[ "$OPT_TEST_SUITE" == "ext-auth-social" ]]; then
+  if [[ "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ]]; then
     start_social_mock_idp "$e2e_dir"
   fi
 
@@ -2314,6 +2351,21 @@ cmd_test() {
     fi
     strict_flag="false"
     [[ "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_TENANT" == "matrix" ]] && strict_flag="true"
+    if [[ "$OPT_TEST_SUITE" == "ext-auth-mfa" && "$grep_pattern" == "@ext-auth-mfa-enforce" && "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
+      register_test_cleanup_trap
+      log_info "正在签发跨切片临时超管令牌并切换全局 MFA 策略至 ALL_USERS..."
+      TEST_PREAUTH_ADMIN_TOKEN="$(run_orchestration_cli "$e2e_dir" mint-admin-token "--api-base=${E2E_API_BASE_URL}")"
+      export E2E_PREAUTH_ADMIN_TOKEN="$TEST_PREAUTH_ADMIN_TOKEN"
+      invoke_server_for_mode_with_flags "$OPT_MODE" restart "${step_captcha:-false}" "${step_tenant:-true}" \
+        "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" \
+        "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" \
+        "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" \
+        "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" \
+        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" || {
+        test_rc=$?
+        break
+      }
+    fi
     run_playwright_slice "$e2e_dir" "$step_label" "$grep_mode" "$grep_pattern" "$strict_flag" || {
       test_rc=$?
       break

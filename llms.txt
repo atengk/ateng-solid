@@ -28,6 +28,7 @@
   - [Spec 7B：平台级轻量定时任务与执行日志管理 (ext-job-local)](./docs/specs/phase2-wave2-spec7b-job-local.md): 已落地并完成 `T1 ~ T6` 全栈实现、双端双态 E2E 验收套件与四仓索引收口
   - [Spec 7C：社交 OAuth2 / OIDC 登录与账号绑定 (ext-auth-social)](./docs/specs/phase2-wave2-spec7c-auth-social.md): 已落地并完成 `T0 ~ T6` 全栈三切片实现、本地 RS256 OIDC Mock IdP 双端双态 E2E 验收与四仓索引收口
 - [第二阶段 Wave 3 (P0) 可插拔扩展与三大底座共建架构蓝图](./docs/specs/phase2-wave3-p0-extensions-blueprint.md): P0 四项扩展（`ext-auth-mfa` / `ext-open` / `ext-screen` / `ext-message`）收口定稿蓝图、6 项共享内核深接缝、全局配额（`54000~57999`、`115000~118999`）、共享依赖引用计数裁剪及三大底座 21 项建单台账
+  - [Spec 8A：RFC 6238 TOTP 多因素认证与恢复码 (ext-auth-mfa)](./docs/specs/phase2-wave3-spec8a-auth-mfa.md): 已落地并完成 `T0 ~ T6` 全栈三切片（`api`/`auth`/`storage`）实现、双前端（`login-challenge` / `profile-tab` / `54000`）交互、零后门 RFC 6238 双端双态 E2E 验收套件与四仓索引收口
 - [底层基础设施待增强清单](./docs/specs/foundation-enhancements-checklist.md): `ateng-boot`（含 Wave 1 `B35`–`B37`/`B40`–`B44`、Wave 2 `B38`/`B39`/`B45`–`B50` 与 Wave 3 `B51`–`B61`） / `ateng-cloud`（`C1`–`C17`） / `ateng-ui`（`U0`–`U29`）底座 Issue 状态与解锁门禁
 - [第一阶段编码开工准入检查表](./docs/specs/phase1-coding-readiness-checklist.md): 跨端 1:1 终审结论、第一阶段种子数据核对表与 `Spec 1~4` 准入门禁
 - [第一阶段 PRD 与设计系统](./docs/specs/prd/00-overview-and-ux-standards.md): `Precision Slate & Cobalt` 设计令牌（[design-system.md](./docs/specs/prd/design-system.md)）、品牌图形真源（[ateng-solid-mark.svg](./docs/assets/brand/ateng-solid-mark.svg)）及 01~04 分域产品需求文档
@@ -38,7 +39,7 @@
 - [工作区 ADR 看板](./docs/adr/README.md): Polyrepo 同步、`tenant_id BIGINT`、多租户开关、底座共进、可插拔扩展、首期栈映射、观测治理、API 脱敏边界、脚手架脱壳治理（`ADR-0008`）、全端低冲突端口规范（`ADR-0009`）、双轨 VBen 生态版管理端（`ADR-0010`）、根工作区独立双驱动 E2E 结合测试（`ADR-0011`）与跨三仓极简容器交付及双仓镜像发版（`ADR-0012`）
 - [全栈 Compose 编排](./deploy/compose/compose.yaml) | [Cloud 编排](./deploy/compose/compose.cloud.yaml) | [容器生命周期脚本](./deploy/compose/deploy.sh) | [环境变量模板](./deploy/compose/.env.example): 服务器单目录全栈容器交付包（不捆绑外部中间件，支持单体与 Cloud 启停切换及发版自动热更新）
 - [工作区脚本手册](./scripts/README.md) | [白标定制引擎手册](./scripts/customize/README.md): 根工作区多仓治理 (`workspace.sh`)、全栈本地编排与 E2E 调度 (`solid.sh`)、规范化提交 (`commit.sh`)、SemVer 发版 (`release.sh`) 与零依赖白标脱壳及形态/`ext-xxx` 扩展裁剪引擎详解
-- [e2e 测试门面](./e2e/README.md) | [e2e 测试上下文](./e2e/CONTEXT.md): 根工作区全栈双驱动结合测试工程（依赖真源见 [e2e/package.json](./e2e/package.json)），覆盖 `@smoke`、组织/RBAC/Fesod、认证/字典/审计限流、多租户双态、Cloud 网关等效/零信任 `403`/Dubbo 跨壳异步审计与 `ext-file`/`ext-notice`/`ext-openapi`/`ext-auth-otp`/`ext-auth-social`/`ext-job-local` 可插拔扩展双端双态验收及 `ext=off` 纯内核回归（领域术语：双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离与测试前缀隔离）
+- [e2e 测试门面](./e2e/README.md) | [e2e 测试上下文](./e2e/CONTEXT.md): 根工作区全栈双驱动结合测试工程（依赖真源见 [e2e/package.json](./e2e/package.json)），覆盖 `@smoke`、组织/RBAC/Fesod、认证/字典/审计限流、多租户双态、Cloud 网关等效/零信任 `403`/Dubbo 跨壳异步审计与 `ext-file`/`ext-notice`/`ext-openapi`/`ext-auth-otp`/`ext-auth-social`/`ext-auth-mfa`/`ext-job-local` 可插拔扩展双端双态验收及 `ext=off` 纯内核回归（领域术语：双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离与测试前缀隔离）
 
 ## 已启用独立子仓库 (Active Sub-Repos)
 

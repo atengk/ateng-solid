@@ -35,6 +35,7 @@ import {
   verifyAndUpdateProfileThroughUi,
   verifyCoreSystemPagesThroughUi,
   verifyJobLocalExtOffEndpointsRejected,
+  verifyMfaExtOffEndpointsRejected,
   verifyOtpExtOffEndpointsRejected,
   verifySocialExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
@@ -287,6 +288,12 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       `Cloud 网关 ${targetVariant}`,
       { checkGatewayAnonymous: true },
     );
+    await verifyMfaExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
 
     await verifyCoreSystemPagesThroughUi(page, {
       deptName,
@@ -364,6 +371,7 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       { nickname: initialNickname, phone, email },
       { nickname: updatedNickname, phone: updatedPhone, email: updatedEmail },
     );
+    await expect(opPage.getByRole('tab', { name: '多因素认证' })).toHaveCount(0);
 
     const crossShellOperRow = await pollDbRow<OperLogIdRow>(
       db,

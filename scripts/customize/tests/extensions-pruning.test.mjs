@@ -3400,7 +3400,7 @@ test('REAL-EXT-13: OFFICIAL_EXTENSIONS registers auth-mfa completely, removePack
   assert.deepEqual(mfaSpec.adminWeb.packageDependencies, ['@atengk/barcode-vue']);
   assert.deepEqual(mfaSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-auth-mfa']);
   assert.deepEqual(mfaSpec.adminWebVben.cspellWords, ['otpauth', 'totp']);
-  assert.equal(mfaSpec.e2e.extraPaths.length, 3);
+  assert.equal(mfaSpec.e2e.extraPaths.length, 6);
   assert.deepEqual(mfaSpec.compose.markerIds, ['AUTH_MFA_COMPOSE']);
   assert.deepEqual(mfaSpec.compose.envVars, [
     'SOLID_EXT_AUTH_MFA_ENABLED',
@@ -3502,11 +3502,14 @@ test('REAL-EXT-14: real workspace prunes auth-mfa (including @atengk/barcode-vue
     copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAuthMfaOnly);
     copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandAuthMfa);
 
-    // 预置 Spec 8A 预留 E2E 路径占位，验证 customize.sh --mode full --keep-e2e 可精准删除 auth-mfa 专属 E2E 文件
+    // 预置 Spec 8A E2E 路径占位（当前 workspace 未直接包含或已有完整实现），验证 customize.sh --mode full --keep-e2e 可精准删除全部 6 个 auth-mfa 专属 E2E 文件
     for (const rel of [
       'e2e/src/clients/ext-auth-mfa-api-client.ts',
+      'e2e/src/core/ext-auth-mfa-rules.ts',
+      'e2e/src/pages/ext-auth-mfa-actions.ts',
       'e2e/src/utils/totp.ts',
       'e2e/tests/e2e/ext-auth-mfa.spec.ts',
+      'e2e/tests/unit/ext-auth-mfa-rules.spec.ts',
     ]) {
       writeFile(path.join(dirNoAuthMfa, rel), 'export const mfaFixture = "ateng-solid";\n');
     }
@@ -3671,8 +3674,11 @@ test('REAL-EXT-14: real workspace prunes auth-mfa (including @atengk/barcode-vue
 
     for (const prunedE2eRel of [
       'e2e/src/clients/ext-auth-mfa-api-client.ts',
+      'e2e/src/core/ext-auth-mfa-rules.ts',
+      'e2e/src/pages/ext-auth-mfa-actions.ts',
       'e2e/src/utils/totp.ts',
       'e2e/tests/e2e/ext-auth-mfa.spec.ts',
+      'e2e/tests/unit/ext-auth-mfa-rules.spec.ts',
     ]) {
       assert.equal(fs.existsSync(path.join(dirNoAuthMfa, prunedE2eRel)), false);
     }

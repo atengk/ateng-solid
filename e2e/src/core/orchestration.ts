@@ -1,4 +1,6 @@
-import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
  * 全栈矩阵结合测试编排决策纯模块：计算服务启停切换/还原方案与 Playwright 分层切片计划。
@@ -18,7 +20,8 @@ export type TestSuiteTier =
   | 'ext-openapi'
   | 'ext-auth-otp'
   | 'ext-job-local'
-  | 'ext-auth-social';
+  | 'ext-auth-social'
+  | 'ext-auth-mfa';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
 export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
@@ -177,13 +180,13 @@ function buildAllCaptchaOffSteps(
     serverMode === 'monolith' ? '|@cloud' : serverMode === 'cloud' ? '|@cloud-tenant' : '';
   const tenantOffInvert =
     (withCaptchaFlag
-      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social'
-      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social') +
+      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa'
+      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa') +
     cloudExcludeSuffix;
   const tenantOnInvert =
     (withCaptchaFlag
-      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social'
-      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social') +
+      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa'
+      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa') +
     (serverMode === 'monolith' ? '|@cloud' : '');
   const tenantOnMatrixGrep = serverMode === 'cloud' ? '@tenant-on|@cloud' : '@tenant-on';
 
@@ -392,6 +395,24 @@ export function resolveSuiteExecutionSteps(
         },
       ];
     }
+    case 'ext-auth-mfa': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      const modeSuffix = serverMode === 'cloud' ? ' (cloud)' : ' (monolith)';
+      return [
+        {
+          label: `ext-auth-mfa-core${modeSuffix}`,
+          grep: '@ext-auth-mfa-core',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+        {
+          label: `ext-auth-mfa-enforce${modeSuffix}`,
+          grep: '@ext-auth-mfa-enforce',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+      ];
+    }
     case 'all': {
       if (captchaOption === 'matrix') {
         return [
@@ -438,7 +459,119 @@ function parseCliFlags(argv: string[]): Record<string, string> {
   return result;
 }
 
-function runCli(argv: string[]): void {
+function parseDotEnvSimple(raw: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) {
+      continue;
+    }
+    const clean = line.startsWith('export ') ? line.slice('export '.length).trim() : line;
+    const eqIdx = clean.indexOf('=');
+    if (eqIdx <= 0) {
+      continue;
+    }
+    const key = clean.slice(0, eqIdx).trim();
+    let val = clean.slice(eqIdx + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    result[key] = val;
+  }
+  return result;
+}
+
+function resolveSimplePlaceholder(
+  raw: unknown,
+  env: Record<string, string | undefined>,
+): string {
+  if (raw === null || raw === undefined) {
+    return '';
+  }
+  let current = String(raw).trim();
+  if (!current || /^YOUR_[A-Z0-9_]+$/.test(current)) {
+    return '';
+  }
+  for (let depth = 0; depth < 5; depth += 1) {
+    let changed = false;
+    current = current.replace(
+      /\$\{([A-Za-z0-9_.-]+)(?::([^}]*))?\}/g,
+      (_match, key: string, defaultVal: string | undefined) => {
+        changed = true;
+        const val = env[key];
+        if (val !== undefined && val !== '') {
+          return val;
+        }
+        return defaultVal ?? '';
+      },
+    );
+    if (!changed) {
+      break;
+    }
+  }
+  return /^YOUR_[A-Z0-9_]+$/.test(current.trim()) ? '' : current.trim();
+}
+
+async function resolveAdminCredentialsForCli(): Promise<{
+  username: string;
+  password: string;
+  apiBase: string;
+}> {
+  const e2eRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const dotEnvPath = path.join(e2eRoot, '.env.local');
+  const dotEnv = fs.existsSync(dotEnvPath)
+    ? parseDotEnvSimple(fs.readFileSync(dotEnvPath, 'utf8'))
+    : {};
+  const merged: Record<string, string | undefined> = { ...dotEnv };
+  for (const [k, v] of Object.entries(process.env)) {
+    if (v !== undefined && v !== '') {
+      merged[k] = v;
+    }
+  }
+
+  const localYamlPath = path.resolve(
+    e2eRoot,
+    '../ateng-solid-server/ateng-solid-bootstrap/src/main/resources/application-local.yml',
+  );
+  let yamlInit: Record<string, unknown> = {};
+  if (fs.existsSync(localYamlPath)) {
+    const { default: yaml } = await import('js-yaml');
+    const doc = yaml.load(fs.readFileSync(localYamlPath, 'utf8')) as
+      | { ateng?: { solid?: { init?: Record<string, unknown> } } }
+      | undefined;
+    yamlInit = doc?.ateng?.solid?.init ?? {};
+  }
+
+  const pick = (envKeys: string[], yamlKey: string, fallback: string): string => {
+    for (const k of envKeys) {
+      const val = resolveSimplePlaceholder(merged[k], merged);
+      if (val !== '') {
+        return val;
+      }
+    }
+    const fromYaml = resolveSimplePlaceholder(yamlInit[yamlKey], merged);
+    return fromYaml !== '' ? fromYaml : fallback;
+  };
+
+  return {
+    username: pick(
+      ['E2E_ADMIN_USERNAME', 'SOLID_INIT_SUPER_ADMIN_USERNAME'],
+      'super-admin-username',
+      'superadmin',
+    ),
+    password: pick(
+      ['E2E_ADMIN_PASSWORD', 'SOLID_INIT_SUPER_ADMIN_PASSWORD'],
+      'super-admin-password',
+      '',
+    ),
+    apiBase: pick(['E2E_API_BASE_URL'], '', 'http://127.0.0.1:28100').replace(/\/+$/, ''),
+  };
+}
+
+async function runCli(argv: string[]): Promise<void> {
   const [command, ...rest] = argv;
   const flags = parseCliFlags(rest);
 
@@ -501,11 +634,56 @@ function runCli(argv: string[]): void {
     return;
   }
 
+  if (command === 'mint-admin-token') {
+    const creds = await resolveAdminCredentialsForCli();
+    const apiBase = (flags['api-base']?.trim() || creds.apiBase).replace(/\/+$/, '');
+    if (!creds.password) {
+      throw new Error('未能解析超管登录密码，无法签发跨切片临时管理员令牌');
+    }
+    const resp = await fetch(`${apiBase}/admin/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        grantType: 'password',
+        username: creds.username,
+        password: creds.password,
+        tenantCode: '000000',
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const env = (await resp.json()) as {
+      code?: number;
+      msg?: string;
+      data?: { tokenValue?: string; mfaRequired?: boolean };
+    };
+    if (!resp.ok || env.code !== 200 || env.data?.mfaRequired || !env.data?.tokenValue) {
+      throw new Error(
+        `签发跨切片临时超管令牌失败: HTTP=${resp.status} code=${String(env.code)} msg=${String(env.msg ?? '')}`,
+      );
+    }
+    process.stdout.write(env.data.tokenValue);
+    return;
+  }
+
+  if (command === 'revoke-admin-token') {
+    const apiBase = (flags['api-base']?.trim() || 'http://127.0.0.1:28100').replace(/\/+$/, '');
+    const token = flags.token?.trim() || process.env.E2E_PREAUTH_ADMIN_TOKEN?.trim() || '';
+    if (!token) {
+      return;
+    }
+    await fetch(`${apiBase}/admin/auth/logout`, {
+      method: 'POST',
+      headers: { 'satoken-admin': token },
+      signal: AbortSignal.timeout(5_000),
+    }).catch(() => {});
+    return;
+  }
+
   throw new Error(`Unsupported orchestration CLI command: ${command ?? ''}`);
 }
 
 const isEntrypoint =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isEntrypoint) {
-  runCli(process.argv.slice(2));
+  await runCli(process.argv.slice(2));
 }

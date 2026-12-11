@@ -13,6 +13,7 @@ import {
   verifyAndUpdateProfileThroughUi,
   verifyCoreSystemPagesThroughUi,
   verifyJobLocalExtOffEndpointsRejected,
+  verifyMfaExtOffEndpointsRejected,
   verifyOtpExtOffEndpointsRejected,
   verifySocialExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
@@ -197,6 +198,11 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       adminApi,
       `${targetVariant} smoke`,
     );
+    await verifyMfaExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
 
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
@@ -299,6 +305,11 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     await expect(page.getByTestId('job-local-table')).toHaveCount(0);
     await expect(page.getByTestId('job-local-cluster-bar')).toHaveCount(0);
 
+    await page.goto('/ext/auth-mfa');
+    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
+    await expect(page.getByTestId('mfa-admin-page')).toHaveCount(0);
+    await expect(page.getByTestId('mfa-admin-table')).toHaveCount(0);
+
     // 5. 开启独立纯净上下文以测试用户登录个人中心，验证内存真明文保存、头像上传及 Redis 令牌生命周期
     const testUserContext = await browser.newContext({
       baseURL: targetVariant === 'admin-web-vben' ? e2eConfig.vbenWebUrl : e2eConfig.adminWebUrl,
@@ -333,6 +344,7 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
           email: updatedEmail,
         },
       );
+      await expect(testUserPage.getByRole('tab', { name: '多因素认证' })).toHaveCount(0);
 
       // 6. 验证个人中心修改后数据库头像相对键、密文更新、异步审计落库及登出后 Redis 令牌驱逐
       const userRowAfter = await db.queryOne<{

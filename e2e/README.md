@@ -23,7 +23,8 @@
 | 可插拔扩展：`ext-auth-otp` 验证码登录 | `@ext-auth-otp` | `ext=on` 双端 × 双态（单体 / Cloud）黑盒全生命周期（只读 Redis Hash 探针读码防后门、行内图形码消费刷新、`60s` 冷却与刷新续期 `112005`、免密免图形码登录与 `sys_login_log` 异步审计、防枚举静默冷却、单码 5 次冻结 `112004`、跨重发全局锁定 `101004` 且通道隔离不误锁账密、停用销毁 `101003` 与多租户隔离）及 `ext=off` 纯内核退让 | `ext-auth-otp-actions.ts` · `ext-auth-otp-rules.ts` · `ext-auth-otp-api-client.ts` | [`ext-auth-otp.spec.ts`](./tests/e2e/ext-auth-otp.spec.ts) |
 | 可插拔扩展：`ext-job-local` 轻量定时任务 | `@ext-job-local` | `53000~53006` `platform_only=1` 种子、Cloud 零匿名 `401`/`SA-SAME-TOKEN` `403`、普通租户 `403` 隔离、超管观察态隐藏菜单且免疫 `X-Tenant-Id` 查全局、UI 新增 `solidDemoEchoHandler` 动态任务 + Cron 5 次预演、防伪造上下文触发 + DB 快照与详情 `<pre>` 校验、非生产 `simulateFailure` `FAILED` 堆栈、启停编辑删除与静态任务 `114006` 拦截 | `ext-job-local-api-client.ts` · `ext-job-local-actions.ts` · `ext-job-local-rules.ts` | [`ext-job-local.spec.ts`](./tests/e2e/ext-job-local.spec.ts) |
 | 可插拔扩展：`ext-auth-social` 第三方社交登录 | `@ext-auth-social` | 本地零后门 RS256 OIDC + PKCE S256 Mock IdP 动态回调（`B50`）、Cloud 网关零匿名 `/bindings` `401` 与直击壳 `403`、过期令牌直访 `/auth/social/callback` 放行、`BIND_REQUIRED` 零 URL/`localStorage` 泄露 + 账密/OTP 绑定与 `ext_user_social` 19 列零 PII 落库、`LOGIN_READY` 直登 + `sys_login_log` 审计、跨账号抢绑 `113006` 与 `CANCELLED` 收口、超管观察态 `ownerTenantId=0` 锁定绑定与二次确认解绑、删用户级联重绑 | `oidc-mock-idp.ts` · `ext-auth-social-api-client.ts` · `ext-auth-social-actions.ts` · `ext-auth-social-rules.ts` | [`ext-auth-social.spec.ts`](./tests/e2e/ext-auth-social.spec.ts) |
-| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 6 个扩展纯规则/Mock IdP 协议断言（15 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `ext-*-rules.ts` · `oidc-mock-idp.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
+| 可插拔扩展：`ext-auth-mfa` RFC 6238 多因素认证 | `@ext-auth-mfa` (`@ext-auth-mfa-core` · `@ext-auth-mfa-enforce`) | 纯 Node `node:crypto` RFC 6238 动态计算（零服务端测试后门）、Cloud 网关 `401`/直击壳 `403`、`ext=off` 纯内核无页签/无 `54000`/全接口拒止、个人中心两步绑码 + DB 密文/PBKDF2 慢哈希不变量、TOTP 登录与同 30s 步防重放 `115004`、恢复码核销与复花 `115005`、5 次错码自毁与 `mfa:<userId>` `101004` 锁、重生成/解绑保活、`54000` 自重置 `115011`/超管越权 `115012`/重置强退 `401` 与 `@OperateLog`、软删用户级联清理、`socialBindTicket` 叠 MFA 绑定落库，及 `ALL_USERS`（`E2E_PREAUTH_ADMIN_TOKEN` 跨切片注入）强制首绑防死锁 + `115009` 禁自助解绑 | `totp.ts` · `ext-auth-mfa-api-client.ts` · `ext-auth-mfa-actions.ts` · `ext-auth-mfa-rules.ts` | [`ext-auth-mfa.spec.ts`](./tests/e2e/ext-auth-mfa.spec.ts) |
+| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 7 个扩展纯规则/RFC 6238/Mock IdP 协议断言（16 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `totp.ts` · `ext-*-rules.ts` · `oidc-mock-idp.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
 
 ---
 
@@ -72,8 +73,8 @@ flowchart LR
 | [`src/clients/`](./src/clients/api-client.ts) | 强类型 `/admin/**` 客户端群与 Cloud 内部壳直击零信任探针 | 统一校验 `Result<T>` 信封，写删接口内建 `e2e_` 前缀与超管保护校验 |
 | [`src/pages/`](./src/pages/admin-actions.ts) | 双端界面动作适配器（Element Plus 与 Antdv-Next / VxeGrid 选择器与防重等待收口） | 不跨业务仓抽取源码，双前端并行复用统一动作接口 |
 | [`src/fixtures/test-fixtures.ts`](./src/fixtures/test-fixtures.ts) | 自动注入 `e2eConfig`、`targetVariant`、`invariants`、`db`、`redis`、`api`、`registerCleanup` | 每条用例结束自动执行 LIFO 逆序清理并断言零 `pageerror`/`console.error`/`5xx` |
-| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 15 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
-| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 22 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
+| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 16 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
+| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 23 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
 
 ---
 
@@ -109,11 +110,11 @@ bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --te
 bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
 ```
 
-3. **分层切片路由表（`--suite` 全量 11 档）**：
+3. **分层切片路由表（`--suite` 全量 12 档）**：
 
 | `--suite` 值 | 对应标签过滤 (`grep` / `grepInvert`) | 默认开关约定 | 备注与约束 |
 | :--- | :--- | :--- | :--- |
-| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`、`@ext-auth-otp`、`@ext-job-local`、`@ext-auth-social`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
+| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`、`@ext-auth-otp`、`@ext-job-local`、`@ext-auth-social`、`@ext-auth-mfa`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
 | `smoke` | `--grep @smoke`（等价 `--smoke`） | 要求 `captcha=false` | 快速核验双端登录、纯内核路由菜单与 `e2e_` 基础 CRUD |
 | `tenant` | `@tenant-off` / `@tenant-on` | 要求 `captcha=false`；支持 `--tenant matrix` | 全生命周期验证多租户关闭/开启双态 |
 | `auth` | `@captcha-on` / `@auth-security` | 支持 `--captcha matrix`（先开后关） | 覆盖图形验证码开启态与防枚举/锁定/改密强退安全态 |
@@ -124,6 +125,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 | `ext-auth-otp` | `--grep @ext-auth-otp` | 强制 `tenant=true`、`captcha=true`，自动注入 `SOLID_EXT_AUTH_OTP_*`、`mock` 短信 / `email.dev-log-only=true`、防枚举与测试防爆破阈值 | 拒绝组合 `--captcha false`；支持 `--mode monolith \| cloud` 双端黑盒全生命周期验收 |
 | `ext-job-local` | `--grep @ext-job-local` | 自动默认 `tenant=true`、`captcha=false`、`SOLID_EXT_JOB_LOCAL_ENABLED=true`、`SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=true` | 拒绝组合 `--captcha true`；支持 `--mode monolith \| cloud` 双端平台专属全生命周期验收 |
 | `ext-auth-social` | `--grep @ext-auth-social` | 自动默认 `tenant=true`、`captcha=false`、启用 `ext-auth-social` + `ext-auth-otp` 模拟通道并自动托管本地 RS256 OIDC Mock IdP（[`oidc-mock-idp.ts`](./src/mocks/oidc-mock-idp.ts)） | 拒绝组合 `--captcha true`；支持 `--mode monolith \| cloud` 双端黑盒全生命周期验收，测后自动停机清理 |
+| `ext-auth-mfa` | 先 `--grep @ext-auth-mfa-core`，再 `--grep @ext-auth-mfa-enforce` | 切片 1 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_AUTH_MFA_ENABLED=true`、`OPTIONAL` 并启 Mock OIDC IdP；切换切片 2 前由 `mint-admin-token` 签发 `E2E_PREAUTH_ADMIN_TOKEN` 后重启切至 `ALL_USERS`，测后注销令牌并还原 | 拒绝组合 `--captcha true`；支持 `--mode monolith \| cloud` 双端 RFC 6238 零后门黑盒验收 |
 
 4. **边界与防御**：
    - `orchestration.ts` 对 `monolith` 全量默认排除 `@cloud`（`grepInvert` 追加 `@cloud`），防止误连接未启动的 `28101`/`28102` 内部端口；`--suite cloud` 与 `--mode monolith` 显式组合时脚本前置拒绝；
@@ -178,12 +180,13 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 3. **边界与防御**：
    - 若直接调用 Playwright 跑 `@cloud` 而内部壳未就绪，[`assertCloudInternalShellsReady`](./src/clients/cloud-probe-client.ts) 先行探测 `/actuator/health/readiness` 并立即报错提示标准启动命令，避免误报晦涩连接异常。
 
-### 3.6 可插拔扩展六域验收闭环 (`ext-file` / `ext-notice` / `ext-openapi` / `ext-auth-otp` / `ext-job-local` / `ext-auth-social`)
+### 3.6 可插拔扩展七域验收闭环 (`ext-file` / `ext-notice` / `ext-openapi` / `ext-auth-otp` / `ext-job-local` / `ext-auth-social` / `ext-auth-mfa`)
 
 1. **专属配置**（通过 `scripts/solid.sh` 自动切配并测后还原，或通过环境变量注入）：
    - 当执行 `--suite ext-file`、`--suite ext-notice`、`--suite ext-openapi` 或 `--suite ext-job-local` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`，并自动开启对应扩展开关（`SOLID_EXT_FILE_ENABLED` / `SOLID_EXT_NOTICE_ENABLED` + `SOLID_EXT_NOTICE_REALTIME_ENABLED` / `SOLID_EXT_OPENAPI_ENABLED` / `SOLID_EXT_JOB_LOCAL_ENABLED` + `SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED`），测后自动恢复初始状态；
    - 当执行 `--suite ext-auth-otp` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 强制开启 `SOLID_TENANT_ENABLED=true` 与 `SOLID_AUTH_CAPTCHA_ENABLED=true`（若显式传入 `--captcha false` 将直接拒绝），自动注入 `SOLID_EXT_AUTH_OTP_*`、非生产短信 `mock` 渠道与 `email.dev-log-only=true`、防枚举静默开关及高限流测试阈值（含 `max-retry-count=6` 使单码 5 次冻结 `112004` 先于全局锁定 `101004` 显现），测后自动还原；
-   - 当执行 `--suite ext-auth-social` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`，在 `127.0.0.1` 随机空闲端口自动拉起本地 RS256 OIDC + PKCE `S256` Mock IdP 进程（[`src/mocks/oidc-mock-idp.ts`](./src/mocks/oidc-mock-idp.ts)），将动态 `issuer-uri` 与 `allowed-redirect-origins` 自动注入后端启动参数并同步激活 `ext-auth-otp` 模拟通道（以验首登 OTP 绑定路径），测后自动停机清理并恢复服务状态（零被测后端测试后门）。
+   - 当执行 `--suite ext-auth-social` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`，在 `127.0.0.1` 随机空闲端口自动拉起本地 RS256 OIDC + PKCE `S256` Mock IdP 进程（[`src/mocks/oidc-mock-idp.ts`](./src/mocks/oidc-mock-idp.ts)），将动态 `issuer-uri` 与 `allowed-redirect-origins` 自动注入后端启动参数并同步激活 `ext-auth-otp` 模拟通道（以验首登 OTP 绑定路径），测后自动停机清理并恢复服务状态（零被测后端测试后门）；
+   - 当执行 `--suite ext-auth-mfa` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 采用两段串联无后门编排：切片 1（`@ext-auth-mfa-core`）启用 `auth-mfa`（`OPTIONAL`）、`auth-social` 并拉起本地 Mock OIDC IdP 贯通全生命周期；切换切片 2（`@ext-auth-mfa-enforce`）前自动签发临时 `E2E_PREAUTH_ADMIN_TOKEN` 并以 `ALL_USERS` 重启后端，验证强制首绑防死锁与恢复码确认且全程零污染内建 `admin`，测后自动注销临时令牌、停机清理 Mock IdP 并还原服务状态。
 2. **真实调用与断言切片**：
 
 ```bash
@@ -216,6 +219,10 @@ bash scripts/solid.sh test all --mode cloud --suite ext-job-local
 # 7. ext-auth-social 第三方社交登录（本地 RS256 OIDC Mock IdP 动态回调、双端双态零后门闭环）
 bash scripts/solid.sh test all --suite ext-auth-social
 bash scripts/solid.sh test all --mode cloud --suite ext-auth-social
+
+# 8. ext-auth-mfa RFC 6238 多因素认证与恢复码（零服务端测试后门、双端双态 + ALL_USERS 强制首绑双切片闭环）
+bash scripts/solid.sh test all --suite ext-auth-mfa
+bash scripts/solid.sh test all --mode cloud --suite ext-auth-mfa
 ```
 
    - **`ext-file`**：校验未购套餐菜单隐藏与 `403` 拦截、个人中心头像 `<=2MB` 图片防线 `100004`、`SERVER_PROXY`/`AUTO` 上传、8KB 魔数安全闸、公开/预签名外链与 XSS 转义预览，以及 [`ext-file-longtail.spec.ts`](./tests/e2e/ext-file-longtail.spec.ts) 中的实时取消 `abort`/重试、上传中途切租户中止与 `uploadToken` 篡改 `110004`、PDF `iframe` 预览及选中超 50 条禁止发起 `DELETE`；
@@ -223,7 +230,8 @@ bash scripts/solid.sh test all --mode cloud --suite ext-auth-social
    - **`ext-openapi`**：在单体模式下校验超管顶栏入口与 `/ext/openapi` 同源 `iframe` 随登录态及观察租户切换实时携带 `satoken-admin` 和 `X-Tenant-Id` 调通 `/admin/auth/info`、关闭“跟随当前登录态”开关后退让返回 `401`、普通租户管理员与零菜单账号跳转 `/403`；在 Cloud 模式下校验双端 `enabledExtensions` 不含 `"openapi"`、网关访问文档路径稳定返 `404`，而直连 `cloud-auth` (`28101`) / `cloud-system` (`28102`) 各自仅暴露所属分组且 `/admin/**` 保持缺 `SA-SAME-TOKEN` `403` 零信任保护；
    - **`ext-auth-otp`**：在单体与 Cloud 模式下校验登录前 `login-config` 暴露 `auth-otp`（`smsEnabled` / `emailEnabled`）、跨 `login-tab` 保留 `tenantCode` 与多租户同号物理隔离、行内图形码消费刷新、只读 Redis Hash 探针读码、60s 冷却与页面刷新 `112005` 倒计时续期、免密免图形码登录与 `sys_login_log` 异步审计写回、防枚举静默冷却、单码 5 次试错冻结 `112004` 与跨重发全局锁定 `101004` 通道隔离不误锁账密及停用账号立刻销毁码返 `101003`；
    - **`ext-job-local`**：在单体与 Cloud 模式下校验 `53000~53006` `platform_only=1` 种子与套餐防挂载 `102006`、Cloud 网关零匿名 `401` 与内部壳缺 `SA-SAME-TOKEN` `403`、普通租户菜单隐身与接口 `403` 拦截、超管跨租户观察态隐藏 `53000` 且携 `X-Tenant-Id` 仍查平台全局台账/日志、UI 新增 `solidDemoEchoHandler` 动态任务 + Cron 预设触发后端 5 次递增预演、注入伪造 `tenantId`/`userId`/`traceId` 手动触发后核验详情 `<pre>` 纯文本及 DB `ext_job`/`ext_job_log` 快照对齐、非生产 `simulateFailure` `FAILED` 异常堆栈详情弹窗、动态任务启停编辑软删及内置静态任务 `extJobLocalLogCleanupJob` 删除防护（`114006`）；
-   - **`ext-auth-social`**：依托本地 Node RS256 OIDC + PKCE `S256` Mock IdP（[`oidc-mock-idp.ts`](./src/mocks/oidc-mock-idp.ts)）在单体与 Cloud 模式下黑盒校验 6 大场景——过期残余本地令牌直访 `/auth/social/callback` 守卫放行、`BIND_REQUIRED` 零 URL/`localStorage` 泄露并分别完成账密与短信 OTP 首登绑定且 `ext_user_social` 严守 19 列最小化零 PII 落库、`LOGIN_READY` 直登 + `sys_login_log` 异步审计与 Mock IdP Discovery/JWKS/PKCE/`B50` 动态回调计数核验、跨账号抢绑 `113006` 与 `CANCELLED` 取消授权收口、超管跨租户观察态锁定归属租户 `0` 绑定与二次确认解绑（`sys_oper_log`）、以及软删用户触发 `UserDeletedEvent` 级联软删后同外部身份重新绑定。
+   - **`ext-auth-social`**：依托本地 Node RS256 OIDC + PKCE `S256` Mock IdP（[`oidc-mock-idp.ts`](./src/mocks/oidc-mock-idp.ts)）在单体与 Cloud 模式下黑盒校验 6 大场景——过期残余本地令牌直访 `/auth/social/callback` 守卫放行、`BIND_REQUIRED` 零 URL/`localStorage` 泄露并分别完成账密与短信 OTP 首登绑定且 `ext_user_social` 严守 19 列最小化零 PII 落库、`LOGIN_READY` 直登 + `sys_login_log` 异步审计与 Mock IdP Discovery/JWKS/PKCE/`B50` 动态回调计数核验、跨账号抢绑 `113006` 与 `CANCELLED` 取消授权收口、超管跨租户观察态锁定归属租户 `0` 绑定与二次确认解绑（`sys_oper_log`）、以及软删用户触发 `UserDeletedEvent` 级联软删后同外部身份重新绑定；
+   - **`ext-auth-mfa`**：内置纯 Node RFC 6238 TOTP 计算引擎（[`totp.ts`](./src/utils/totp.ts)，零服务端测试后门）在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 `@ext-auth-mfa-core` 与 `@ext-auth-mfa-enforce`：个人中心两步扫码绑码与 DB 密文/PBKDF2 慢哈希落库、TOTP 登录与同 30s 步防重放 `115004`、恢复码核销与复花 `115005`、5 次错码挑战自毁（`115002`）与 `mfa:<userId>` `101004` 防爆破锁、重生成恢复码（密码核验）与自助解绑保留在线会话、超管跨租户观察态提示归属租户 `"0"`、`54000` 台账脱敏与自重置 `115011`/超管越权重置 `115012`/重置强退原会话 `401` 与 `@OperateLog`、软删用户级联清除、Mock OIDC 首登 `socialBindTicket` 叠 MFA 挑战成功后自动完成社交绑定、以及 `ALL_USERS` 模式下强制首绑防死锁（恢复码防吞停留确认）与 `115009` 禁自助解绑。
 3. **边界与防御**：
    - `ext-openapi` 仅在非 `prod` Profile 下生效；当服务处于 `realtime=false` 时，`@notice-degraded` 须通过 `-- --grep @notice-degraded` 单独触发，避免与 `@ext-notice` 实时流断言混淆。
 
@@ -268,7 +276,7 @@ bash scripts/solid.sh test all --mode cloud --suite ext-auth-social
 ```bash
 # 1. 包级脚本 (e2e/package.json)
 pnpm --dir e2e run typecheck          # tsc --noEmit 静态类型检查
-pnpm --dir e2e run test:unit          # Vitest 运行全部 15 个离线单测套件
+pnpm --dir e2e run test:unit          # Vitest 运行全部 16 个离线单测套件
 pnpm --dir e2e run test:smoke         # 仅运行 @smoke 用例
 pnpm --dir e2e run test:tenant        # 仅运行 @tenant 用例
 pnpm --dir e2e run test:tenant:off    # 仅运行 @tenant-off 用例
@@ -287,6 +295,7 @@ bash scripts/solid.sh test all --suite ext-openapi                # 扩展：接
 bash scripts/solid.sh test all --suite ext-auth-otp               # 扩展：验证码登录双端双态验收
 bash scripts/solid.sh test all --suite ext-job-local              # 扩展：轻量定时任务双端双态验收
 bash scripts/solid.sh test all --suite ext-auth-social            # 扩展：第三方社交登录双端双态验收
+bash scripts/solid.sh test all --suite ext-auth-mfa               # 扩展：RFC 6238 多因素认证双端双态双切片验收
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 
 # 3. 尾随 -- 透传 Playwright 调试参数（单文件、有头浏览器、指定单 Project）
