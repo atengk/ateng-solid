@@ -352,7 +352,14 @@ function updateServerDeployCompose(serverDir, id, ops, docReplacements, javaAndC
       if (id.extensionsExplicit && (id.allExtensionSpecs || []).length > 0) {
         nextEnv = applyExtensionRuntimeTogglesToEnv(nextEnv, id.allExtensionSpecs, selectedIdSet);
       }
-      nextEnv = safeReplaceWithProtection(nextEnv, [[/ateng_solid/g, id.dbName]], { replaceAuthor });
+      nextEnv = safeReplaceWithProtection(
+        nextEnv,
+        [
+          [/ateng_solid/g, id.dbName],
+          [/\bAteng Solid\b/g, id.brandShortName],
+        ],
+        { replaceAuthor },
+      );
     }
     ops.writeText(envExample, nextEnv);
   }

@@ -39,11 +39,13 @@ import path from 'node:path';
  * @property {string[]} [adminWeb.moduleDirs] 自研前端模块目录列表（如 `['src/modules/ext-file']`）
  * @property {string[]} [adminWeb.extraPaths] 自研前端额外文件/目录列表
  * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWeb.jsMarkerBlocks] 前端 JS/TS 注释围栏块定位清单（`// === EXT:<MARKER>:START/END ===`）
+ * @property {string[]} [adminWeb.packageDependencies] 仅归属该扩展的自研前端可选 npm 依赖包名列表（裁剪时从 `package.json` 精准移除）
  * @property {object} [adminWebVben] VBen 生态前端资产声明
  * @property {string[]} [adminWebVben.moduleDirs] VBen 前端模块目录列表（如 `['apps/web-solid/src/modules/ext-file']`）
  * @property {string[]} [adminWebVben.extraPaths] VBen 前端额外文件/目录列表
  * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWebVben.jsMarkerBlocks] VBen 前端 JS/TS 注释围栏块定位清单
  * @property {string[]} [adminWebVben.cspellWords] 需从 VBen `cspell.json` 清理的扩展专有词条
+ * @property {string[]} [adminWebVben.packageDependencies] 仅归属该扩展的 VBen 前端可选 npm 依赖包名列表（裁剪时从 `package.json` 与 `apps/web-solid/package.json` 精准移除）
  * @property {object} [compose] 容器编排资产声明
  * @property {string[]} [compose.markerIds] Compose/Env 围栏标记 ID（`# === EXT:<MARKER>:START ===`）
  * @property {string[]} [compose.envVars] 需从 `.env.example` 清理的扩展专属环境变量名
@@ -657,6 +659,103 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'auth-mfa',
+    label: 'TOTP 多因素认证与恢复码',
+    description: 'RFC 6238 TOTP 动态口令、一次性恢复码、二阶段挑战短路、强制首绑闭环与台账重置',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['AUTH_MFA_DEP', 'AUTH_MFA_CFG', 'AUTH_MFA_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.boot\.mfa\./g, /ateng-boot-mfa/g, /@atengk\/barcode-vue/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.auth-mfa.enabled', 'ateng.boot.mfa.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_AUTH_MFA_ENABLED'],
+    server: {
+      mavenModules: [
+        'ateng-solid-ext-auth-mfa-api',
+        'ateng-solid-ext-auth-mfa-auth',
+        'ateng-solid-ext-auth-mfa-storage',
+      ],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-mfa-auth',
+          markerId: 'AUTH_MFA_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-mfa-storage',
+          markerId: 'AUTH_MFA_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-mfa-auth',
+          markerId: 'AUTH_MFA_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-auth-mfa-storage',
+          markerId: 'AUTH_MFA_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/java/io/github/atengk/solid/cloud/auth/config/ExtAuthMfaDubboReferenceConfiguration.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteMfaCredentialDubboFacade.java',
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtAuthMfaIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/RemoteMfaCredentialDubboFacadeTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAuthMfaContractTest.java',
+      ],
+      classSuffixes: ['ExtAuthMfaProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-local.example.yml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'AUTH_MFA_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'AUTH_MFA_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-auth-mfa-manage', 'solid-ext-auth-mfa-setup'],
+      gatewayExcludePaths: ['/admin/ext/auth-mfa/setup/**'],
+      securityExcludePaths: ['/admin/ext/auth-mfa/setup/**'],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-auth-mfa'],
+      extraPaths: ['tests/extensions/extAuthMfaViews.spec.ts'],
+      jsMarkerBlocks: [],
+      packageDependencies: ['@atengk/barcode-vue'],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-auth-mfa'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: ['otpauth', 'totp'],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-auth-mfa-api-client.ts',
+        'e2e/src/utils/totp.ts',
+        'e2e/tests/e2e/ext-auth-mfa.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['AUTH_MFA_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_AUTH_MFA_ENABLED',
+        'SOLID_EXT_AUTH_MFA_ENFORCE_POLICY',
+        'SOLID_EXT_AUTH_MFA_ISSUER',
+      ],
+      envDefaults: {
+        SOLID_EXT_AUTH_MFA_ENFORCE_POLICY: 'OPTIONAL',
+        SOLID_EXT_AUTH_MFA_ISSUER: 'Ateng Solid',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -799,12 +898,14 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         moduleDirs: toStringArray(adminWeb.moduleDirs),
         extraPaths: toStringArray(adminWeb.extraPaths),
         jsMarkerBlocks: adminWebJsMarkers,
+        packageDependencies: toStringArray(adminWeb.packageDependencies),
       },
       adminWebVben: {
         moduleDirs: toStringArray(adminWebVben.moduleDirs),
         extraPaths: toStringArray(adminWebVben.extraPaths),
         jsMarkerBlocks: adminWebVbenJsMarkers,
         cspellWords: toStringArray(adminWebVben.cspellWords),
+        packageDependencies: toStringArray(adminWebVben.packageDependencies),
       },
       e2e: {
         extraPaths: toStringArray(e2e.extraPaths),
@@ -1263,6 +1364,49 @@ export function removeCspellWords(jsonText, wordsToRemove = []) {
   return `${JSON.stringify(parsed, null, 2)}\n`;
 }
 
+const PKG_DEPENDENCY_SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+
+/**
+ * 基于 `JSON.parse` 从前端 `package.json` 精准移除未选扩展专属可选 npm 依赖包。
+ *
+ * @param {string} pkgJsonText 原始 `package.json` 文本
+ * @param {string[]} [packageNames] 待移除依赖包名列表
+ * @returns {string} 处理后 `package.json` 文本（未命中移除项时保持原文不变）
+ */
+export function removePackageDependencies(pkgJsonText, packageNames = []) {
+  if (!pkgJsonText || !String(pkgJsonText).trim() || !Array.isArray(packageNames) || packageNames.length === 0) {
+    return pkgJsonText;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(pkgJsonText);
+  } catch (err) {
+    throw new Error(`解析前端 package.json 失败（removePackageDependencies）: ${err.message}`, { cause: err });
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return pkgJsonText;
+  }
+  const removeSet = new Set(packageNames.map(name => String(name || '').trim()).filter(Boolean));
+  if (removeSet.size === 0) {
+    return pkgJsonText;
+  }
+  let changed = false;
+  for (const sectionKey of PKG_DEPENDENCY_SECTIONS) {
+    const section = parsed[sectionKey];
+    if (!section || typeof section !== 'object' || Array.isArray(section)) continue;
+    for (const pkgName of removeSet) {
+      if (Object.hasOwn(section, pkgName)) {
+        delete section[pkgName];
+        changed = true;
+      }
+    }
+  }
+  if (!changed) {
+    return pkgJsonText;
+  }
+  return `${JSON.stringify(parsed, null, 2)}\n`;
+}
+
 /**
  * 从 `.env.example` 中移除指定的扩展环境变量配置行。
  *
@@ -1403,6 +1547,7 @@ export function buildExtensionRouteReplacements(specs = [], projectSlug = '') {
 export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey, ops) {
   if (!frontendDir || !Array.isArray(prunedSpecs) || prunedSpecs.length === 0) return;
   const jsMarkersByFile = new Map();
+  const packageDepsToRemove = [];
   for (const spec of prunedSpecs) {
     const section = spec?.[targetKey];
     if (!section) continue;
@@ -1427,10 +1572,28 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       list.push(blk.markerId);
       jsMarkersByFile.set(blk.fileRelPath, list);
     }
+    for (const depName of section.packageDependencies || []) {
+      if (depName) packageDepsToRemove.push(depName);
+    }
   }
   for (const [fileRel, markerIds] of jsMarkersByFile.entries()) {
     const absFile = path.join(frontendDir, fileRel);
     if (!ops.isAlive(absFile)) continue;
     ops.writeText(absFile, stripJsMarkerBlocks(ops.readText(absFile), markerIds));
+  }
+  const uniquePackageDeps = Array.from(new Set(packageDepsToRemove));
+  if (uniquePackageDeps.length > 0) {
+    const pkgCandidates = [path.join(frontendDir, 'package.json')];
+    if (targetKey === 'adminWebVben') {
+      pkgCandidates.push(path.join(frontendDir, 'apps', 'web-solid', 'package.json'));
+    }
+    for (const pkgPath of pkgCandidates) {
+      if (!ops.isAlive(pkgPath)) continue;
+      const rawPkg = ops.readText(pkgPath);
+      const nextPkg = removePackageDependencies(rawPkg, uniquePackageDeps);
+      if (nextPkg !== rawPkg) {
+        ops.writeText(pkgPath, nextPkg);
+      }
+    }
   }
 }

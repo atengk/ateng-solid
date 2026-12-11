@@ -2182,7 +2182,11 @@ function renderExtensionEnvTogglesSection(id) {
     for (const rawVar of orderedVars) {
       if (!rawVar) continue;
       const envKey = isFull && rawVar.startsWith('SOLID_') ? `${ep}_${rawVar.slice('SOLID_'.length)}` : rawVar;
-      const value = toggleVarSet.has(rawVar) ? enabledVal : (envDefaults[rawVar] ?? '');
+      const rawValue = toggleVarSet.has(rawVar) ? enabledVal : (envDefaults[rawVar] ?? '');
+      const value =
+        typeof rawValue === 'string' && id.brandShortName && /\bAteng Solid\b/.test(rawValue)
+          ? rawValue.replace(/\bAteng Solid\b/g, id.brandShortName)
+          : rawValue;
       specLines.push(`${envKey}=${value}`);
     }
     if (specLines.length === 0) continue;
