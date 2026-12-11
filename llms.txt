@@ -27,7 +27,8 @@
   - [Spec 7A：认证共享内核深接缝与双通道验证码登录 (ext-auth-otp)](./docs/specs/phase2-wave2-spec7a-auth-seam-and-otp.md): 已落地并通过全栈双端双态 E2E 验收（`T1 ~ T6` 闭环）
   - [Spec 7B：平台级轻量定时任务与执行日志管理 (ext-job-local)](./docs/specs/phase2-wave2-spec7b-job-local.md): 已落地并完成 `T1 ~ T6` 全栈实现、双端双态 E2E 验收套件与四仓索引收口
   - [Spec 7C：社交 OAuth2 / OIDC 登录与账号绑定 (ext-auth-social)](./docs/specs/phase2-wave2-spec7c-auth-social.md): 已落地并完成 `T0 ~ T6` 全栈三切片实现、本地 RS256 OIDC Mock IdP 双端双态 E2E 验收与四仓索引收口
-- [底层基础设施待增强清单](./docs/specs/foundation-enhancements-checklist.md): `ateng-boot`（含 Wave 1 `B35`–`B37`/`B40`–`B44` 与 Wave 2 `B38`/`B39`/`B45`–`B50`） / `ateng-cloud` / `ateng-ui` 底座 Issue 状态与解锁门禁
+- [第二阶段 Wave 3 (P0) 可插拔扩展与三大底座共建架构蓝图](./docs/specs/phase2-wave3-p0-extensions-blueprint.md): P0 四项扩展（`ext-auth-mfa` / `ext-open` / `ext-screen` / `ext-message`）收口定稿蓝图、6 项共享内核深接缝、全局配额（`54000~57999`、`115000~118999`）、共享依赖引用计数裁剪及三大底座 21 项建单台账
+- [底层基础设施待增强清单](./docs/specs/foundation-enhancements-checklist.md): `ateng-boot`（含 Wave 1 `B35`–`B37`/`B40`–`B44`、Wave 2 `B38`/`B39`/`B45`–`B50` 与 Wave 3 `B51`–`B61`） / `ateng-cloud`（`C1`–`C17`） / `ateng-ui`（`U0`–`U29`）底座 Issue 状态与解锁门禁
 - [第一阶段编码开工准入检查表](./docs/specs/phase1-coding-readiness-checklist.md): 跨端 1:1 终审结论、第一阶段种子数据核对表与 `Spec 1~4` 准入门禁
 - [第一阶段 PRD 与设计系统](./docs/specs/prd/00-overview-and-ux-standards.md): `Precision Slate & Cobalt` 设计令牌（[design-system.md](./docs/specs/prd/design-system.md)）、品牌图形真源（[ateng-solid-mark.svg](./docs/assets/brand/ateng-solid-mark.svg)）及 01~04 分域产品需求文档
 - [第一阶段高保真交互原型套件](./docs/prototypes/phase1/README.md): 全站 17 路由与品牌选型离线可交互 HTML 原型与 10 维边界覆盖矩阵

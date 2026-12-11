@@ -19,11 +19,11 @@
 - **基础状态码（`CommonResultCode`）**：`200` 成功、`400` 参数/请求非法、`401` 未登录或令牌失效、`403` 无权限、`404` 不存在、`409` 唯一键或乐观锁冲突、`429` 限流、`500` 系统繁忙（严禁透传 SQL 或 Java 堆栈）。
 - **前端解包**：`@atengk/core` `http` 默认解包直接返回 `Promise<T>`；遇 `401` 自动清空凭据并触发 `onUnauthorized`；非 `200` 转译为带 `code`、`msg`、`traceId` 的 `BusinessException`。
 
-### 2.2 6 位分段业务错误码（避开底座 `200~503`、`40003`、`62001~62020`）
+### 2.2 6 位分段业务错误码（避开底座 `200~503`、`40003`、`50000~62999`、`63001~` `ateng-boot-mfa`、`64001~` `ateng-boot-webhook`）
 - `100000 ~ 100999`：`common`（通用校验、幂等、限流、数据权限、文件处理）
 - `101000 ~ 101999`：`auth`（登录认证、验证码、防爆破锁定、会话治理）
 - `102000 ~ 102999`：`system`（租户/套餐、用户、角色、菜单、部门、岗位、字典、参数）
-- `110000 ~ 199999`：官方可插拔扩展域（每扩展分配 `1000` 连续码段；已分配：`110000 ~ 110999` `ext-file`、`111000 ~ 111999` `ext-notice`、`112000 ~ 112999` `ext-auth-otp`、`113000 ~ 113999` `ext-auth-social`、`114000 ~ 114999` `ext-job-local`，`115000 ~ 199999` 预留）
+- `110000 ~ 199999`：官方可插拔扩展域（每扩展分配 `1000` 连续码段；已分配：`110000 ~ 110999` `ext-file`、`111000 ~ 111999` `ext-notice`、`112000 ~ 112999` `ext-auth-otp`、`113000 ~ 113999` `ext-auth-social`、`114000 ~ 114999` `ext-job-local`、`115000 ~ 115999` `ext-auth-mfa`、`116000 ~ 116999` `ext-open`、`117000 ~ 117999` `ext-screen`、`118000 ~ 118999` `ext-message`，`119000 ~ 199999` 预留）
 - `200000+`：行业二开自定义扩展域（`biz-*`）
 
 ### 2.3 统一分页 `PageQuery` / `PageResult<T>`
@@ -52,8 +52,11 @@
 - 管理端独占 `/admin/**`（`loginType = "admin"`，请求头 `satoken-admin`），按服务域对称划分以兼容未来 `ateng-cloud-gateway`：
   - `/admin/auth/**`：认证中心（登录、注销、验证码、个人信息、在线会话；含轻量匿名只读 `GET /admin/auth/login-config` 仅暴露登录前最小能力面 `tenantEnabled`/`captchaEnabled`/`enabledGrantTypes` 及 `exposeBeforeLogin=true` 登录扩展元数据，不暴露后台非登录扩展清单；既有 `GET /admin/auth/captcha` 保持 100% 向后兼容；`GET /admin/auth/info` 即 `AdminProfileVO` 增量返回登录后生效的 `enabledExtensions: string[]` 默认 `[]`，多租户下受归属租户套餐与运行态边界约束）
   - `/admin/system/**`：系统管理（租户、套餐、用户、角色、菜单、部门、岗位、字典、参数、枚举、日志）
-  - `/admin/ext/**`：官方可插拔扩展域（按 `/admin/ext/<id>/**` 挂载，如 `/admin/ext/file/**`、`/admin/ext/notice/**`、`/admin/ext/auth-otp/**`、`/admin/ext/auth-social/**`、`/admin/ext/job-local/**`，遵循 `ateng.solid.ext.<id>.enabled` 默认 `false` 的双层可选开关）
-- 预留端前缀：`/portal/**`、`/app/**`、`/open/**`。
+  - `/admin/ext/**`：官方可插拔扩展域（按 `/admin/ext/<id>/**` 挂载，如 `/admin/ext/file/**`、`/admin/ext/notice/**`、`/admin/ext/auth-otp/**`、`/admin/ext/auth-social/**`、`/admin/ext/job-local/**`、`/admin/ext/auth-mfa/**`、`/admin/ext/open/**`、`/admin/ext/screen/**`、`/admin/ext/message/**`，遵循 `ateng.solid.ext.<id>.enabled` 默认 `false` 的双层可选开关）
+- 开放、公开与预留端前缀：
+  - `/open/**`：对外开放平台 API 入口（由 `ext-open` 承载，网关走 `anonymous-only-paths` 纯匿名清洗并签发 `Same-Token`，由下游按 `X-App-Key` 签名与 `@OpenApiScope` 统一验权）；
+  - `/public/ext/screen/**`：免登录受控只读大屏投屏公开端点（含 `/public/ext/screen/ws`，网关走 `anonymous-only-paths` 纯匿名清洗并由投屏令牌校验锁定单租户与已发布指标）；
+  - `/portal/**`、`/app/**`：远期规划预留端前缀。
 - **全端默认端口段速查**（完整规范、增量步长与 `SOLID_SERVER_PORT` 兼容约定见根仓 `docs/adr/0009-unified-low-conflict-port-scheme.md`）：
   - 前端开发/预览 `280xx`：`admin-web` 默认 **`28000`**、`admin-web-vben` 默认 **`28001`**（`28002+` 预留其它端）；
   - 后端业务 HTTP `281xx`：`bootstrap` 单体与 `cloud-gateway` 对称共用 **`28100`**、`cloud-auth` **`28101`**、`cloud-system` **`28102`**（`28110+` 预留 `ext-*`/`biz-*`）；
@@ -70,7 +73,7 @@
 - **权限标识**：统一小写 `<域>:<资源>:<动作>`（如 `system:user:list`/`create`/`update`/`delete`/`export`/`import`），禁同义异名后缀。
 - **超管角色**：统一收敛为 `super_admin`（全权限 `*:*:*`）；普通租户管理员使用 `tenant_admin` 等业务编码，严禁以 `"admin"` 作为免检超管绕过权限或租户边界。
 - **菜单节点字段**：`id`、`parentId`、`menuType`（`M` 目录 / `C` 菜单 / `F` 按钮）、`title`、`name`、`path`、`component`、`redirect`、`perms`、`icon`、`sort`、`visible`、`status`、`keepAlive`、`isExternal`；按钮权限码以扁平字符串数组独立返回供 `AuthManager` / `v-permission` 消费。
-- **扩展确定性种子号段与菜单隔离**：`< 100,000` 保留号段中划定 **`50000 ~ 89999`** 归官方可插拔扩展确定性种子专用（每扩展分配 `1000` 连续 ID，已分配：`51000 ~ 51999` `ext-file`、`52000 ~ 52999` `ext-notice`、`53000 ~ 53999` `ext-job-local`；注：`ext-auth-otp` 与 `ext-auth-social` 零 `sys_menu` 种子），**`90000 ~ 99999`** 预留给行业二开 `biz-*`。扩展通过各自独立 Flyway（`db/migration/ext_<id>/{vendor}/`）幂等写入 `sys_menu` 等种子（严禁改动内核 `V1.0.1__system_init_seed.sql` 或 `sys_menu` 表结构）；菜单归属采用 `path` 前缀 `/ext/<id>`、`component` 前缀 `ext/<id>/` 与 `perms` 前缀 `ext:<id>:` 三前缀联合判定，前端视图路径统一 **`ext/<id>/<page>/index`**、权限码统一 **`ext:<id>:<action>`**，运行期与管理态三树（菜单管理、套餐、角色授权）一致隐藏停用扩展并递归剪枝无可见子菜单的空 `M` 目录，套餐/角色写操作保存时自动合并保留库中既有且归属停用扩展的绑定 ID（防误删历史授权）。
+- **扩展确定性种子号段与菜单隔离**：`< 100,000` 保留号段中划定 **`50000 ~ 89999`** 归官方可插拔扩展确定性种子专用（每扩展分配 `1000` 连续 ID，已分配：`51000 ~ 51999` `ext-file`、`52000 ~ 52999` `ext-notice`、`53000 ~ 53999` `ext-job-local`、`54000 ~ 54999` `ext-auth-mfa`、`55000 ~ 55999` `ext-open`、`56000 ~ 56999` `ext-screen`、`57000 ~ 57999` `ext-message`；注：`ext-auth-otp` 与 `ext-auth-social` 零 `sys_menu` 种子），**`90000 ~ 99999`** 预留给行业二开 `biz-*`。扩展通过各自独立 Flyway（`db/migration/ext_<id>/{vendor}/`）幂等写入 `sys_menu` 等种子（严禁改动内核 `V1.0.1__system_init_seed.sql` 或 `sys_menu` 表结构）；菜单归属采用 `path` 前缀 `/ext/<id>`、`component` 前缀 `ext/<id>/` 与 `perms` 前缀 `ext:<id>:` 三前缀联合判定，前端视图路径统一 **`ext/<id>/<page>/index`**、权限码统一 **`ext:<id>:<action>`**，运行期与管理态三树（菜单管理、套餐、角色授权）一致隐藏停用扩展并递归剪枝无可见子菜单的空 `M` 目录，套餐/角色写操作保存时自动合并保留库中既有且归属停用扩展的绑定 ID（防误删历史授权）。
 
 ---
 
