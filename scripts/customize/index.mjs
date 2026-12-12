@@ -12,7 +12,11 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { deriveIdentity } from './derive.mjs';
-import { OFFICIAL_EXTENSIONS, normalizeExtensionsManifest } from './extensions-manifest.mjs';
+import {
+  OFFICIAL_EXTENSIONS,
+  SHARED_FOUNDATION_ASSETS,
+  normalizeExtensionsManifest,
+} from './extensions-manifest.mjs';
 import { applyGitAction, cleanupCustomizerTools, OpRecorder, toPosix } from './fs-ops.mjs';
 import {
   captureFoundationSnapshot,
@@ -602,7 +606,10 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     throw new Error('在根工作区目录下请使用 polyrepo 或 monorepo；single 仅用于独立子仓库目录');
   }
 
-  const id = deriveIdentity(config, { extensionsManifest });
+  const id = deriveIdentity(config, {
+    extensionsManifest,
+    sharedFoundationAssets: runtimeOptions.sharedFoundationAssets ?? SHARED_FOUNDATION_ASSETS,
+  });
   const warnings = [];
 
   const prunedItems = collectPruningSummary(context, id);
@@ -703,6 +710,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     keepAdminWeb: id.keepAdminWeb && Boolean(context.adminWebDir),
     keepAdminWebVben: id.keepAdminWebVben && Boolean(context.adminWebVbenDir),
     prunedExtensionSpecs: id.mode === 'full' ? id.prunedExtensionSpecs : [],
+    prunedSharedAssets: id.mode === 'full' ? id.prunedSharedAssets : [],
   });
 
   const ops = new OpRecorder(context.rootDir, flags.dryRun);
@@ -838,6 +846,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       extensionsSpec: id.extensionsSpec,
       selectedExtensions: id.selectedExtensions,
       prunedExtensions: id.prunedExtensions,
+      prunedSharedAssets: id.mode === 'full' ? id.prunedSharedAssetIds : [],
     },
     derivedIdentity: {
       projectSlug: id.projectSlug,

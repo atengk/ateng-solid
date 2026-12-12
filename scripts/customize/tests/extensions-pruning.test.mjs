@@ -13,10 +13,13 @@ import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import {
   OFFICIAL_EXTENSIONS,
+  SHARED_FOUNDATION_ASSETS,
   removeMavenDependencies,
   removePackageDependencies,
   removeYamlExcludePaths,
+  resolvePrunedSharedAssets,
   stripJsMarkerBlocks,
+  stripYamlMarkerBlocks,
 } from '../extensions-manifest.mjs';
 import { deriveIdentity } from '../derive.mjs';
 import { captureFoundationSnapshot, verifyFoundationIntegrity } from '../guards.mjs';
@@ -1243,6 +1246,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('SOCIAL_BOOT'), false);
   assert.equal(fullNoneEnv.includes('EXT_AUTH_MFA'), false);
   assert.equal(fullNoneEnv.includes('EXT_OPEN_PLATFORM'), false);
+  assert.equal(fullNoneEnv.includes('EXT_SCREEN'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1256,6 +1260,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('SOCIAL_BOOT'), false);
   assert.equal(fullFileEnv.includes('EXT_AUTH_MFA'), false);
   assert.equal(fullFileEnv.includes('EXT_OPEN_PLATFORM'), false);
+  assert.equal(fullFileEnv.includes('EXT_SCREEN'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1280,6 +1285,9 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_OPEN_PLATFORM_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_OPEN_PLATFORM_LOG_RETENTION_DAYS=30$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_OPEN_PLATFORM_DEFAULT_RL_PER_MIN=600$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SCREEN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SCREEN_REALTIME_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -1291,7 +1299,6 @@ test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual 
   assert.deepEqual(noticeSpec.runtimeToggleConfigKeys, [
     'ateng.solid.ext.notice.enabled',
     'ateng.solid.ext.notice.realtime-enabled',
-    'ateng.boot.realtime.enabled',
   ]);
   assert.deepEqual(noticeSpec.runtimeToggleEnvVars, ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED']);
   assert.deepEqual(noticeSpec.compose.markerIds, ['NOTICE_COMPOSE']);
@@ -1443,6 +1450,8 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedRootEnv.includes('EXT:AUTH_MFA_COMPOSE'), false);
     assert.equal(prunedRootEnv.includes('EXT_OPEN_PLATFORM'), false);
     assert.equal(prunedRootEnv.includes('EXT:OPEN_PLATFORM_COMPOSE'), false);
+    assert.equal(prunedRootEnv.includes('EXT_SCREEN'), false);
+    assert.equal(prunedRootEnv.includes('EXT:SCREEN_COMPOSE'), false);
     const prunedSrvEnv = fs.readFileSync(path.join(prunedSrv, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.equal(prunedSrvEnv.includes('EXT:FILE_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:NOTICE_COMPOSE'), false);
@@ -1452,6 +1461,7 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedSrvEnv.includes('EXT:AUTH_SOCIAL_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:AUTH_MFA_COMPOSE'), false);
     assert.equal(prunedSrvEnv.includes('EXT:OPEN_PLATFORM_COMPOSE'), false);
+    assert.equal(prunedSrvEnv.includes('EXT:SCREEN_COMPOSE'), false);
     assert.equal(/^[A-Z0-9_]*EXT_FILE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_NOTICE_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_OPENAPI_/m.test(prunedSrvEnv), false);
@@ -1460,6 +1470,7 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(/^[A-Z0-9_]*EXT_AUTH_SOCIAL_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_AUTH_MFA_/m.test(prunedSrvEnv), false);
     assert.equal(/^[A-Z0-9_]*EXT_OPEN_PLATFORM_/m.test(prunedSrvEnv), false);
+    assert.equal(/^[A-Z0-9_]*EXT_SCREEN_/m.test(prunedSrvEnv), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-auth-otp')), false);
@@ -1480,12 +1491,15 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-auth-mfa-storage')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-open-platform')), false);
     assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-open-platform')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'ateng-solid-ext-screen')), false);
+    assert.equal(fs.existsSync(path.join(prunedSrv, 'acme-erp-ext-screen')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-openapi')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-job-local')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-social')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-mfa')), false);
     assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-open-platform')), false);
+    assert.equal(fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-screen')), false);
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuthOtpLogin.spec.ts')),
       false,
@@ -1506,10 +1520,17 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extOpenPlatformViews.spec.ts')),
       false,
     );
+    assert.equal(
+      fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web', 'tests', 'extensions', 'extScreenViews.spec.ts')),
+      false,
+    );
     const prunedAdminWebPkg = JSON.parse(
       fs.readFileSync(path.join(dirPruned, 'acme-erp-admin-web', 'package.json'), 'utf8'),
     );
     assert.equal(Object.hasOwn(prunedAdminWebPkg.dependencies || {}, '@atengk/barcode-vue'), false);
+    assert.equal(Object.hasOwn(prunedAdminWebPkg.dependencies || {}, '@atengk/grid-layout-vue'), false);
+    assert.equal(Object.hasOwn(prunedAdminWebPkg.dependencies || {}, '@atengk/echarts-vue'), false);
+    assert.equal(Object.hasOwn(prunedAdminWebPkg.dependencies || {}, 'echarts'), false);
     assert.equal(Object.hasOwn(prunedAdminWebPkg.dependencies || {}, '@atengk/vue'), true);
     assert.equal(
       fs.existsSync(path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-openapi')),
@@ -1537,15 +1558,25 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
       ),
       false,
     );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-screen'),
+      ),
+      false,
+    );
     const prunedAdminVite = fs.readFileSync(path.join(dirPruned, 'acme-erp-admin-web', 'vite.config.ts'), 'utf8');
     assert.equal(prunedAdminVite.includes('EXT:OPENAPI_PROXY'), false);
     assert.equal(prunedAdminVite.includes('/swagger-ui'), false);
+    assert.equal(prunedAdminVite.includes('EXT:SCREEN_PROXY'), false);
+    assert.equal(prunedAdminVite.includes('/public/ext/screen'), false);
     const prunedVbenVite = fs.readFileSync(
       path.join(dirPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'vite.config.ts'),
       'utf8',
     );
     assert.equal(prunedVbenVite.includes('EXT:OPENAPI_PROXY'), false);
     assert.equal(prunedVbenVite.includes('/swagger-ui'), false);
+    assert.equal(prunedVbenVite.includes('EXT:SCREEN_PROXY'), false);
+    assert.equal(prunedVbenVite.includes('/public/ext/screen'), false);
     const prunedRoutesJson = fs.readFileSync(path.join(prunedSrv, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8');
     assert.equal(prunedRoutesJson.includes('ext-file'), false);
     assert.equal(prunedRoutesJson.includes('ext-notice'), false);
@@ -1554,6 +1585,7 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
     assert.equal(prunedRoutesJson.includes('ext-auth-social'), false);
     assert.equal(prunedRoutesJson.includes('ext-auth-mfa'), false);
     assert.equal(prunedRoutesJson.includes('ext-open-platform'), false);
+    assert.equal(prunedRoutesJson.includes('ext-screen'), false);
 
     assert.equal(resKept.exitCode, 0);
     assert.equal(resKept.report.guardReport.foundationIntegrityOk, true);
@@ -1633,8 +1665,12 @@ test('REAL-EXT-2: real workspace full pruning (--extensions none), retention (--
       'utf8',
     );
     assert.match(brandBootYml, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:true\}/);
-    assert.match(brandBootYml, /realtime:\s*\r?\n[\s\S]*?enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:false\}/);
+    assert.match(brandBootYml, /realtime:\s*\r?\n(?:\s*#[^\r\n]*\r?\n)*\s*cluster-mode:\s*AUTO/);
     assert.match(brandBootYml, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:false\}\r?\n\s*realtime-enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:false\}/);
+    assert.match(
+      brandBootYml,
+      /screen:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_SCREEN_ENABLED:false\}\r?\n\s*realtime-enabled:\s*\$\{SOLID_EXT_SCREEN_REALTIME_ENABLED:false\}/,
+    );
   } finally {
     fs.rmSync(dirPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirKept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -1736,6 +1772,9 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-auth-mfa-setup'), true);
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-open-platform-admin'), true);
     assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-open-platform-ingress'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-screen-ws'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-screen-public'), true);
+    assert.equal(allRoutesJson.some(r => r.id === 'acme-erp-ext-screen'), true);
     const allRootEnv = fs.readFileSync(path.join(dirAll, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.match(allRootEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_NOTICE_ENABLED=true$/m);
@@ -1756,6 +1795,9 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(allRootEnv, /^ACME_ERP_EXT_OPEN_PLATFORM_ENABLED=true$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_OPEN_PLATFORM_LOG_RETENTION_DAYS=30$/m);
     assert.match(allRootEnv, /^ACME_ERP_EXT_OPEN_PLATFORM_DEFAULT_RL_PER_MIN=600$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_SCREEN_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_SCREEN_REALTIME_ENABLED=true$/m);
+    assert.match(allRootEnv, /^ACME_ERP_EXT_SCREEN_DEMO_METRICS_ENABLED=false$/m);
     if (fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-auth-otp'))) {
       assert.equal(fs.existsSync(path.join(allSrv, 'acme-erp-ext-auth-otp')), true);
       assert.equal(
@@ -2018,8 +2060,12 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
       'utf8',
     );
     assert.match(brandBootYml, /file:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_FILE_ENABLED:false\}/);
-    assert.match(brandBootYml, /realtime:\s*\r?\n[\s\S]*?enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:true\}/);
+    assert.match(brandBootYml, /realtime:\s*\r?\n(?:\s*#[^\r\n]*\r?\n)*\s*cluster-mode:\s*AUTO/);
     assert.match(brandBootYml, /notice:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_NOTICE_ENABLED:true\}\r?\n\s*realtime-enabled:\s*\$\{SOLID_EXT_NOTICE_REALTIME_ENABLED:true\}/);
+    assert.match(
+      brandBootYml,
+      /screen:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_SCREEN_ENABLED:false\}\r?\n\s*realtime-enabled:\s*\$\{SOLID_EXT_SCREEN_REALTIME_ENABLED:false\}/,
+    );
     const brandRootEnv = fs.readFileSync(path.join(dirBrandNotice, 'deploy', 'compose', '.env.example'), 'utf8');
     assert.match(brandRootEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_NOTICE_ENABLED=true$/m);
@@ -2040,6 +2086,9 @@ test('REAL-EXT-4: real workspace full retention (--extensions all) and brand (--
     assert.match(brandRootEnv, /^SOLID_EXT_OPEN_PLATFORM_ENABLED=false$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_OPEN_PLATFORM_LOG_RETENTION_DAYS=30$/m);
     assert.match(brandRootEnv, /^SOLID_EXT_OPEN_PLATFORM_DEFAULT_RL_PER_MIN=600$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_SCREEN_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_SCREEN_REALTIME_ENABLED=false$/m);
+    assert.match(brandRootEnv, /^SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED=false$/m);
   } finally {
     fs.rmSync(dirAll, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandNotice, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -4149,6 +4198,7 @@ test('REAL-EXT-15: OFFICIAL_EXTENSIONS registers open-platform completely and re
   assert.equal(fullOpenOnlyEnv.includes('EXT_JOB_LOCAL'), false);
   assert.equal(fullOpenOnlyEnv.includes('EXT_AUTH_SOCIAL'), false);
   assert.equal(fullOpenOnlyEnv.includes('EXT_AUTH_MFA'), false);
+  assert.equal(fullOpenOnlyEnv.includes('EXT_SCREEN'), false);
 
   const brandOpenEnv = buildEnv('brand', 'open-platform');
   assert.match(brandOpenEnv, /^SOLID_EXT_OPEN_PLATFORM_ENABLED=true$/m);
@@ -4156,11 +4206,13 @@ test('REAL-EXT-15: OFFICIAL_EXTENSIONS registers open-platform completely and re
   assert.match(brandOpenEnv, /^SOLID_EXT_OPEN_PLATFORM_DEFAULT_RL_PER_MIN=600$/m);
   assert.match(brandOpenEnv, /^SOLID_EXT_OPENAPI_ENABLED=false$/m);
   assert.match(brandOpenEnv, /^SOLID_EXT_AUTH_MFA_ENABLED=false$/m);
+  assert.match(brandOpenEnv, /^SOLID_EXT_SCREEN_ENABLED=false$/m);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_EXT_OPEN_PLATFORM_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_OPEN_PLATFORM_LOG_RETENTION_DAYS=30$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_OPEN_PLATFORM_DEFAULT_RL_PER_MIN=600$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SCREEN_ENABLED=false$/m);
 });
 
 test('REAL-EXT-16: real workspace prunes open-platform cleanly (without harming ext-openapi) and supports open-platform-only and brand modes', async () => {
@@ -4471,6 +4523,7 @@ test('REAL-EXT-16: real workspace prunes open-platform cleanly (without harming 
       'acme-erp-ext-auth-mfa-api',
       'acme-erp-ext-auth-mfa-auth',
       'acme-erp-ext-auth-mfa-storage',
+      'acme-erp-ext-screen',
     ]) {
       assert.equal(fs.existsSync(path.join(openOnlySrv, removedMod)), false);
     }
@@ -4536,6 +4589,7 @@ test('REAL-EXT-16: real workspace prunes open-platform cleanly (without harming 
     assert.equal(openOnlyRootEnv.includes('EXT_JOB_LOCAL'), false);
     assert.equal(openOnlyRootEnv.includes('EXT_AUTH_SOCIAL'), false);
     assert.equal(openOnlyRootEnv.includes('EXT_AUTH_MFA'), false);
+    assert.equal(openOnlyRootEnv.includes('EXT_SCREEN'), false);
 
     // 3. 组合 3：--mode brand --extensions open-platform 精确切换开关并保持其余扩展关闭
     assert.equal(resBrandOpenPlatform.exitCode, 0);
@@ -4575,10 +4629,620 @@ test('REAL-EXT-16: real workspace prunes open-platform cleanly (without harming 
       assert.match(envContent, /^SOLID_EXT_AUTH_SOCIAL_ENABLED=false$/m);
       assert.match(envContent, /^SOLID_SOCIAL_BOOT_ENABLED=false$/m);
       assert.match(envContent, /^SOLID_EXT_AUTH_MFA_ENABLED=false$/m);
+      assert.match(envContent, /^SOLID_EXT_SCREEN_ENABLED=false$/m);
     }
   } finally {
     fs.rmSync(dirNoOpenPlatform, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirOpenPlatformOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandOpenPlatform, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, Nginx marker strip, and env rendering work cleanly', () => {
+  const realtimeAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'realtime');
+  assert.ok(realtimeAsset);
+  assert.deepEqual(realtimeAsset.owners, ['notice', 'screen']);
+  assert.deepEqual(realtimeAsset.anchorsExclusionMarkerIds, ['REALTIME_SHARED_DEP', 'REALTIME_SHARED_CFG']);
+  assert.equal(realtimeAsset.anchorsExclusionPatterns.length, 2);
+  assert.equal(realtimeAsset.hostDependencies.length, 2);
+  assert.equal(realtimeAsset.yamlMarkerBlocks.length, 6);
+
+  // notice × screen 四态引用计数归零判定
+  assert.deepEqual(resolvePrunedSharedAssets(['notice']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['screen']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'screen']), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
+    ['realtime'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets([]).map(a => a.id),
+    ['realtime'],
+  );
+  assert.deepEqual(resolvePrunedSharedAssets(['alpha'], SHARED_FOUNDATION_ASSETS, { allExtensionIds: ['alpha', 'beta'] }), []);
+
+  // Spec 8D 多共享底座共存无冲突扩展示意
+  const multiSharedAssets = [
+    ...SHARED_FOUNDATION_ASSETS,
+    {
+      id: 'messaging-channels',
+      label: '共享短信与邮件渠道底座',
+      owners: ['auth-otp', 'message'],
+      hostDependencies: [],
+      yamlMarkerBlocks: [],
+    },
+  ];
+  assert.deepEqual(resolvePrunedSharedAssets(['auth-otp', 'screen'], multiSharedAssets), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['screen'], multiSharedAssets).map(a => a.id),
+    ['messaging-channels'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['file'], multiSharedAssets).map(a => a.id),
+    ['realtime', 'messaging-channels'],
+  );
+
+  // screen 扩展声明校验
+  const screenSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'screen');
+  assert.ok(screenSpec);
+  assert.deepEqual(screenSpec.requiresExtensions, []);
+  assert.equal(screenSpec.requiresServer, true);
+  assert.equal(screenSpec.skipProdFiles, false);
+  assert.deepEqual(screenSpec.anchorsExclusionMarkerIds, [
+    'SCREEN_DEP',
+    'SCREEN_CFG',
+    'SCREEN_PROXY',
+    'SCREEN_COMPOSE',
+  ]);
+  assert.deepEqual(screenSpec.runtimeToggleConfigKeys, [
+    'ateng.solid.ext.screen.enabled',
+    'ateng.solid.ext.screen.realtime-enabled',
+  ]);
+  assert.deepEqual(screenSpec.runtimeToggleEnvVars, [
+    'SOLID_EXT_SCREEN_ENABLED',
+    'SOLID_EXT_SCREEN_REALTIME_ENABLED',
+  ]);
+  assert.deepEqual(screenSpec.server.mavenModules, ['ateng-solid-ext-screen']);
+  assert.equal(screenSpec.server.hostDependencies.length, 2);
+  assert.equal(screenSpec.server.extraPaths.length, 5);
+  assert.deepEqual(screenSpec.server.classSuffixes, ['ExtScreenProperties', 'MetricDataProvider']);
+  assert.equal(screenSpec.server.yamlMarkerBlocks.length, 12);
+  assert.equal(screenSpec.server.javaMarkerBlocks.length, 2);
+  assert.deepEqual(screenSpec.server.gatewayRouteIds, [
+    'solid-ext-screen-ws',
+    'solid-ext-screen-public',
+    'solid-ext-screen',
+  ]);
+  assert.deepEqual(screenSpec.server.gatewayExcludePaths, ['/admin/ext/screen/ws', '/public/ext/screen/**']);
+  assert.deepEqual(screenSpec.server.securityExcludePaths, ['/admin/ext/screen/ws']);
+  assert.deepEqual(screenSpec.adminWeb.moduleDirs, ['src/modules/ext-screen']);
+  assert.deepEqual(screenSpec.adminWeb.extraPaths, ['tests/extensions/extScreenViews.spec.ts']);
+  assert.deepEqual(screenSpec.adminWeb.jsMarkerBlocks, [{ fileRelPath: 'vite.config.ts', markerId: 'SCREEN_PROXY' }]);
+  assert.deepEqual(screenSpec.adminWeb.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'SCREEN_PROXY' },
+  ]);
+  assert.deepEqual(screenSpec.adminWeb.packageDependencies, [
+    '@atengk/grid-layout-vue',
+    '@atengk/echarts-vue',
+    'echarts',
+  ]);
+  assert.deepEqual(screenSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-screen']);
+  assert.deepEqual(screenSpec.adminWebVben.jsMarkerBlocks, [
+    { fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'SCREEN_PROXY' },
+  ]);
+  assert.deepEqual(screenSpec.adminWebVben.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'SCREEN_PROXY' },
+  ]);
+  assert.deepEqual(screenSpec.adminWebVben.cspellWords, ['droppable', 'gridstack', 'passcode', 'rtkt', 'scalebox']);
+  assert.equal(screenSpec.e2e.extraPaths.length, 6);
+  assert.deepEqual(screenSpec.compose.markerIds, ['SCREEN_COMPOSE']);
+  assert.deepEqual(screenSpec.compose.envVars, [
+    'SOLID_EXT_SCREEN_ENABLED',
+    'SOLID_EXT_SCREEN_REALTIME_ENABLED',
+    'SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED',
+  ]);
+  assert.deepEqual(screenSpec.compose.envDefaults, {
+    SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED: 'false',
+  });
+
+  // Nginx .template 注释围栏剥离校验
+  const nginxSample = [
+    '  location = /admin/ext/notice/stream {',
+    '    proxy_pass ${API_UPSTREAM};',
+    '  }',
+    '',
+    '  # === EXT:SCREEN_PROXY:START ===',
+    '  location = /admin/ext/screen/ws {',
+    '    proxy_pass ${API_UPSTREAM};',
+    '  }',
+    '  location = /public/ext/screen/ws {',
+    '    proxy_pass ${API_UPSTREAM};',
+    '  }',
+    '  location ^~ /public/ext/screen/ {',
+    '    proxy_pass ${API_UPSTREAM};',
+    '  }',
+    '  # === EXT:SCREEN_PROXY:END ===',
+    '',
+    '  location ^~ /admin/ {',
+    '    proxy_pass ${API_UPSTREAM};',
+    '  }',
+  ].join('\n');
+  const strippedNginx = stripYamlMarkerBlocks(nginxSample, ['SCREEN_PROXY']);
+  assert.equal(strippedNginx.includes('EXT:SCREEN_PROXY'), false);
+  assert.equal(strippedNginx.includes('/admin/ext/screen/ws'), false);
+  assert.equal(strippedNginx.includes('/public/ext/screen/'), false);
+  assert.equal(strippedNginx.includes('/admin/ext/notice/stream'), true);
+  assert.equal(strippedNginx.includes('location ^~ /admin/'), true);
+
+  // Compose Env 渲染四态校验
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_SCREEN_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_SCREEN_REALTIME_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_SCREEN_DEMO_METRICS_ENABLED=false$/m);
+
+  const fullScreenOnlyEnv = buildEnv('full', 'screen');
+  assert.match(fullScreenOnlyEnv, /^ACME_ERP_EXT_SCREEN_ENABLED=true$/m);
+  assert.match(fullScreenOnlyEnv, /^ACME_ERP_EXT_SCREEN_REALTIME_ENABLED=true$/m);
+  assert.match(fullScreenOnlyEnv, /^ACME_ERP_EXT_SCREEN_DEMO_METRICS_ENABLED=false$/m);
+  assert.equal(fullScreenOnlyEnv.includes('EXT_NOTICE'), false);
+
+  const brandScreenEnv = buildEnv('brand', 'screen');
+  assert.match(brandScreenEnv, /^SOLID_EXT_SCREEN_ENABLED=true$/m);
+  assert.match(brandScreenEnv, /^SOLID_EXT_SCREEN_REALTIME_ENABLED=true$/m);
+  assert.match(brandScreenEnv, /^SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED=false$/m);
+  assert.match(brandScreenEnv, /^SOLID_EXT_NOTICE_ENABLED=false$/m);
+  assert.match(brandScreenEnv, /^SOLID_EXT_NOTICE_REALTIME_ENABLED=false$/m);
+});
+
+test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pruning and SHARED_FOUNDATION_ASSETS refcount guards', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-screen'))) {
+    return;
+  }
+
+  const dirScreenOnlyRt = makeTempDir('solid-real-rt-screen-only-');
+  const dirNoticeOnlyRt = makeTempDir('solid-real-rt-notice-only-');
+  const dirZeroRt = makeTempDir('solid-real-rt-zero-');
+  const dirAllRt = makeTempDir('solid-real-rt-all-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirScreenOnlyRt);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNoticeOnlyRt);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirZeroRt);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAllRt);
+
+    const e2eScreenFixtures = [
+      'e2e/src/clients/ext-screen-api-client.ts',
+      'e2e/src/core/ext-screen-rules.ts',
+      'e2e/src/pages/ext-screen-actions.ts',
+      'e2e/tests/e2e/ext-screen.spec.ts',
+      'e2e/tests/e2e/ext-screen-degraded.spec.ts',
+      'e2e/tests/unit/ext-screen-rules.spec.ts',
+    ];
+    for (const targetDir of [dirNoticeOnlyRt, dirZeroRt]) {
+      for (const rel of e2eScreenFixtures) {
+        writeFile(path.join(targetDir, rel), 'export const screenE2eFixture = "ateng-solid";\n');
+      }
+    }
+
+    const prevCwd = process.cwd();
+    let resScreenOnlyRt;
+    let resNoticeOnlyRt;
+    let resZeroRt;
+    let resAllRt;
+    try {
+      process.chdir(dirScreenOnlyRt);
+      resScreenOnlyRt = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirNoticeOnlyRt);
+      resNoticeOnlyRt = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirZeroRt);
+      resZeroRt = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirAllRt);
+      resAllRt = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：单裁 notice（保留 screen）-> 保留 ateng-boot-realtime 与 REALTIME_SHARED_*，仅清除 notice
+    assert.equal(resScreenOnlyRt.exitCode, 0);
+    assert.equal(resScreenOnlyRt.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resScreenOnlyRt.report.guardReport.residualHits, []);
+    assert.deepEqual(resScreenOnlyRt.report.stackProfile.prunedSharedAssets, []);
+
+    const srvScreenOnly = path.join(dirScreenOnlyRt, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvScreenOnly, 'ateng-solid-ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(srvScreenOnly, 'acme-erp-ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(srvScreenOnly, 'acme-erp-ext-screen')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvScreenOnly,
+          'acme-erp-ext-screen',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'screen',
+          'properties',
+          'AcmeErpExtScreenProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvScreenOnly,
+          'acme-erp-common',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'common',
+          'spi',
+          'screen',
+          'AcmeErpMetricDataProvider.java',
+        ),
+      ),
+      true,
+    );
+    const commonAutoImports = fs.readFileSync(
+      path.join(
+        srvScreenOnly,
+        'acme-erp-common',
+        'src',
+        'main',
+        'resources',
+        'META-INF',
+        'spring',
+        'org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+      ),
+      'utf8',
+    );
+    assert.match(commonAutoImports, /com\.acme\.erp\.common\.autoconfigure\.ScreenCommonAutoConfiguration/);
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvScreenOnly, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-realtime'), true);
+      assert.equal(pomText.includes('EXT:REALTIME_SHARED_DEP'), true);
+      assert.equal(pomText.includes('acme-erp-ext-screen'), true);
+      assert.equal(pomText.includes('ext-notice'), false);
+      assert.equal(pomText.includes('EXT:NOTICE_DEP'), false);
+    }
+
+    for (const sharedYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvScreenOnly, sharedYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:REALTIME_SHARED_CFG'), true);
+      assert.equal(ymlText.includes('realtime:'), true);
+      assert.equal(ymlText.includes('EXT:SCREEN_CFG'), true);
+      assert.equal(ymlText.includes('EXT:NOTICE_CFG'), false);
+      assert.equal(ymlText.includes('sse:'), false);
+    }
+
+    const screenOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvScreenOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(screenOnlyRoutes.some(r => r.id === 'acme-erp-ext-screen-ws'), true);
+    assert.equal(screenOnlyRoutes.some(r => r.id === 'acme-erp-ext-screen-public'), true);
+    assert.equal(screenOnlyRoutes.some(r => r.id === 'acme-erp-ext-screen'), true);
+    assert.equal(screenOnlyRoutes.some(r => String(r.id).includes('ext-notice')), false);
+
+    assert.equal(
+      fs.existsSync(path.join(dirScreenOnlyRt, 'acme-erp-admin-web', 'src', 'modules', 'ext-notice')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirScreenOnlyRt, 'acme-erp-admin-web', 'src', 'modules', 'ext-screen')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirScreenOnlyRt, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-screen')),
+      true,
+    );
+    const adminWebScreenHelper = fs.readFileSync(
+      path.join(dirScreenOnlyRt, 'acme-erp-admin-web', 'src', 'modules', 'ext-screen', 'screenHelper.ts'),
+      'utf8',
+    );
+    const vbenScreenHelper = fs.readFileSync(
+      path.join(dirScreenOnlyRt, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-screen', 'screen-helper.ts'),
+      'utf8',
+    );
+    assert.equal(adminWebScreenHelper.includes("'acme-erp-screen'"), true);
+    assert.equal(vbenScreenHelper.includes("'acme-erp-screen'"), true);
+    assert.equal(
+      fs.readFileSync(path.join(dirScreenOnlyRt, 'acme-erp-admin-web', 'deploy', 'docker', 'default.conf.template'), 'utf8').includes('EXT:SCREEN_PROXY'),
+      true,
+    );
+    assert.equal(
+      fs.readFileSync(path.join(dirScreenOnlyRt, 'acme-erp-admin-web-vben', 'deploy', 'docker', 'default.conf.template'), 'utf8').includes('EXT:SCREEN_PROXY'),
+      true,
+    );
+
+    // 2. 组合 2：单裁 screen（保留 notice）-> 精准净除 screen 与自研端可选 npm 依赖，保留 ateng-boot-realtime 与 ext-notice
+    assert.equal(resNoticeOnlyRt.exitCode, 0);
+    assert.equal(resNoticeOnlyRt.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNoticeOnlyRt.report.guardReport.residualHits, []);
+    assert.deepEqual(resNoticeOnlyRt.report.stackProfile.prunedSharedAssets, []);
+
+    const srvNoticeOnly = path.join(dirNoticeOnlyRt, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvNoticeOnly, 'ateng-solid-ext-screen')), false);
+    assert.equal(fs.existsSync(path.join(srvNoticeOnly, 'acme-erp-ext-screen')), false);
+    assert.equal(fs.existsSync(path.join(srvNoticeOnly, 'acme-erp-ext-notice')), true);
+
+    for (const removedScreenTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtScreenLifecycleAndApiIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtScreenShareAndRealtimeIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtScreenAssemblyIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtScreenContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtScreenRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvNoticeOnly, removedScreenTestRel)), false);
+    }
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvNoticeOnly, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-realtime'), true);
+      assert.equal(pomText.includes('EXT:REALTIME_SHARED_DEP'), true);
+      assert.equal(pomText.includes('acme-erp-ext-notice'), true);
+      assert.equal(pomText.includes('ext-screen'), false);
+      assert.equal(pomText.includes('EXT:SCREEN_DEP'), false);
+    }
+
+    for (const screenYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-dev.yml',
+      'acme-erp-bootstrap/src/main/resources/application-prod.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-dev.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-prod.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvNoticeOnly, screenYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:SCREEN_CFG'), false);
+      assert.equal(ymlText.includes('/admin/ext/screen/ws'), false);
+      assert.equal(ymlText.includes('/public/ext/screen/**'), false);
+      assert.equal(ymlText.includes('demo-metrics-enabled'), false);
+    }
+    for (const sharedNoticeYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvNoticeOnly, sharedNoticeYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:REALTIME_SHARED_CFG'), true);
+      assert.equal(ymlText.includes('realtime:'), true);
+      assert.equal(ymlText.includes('/admin/ext/notice/stream'), true);
+    }
+    for (const gwYmlRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const gwYmlText = fs.readFileSync(path.join(srvNoticeOnly, gwYmlRel), 'utf8');
+      assert.equal(gwYmlText.includes('anonymous-only-paths:'), true);
+      assert.equal(gwYmlText.includes('/open/**'), true);
+    }
+
+    for (const gwJavaRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+    ]) {
+      const javaText = fs.readFileSync(path.join(srvNoticeOnly, gwJavaRel), 'utf8');
+      assert.equal(javaText.includes('EXT:SCREEN_CFG'), false);
+      assert.equal(javaText.includes('/admin/ext/screen/ws'), false);
+      assert.equal(javaText.includes('/public/ext/screen/**'), false);
+    }
+    for (const secJavaRel of [
+      'acme-erp-security/src/main/java/com/acme/erp/security/AcmeErpSecurityWebMvcConfigurer.java',
+      'acme-erp-security/src/test/java/com/acme/erp/security/AcmeErpSecuritySpiTest.java',
+    ]) {
+      assert.equal(fs.readFileSync(path.join(srvNoticeOnly, secJavaRel), 'utf8').includes('/admin/ext/screen/ws'), false);
+    }
+
+    const noticeOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvNoticeOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(noticeOnlyRoutes.some(r => r.id === 'acme-erp-ext-notice'), true);
+    assert.equal(noticeOnlyRoutes.some(r => r.id === 'acme-erp-ext-notice-stream'), true);
+    assert.equal(noticeOnlyRoutes.some(r => String(r.id).includes('ext-screen')), false);
+
+    assert.equal(
+      fs.existsSync(path.join(dirNoticeOnlyRt, 'acme-erp-admin-web', 'src', 'modules', 'ext-screen')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirNoticeOnlyRt, 'acme-erp-admin-web', 'tests', 'extensions', 'extScreenViews.spec.ts')),
+      false,
+    );
+    const noticeOnlyAdminPkg = JSON.parse(
+      fs.readFileSync(path.join(dirNoticeOnlyRt, 'acme-erp-admin-web', 'package.json'), 'utf8'),
+    );
+    assert.equal(Object.hasOwn(noticeOnlyAdminPkg.dependencies || {}, '@atengk/grid-layout-vue'), false);
+    assert.equal(Object.hasOwn(noticeOnlyAdminPkg.dependencies || {}, '@atengk/echarts-vue'), false);
+    assert.equal(Object.hasOwn(noticeOnlyAdminPkg.dependencies || {}, 'echarts'), false);
+    assert.equal(Object.hasOwn(noticeOnlyAdminPkg.dependencies || {}, '@atengk/vue'), true);
+    assert.equal(Object.hasOwn(noticeOnlyAdminPkg.dependencies || {}, '@atengk/barcode-vue'), true);
+
+    const noticeOnlyAdminVite = fs.readFileSync(path.join(dirNoticeOnlyRt, 'acme-erp-admin-web', 'vite.config.ts'), 'utf8');
+    const noticeOnlyAdminNginx = fs.readFileSync(
+      path.join(dirNoticeOnlyRt, 'acme-erp-admin-web', 'deploy', 'docker', 'default.conf.template'),
+      'utf8',
+    );
+    assert.equal(noticeOnlyAdminVite.includes('EXT:SCREEN_PROXY'), false);
+    assert.equal(noticeOnlyAdminVite.includes('/public/ext/screen'), false);
+    assert.equal(noticeOnlyAdminVite.includes('/admin/ext/notice/stream'), true);
+    assert.equal(noticeOnlyAdminNginx.includes('EXT:SCREEN_PROXY'), false);
+    assert.equal(noticeOnlyAdminNginx.includes('/admin/ext/screen/ws'), false);
+    assert.equal(noticeOnlyAdminNginx.includes('/public/ext/screen/'), false);
+    assert.equal(noticeOnlyAdminNginx.includes('/admin/ext/notice/stream'), true);
+
+    assert.equal(
+      fs.existsSync(
+        path.join(dirNoticeOnlyRt, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-screen'),
+      ),
+      false,
+    );
+    const noticeOnlyVbenVite = fs.readFileSync(
+      path.join(dirNoticeOnlyRt, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'vite.config.ts'),
+      'utf8',
+    );
+    const noticeOnlyVbenNginx = fs.readFileSync(
+      path.join(dirNoticeOnlyRt, 'acme-erp-admin-web-vben', 'deploy', 'docker', 'default.conf.template'),
+      'utf8',
+    );
+    assert.equal(noticeOnlyVbenVite.includes('EXT:SCREEN_PROXY'), false);
+    assert.equal(noticeOnlyVbenVite.includes('/public/ext/screen'), false);
+    assert.equal(noticeOnlyVbenNginx.includes('EXT:SCREEN_PROXY'), false);
+    assert.equal(noticeOnlyVbenNginx.includes('/public/ext/screen/'), false);
+
+    const noticeOnlyVbenCspell = JSON.parse(
+      fs.readFileSync(path.join(dirNoticeOnlyRt, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    for (const removedWord of ['droppable', 'gridstack', 'passcode', 'rtkt', 'scalebox']) {
+      assert.equal(noticeOnlyVbenCspell.words.includes(removedWord), false);
+    }
+    assert.equal(noticeOnlyVbenCspell.words.includes('satoken'), true);
+    assert.equal(noticeOnlyVbenCspell.words.includes('atengk'), true);
+
+    for (const rel of e2eScreenFixtures) {
+      assert.equal(fs.existsSync(path.join(dirNoticeOnlyRt, rel)), false);
+    }
+    assert.equal(fs.existsSync(path.join(dirNoticeOnlyRt, 'e2e', 'tests', 'e2e', 'ext-notice.spec.ts')), true);
+
+    const noticeOnlyRootEnv = fs.readFileSync(path.join(dirNoticeOnlyRt, 'deploy', 'compose', '.env.example'), 'utf8');
+    const noticeOnlySrvEnv = fs.readFileSync(path.join(srvNoticeOnly, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.equal(noticeOnlyRootEnv.includes('EXT_SCREEN'), false);
+    assert.equal(noticeOnlyRootEnv.includes('EXT:SCREEN_COMPOSE'), false);
+    assert.equal(noticeOnlySrvEnv.includes('EXT:SCREEN_COMPOSE'), false);
+    assert.equal(/^[A-Z0-9_]*EXT_SCREEN_/m.test(noticeOnlySrvEnv), false);
+    assert.match(noticeOnlyRootEnv, /^ACME_ERP_EXT_NOTICE_ENABLED=true$/m);
+    assert.match(noticeOnlyRootEnv, /^ACME_ERP_EXT_NOTICE_REALTIME_ENABLED=true$/m);
+
+    // 3. 组合 3：同时裁剪 notice 与 screen（引用计数归零）-> 彻底净除 ateng-boot-realtime 与全套 REALTIME_SHARED_*
+    assert.equal(resZeroRt.exitCode, 0);
+    assert.equal(resZeroRt.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resZeroRt.report.guardReport.residualHits, []);
+    assert.deepEqual(resZeroRt.report.stackProfile.prunedSharedAssets, ['realtime']);
+
+    const srvZeroRt = path.join(dirZeroRt, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvZeroRt, 'acme-erp-ext-notice')), false);
+    assert.equal(fs.existsSync(path.join(srvZeroRt, 'acme-erp-ext-screen')), false);
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvZeroRt, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-realtime'), false);
+      assert.equal(pomText.includes('EXT:REALTIME_SHARED_DEP'), false);
+      assert.equal(pomText.includes('EXT:NOTICE_DEP'), false);
+      assert.equal(pomText.includes('EXT:SCREEN_DEP'), false);
+    }
+
+    for (const sharedYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvZeroRt, sharedYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:REALTIME_SHARED_CFG'), false);
+      assert.equal(ymlText.includes('REALTIME_SHARED'), false);
+      assert.equal(ymlText.includes('realtime:'), false);
+      assert.equal(ymlText.includes('ateng.boot.realtime'), false);
+      assert.equal(ymlText.includes('EXT:NOTICE_CFG'), false);
+      assert.equal(ymlText.includes('EXT:SCREEN_CFG'), false);
+    }
+    for (const rel of e2eScreenFixtures) {
+      assert.equal(fs.existsSync(path.join(dirZeroRt, rel)), false);
+    }
+
+    // 4. 组合 4：全部保留场景 -> notice + screen + ateng-boot-realtime 均完整保留且双红线全绿
+    assert.equal(resAllRt.exitCode, 0);
+    assert.equal(resAllRt.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAllRt.report.guardReport.residualHits, []);
+    assert.deepEqual(resAllRt.report.stackProfile.prunedSharedAssets, []);
+
+    const srvAllRt = path.join(dirAllRt, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvAllRt, 'acme-erp-ext-notice')), true);
+    assert.equal(fs.existsSync(path.join(srvAllRt, 'acme-erp-ext-screen')), true);
+    const allBootYml = fs.readFileSync(
+      path.join(srvAllRt, 'acme-erp-bootstrap', 'src', 'main', 'resources', 'application.yml'),
+      'utf8',
+    );
+    assert.equal(allBootYml.includes('EXT:REALTIME_SHARED_CFG'), true);
+    assert.equal(allBootYml.includes('sse:'), true);
+    assert.equal(allBootYml.includes('/public/ext/screen/ws'), true);
+    const allAdminPkg = JSON.parse(
+      fs.readFileSync(path.join(dirAllRt, 'acme-erp-admin-web', 'package.json'), 'utf8'),
+    );
+    assert.equal(Object.hasOwn(allAdminPkg.dependencies || {}, '@atengk/grid-layout-vue'), true);
+    assert.equal(Object.hasOwn(allAdminPkg.dependencies || {}, '@atengk/echarts-vue'), true);
+    assert.equal(Object.hasOwn(allAdminPkg.dependencies || {}, 'echarts'), true);
+    assert.equal(
+      fs.existsSync(path.join(dirAllRt, 'acme-erp-admin-web', 'src', 'modules', 'ext-screen')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirAllRt, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-screen')),
+      true,
+    );
+  } finally {
+    fs.rmSync(dirScreenOnlyRt, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNoticeOnlyRt, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirZeroRt, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAllRt, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

@@ -291,7 +291,8 @@ function updateServerDeployCompose(serverDir, id, ops, docReplacements, javaAndC
   }
 
   const prunedSpecs = id.mode === 'full' ? id.prunedExtensionSpecs || [] : [];
-  const prunedMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs);
+  const prunedSharedAssets = id.mode === 'full' ? id.prunedSharedAssets || [] : [];
+  const prunedMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs, prunedSharedAssets);
   const prunedEnvVars = Array.from(new Set(prunedSpecs.flatMap(spec => spec.compose?.envVars || [])));
   const selectedIdSet = new Set(id.selectedExtensions || []);
 
@@ -391,7 +392,8 @@ function adaptServerYamlText(rawText, id, javaAndConfigReplacements, replaceAuth
 
 function pruneServerExtensionsFull(serverDir, id, ops) {
   const prunedSpecs = id.prunedExtensionSpecs || [];
-  if (id.mode !== 'full' || prunedSpecs.length === 0) {
+  const prunedSharedAssets = id.prunedSharedAssets || [];
+  if (id.mode !== 'full' || (prunedSpecs.length === 0 && prunedSharedAssets.length === 0)) {
     return;
   }
 
@@ -433,7 +435,25 @@ function pruneServerExtensionsFull(serverDir, id, ops) {
     prunedSecurityExcludePaths.push(...(spec.server?.securityExcludePaths || []));
   }
 
-  const allPrunedMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs);
+  for (const asset of prunedSharedAssets) {
+    for (const dep of asset.hostDependencies || []) {
+      const list = hostDepsByPom.get(dep.pomRelPath) || [];
+      list.push(dep);
+      hostDepsByPom.set(dep.pomRelPath, list);
+    }
+    for (const blk of asset.yamlMarkerBlocks || []) {
+      const list = yamlMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      yamlMarkersByFile.set(blk.fileRelPath, list);
+    }
+    for (const blk of asset.javaMarkerBlocks || []) {
+      const list = javaMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      javaMarkersByFile.set(blk.fileRelPath, list);
+    }
+  }
+
+  const allPrunedMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs, prunedSharedAssets);
   const rootPomPath = path.join(serverDir, 'pom.xml');
   if (ops.isAlive(rootPomPath)) {
     let rootPom = ops.readText(rootPomPath);
@@ -815,23 +835,25 @@ export function customizeServer(serverDir, id, ops, warnings) {
     }
   }
 
-  // 4. 更新 security 模块 AutoConfiguration.imports
+  // 4. 更新 common 与 security 模块 AutoConfiguration.imports
   if (isFull) {
-    const autoConfigImports = path.join(
-      serverDir,
-      securityDirName,
-      'src',
-      'main',
-      'resources',
-      'META-INF',
-      'spring',
-      'org.springframework.boot.autoconfigure.AutoConfiguration.imports',
-    );
-    if (fs.existsSync(autoConfigImports)) {
-      const nextImports = safeReplaceWithProtection(ops.readText(autoConfigImports), javaAndConfigReplacements, {
-        replaceAuthor,
-      });
-      ops.writeText(autoConfigImports, nextImports);
+    for (const coreModDir of ['ateng-solid-common', securityDirName]) {
+      const autoConfigImports = path.join(
+        serverDir,
+        coreModDir,
+        'src',
+        'main',
+        'resources',
+        'META-INF',
+        'spring',
+        'org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+      );
+      if (fs.existsSync(autoConfigImports)) {
+        const nextImports = safeReplaceWithProtection(ops.readText(autoConfigImports), javaAndConfigReplacements, {
+          replaceAuthor,
+        });
+        ops.writeText(autoConfigImports, nextImports);
+      }
     }
   }
 

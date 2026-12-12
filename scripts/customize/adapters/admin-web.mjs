@@ -388,6 +388,7 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
       [/ateng-solid-admin-web/g, id.adminWebRepoName],
       [/ateng-solid-server/g, id.serverRepoName],
       ...extRouteReplacements,
+      [/\bateng-solid-screen\b/g, `${id.projectSlug}-screen`],
       [/\bAteng Solid\b/g, id.brandShortName],
       [/\bateng-solid\b/g, id.brandShortName],
       [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],

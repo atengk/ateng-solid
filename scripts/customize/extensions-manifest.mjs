@@ -40,11 +40,13 @@ import path from 'node:path';
  * @property {string[]} [adminWeb.moduleDirs] 自研前端模块目录列表（如 `['src/modules/ext-file']`）
  * @property {string[]} [adminWeb.extraPaths] 自研前端额外文件/目录列表
  * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWeb.jsMarkerBlocks] 前端 JS/TS 注释围栏块定位清单（`// === EXT:<MARKER>:START/END ===`）
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWeb.nginxMarkerBlocks] 前端容器 Nginx 模板 `# === EXT:<MARKER>:START/END ===` 围栏块定位清单
  * @property {string[]} [adminWeb.packageDependencies] 仅归属该扩展的自研前端可选 npm 依赖包名列表（裁剪时从 `package.json` 精准移除）
  * @property {object} [adminWebVben] VBen 生态前端资产声明
  * @property {string[]} [adminWebVben.moduleDirs] VBen 前端模块目录列表（如 `['apps/web-solid/src/modules/ext-file']`）
  * @property {string[]} [adminWebVben.extraPaths] VBen 前端额外文件/目录列表
  * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWebVben.jsMarkerBlocks] VBen 前端 JS/TS 注释围栏块定位清单
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWebVben.nginxMarkerBlocks] VBen 前端容器 Nginx 模板 `# === EXT:<MARKER>:START/END ===` 围栏块定位清单
  * @property {string[]} [adminWebVben.cspellWords] 需从 VBen `cspell.json` 清理的扩展专有词条
  * @property {string[]} [adminWebVben.packageDependencies] 仅归属该扩展的 VBen 前端可选 npm 依赖包名列表（裁剪时从 `package.json` 与 `apps/web-solid/package.json` 精准移除）
  * @property {object} [compose] 容器编排资产声明
@@ -54,6 +56,69 @@ import path from 'node:path';
  * @property {object} [e2e] E2E 测试套件扩展资产声明
  * @property {string[]} [e2e.extraPaths] 需随扩展一并删除的 E2E 文件/目录列表（相对于仓库根目录，如 `e2e/src/mocks/oidc-mock-idp.ts`）
  */
+
+/**
+ * 多扩展共用的底层共享基础设施资产声明契约（引用计数裁剪模型，ADR-0008）。
+ *
+ * 仅当 `owners` 列举的全部扩展均未选中（引用计数归零）时，裁剪引擎才允许移除共享底座依赖、配置块并放行底座快照检查。
+ *
+ * @typedef {object} SharedFoundationAssetSpec
+ * @property {string} id 共享基础设施资产唯一标识（如 `'realtime'`）
+ * @property {string} label 展示名称
+ * @property {string[]} owners 归属消费该共享资产的扩展 ID 列表
+ * @property {string[]} [anchorsExclusionPaths] 归零时底座快照扫描需跳过的路径片段
+ * @property {string[]} [anchorsExclusionMarkerIds] 归零时底座快照需预剥离的围栏标记 ID
+ * @property {Array<string|RegExp>} [anchorsExclusionPatterns] 归零时底座快照需预剥离的底座正则匹配模式
+ * @property {Array<{ pomRelPath: string, artifactId: string, markerId?: string }>} [hostDependencies] 归零时需移除的宿主 POM 依赖
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [yamlMarkerBlocks] 归零时需剥离的 YAML/配置围栏块
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [javaMarkerBlocks] 归零时需剥离的 Java 围栏块
+ */
+
+/**
+ * 多扩展共享底座资产清单（引用计数归零方可物理净除）。
+ *
+ * @type {readonly SharedFoundationAssetSpec[]}
+ */
+export const SHARED_FOUNDATION_ASSETS = Object.freeze([
+  {
+    id: 'realtime',
+    label: '共享实时通信基础设施 (ateng-boot-realtime)',
+    owners: ['notice', 'screen'],
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['REALTIME_SHARED_DEP', 'REALTIME_SHARED_CFG'],
+    anchorsExclusionPatterns: [/ateng\.boot\.realtime\./g, /ateng-boot-realtime/g],
+    hostDependencies: [
+      {
+        pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+        artifactId: 'ateng-boot-realtime',
+        markerId: 'REALTIME_SHARED_DEP',
+      },
+      {
+        pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+        artifactId: 'ateng-boot-realtime',
+        markerId: 'REALTIME_SHARED_DEP',
+      },
+    ],
+    yamlMarkerBlocks: [
+      { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'REALTIME_SHARED_CFG' },
+      {
+        fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+        markerId: 'REALTIME_SHARED_CFG',
+      },
+      {
+        fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+        markerId: 'REALTIME_SHARED_CFG',
+      },
+      {
+        fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+        markerId: 'REALTIME_SHARED_CFG',
+      },
+      { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'REALTIME_SHARED_CFG' },
+      { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'REALTIME_SHARED_CFG' },
+    ],
+    javaMarkerBlocks: [],
+  },
+]);
 
 /**
  * 当前官方已落盘可插拔扩展清单（Wave 1 各扩展 Spec 落地时依次登记）。
@@ -140,11 +205,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
     requiresServer: true,
     skipProdFiles: false,
     anchorsExclusionMarkerIds: ['NOTICE_DEP', 'NOTICE_CFG', 'NOTICE_COMPOSE'],
-    runtimeToggleConfigKeys: [
-      'ateng.solid.ext.notice.enabled',
-      'ateng.solid.ext.notice.realtime-enabled',
-      'ateng.boot.realtime.enabled',
-    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.notice.enabled', 'ateng.solid.ext.notice.realtime-enabled'],
     runtimeToggleEnvVars: ['SOLID_EXT_NOTICE_ENABLED', 'SOLID_EXT_NOTICE_REALTIME_ENABLED'],
     server: {
       mavenModules: ['ateng-solid-ext-notice'],
@@ -872,6 +933,124 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'screen',
+    label: '实时数据大屏',
+    description: '24 列拖拽编排大屏、白名单指标单点去重采样、双端点 WebSocket 实时推流与两步受控公开投屏',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['SCREEN_DEP', 'SCREEN_CFG', 'SCREEN_PROXY', 'SCREEN_COMPOSE'],
+    anchorsExclusionPatterns: [/@atengk\/(?:grid-layout-vue|echarts-vue)/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.screen.enabled', 'ateng.solid.ext.screen.realtime-enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_SCREEN_ENABLED', 'SOLID_EXT_SCREEN_REALTIME_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-screen'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-screen',
+          markerId: 'SCREEN_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-screen',
+          markerId: 'SCREEN_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtScreenLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtScreenShareAndRealtimeIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtScreenAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtScreenContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtScreenRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtScreenProperties', 'MetricDataProvider'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'SCREEN_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-dev.yml', markerId: 'SCREEN_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-prod.yml', markerId: 'SCREEN_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'SCREEN_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'SCREEN_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-dev.yml',
+          markerId: 'SCREEN_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-prod.yml',
+          markerId: 'SCREEN_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'SCREEN_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'SCREEN_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'SCREEN_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'SCREEN_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'SCREEN_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'SCREEN_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'SCREEN_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-screen-ws', 'solid-ext-screen-public', 'solid-ext-screen'],
+      gatewayExcludePaths: ['/admin/ext/screen/ws', '/public/ext/screen/**'],
+      securityExcludePaths: ['/admin/ext/screen/ws'],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-screen'],
+      extraPaths: ['tests/extensions/extScreenViews.spec.ts'],
+      jsMarkerBlocks: [{ fileRelPath: 'vite.config.ts', markerId: 'SCREEN_PROXY' }],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'SCREEN_PROXY' }],
+      packageDependencies: ['@atengk/grid-layout-vue', '@atengk/echarts-vue', 'echarts'],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-screen'],
+      extraPaths: [],
+      jsMarkerBlocks: [{ fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'SCREEN_PROXY' }],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'SCREEN_PROXY' }],
+      cspellWords: ['droppable', 'gridstack', 'passcode', 'rtkt', 'scalebox'],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-screen-api-client.ts',
+        'e2e/src/core/ext-screen-rules.ts',
+        'e2e/src/pages/ext-screen-actions.ts',
+        'e2e/tests/e2e/ext-screen.spec.ts',
+        'e2e/tests/e2e/ext-screen-degraded.spec.ts',
+        'e2e/tests/unit/ext-screen-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['SCREEN_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_SCREEN_ENABLED',
+        'SOLID_EXT_SCREEN_REALTIME_ENABLED',
+        'SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED',
+      ],
+      envDefaults: {
+        SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED: 'false',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -961,17 +1140,19 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
           }))
       : [];
 
-    const normalizeJsMarkerBlocks = section =>
-      Array.isArray(section.jsMarkerBlocks)
-        ? section.jsMarkerBlocks
+    const normalizeMarkerBlocks = (section, fieldKey) =>
+      Array.isArray(section[fieldKey])
+        ? section[fieldKey]
             .filter(b => b && b.fileRelPath && b.markerId)
             .map(b => ({
               fileRelPath: String(b.fileRelPath).trim(),
               markerId: String(b.markerId).trim(),
             }))
         : [];
-    const adminWebJsMarkers = normalizeJsMarkerBlocks(adminWeb);
-    const adminWebVbenJsMarkers = normalizeJsMarkerBlocks(adminWebVben);
+    const adminWebJsMarkers = normalizeMarkerBlocks(adminWeb, 'jsMarkerBlocks');
+    const adminWebNginxMarkers = normalizeMarkerBlocks(adminWeb, 'nginxMarkerBlocks');
+    const adminWebVbenJsMarkers = normalizeMarkerBlocks(adminWebVben, 'jsMarkerBlocks');
+    const adminWebVbenNginxMarkers = normalizeMarkerBlocks(adminWebVben, 'nginxMarkerBlocks');
 
     const classSuffixes = toStringArray(server.classSuffixes || server.classNames).map(normalizeClassSuffix).filter(Boolean);
     const runtimeToggleEnvVars = toStringArray(raw.runtimeToggleEnvVars);
@@ -991,7 +1172,9 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         ...yamlMarkerBlocks.map(b => b.markerId).filter(Boolean),
         ...javaMarkerBlocks.map(b => b.markerId).filter(Boolean),
         ...adminWebJsMarkers.map(b => b.markerId).filter(Boolean),
+        ...adminWebNginxMarkers.map(b => b.markerId).filter(Boolean),
         ...adminWebVbenJsMarkers.map(b => b.markerId).filter(Boolean),
+        ...adminWebVbenNginxMarkers.map(b => b.markerId).filter(Boolean),
         ...toStringArray(compose.markerIds),
       ]),
     );
@@ -1025,12 +1208,14 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         moduleDirs: toStringArray(adminWeb.moduleDirs),
         extraPaths: toStringArray(adminWeb.extraPaths),
         jsMarkerBlocks: adminWebJsMarkers,
+        nginxMarkerBlocks: adminWebNginxMarkers,
         packageDependencies: toStringArray(adminWeb.packageDependencies),
       },
       adminWebVben: {
         moduleDirs: toStringArray(adminWebVben.moduleDirs),
         extraPaths: toStringArray(adminWebVben.extraPaths),
         jsMarkerBlocks: adminWebVbenJsMarkers,
+        nginxMarkerBlocks: adminWebVbenNginxMarkers,
         cspellWords: toStringArray(adminWebVben.cspellWords),
         packageDependencies: toStringArray(adminWebVben.packageDependencies),
       },
@@ -1187,13 +1372,112 @@ export function getExtensionSpecsByIds(ids, manifest = OFFICIAL_EXTENSIONS) {
 }
 
 /**
- * 收集待裁剪扩展需要跳过的底座快照扫描路径片段列表（支持按端精准隔离作用域）。
+ * 归一化多扩展共享底座资产声明清单（用于引用计数归零裁剪判定）。
+ *
+ * @param {SharedFoundationAssetSpec[]} [assets] 共享资产清单（缺省读取 `SHARED_FOUNDATION_ASSETS`）
+ * @returns {SharedFoundationAssetSpec[]} 归一化后的只读共享资产列表
+ */
+export function normalizeSharedFoundationAssets(assets = SHARED_FOUNDATION_ASSETS) {
+  if (!Array.isArray(assets)) {
+    throw new Error('sharedFoundationAssets 必须为数组');
+  }
+  const seen = new Set();
+  const normalized = [];
+  const normalizeDepList = rawDeps =>
+    Array.isArray(rawDeps)
+      ? rawDeps
+          .filter(d => d && d.pomRelPath && d.artifactId)
+          .map(d => ({
+            pomRelPath: String(d.pomRelPath).trim(),
+            artifactId: String(d.artifactId).trim(),
+            markerId: d.markerId ? String(d.markerId).trim() : '',
+          }))
+      : [];
+  const normalizeBlockList = rawBlocks =>
+    Array.isArray(rawBlocks)
+      ? rawBlocks
+          .filter(b => b && b.fileRelPath && b.markerId)
+          .map(b => ({
+            fileRelPath: String(b.fileRelPath).trim(),
+            markerId: String(b.markerId).trim(),
+          }))
+      : [];
+
+  for (const raw of assets) {
+    if (!raw || typeof raw !== 'object') {
+      throw new Error('sharedFoundationAssets 中存在非法的空或非对象定义');
+    }
+    const id = String(raw.id || '').trim().toLowerCase();
+    if (!EXTENSION_ID_REGEX.test(id)) {
+      throw new Error(`sharedFoundationAssets 包含非法资产 id: "${raw.id}"`);
+    }
+    if (seen.has(id)) {
+      throw new Error(`sharedFoundationAssets 存在重复资产 id: "${id}"`);
+    }
+    seen.add(id);
+
+    const owners = toStringArray(raw.owners).map(owner => owner.toLowerCase());
+    const hostDependencies = normalizeDepList(raw.hostDependencies);
+    const yamlMarkerBlocks = normalizeBlockList(raw.yamlMarkerBlocks);
+    const javaMarkerBlocks = normalizeBlockList(raw.javaMarkerBlocks);
+    const markerIds = Array.from(
+      new Set([
+        ...toStringArray(raw.anchorsExclusionMarkerIds),
+        ...hostDependencies.map(d => d.markerId).filter(Boolean),
+        ...yamlMarkerBlocks.map(b => b.markerId).filter(Boolean),
+        ...javaMarkerBlocks.map(b => b.markerId).filter(Boolean),
+      ]),
+    );
+    const exclusions = Array.isArray(raw.anchorsExclusionPatterns) ? raw.anchorsExclusionPatterns.filter(Boolean) : [];
+
+    normalized.push({
+      id,
+      label: String(raw.label || `shared-${id}`).trim(),
+      owners,
+      anchorsExclusionPaths: toStringArray(raw.anchorsExclusionPaths),
+      anchorsExclusionMarkerIds: markerIds,
+      anchorsExclusionPatterns: exclusions,
+      hostDependencies,
+      yamlMarkerBlocks,
+      javaMarkerBlocks,
+    });
+  }
+  return normalized;
+}
+
+/**
+ * 基于引用计数判定可物理净除的共享基础设施资产（仅当全部 `owners` 均未选中时返回）。
+ *
+ * @param {string[]} [selectedIds] 已保留的扩展 ID 列表
+ * @param {SharedFoundationAssetSpec[]} [sharedAssets] 共享资产清单
+ * @param {{ allExtensionIds?: string[] }} [options] 若传入当前工作清单全部扩展 ID，则自动忽略零交集的合成清单资产
+ * @returns {SharedFoundationAssetSpec[]} 引用计数归零、允许执行物理净除的共享资产列表
+ */
+export function resolvePrunedSharedAssets(selectedIds = [], sharedAssets = SHARED_FOUNDATION_ASSETS, options = {}) {
+  const specs = normalizeSharedFoundationAssets(sharedAssets);
+  const selectedSet = new Set(toStringArray(selectedIds).map(id => id.toLowerCase()));
+  const knownExtensionIds = Array.isArray(options.allExtensionIds)
+    ? new Set(toStringArray(options.allExtensionIds).map(id => id.toLowerCase()))
+    : null;
+
+  return specs.filter(asset => {
+    if (asset.owners.length === 0) return false;
+    if (knownExtensionIds && knownExtensionIds.size > 0 && !asset.owners.some(ownerId => knownExtensionIds.has(ownerId))) {
+      return false;
+    }
+    return asset.owners.every(ownerId => !selectedSet.has(ownerId));
+  });
+}
+
+/**
+ * 收集待裁剪扩展需要跳过的底座快照扫描路径片段列表（支持按端精准隔离作用域与归零共享底座资产）。
  *
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
  * @param {'all'|'server'|'adminWeb'|'adminWebVben'} [targetScope] 目标端作用域
+ * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  * @returns {string[]} 归一化 POSIX 路径片段列表
  */
-export function collectExtensionExclusionPaths(prunedSpecs = [], targetScope = 'all') {
+export function collectExtensionExclusionPaths(prunedSpecs = [], targetScope = 'all', prunedSharedAssets = []) {
   const paths = new Set();
   const addPath = raw => {
     if (!raw) return;
@@ -1218,16 +1502,21 @@ export function collectExtensionExclusionPaths(prunedSpecs = [], targetScope = '
       for (const p of spec.adminWebVben?.extraPaths || []) addPath(p);
     }
   }
+  for (const asset of prunedSharedAssets) {
+    if (!asset) continue;
+    for (const p of asset.anchorsExclusionPaths || []) addPath(p);
+  }
   return Array.from(paths);
 }
 
 /**
- * 收集待裁剪扩展在宿主保留文件中需预剥离的围栏标记 ID。
+ * 收集待裁剪扩展及归零共享底座资产在宿主保留文件中需预剥离的围栏标记 ID。
  *
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
+ * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  * @returns {string[]} 去重围栏标记 ID 列表
  */
-export function collectExtensionExclusionMarkerIds(prunedSpecs = []) {
+export function collectExtensionExclusionMarkerIds(prunedSpecs = [], prunedSharedAssets = []) {
   const markers = new Set();
   for (const spec of prunedSpecs) {
     if (!spec) continue;
@@ -1235,20 +1524,33 @@ export function collectExtensionExclusionMarkerIds(prunedSpecs = []) {
       if (marker) markers.add(marker);
     }
   }
+  for (const asset of prunedSharedAssets) {
+    if (!asset) continue;
+    for (const marker of asset.anchorsExclusionMarkerIds || []) {
+      if (marker) markers.add(marker);
+    }
+  }
   return Array.from(markers);
 }
 
 /**
- * 收集待裁剪扩展在宿主保留文件中需预剥离的扩展专属底座引用匹配模式。
+ * 收集待裁剪扩展及归零共享底座资产在宿主保留文件中需预剥离的扩展专属底座引用匹配模式。
  *
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
+ * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  * @returns {Array<string|RegExp>} 模式列表
  */
-export function collectExtensionExclusionPatterns(prunedSpecs = []) {
+export function collectExtensionExclusionPatterns(prunedSpecs = [], prunedSharedAssets = []) {
   const patterns = [];
   for (const spec of prunedSpecs) {
     if (!spec) continue;
     for (const pattern of spec.anchorsExclusionPatterns || []) {
+      patterns.push(pattern);
+    }
+  }
+  for (const asset of prunedSharedAssets) {
+    if (!asset) continue;
+    for (const pattern of asset.anchorsExclusionPatterns || []) {
       patterns.push(pattern);
     }
   }
@@ -1423,17 +1725,14 @@ export function removeYamlExcludePaths(yamlText, pathsToRemove = []) {
   let blockIndent = -1;
   let pendingHeader = null;
   let bufferedLines = [];
-  let removedInBlock = false;
-
   const flushPendingBlock = () => {
     if (pendingHeader === null) return;
     const hasRemainingItem = bufferedLines.some(l => l.trim().startsWith('-'));
-    if (!(activeKey === 'anonymous-only-paths' && removedInBlock && !hasRemainingItem)) {
+    if (!(activeKey === 'anonymous-only-paths' && !hasRemainingItem)) {
       out.push(pendingHeader, ...bufferedLines);
     }
     pendingHeader = null;
     bufferedLines = [];
-    removedInBlock = false;
   };
 
   for (const line of lines) {
@@ -1446,7 +1745,6 @@ export function removeYamlExcludePaths(yamlText, pathsToRemove = []) {
       if (activeKey === 'anonymous-only-paths') {
         pendingHeader = line;
         bufferedLines = [];
-        removedInBlock = false;
       } else {
         out.push(line);
       }
@@ -1467,9 +1765,6 @@ export function removeYamlExcludePaths(yamlText, pathsToRemove = []) {
       } else if (trimmed.startsWith('-')) {
         const itemMatch = trimmed.match(/^-\s+(['"]?)([^'"#\s]+)\1\s*(?:#.*)?$/);
         if (itemMatch && removeSet.has(itemMatch[2])) {
-          if (pendingHeader !== null) {
-            removedInBlock = true;
-          }
           continue;
         }
       }
@@ -1713,6 +2008,7 @@ export function buildExtensionRouteReplacements(specs = [], projectSlug = '') {
 export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey, ops) {
   if (!frontendDir || !Array.isArray(prunedSpecs) || prunedSpecs.length === 0) return;
   const jsMarkersByFile = new Map();
+  const nginxMarkersByFile = new Map();
   const packageDepsToRemove = [];
   for (const spec of prunedSpecs) {
     const section = spec?.[targetKey];
@@ -1738,6 +2034,12 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       list.push(blk.markerId);
       jsMarkersByFile.set(blk.fileRelPath, list);
     }
+    for (const blk of section.nginxMarkerBlocks || []) {
+      if (!blk?.fileRelPath || !blk?.markerId) continue;
+      const list = nginxMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      nginxMarkersByFile.set(blk.fileRelPath, list);
+    }
     for (const depName of section.packageDependencies || []) {
       if (depName) packageDepsToRemove.push(depName);
     }
@@ -1746,6 +2048,11 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
     const absFile = path.join(frontendDir, fileRel);
     if (!ops.isAlive(absFile)) continue;
     ops.writeText(absFile, stripJsMarkerBlocks(ops.readText(absFile), markerIds));
+  }
+  for (const [fileRel, markerIds] of nginxMarkersByFile.entries()) {
+    const absFile = path.join(frontendDir, fileRel);
+    if (!ops.isAlive(absFile)) continue;
+    ops.writeText(absFile, stripYamlMarkerBlocks(ops.readText(absFile), markerIds));
   }
   const uniquePackageDeps = Array.from(new Set(packageDepsToRemove));
   if (uniquePackageDeps.length > 0) {

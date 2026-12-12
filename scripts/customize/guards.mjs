@@ -215,7 +215,7 @@ function stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns) {
   if (stripMarkerIds.length > 0) {
     if (ext === '.xml') {
       working = stripXmlMarkerBlocks(working, stripMarkerIds);
-    } else if (ext === '.yml' || ext === '.yaml') {
+    } else if (ext === '.yml' || ext === '.yaml' || ext === '.template' || ext === '.conf') {
       working = stripYamlMarkerBlocks(working, stripMarkerIds);
     } else if (
       ext === '.java' ||
@@ -297,7 +297,7 @@ function countAnchorsInDir(
  * 统计代码与构建文件中上游底座关键标识频次，用于改造前后完整性比对。
  * 支持传入路径数组（全量锚点）或分端目标对象（按拟保留形态精准采样，防止合法裁剪误报）。
  *
- * @param {string[]|{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, serverMode?: string, keepServer?: boolean, keepCloud?: boolean, keepAdminWeb?: boolean, keepAdminWebVben?: boolean, prunedExtensionSpecs?: Array<object> }} scanSpec 待扫描目录列表或分端目标
+ * @param {string[]|{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, serverMode?: string, keepServer?: boolean, keepCloud?: boolean, keepAdminWeb?: boolean, keepAdminWebVben?: boolean, prunedExtensionSpecs?: Array<object>, prunedSharedAssets?: Array<object> }} scanSpec 待扫描目录列表或分端目标
  * @returns {Record<string, number>} 各底座锚点出现总次数
  */
 export function captureFoundationSnapshot(scanSpec) {
@@ -320,15 +320,16 @@ export function captureFoundationSnapshot(scanSpec) {
   const keepAdminWeb = scanSpec.keepAdminWeb !== false && Boolean(scanSpec.adminWebDir);
   const keepAdminWebVben = Boolean(scanSpec.keepAdminWebVben) && Boolean(scanSpec.adminWebVbenDir);
   const prunedSpecs = Array.isArray(scanSpec.prunedExtensionSpecs) ? scanSpec.prunedExtensionSpecs : [];
-  const stripMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs);
-  const stripPatterns = collectExtensionExclusionPatterns(prunedSpecs);
+  const prunedSharedAssets = Array.isArray(scanSpec.prunedSharedAssets) ? scanSpec.prunedSharedAssets : [];
+  const stripMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs, prunedSharedAssets);
+  const stripPatterns = collectExtensionExclusionPatterns(prunedSpecs, prunedSharedAssets);
 
   if (keepServer) {
     const srvAnchors = keepCloud ? [...SERVER_BOOT_ANCHORS, ...SERVER_CLOUD_ANCHORS] : [...SERVER_BOOT_ANCHORS];
     initKeys(srvAnchors);
     const baseSkipSubs = keepCloud ? [] : ['/ateng-solid-cloud/', '/deploy/nacos/'];
     countAnchorsInDir(scanSpec.serverDir, srvAnchors, counts, {
-      skipSubDirs: [...baseSkipSubs, ...collectExtensionExclusionPaths(prunedSpecs, 'server')],
+      skipSubDirs: [...baseSkipSubs, ...collectExtensionExclusionPaths(prunedSpecs, 'server', prunedSharedAssets)],
       stripMarkerIds,
       stripPatterns,
     });
@@ -336,7 +337,7 @@ export function captureFoundationSnapshot(scanSpec) {
   if (keepAdminWeb) {
     initKeys(ADMIN_WEB_ANCHORS);
     countAnchorsInDir(scanSpec.adminWebDir, ADMIN_WEB_ANCHORS, counts, {
-      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'adminWeb'),
+      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'adminWeb', prunedSharedAssets),
       stripMarkerIds,
       stripPatterns,
     });
@@ -344,7 +345,7 @@ export function captureFoundationSnapshot(scanSpec) {
   if (keepAdminWebVben) {
     initKeys(ADMIN_WEB_VBEN_ANCHORS);
     countAnchorsInDir(path.join(scanSpec.adminWebVbenDir, 'apps'), ADMIN_WEB_VBEN_ANCHORS, counts, {
-      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'adminWebVben'),
+      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'adminWebVben', prunedSharedAssets),
       stripMarkerIds,
       stripPatterns,
       baseDir: scanSpec.adminWebVbenDir,

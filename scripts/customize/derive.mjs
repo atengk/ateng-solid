@@ -6,10 +6,13 @@
  */
 
 import {
+  OFFICIAL_EXTENSIONS,
+  SHARED_FOUNDATION_ASSETS,
   collectExtensionClassSuffixes,
   getExtensionSpecsByIds,
   normalizeExtensionsManifest,
-  OFFICIAL_EXTENSIONS,
+  normalizeSharedFoundationAssets,
+  resolvePrunedSharedAssets,
 } from './extensions-manifest.mjs';
 
 /**
@@ -218,7 +221,7 @@ export function computeBrandColorPalette(hex) {
  * 基于已校验清单派生全工作区确定性工程标识集合。
  *
  * @param {object} config validateAndNormalizeInput 产出的规范配置
- * @param {{ extensionsManifest?: import('./extensions-manifest.mjs').ExtensionSpec[] }} [context] 可选扩展清单上下文
+ * @param {{ extensionsManifest?: import('./extensions-manifest.mjs').ExtensionSpec[], sharedFoundationAssets?: import('./extensions-manifest.mjs').SharedFoundationAssetSpec[] }} [context] 可选扩展与共享底座清单上下文
  * @returns {object} 完整派生标识对象
  */
 export function deriveIdentity(config, context = {}) {
@@ -235,12 +238,20 @@ export function deriveIdentity(config, context = {}) {
     options,
   } = config;
   const allExtensionSpecs = normalizeExtensionsManifest(context.extensionsManifest ?? OFFICIAL_EXTENSIONS);
+  const allSharedFoundationAssets = normalizeSharedFoundationAssets(
+    context.sharedFoundationAssets ?? SHARED_FOUNDATION_ASSETS,
+  );
   const selectedIdList = Array.isArray(config.extensions)
     ? config.extensions
     : allExtensionSpecs.map(spec => spec.id);
   const selectedExtensionSpecs = getExtensionSpecsByIds(selectedIdList, allExtensionSpecs);
   const selectedIdSet = new Set(selectedExtensionSpecs.map(spec => spec.id));
   const prunedExtensionSpecs = allExtensionSpecs.filter(spec => !selectedIdSet.has(spec.id));
+  const prunedSharedAssets = resolvePrunedSharedAssets(
+    selectedExtensionSpecs.map(spec => spec.id),
+    allSharedFoundationAssets,
+    { allExtensionIds: allExtensionSpecs.map(spec => spec.id) },
+  );
   const snake = slugToSnake(projectSlug);
   const pascal = slugToPascal(projectSlug);
   const pkgSegments = javaPackage ? javaPackage.split('.') : [];
@@ -337,6 +348,9 @@ export function deriveIdentity(config, context = {}) {
     allExtensionSpecs,
     selectedExtensionSpecs,
     prunedExtensionSpecs,
+    allSharedFoundationAssets,
+    prunedSharedAssets,
+    prunedSharedAssetIds: prunedSharedAssets.map(asset => asset.id),
     extensionClassSuffixes: collectExtensionClassSuffixes(allExtensionSpecs),
     extensionModuleMap,
     keepServer,
