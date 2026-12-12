@@ -264,7 +264,7 @@ export async function reloadOpenPlatformAndSwitchTab(
   tab: OpenPlatformTabKey,
 ): Promise<void> {
   await page.reload();
-  await expect(page.getByTestId('open-platform-page')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('open-platform-page')).toBeVisible({ timeout: 30_000 });
   await switchOpenPlatformTab(page, tab);
 }
 

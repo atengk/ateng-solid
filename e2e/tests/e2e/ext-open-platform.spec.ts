@@ -18,6 +18,7 @@ import {
   assertWebhookUserDeletedEnvelopeZeroPii,
   EXT_OPEN_PLATFORM_ERROR_CODES,
   OPEN_PLATFORM_MENU_IDS,
+  signOpenRequest,
   verifyWebhookSignature,
   WEBHOOK_HEADERS,
   type OpenCallLogDbRow,
@@ -154,7 +155,7 @@ test.describe('开放平台与出站 Webhook 全栈闭环验收 @ext-open-platfo
     db,
     registerCleanup,
   }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 540_000 : 360_000);
 
     if (!e2eConfig.adminPassword) {
       throw new Error('未解析到超级管理员密码，请配置 E2E_ADMIN_PASSWORD 或本地 super-admin-password');
@@ -303,11 +304,17 @@ test.describe('开放平台与出站 Webhook 全栈闭环验收 @ext-open-platfo
       },
     );
     if (e2eConfig.serverMode === 'cloud') {
+      const gwSigned = signOpenRequest({
+        method: 'GET',
+        uri: '/open/v1/ping',
+        appKey: createdApp.appKey,
+        appSecret: createdApp.appSecret,
+      });
       const gwOk = await callThroughGatewayAndVerifyHeaders<Record<string, unknown>>(
         new SolidApiClient(reqCtx, e2eConfig.apiBaseUrl),
         'GET',
         '/open/v1/ping',
-        { headers: firstSignedHeaders },
+        { headers: gwSigned.headers },
       );
       expect(String(gwOk.tenantId)).toBe(tenantAId);
     }

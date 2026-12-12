@@ -4452,7 +4452,7 @@ test('REAL-EXT-16: real workspace prunes open-platform cleanly (without harming 
         'ext',
         'open',
         'platform',
-        'service',
+        'support',
         'OpenPlatformNonceRateLimitSupport.java',
       ),
       'utf8',
