@@ -19,6 +19,7 @@ import {
   assertMfaGrantRejectedExtOff,
 } from '../core/ext-auth-mfa-rules';
 import { assertJobLocalEndpointNotFoundExtOff } from '../core/ext-job-local-rules';
+import { assertScreenEndpointRejectedExtOff } from '../core/ext-screen-rules';
 import {
   assertAdminProfileExtOff,
   assertLoginConfigExtOff,
@@ -490,6 +491,77 @@ export async function verifyOpenPlatformExtOffEndpointsRejected(
         anonProtectedRaw.status() === 401 || anonProtectedBody.code === 401,
         `${contextLabel} 匿名直访 ${gwProtectedPath} 应被网关拦截返回 401，实际 HTTP=${anonProtectedRaw.status()} code=${String(anonProtectedBody.code)}`,
       ).toBe(true);
+    }
+  }
+}
+
+/**
+ * 校验 `ext=off` 纯内核状态下 `ext-screen` 公开免登录入口（`/public/ext/screen/**`）与管理端接口均被拒绝或未挂载；
+ * Cloud 模式下同步校验网关匿名直访 `/admin/ext/screen/**` 拦截返回 `401`。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名探测开关
+ */
+export async function verifyScreenExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const anonPublicRaw = await anonApi.fetchRaw(
+    'GET',
+    '/public/ext/screen/shares/scr_ext_off_probe/meta',
+  );
+  const anonPublicBody = (await anonPublicRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertScreenEndpointRejectedExtOff(
+    { status: anonPublicRaw.status(), code: anonPublicBody.code, msg: anonPublicBody.msg },
+    'public',
+    `${contextLabel} /public/ext/screen/shares/scr_ext_off_probe/meta`,
+  );
+
+  for (const endpoint of [
+    { method: 'GET' as const, path: '/admin/ext/screen/page' },
+    { method: 'GET' as const, path: '/admin/ext/screen/metrics' },
+    { method: 'GET' as const, path: '/admin/ext/screen/templates/default' },
+    { method: 'POST' as const, path: '/admin/ext/screen/ws-ticket' },
+  ]) {
+    const adminResp = await authApi.fetchRaw(
+      endpoint.method,
+      endpoint.path,
+      endpoint.method === 'POST' ? { data: {} } : undefined,
+    );
+    const adminBody = (await adminResp.json().catch(() => ({}))) as {
+      code?: number;
+      msg?: string;
+    };
+    assertScreenEndpointRejectedExtOff(
+      { status: adminResp.status(), code: adminBody.code, msg: adminBody.msg },
+      'admin',
+      `${contextLabel} ${endpoint.method} ${endpoint.path}`,
+    );
+  }
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwProtectedPath of ['/admin/ext/screen/page', '/admin/ext/screen/metrics']) {
+      const anonProtectedRaw = await anonApi.fetchRaw('GET', gwProtectedPath);
+      const anonProtectedBody = (await anonProtectedRaw.json().catch(() => ({}))) as {
+        code?: number;
+        msg?: string;
+      };
+      assertScreenEndpointRejectedExtOff(
+        {
+          status: anonProtectedRaw.status(),
+          code: anonProtectedBody.code,
+          msg: anonProtectedBody.msg,
+        },
+        'gateway-anon',
+        `${contextLabel} 匿名直访 ${gwProtectedPath}`,
+      );
     }
   }
 }
