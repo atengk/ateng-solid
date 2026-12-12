@@ -217,7 +217,15 @@ function stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns) {
       working = stripXmlMarkerBlocks(working, stripMarkerIds);
     } else if (ext === '.yml' || ext === '.yaml') {
       working = stripYamlMarkerBlocks(working, stripMarkerIds);
-    } else if (ext === '.js' || ext === '.mjs' || ext === '.ts' || ext === '.mts' || ext === '.jsx' || ext === '.tsx') {
+    } else if (
+      ext === '.java' ||
+      ext === '.js' ||
+      ext === '.mjs' ||
+      ext === '.ts' ||
+      ext === '.mts' ||
+      ext === '.jsx' ||
+      ext === '.tsx'
+    ) {
       working = stripJsMarkerBlocks(working, stripMarkerIds);
     }
   }

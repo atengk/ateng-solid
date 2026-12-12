@@ -13,7 +13,7 @@
 | [`index.mjs`](./index.mjs) | 根仓 + 三子仓同步 | CLI 入口、运行上下文探测（4 模式）、参数合并、交互向导、`--dry-run` / `--json` / `--verify` 主调度 | `runCli`、`promptInteractive` |
 | [`schema.mjs`](./schema.mjs) | 根仓 + 三子仓同步 | Schema v1.2 契约校验（`slug`/`javaPackage`/口令策略/Hex 主色/图标资产/形态约束）与模板生成 | `SCHEMA_VERSION`、`validateAndNormalizeInput`、`generateExampleConfig` |
 | [`derive.mjs`](./derive.mjs) | 根仓 + 三子仓同步 | 由 5 核心参数派生 15+ 工程标识、单选 VBen 仓库名收敛、扩展类后缀与 Light/Dark/Element Plus 色阶计算 | `deriveIdentity`、`computeBrandColorPalette` |
-| [`extensions-manifest.mjs`](./extensions-manifest.mjs) | 根仓 + 三子仓同步 | `OFFICIAL_EXTENSIONS` 声明清单（`file`/`notice`/`openapi`/`auth-otp`/`job-local`/`auth-social`/`auth-mfa`）、扩展选择解析、POM/YAML/JS/JSON/`package.json`/`cspell.json`/Env 裁剪与运行期开关调优 | `OFFICIAL_EXTENSIONS`、`parseExtensionSelection`、`pruneFrontendExtensionAssets`、`removePackageDependencies` |
+| [`extensions-manifest.mjs`](./extensions-manifest.mjs) | 根仓 + 三子仓同步 | `OFFICIAL_EXTENSIONS` 声明清单（`file`/`notice`/`openapi`/`auth-otp`/`job-local`/`auth-social`/`auth-mfa`/`open-platform`）、扩展选择解析、POM/YAML/Java/JS/JSON/`package.json`/`cspell.json`/Env 裁剪与运行期开关调优 | `OFFICIAL_EXTENSIONS`、`parseExtensionSelection`、`pruneFrontendExtensionAssets`、`removePackageDependencies` |
 | [`guards.mjs`](./guards.mjs) | 根仓 + 三子仓同步 | 前置 Git 洁净度门禁、未锁版底座检测（`-SNAPSHOT`/`.yalc`）、改造前后底座锚点快照比对、全仓残留扫描 | `checkGitClean`、`checkPrereleaseFoundation`、`captureFoundationSnapshot`、`verifyFoundationIntegrity`、`scanResiduals` |
 | [`fs-ops.mjs`](./fs-ops.mjs) | 根仓 + 三子仓同步 | `OpRecorder` 演练/落盘记录器、Java 包目录迁移、上游底座只读哨兵保护替换、YAML `ateng.solid` 重组、Git 操作与工具自清理 | `OpRecorder`、`safeReplaceWithProtection`、`rewriteSolidConfigYamlBlock`、`cleanupCustomizerTools` |
 | [`adapters/server.mjs`](./adapters/server.mjs) | 根仓 + `server` 子仓 | 后端脱壳、`monolith`/`cloud`/`both` 形态裁剪、`ext-*` 模块裁剪、Flyway/YAML/Nacos/Dockerfile/Compose/CI 改造 | `customizeServer` |
@@ -227,6 +227,7 @@ flowchart TD
 | `job-local` | 轻量定时任务管理 | `ateng-solid-ext-job-local`（挂入 `bootstrap` & `cloud-system`） | `src/modules/ext-job-local` / `apps/web-solid/src/modules/ext-job-local` | `JOB_LOCAL_DEP`、`JOB_LOCAL_CFG`、`JOB_LOCAL_COMPOSE` | `solid-ext-job-local` | `ateng.solid.ext.job-local.enabled`、`ateng.boot.job.local.cluster-sync.enabled` / `SOLID_EXT_JOB_LOCAL_ENABLED`、`SOLID_EXT_JOB_LOCAL_CLUSTER_SYNC_ENABLED`（另含安全默认 `SOLID_EXT_JOB_LOCAL_LOG_RETENTION_DAYS=30`、`SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED=false`） |
 | `auth-social` | 第三方社交登录与账号绑定 | `ateng-solid-ext-auth-social-{api,auth,storage}`（挂入 `bootstrap`、`cloud-auth` & `cloud-system` + 双薄桥接） | `src/modules/ext-auth-social` / `apps/web-solid/src/modules/ext-auth-social`（含 VBen `cspellWords`: `dingtalk`/`feishu`/`gitee`/`oidc`/`wecom`） | `AUTH_SOCIAL_DEP`、`AUTH_SOCIAL_CFG`、`AUTH_SOCIAL_COMPOSE` | `solid-ext-auth-social-bindings`、`solid-ext-auth-social` | `ateng.solid.ext.auth-social.enabled`、`ateng.boot.social.enabled` / `SOLID_EXT_AUTH_SOCIAL_ENABLED`、`SOLID_SOCIAL_BOOT_ENABLED`（另含白名单与 7 平台凭据占位符） |
 | `auth-mfa` | TOTP 多因素认证与恢复码 | `ateng-solid-ext-auth-mfa-{api,auth,storage}`（挂入 `bootstrap`、`cloud-auth` & `cloud-system` + 双薄桥接） | `src/modules/ext-auth-mfa`（含可选包依赖 `packageDependencies`: `@atengk/barcode-vue`） / `apps/web-solid/src/modules/ext-auth-mfa`（含 VBen `cspellWords`: `otpauth`/`totp`） | `AUTH_MFA_DEP`、`AUTH_MFA_CFG`、`AUTH_MFA_COMPOSE` | `solid-ext-auth-mfa-manage`、`solid-ext-auth-mfa-setup` | `ateng.solid.ext.auth-mfa.enabled`、`ateng.boot.mfa.enabled` / `SOLID_EXT_AUTH_MFA_ENABLED`（另含 `SOLID_EXT_AUTH_MFA_ENFORCE_POLICY=OPTIONAL`、`SOLID_EXT_AUTH_MFA_ISSUER`） |
+| `open-platform` | 对外开放平台与出站 Webhook | `ateng-solid-ext-open-platform`（挂入 `bootstrap` & `cloud-system` + `gateway` 契约围栏） | `src/modules/ext-open-platform` / `apps/web-solid/src/modules/ext-open-platform`（含 VBen `cspellWords`: `hmac`/`ssrf`/`whsec`） | `OPEN_PLATFORM_DEP`、`OPEN_PLATFORM_CFG`、`OPEN_PLATFORM_COMPOSE` | `solid-ext-open-platform-admin`、`solid-ext-open-platform-ingress` | `ateng.solid.ext.open-platform.enabled`、`ateng.boot.webhook.enabled` / `SOLID_EXT_OPEN_PLATFORM_ENABLED`（另含 `SOLID_EXT_OPEN_PLATFORM_LOG_RETENTION_DAYS=30`、`SOLID_EXT_OPEN_PLATFORM_DEFAULT_RL_PER_MIN=600`） |
 
 ### 5.2 选择规则与双模式行为差异
 
@@ -234,7 +235,7 @@ flowchart TD
    - 未传 `extensions` 时，CLI/清单兼容默认为 `'all'`（全保留）；
    - `--init-config` 生成的示例模板及 `-i` 交互式向导默认推荐 `'none'`（仅保留纯粹极简内核）。
 2. **`--mode full`（无残留物理裁剪）**：
-   - **未选扩展**：物理删除后端 Maven 模块目录、宿主集成测试、POM `<module>` 与 `<dependency>`、YAML/Compose/Vite 围栏块、Nacos `gateway-routes.json` 路由、`exclude-paths` 白名单、`.env.example` 变量、前端 `src/modules/ext-*` 与单测、VBen `cspell.json` 专有词条；
+   - **未选扩展**：物理删除后端 Maven 模块目录、宿主集成测试、POM `<module>` 与 `<dependency>`、YAML/Java/Compose/Vite 围栏块、Nacos `gateway-routes.json` 路由、`exclude-paths` / `anonymous-only-paths` 白名单、`.env.example` 变量、前端 `src/modules/ext-*` 与单测、VBen `cspell.json` 专有词条；
    - **已选扩展**：按 `<modulePrefix>-ext-*`、`<javaPackage>`、`<classPrefix>Ext*`、`<projectSlug>-ext-*` 路由与 `<envPrefix>_EXT_*` 完整白标重命名。
 3. **`--mode brand`（保留源码 + 开关调优）**：
    - 保留全部扩展前后端源码与模块结构；仅在显式指定 `extensions` 时，改写非生产配置文件（`application.yml` / `application-dev.yml` / `application-test.yml` / `*-local.example.yml`）及根/服务端 `.env.example` 的运行期默认开关值；声明了 `skipProdFiles: true` 的扩展（如 `openapi`）在 `application-prod.yml` 与 Nacos 生产模板中自动跳过改写，防止误开开发文档开关。
@@ -249,8 +250,8 @@ flowchart TD
 1. **在宿主文件中用标准围栏包裹扩展片段**：
    - XML / `pom.xml`：`<!-- === EXT:<MARKER>:START === --> ... <!-- === EXT:<MARKER>:END === -->`
    - YAML / `.env` / Compose：`# === EXT:<MARKER>:START === ... # === EXT:<MARKER>:END ===`
-   - JS / TS（如 `vite.config.ts`）：`// === EXT:<MARKER>:START === ... // === EXT:<MARKER>:END ===`
-2. **在 `OFFICIAL_EXTENSIONS` 中登记 `ExtensionSpec`**：补全 `id`、`server`（`mavenModules`、`hostDependencies`、`extraPaths`、`classSuffixes`、`yamlMarkerBlocks`、`gatewayRouteIds`、`gatewayExcludePaths`、`securityExcludePaths`）、`adminWeb`（含 `packageDependencies`）、`adminWebVben`（含 `cspellWords`/`packageDependencies`）、`compose` 与 `anchorsExclusion*`，随后在根仓执行：
+   - JS / TS / Java 注释围栏（如 `vite.config.ts`、网关契约测试）：`// === EXT:<MARKER>:START === ... // === EXT:<MARKER>:END ===`
+2. **在 `OFFICIAL_EXTENSIONS` 中登记 `ExtensionSpec`**：补全 `id`、`server`（`mavenModules`、`hostDependencies`、`extraPaths`、`classSuffixes`、`yamlMarkerBlocks`、`javaMarkerBlocks`、`gatewayRouteIds`、`gatewayExcludePaths`、`securityExcludePaths`）、`adminWeb`（含 `packageDependencies`）、`adminWebVben`（含 `cspellWords`/`packageDependencies`）、`compose` 与 `anchorsExclusion*`，随后在根仓执行：
    ```bash
    bash scripts/workspace.sh sync-tools
    node --test scripts/customize/tests/*.test.mjs

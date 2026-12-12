@@ -32,8 +32,9 @@ import path from 'node:path';
  * @property {string[]} [server.extraPaths] 需随扩展一并删除的后端额外文件/目录相对路径
  * @property {string[]} [server.classSuffixes] 需要按 classPrefix 重命名并纳入 full 残留扫描的 `Solid*` 类名后缀（或完整 `Solid*` 类名）
  * @property {Array<{ fileRelPath: string, markerId: string }>} [server.yamlMarkerBlocks] YAML 围栏块定位清单
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [server.javaMarkerBlocks] Java 测试/配置类注释围栏块定位清单
  * @property {string[]} [server.gatewayRouteIds] `deploy/nacos/gateway-routes.json` 中独立网关路由 ID
- * @property {string[]} [server.gatewayExcludePaths] 网关 `exclude-paths`（含 Nacos 网关模板）中的匿名放行路径
+ * @property {string[]} [server.gatewayExcludePaths] 网关 `exclude-paths` 与 `anonymous-only-paths`（含 Nacos 网关模板）中的匿名放行路径
  * @property {string[]} [server.securityExcludePaths] 共享安全配置中的 MVC 拦截器排除路径
  * @property {object} [adminWeb] 自研前端资产声明
  * @property {string[]} [adminWeb.moduleDirs] 自研前端模块目录列表（如 `['src/modules/ext-file']`）
@@ -759,6 +760,118 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'open-platform',
+    label: '对外开放平台与出站 Webhook',
+    description: 'HMAC-SHA256 开放 API 验权、单应用动态限流、双密钥宽限轮换与 SSRF 防护出站 Webhook',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['OPEN_PLATFORM_DEP', 'OPEN_PLATFORM_CFG', 'OPEN_PLATFORM_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.boot\.webhook\./g, /ateng-boot-webhook/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.open-platform.enabled', 'ateng.boot.webhook.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_OPEN_PLATFORM_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-open-platform'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-open-platform',
+          markerId: 'OPEN_PLATFORM_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-open-platform',
+          markerId: 'OPEN_PLATFORM_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtOpenPlatformLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtOpenPlatformWebhookIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtOpenPlatformAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtOpenPlatformEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtOpenPlatformContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtOpenPlatformRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtOpenPlatformProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'OPEN_PLATFORM_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-prod.yml', markerId: 'OPEN_PLATFORM_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'OPEN_PLATFORM_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'OPEN_PLATFORM_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-prod.yml',
+          markerId: 'OPEN_PLATFORM_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'OPEN_PLATFORM_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'OPEN_PLATFORM_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'OPEN_PLATFORM_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'OPEN_PLATFORM_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'OPEN_PLATFORM_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'OPEN_PLATFORM_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'OPEN_PLATFORM_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-open-platform-admin', 'solid-ext-open-platform-ingress'],
+      gatewayExcludePaths: ['/open/**'],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-open-platform'],
+      extraPaths: ['tests/extensions/extOpenPlatformViews.spec.ts'],
+      jsMarkerBlocks: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-open-platform'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: ['hmac', 'ssrf', 'whsec'],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-open-platform-api-client.ts',
+        'e2e/src/core/ext-open-platform-rules.ts',
+        'e2e/src/mocks/webhook-mock-receiver.ts',
+        'e2e/src/pages/ext-open-platform-actions.ts',
+        'e2e/tests/e2e/ext-open-platform.spec.ts',
+        'e2e/tests/unit/ext-open-platform-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['OPEN_PLATFORM_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_OPEN_PLATFORM_ENABLED',
+        'SOLID_EXT_OPEN_PLATFORM_LOG_RETENTION_DAYS',
+        'SOLID_EXT_OPEN_PLATFORM_DEFAULT_RL_PER_MIN',
+      ],
+      envDefaults: {
+        SOLID_EXT_OPEN_PLATFORM_LOG_RETENTION_DAYS: '30',
+        SOLID_EXT_OPEN_PLATFORM_DEFAULT_RL_PER_MIN: '600',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -839,6 +952,15 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
           }))
       : [];
 
+    const javaMarkerBlocks = Array.isArray(server.javaMarkerBlocks)
+      ? server.javaMarkerBlocks
+          .filter(b => b && b.fileRelPath && b.markerId)
+          .map(b => ({
+            fileRelPath: String(b.fileRelPath).trim(),
+            markerId: String(b.markerId).trim(),
+          }))
+      : [];
+
     const normalizeJsMarkerBlocks = section =>
       Array.isArray(section.jsMarkerBlocks)
         ? section.jsMarkerBlocks
@@ -867,6 +989,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         ...toStringArray(raw.anchorsExclusionMarkerIds),
         ...hostDependencies.map(d => d.markerId).filter(Boolean),
         ...yamlMarkerBlocks.map(b => b.markerId).filter(Boolean),
+        ...javaMarkerBlocks.map(b => b.markerId).filter(Boolean),
         ...adminWebJsMarkers.map(b => b.markerId).filter(Boolean),
         ...adminWebVbenJsMarkers.map(b => b.markerId).filter(Boolean),
         ...toStringArray(compose.markerIds),
@@ -893,6 +1016,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         extraPaths: toStringArray(server.extraPaths),
         classSuffixes,
         yamlMarkerBlocks,
+        javaMarkerBlocks,
         gatewayRouteIds: toStringArray(server.gatewayRouteIds),
         gatewayExcludePaths: toStringArray(server.gatewayExcludePaths),
         securityExcludePaths: toStringArray(server.securityExcludePaths),
@@ -1281,7 +1405,8 @@ export function removeGatewayRoutesByIds(jsonText, routeIds = []) {
 }
 
 /**
- * 从网关 YAML `exclude-paths:` 缩进块中精确移除指定路径条目（兼容紧凑序列缩进）。
+ * 从网关 YAML `exclude-paths:` 与 `anonymous-only-paths:` 缩进块中精确移除指定路径条目
+ * （兼容紧凑序列缩进；当 `anonymous-only-paths:` 因移除条目而清空全部列表项时一并净除该空键头）。
  *
  * @param {string} yamlText 网关 YAML 原文
  * @param {string[]} pathsToRemove 待移除匿名白名单路径
@@ -1293,32 +1418,70 @@ export function removeYamlExcludePaths(yamlText, pathsToRemove = []) {
   const useCrlf = yamlText.includes('\r\n');
   const lines = yamlText.replace(/\r\n/g, '\n').split('\n');
   const out = [];
-  let inExcludePaths = false;
+  let inPathBlock = false;
+  let activeKey = '';
   let blockIndent = -1;
+  let pendingHeader = null;
+  let bufferedLines = [];
+  let removedInBlock = false;
+
+  const flushPendingBlock = () => {
+    if (pendingHeader === null) return;
+    const hasRemainingItem = bufferedLines.some(l => l.trim().startsWith('-'));
+    if (!(activeKey === 'anonymous-only-paths' && removedInBlock && !hasRemainingItem)) {
+      out.push(pendingHeader, ...bufferedLines);
+    }
+    pendingHeader = null;
+    bufferedLines = [];
+    removedInBlock = false;
+  };
 
   for (const line of lines) {
-    const headerMatch = line.match(/^([ \t]*)exclude-paths:\s*(?:#.*)?$/);
+    const headerMatch = line.match(/^([ \t]*)(exclude-paths|anonymous-only-paths):\s*(?:#.*)?$/);
     if (headerMatch) {
-      inExcludePaths = true;
+      flushPendingBlock();
+      inPathBlock = true;
+      activeKey = headerMatch[2];
       blockIndent = headerMatch[1].length;
-      out.push(line);
+      if (activeKey === 'anonymous-only-paths') {
+        pendingHeader = line;
+        bufferedLines = [];
+        removedInBlock = false;
+      } else {
+        out.push(line);
+      }
       continue;
     }
 
-    if (inExcludePaths) {
+    if (inPathBlock) {
       const trimmed = line.trim();
       const indent = line.match(/^([ \t]*)/)[1].length;
-      if (trimmed !== '' && !trimmed.startsWith('#') && (indent < blockIndent || (indent === blockIndent && !trimmed.startsWith('-')))) {
-        inExcludePaths = false;
+      if (
+        trimmed !== '' &&
+        !trimmed.startsWith('#') &&
+        (indent < blockIndent || (indent === blockIndent && !trimmed.startsWith('-')))
+      ) {
+        flushPendingBlock();
+        inPathBlock = false;
+        activeKey = '';
       } else if (trimmed.startsWith('-')) {
         const itemMatch = trimmed.match(/^-\s+(['"]?)([^'"#\s]+)\1\s*(?:#.*)?$/);
         if (itemMatch && removeSet.has(itemMatch[2])) {
+          if (pendingHeader !== null) {
+            removedInBlock = true;
+          }
           continue;
         }
       }
     }
-    out.push(line);
+
+    if (pendingHeader !== null) {
+      bufferedLines.push(line);
+    } else {
+      out.push(line);
+    }
   }
+  flushPendingBlock();
   return out.join(useCrlf ? '\r\n' : '\n');
 }
 

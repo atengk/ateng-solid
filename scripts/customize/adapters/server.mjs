@@ -19,6 +19,7 @@ import {
   removeMavenDependencies,
   removeMavenModules,
   removeYamlExcludePaths,
+  stripJsMarkerBlocks,
   stripXmlMarkerBlocks,
   stripYamlMarkerBlocks,
 } from '../extensions-manifest.mjs';
@@ -401,6 +402,7 @@ function pruneServerExtensionsFull(serverDir, id, ops) {
   const prunedSecurityExcludePaths = [];
   const hostDepsByPom = new Map();
   const yamlMarkersByFile = new Map();
+  const javaMarkersByFile = new Map();
 
   for (const spec of prunedSpecs) {
     for (const modName of spec.server?.mavenModules || []) {
@@ -420,6 +422,11 @@ function pruneServerExtensionsFull(serverDir, id, ops) {
       const list = yamlMarkersByFile.get(blk.fileRelPath) || [];
       list.push(blk.markerId);
       yamlMarkersByFile.set(blk.fileRelPath, list);
+    }
+    for (const blk of spec.server?.javaMarkerBlocks || []) {
+      const list = javaMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      javaMarkersByFile.set(blk.fileRelPath, list);
     }
     prunedGatewayRouteIds.push(...(spec.server?.gatewayRouteIds || []));
     prunedGatewayExcludePaths.push(...(spec.server?.gatewayExcludePaths || []));
@@ -462,6 +469,16 @@ function pruneServerExtensionsFull(serverDir, id, ops) {
     const yamlAbs = path.join(serverDir, fileRel);
     if (!ops.isAlive(yamlAbs)) continue;
     ops.writeText(yamlAbs, stripYamlMarkerBlocks(ops.readText(yamlAbs), markerIds));
+  }
+
+  for (const [fileRel, markerIds] of javaMarkersByFile.entries()) {
+    const posixRel = fileRel.replaceAll('\\', '/');
+    if (!id.keepCloud && posixRel.includes('ateng-solid-cloud/')) {
+      continue;
+    }
+    const javaAbs = path.join(serverDir, fileRel);
+    if (!ops.isAlive(javaAbs)) continue;
+    ops.writeText(javaAbs, stripJsMarkerBlocks(ops.readText(javaAbs), markerIds));
   }
 
   if (id.keepCloud) {
