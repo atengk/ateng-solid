@@ -31,7 +31,7 @@
 | **Spec 5**（`ateng-cloud` 双态并存挂壳） | **B6** (`#1080`)、**B27~B28** (`#1188~#1189`)、**C1~C12** (`#198~#212`) | 🟢 **已正式锁版** / ⏳ **待合 `main` 发 `v1.0.0`** | 5 模块共享核（含 `ateng-solid-security` 零持久层安全薄模块）+ `cloud-{gateway,auth,system}` 三壳、双层 ArchUnit、`scripts/cloud.sh`、`deploy/nacos/` 与本地 8 场景全链路实测（`#79`/`#80`~`#86` 完结） | 底座 `v1.2.1` / `v1.1.1` 已发布并完成上层正式锁版，待合入 `main` 发版 `v1.0.0` 后关闭 `#37` |
 | **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`)、**B41** (`#1202`)、**B42** (`#1203`)、**B43** (`#1204`)、**B44** (`#1205`)、**C13** (`#214`) | 🟢 **底座 dev 已全量闭环（`-SNAPSHOT` 联调中）** | 上述 `ateng-boot` / `ateng-cloud` 议题均已合入各自 `dev` 并完成局部 `1.2.2-SNAPSHOT` / `1.1.2-SNAPSHOT` 刷新，支持 `#151` 与 Wave 1 模块推进 | 合入 `main` 前待 `ateng-boot v1.2.2` / `ateng-cloud v1.1.2` 发布正式版并锁回 |
 | **第二阶段 Wave 2**（`ext-auth-otp` / `ext-job-local` / `ext-auth-social`；`ext-job-snail` 与 `ext-job-xxl` 已裁出） | **B38** (`#1206`)、**B39** (`#1207`)、**B45** (`#1208`)、**B46** (`#1209`)、**B47** (`#1210`)、**B48** (`#1211`)、**B49** (`#1216`)、**B50** (`#1217`) | 🟢 **底座 dev 已全量闭环（`1.2.2-SNAPSHOT` 已刷新）** | Wave 2 架构蓝图已定稿（[`#159`](https://github.com/atengk/ateng-solid/issues/159)），`Spec 7C` 详规与 `ADR-0015` 已定稿；`B38`（`f8940d6f`）、`B39`（`60b8a425..44ae956c`）、`B45~B48`、`B49`（`119db7fd`）与 `B50`（`cb775999`）均已在 `ateng-boot dev` 闭环并刷新本地 `1.2.2-SNAPSHOT`（外部 `ateng-boot` 源码保持只读） | `Spec 7A/7B/7C` 均已具备本地 `-SNAPSHOT` 联调与编码条件；合入 `main` 前仍须待 `ateng-boot v1.2.2` 发布正式版、关闭 `#1217` 并锁回正式版本号 |
-| **第二阶段 Wave 3 (P0)**（`ext-auth-mfa` / `ext-open` / `ext-screen` / `ext-message`） | **B51~B61** (`#1218`~`#1232`)、**C14~C17** (`#215`~`#218`)、**U24~U29** (`#395`~`#400`) | 🟢 **底座 dev 已全量闭环（`-SNAPSHOT` / `yalc` 已刷新）** | [Wave 3 (P0) 架构总蓝图](./phase2-wave3-p0-extensions-blueprint.md) 已定稿（[`#198`](https://github.com/atengk/ateng-solid/issues/198)）；21 项通用议题均已在三底座 `dev` 实现并关单（`ateng-boot` `3a9c1ee4`、`ateng-cloud` `321cabe`、`ateng-ui` `c821278`，外部三仓源码未受上层污染）；本地 Maven `1.2.2-SNAPSHOT` / `1.1.2-SNAPSHOT` 及 Yalc 仓库（`@atengk/{core,vue,element-plus}` 已接入 `admin-web` 并通过 `pnpm typecheck`，其余 3 包就绪待按需引入）均已刷新 | 已全面具备 `Spec 8A ➔ 8B ➔ 8C ➔ 8D` 推进与本地联调条件；合入 `main` 发版前须待三底座发布递进正式版并锁回正式版本号 |
+| **第二阶段 Wave 3 (P0)**（`ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message`） | **B51~B61** (`#1218`~`#1232`)、**C14~C17** (`#215`~`#218`)、**U24~U29** (`#395`~`#400`) | 🟢 **底座 dev 已全量闭环（`-SNAPSHOT` / `yalc` 已刷新）** | [Wave 3 (P0) 架构总蓝图](./phase2-wave3-p0-extensions-blueprint.md) 已定稿（[`#198`](https://github.com/atengk/ateng-solid/issues/198)）；21 项通用议题均已在三底座 `dev` 实现并关单（`ateng-boot` `3a9c1ee4`、`ateng-cloud` `321cabe`、`ateng-ui` `c821278`，外部三仓源码未受上层污染）；本地 Maven `1.2.2-SNAPSHOT` / `1.1.2-SNAPSHOT` 及 Yalc 仓库（`@atengk/{core,vue,element-plus}` 已接入 `admin-web` 并通过 `pnpm typecheck`，其余 3 包就绪待按需引入）均已刷新 | 已全面具备 `Spec 8A ➔ 8B ➔ 8C ➔ 8D` 推进与本地联调条件；合入 `main` 发版前须待三底座发布递进正式版并锁回正式版本号 |
 
 ---
 
@@ -522,7 +522,7 @@
 
 - **涉及组件 / 模块**：新建 `ateng-boot-webhook`（纳入 BOM，新增 `WebhookResultCode` `64001~`）
 - **核心通用能力定位**：定义标准出站事件信封 `WebhookEventEnvelope<T>`、主副双密钥平滑轮换 HMAC-SHA256 签名头（`X-Webhook-Id`、`X-Webhook-Timestamp`、`X-Webhook-Signature` `t=...,v1=...,v0=...`）；构建全链路 SSRF 硬防线（强制 HTTPS + 非生产显式开关、禁 3xx 重定向、原子 DNS 解析与 IP Pinning 阻断内网/回环/元数据/CGNAT/ULA/IPv4-mapped IPv6、强制剥离内部上下文头、严格超时与响应体截断）；提供带 Jitter 指数退避延迟计算与投递状态/死信回调 SPI。
-- **关联议题**：[`atengk/ateng-boot#1219`](https://github.com/atengk/ateng-boot/issues/1219)（关联拆分子单 [`#1229`](https://github.com/atengk/ateng-boot/issues/1229)~[`#1232`](https://github.com/atengk/ateng-boot/issues/1232)，服务 `ext-open`）
+- **关联议题**：[`atengk/ateng-boot#1219`](https://github.com/atengk/ateng-boot/issues/1219)（关联拆分子单 [`#1229`](https://github.com/atengk/ateng-boot/issues/1229)~[`#1232`](https://github.com/atengk/ateng-boot/issues/1232)，服务 `ext-open-platform`）
 - **准入纪律**：**严禁在 `ateng-solid` 上层自写裸 `HttpClient`/`RestClient` 发起外部租户 Webhook 或复用 `ateng-boot-notification` 代替安全投递**。
 - **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1219`](https://github.com/atengk/ateng-boot/issues/1219)，提交 `22fd5f8c`..`428399f9`，已刷新至本地 `1.2.2-SNAPSHOT`；待 `v1.2.2` 发布正式版并锁回后勾选）
 
@@ -670,7 +670,7 @@
 
 - **源码锚点**：`SaTokenGatewayFilter.java#L95-L109,L133-L164`、`GatewayHeaderSanitizeFilter.java#L50-L102`、`GatewayTenantFilter.java#L76-L85`
 - **期望通用改造**：在 `exclude-paths` 之外新增 `anonymous-only-paths`（默认空）：命中的外部/匿名通道执行伪造内部头清洗并正常签发微服务间 `Same-Token`，但**强制跳过 `populateAuthHeaders`**，彻底防止请求顺带携带登录态 Cookie/Token 访问 `/open/**` 或 `/public/ext/screen/**` 时向后透传用户/租户身份。
-- **关联议题**：[`atengk/ateng-cloud#215`](https://github.com/atengk/ateng-cloud/issues/215)（服务 `ext-open` 与 `ext-screen` 公开投屏端点）
+- **关联议题**：[`atengk/ateng-cloud#215`](https://github.com/atengk/ateng-cloud/issues/215)（服务 `ext-open-platform` 与 `ext-screen` 公开投屏端点）
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在下层服务编写“判断路径忽略网关头”的半吊子补丁掩盖网关泄漏**。
 - **核实状态**：- [ ] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#215`](https://github.com/atengk/ateng-cloud/issues/215)，提交 `b9e4a1d`，已刷新至本地 `1.1.2-SNAPSHOT`；待 `v1.1.2` 发布正式版并锁回后勾选）
 
@@ -678,7 +678,7 @@
 
 - **源码锚点**：`ApiKeyResolver.java#L1-L39`、`GatewaySignGuardFilter.java#L171-L173`
 - **期望通用改造**：新增通用请求头限流解析器 `HeaderKeyResolver`（支持 `X-App-Key` 等 header 令牌桶限流并与 `ateng-solid` 零 Sentinel 三壳限流路线对接）；加固 `GatewaySignGuardFilter`（可禁 `"default"` 回退、自定义头名、规范 `401`/`403` JSON 输出及下游受信头透传钩子）。
-- **关联议题**：[`atengk/ateng-cloud#216`](https://github.com/atengk/ateng-cloud/issues/216)（服务 `ext-open`）
+- **关联议题**：[`atengk/ateng-cloud#216`](https://github.com/atengk/ateng-cloud/issues/216)（服务 `ext-open-platform`）
 - **核实状态**：- [ ] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#216`](https://github.com/atengk/ateng-cloud/issues/216)，提交 `7f94835`，已刷新至本地 `1.1.2-SNAPSHOT`；待 `v1.1.2` 发布正式版并锁回后勾选）
 
 ### [C16] 高优先级（第二阶段 Wave 3 / Spec 8C 前置 · `ateng-cloud dev` 已闭环 ➔ 待 `v1.1.2` 发版锁版）：`ateng-cloud-gateway` WebSocket 网关链路安全与大帧加固

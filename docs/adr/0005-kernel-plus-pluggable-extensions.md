@@ -6,7 +6,8 @@
   - `2026-12-02`（第二阶段演进升级：由纯装配期插拔升级为“装配期裁剪 + 运行期开关”双层可选全链路规范，对齐 `atengk/ateng-solid#121`）
   - `2026-12-03`（蓝图收敛细化：刷新 Wave 1/2 扩展清单并移除 `ext-datasource`，收敛 `login-config` 登录前最小暴露面、Fail-Open Cloud 并集、菜单三前缀识别与历史授权保留、Cloud 按扩展显式独立路由）
   - `2026-12-06`（Wave 2 架构蓝图收口，对齐 `atengk/ateng-solid#159`/`#166`：Wave 2 扩展清单收敛为 `ext-auth-otp` / `ext-auth-social` / `ext-job-local` 并裁出 `ext-job-snail`；双轨前端核心壳位增补第 4 处标准壳位 `login-tab`）
-  - `2026-12-09`（Wave 3 P0 架构蓝图定稿，对齐 `atengk/ateng-solid#190`/`#198`：纳入 P0 四项扩展 `ext-auth-mfa` / `ext-open` / `ext-screen` / `ext-message` 并明确 `ext-job-xxl` 裁出；确立 `/open/**` 与 `/public/ext/screen/**` 纯匿名清洗通道、重型编排扩展“分层双轨 UI”策略及 `extensions-manifest.mjs`/`guards.mjs` 跨扩展共享依赖引用计数裁剪契约）
+  - `2026-12-09`（Wave 3 P0 架构蓝图定稿，对齐 `atengk/ateng-solid#190`/`#198`：纳入 P0 四项扩展 `ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message` 并明确 `ext-job-xxl` 裁出；确立 `/open/**` 与 `/public/ext/screen/**` 纯匿名清洗通道、重型编排扩展“分层双轨 UI”策略及 `extensions-manifest.mjs`/`guards.mjs` 跨扩展共享依赖引用计数裁剪契约）
+  - `2026-12-12`（`Spec 8B` 经 `/grill-with-docs` 定稿并将对外开放平台扩展由 `ext-open` 正式定名为 `ext-open-platform`，与开发期文档扩展 `ext-openapi` 彻底术语隔离）
 - **作者**：Ateng
 - **影响范围**：`ateng-solid` 全端内核与二期扩展域（`ateng-solid-server`、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`scripts/customize`）
 
@@ -27,7 +28,7 @@
    - **前端**：在单一 Vite SPA 内定义轻量 `SolidFeatureModule` 契约，扩展特性内聚于 `src/modules/<feature>/`（自包含 `api`/`views`/`stores`/`routes`），由核心通过 `import.meta.glob` 自动扫描注册并受开关/后端下发菜单驱动，**增删目录或关闭开关即可插拔**，由 Vite Tree-shaking 自动剔除未启用产物。
 2. **内核与扩展归属界限**：
    - **最小稳定内核（不可插拔）**：管理端认证会话（账密登录/验证码/个人中心/在线会话）、可开关多租户与套餐、部门/岗位/角色/菜单/用户与 `@DataScope`、静态枚举/动态字典/系统参数、登录与操作审计、前端基础布局壳与动态路由框架；
-   - **官方可插拔扩展（二期按需装配）**：Wave 1 落地文件与附件中心（`ext-file`）、通知公告与站内信/可选 SSE（`ext-notice`）、开发期文档开关（`ext-openapi`），Wave 2 落地验证码登录（`ext-auth-otp`）、社交 OAuth2 / OIDC 登录（`ext-auth-social`）与轻量任务管理（`ext-job-local`），Wave 3 (P0) 规划 MFA 多因素认证（`ext-auth-mfa`）、对外开放平台与 Webhook（`ext-open`）、实时数据大屏（`ext-screen`）与多通道消息触达中心（`ext-message`）；明确裁出不纳入官方扩展的项：`ext-datasource`、`ext-job-snail`、`ext-job-xxl`；
+   - **官方可插拔扩展（二期按需装配）**：Wave 1 落地文件与附件中心（`ext-file`）、通知公告与站内信/可选 SSE（`ext-notice`）、开发期文档开关（`ext-openapi`），Wave 2 落地验证码登录（`ext-auth-otp`）、社交 OAuth2 / OIDC 登录（`ext-auth-social`）与轻量任务管理（`ext-job-local`），Wave 3 (P0) 规划 MFA 多因素认证（`ext-auth-mfa`）、对外开放平台与 Webhook（`ext-open-platform`）、实时数据大屏（`ext-screen`）与多通道消息触达中心（`ext-message`）；明确裁出不纳入官方扩展的项：`ext-datasource`、`ext-job-snail`、`ext-job-xxl`；
    - **行业二开扩展（`biz-*`）**：全部业务领域实现。
 3. **内核预留 4 项轻量插拔 SPI（零改源码接入）**：
    - **认证策略 SPI (`AuthGrantHandler`)**：核心 `auth` 内置 `password` 处理器并按 `grantType` 自动路由全部容器 Bean，后续扩展短信/社交登录零修改 `auth` 源码；
