@@ -14,6 +14,7 @@ import {
   verifyCoreSystemPagesThroughUi,
   verifyJobLocalExtOffEndpointsRejected,
   verifyMfaExtOffEndpointsRejected,
+  verifyOpenPlatformExtOffEndpointsRejected,
   verifyOtpExtOffEndpointsRejected,
   verifySocialExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
@@ -199,6 +200,11 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `${targetVariant} smoke`,
     );
     await verifyMfaExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
+    await verifyOpenPlatformExtOffEndpointsRejected(
       new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
       adminApi,
       `${targetVariant} smoke`,

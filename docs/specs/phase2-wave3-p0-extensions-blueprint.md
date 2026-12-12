@@ -233,7 +233,7 @@ flowchart LR
 
 1. **`Spec 8A` — `ext-auth-mfa`（首波推进）**：
    - **前置底座准入**：须待 **`B51`**（`ateng-boot-mfa`）、**`B53`**（`Base32Util`）、**`B54`**（`ChallengeTokenHelper`）在 `ateng-boot dev` 闭环并刷新 `-SNAPSHOT`，以及 **`U24`** / **`U25`** 在 `ateng-ui` 发布（或 `yalc` 联调就绪）；同步落地 `AuthChallengeEvaluator`、`AdminLoginVO` 增量字段、VBen `reportNotice`/`clearNotice` 补齐与 `ext-auth-mfa-{api,auth,storage}` 三切片全链路。
-2. **[`Spec 8B` — `ext-open-platform`](./phase2-wave3-spec8b-open-platform.md)（第二波推进 · 详规已定稿）**：
+2. **[`Spec 8B` — `ext-open-platform`](./phase2-wave3-spec8b-open-platform.md)（第二波推进 · 已落地闭环）**：
    - **前置底座准入**：须待 **`B52`**（`ateng-boot-webhook`）、**`B53`**（`NetUtil` SSRF 判别）、**`B55`**（`@ApiSign` + `RateLimiterStore`）、**`B56`**（`ateng-boot-http` 禁 3xx/Safe DNS/禁头部透传）与 **`C14`** / **`C15`** 在 `ateng-boot` / `ateng-cloud` `dev` 闭环刷新 `-SNAPSHOT`。
 3. **`Spec 8C` — `ext-screen` + `ateng-boot-realtime` 解耦与共享引用计数裁剪（第三波推进）**：
    - **前置底座准入**：须待 **`B57`**（`ateng-boot-realtime`）、**`B54`**（短票据核销）、**`C14`** / **`C16`**（`ateng-cloud-gateway` WS 链路加固）与 **`U26`~`U28`** 就绪；同步完成 `ateng-boot-realtime` 从 `ext-notice` 解耦、`extensions-manifest.mjs`/`guards.mjs` 共享依赖引用计数裁剪升级、双端 Docker Nginx/Vite WS 代理放行及分层双轨实时大屏。

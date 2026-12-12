@@ -431,6 +431,70 @@ export async function verifyMfaExtOffEndpointsRejected(
 }
 
 /**
+ * 校验 `ext=off` 纯内核状态下 `ext-open-platform` 入站开放入口（`/open/v1/ping`）与全部管理台接口均被拒绝或未挂载；
+ * Cloud 模式下同步校验网关匿名直访 `/admin/ext/open-platform/**` 拦截返回 `401`。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名探测开关
+ */
+export async function verifyOpenPlatformExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const anonPingRaw = await anonApi.fetchRaw('GET', '/open/v1/ping');
+  const anonPingBody = (await anonPingRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  expect(
+    anonPingRaw.status() === 404 ||
+      anonPingRaw.status() === 401 ||
+      anonPingBody.code === 404 ||
+      anonPingBody.code === 401 ||
+      anonPingBody.code === 116001,
+    `${contextLabel} ext=off 匿名直访 /open/v1/ping 应返回 404/401/116001，实际 HTTP=${anonPingRaw.status()} code=${String(anonPingBody.code)}`,
+  ).toBe(true);
+
+  for (const adminOffPath of [
+    '/admin/ext/open-platform/apps/page',
+    '/admin/ext/open-platform/webhooks/page',
+    '/admin/ext/open-platform/scopes',
+    '/admin/ext/open-platform/event-types',
+    '/admin/ext/open-platform/call-logs/page',
+    '/admin/ext/open-platform/webhook-logs/page',
+  ]) {
+    const authRaw = await authApi.fetchRaw('GET', adminOffPath, {
+      params: adminOffPath.endsWith('/page') ? { current: 1, size: 5 } : undefined,
+    });
+    const authBody = (await authRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    expect(
+      authRaw.status() === 404 || authBody.code === 404 || authBody.code === 116001,
+      `${contextLabel} ext=off 已登录直访 ${adminOffPath} 应返回 404/116001，实际 HTTP=${authRaw.status()} code=${String(authBody.code)}`,
+    ).toBe(true);
+  }
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwProtectedPath of [
+      '/admin/ext/open-platform/apps/page',
+      '/admin/ext/open-platform/webhooks/page',
+    ]) {
+      const anonProtectedRaw = await anonApi.fetchRaw('GET', gwProtectedPath);
+      const anonProtectedBody = (await anonProtectedRaw.json().catch(() => ({}))) as {
+        code?: number;
+      };
+      expect(
+        anonProtectedRaw.status() === 401 || anonProtectedBody.code === 401,
+        `${contextLabel} 匿名直访 ${gwProtectedPath} 应被网关拦截返回 401，实际 HTTP=${anonProtectedRaw.status()} code=${String(anonProtectedBody.code)}`,
+      ).toBe(true);
+    }
+  }
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例
