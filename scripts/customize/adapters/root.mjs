@@ -213,13 +213,21 @@ function updateRootDeployCompose(rootDir, id, ops) {
     ops.writeText(path.join(composeDir, '.env.example'), renderRootDeployEnvExample(id));
     ops.deleteFile(path.join(composeDir, 'update.sh'));
     ops.writeText(path.join(composeDir, 'deploy.sh'), renderRootDeploySh(id));
-  } else if (id.extensionsExplicit && (id.allExtensionSpecs || []).length > 0) {
+  } else {
     const envExamplePath = path.join(composeDir, '.env.example');
     if (fs.existsSync(envExamplePath)) {
-      const nextEnv = applyExtensionRuntimeTogglesToEnv(
-        ops.readText(envExamplePath),
-        id.allExtensionSpecs,
-        new Set(id.selectedExtensions || []),
+      let nextEnv = ops.readText(envExamplePath);
+      if (id.extensionsExplicit && (id.allExtensionSpecs || []).length > 0) {
+        nextEnv = applyExtensionRuntimeTogglesToEnv(
+          nextEnv,
+          id.allExtensionSpecs,
+          new Set(id.selectedExtensions || []),
+        );
+      }
+      nextEnv = safeReplaceWithProtection(
+        nextEnv,
+        [[/\bAteng Solid\b/g, id.brandShortName]],
+        { replaceAuthor: Boolean(id.options.replaceAuthor) },
       );
       ops.writeText(envExamplePath, nextEnv);
     }

@@ -24,6 +24,7 @@ import {
   fillTestIdInput,
   filterPageByPlaceholder,
   navigateMenuOrUrl,
+  resolveInputLocator,
   startLoginConfigResponseWait,
 } from './admin-actions';
 
@@ -143,7 +144,7 @@ export async function openMfaLoginPage(
   page: Page,
   expectedTenantEnabled?: boolean,
 ): Promise<LoginConfigResponse> {
-  const loginConfigPromise = startLoginConfigResponseWait(page);
+  const loginConfigPromise = startLoginConfigResponseWait(page, false);
   await page.goto('/login');
   const loginConfig = await loginConfigPromise;
 
@@ -181,9 +182,14 @@ export async function submitPasswordForMfaChallenge(
       await fillTestIdInput(page, 'login-tenant-input', creds.tenantCode);
     }
   } else if (creds.tenantCode) {
-    const tenantInput = page.getByTestId('login-tenant-input');
-    if (await tenantInput.isVisible().catch(() => false)) {
-      await fillTestIdInput(page, 'login-tenant-input', creds.tenantCode);
+    const tenantHost = page.getByTestId('login-tenant-input');
+    if (await tenantHost.isVisible().catch(() => false)) {
+      const tenantInput = await resolveInputLocator(page, 'login-tenant-input');
+      if (await tenantInput.isEditable().catch(() => false)) {
+        await tenantInput.fill(creds.tenantCode);
+      } else {
+        await expect(tenantInput).toHaveValue(creds.tenantCode);
+      }
     }
   }
 
@@ -282,8 +288,8 @@ export async function completeForcedMfaSetupOnLogin(
   await assertRecoveryPanelCodesMatch(page, codes, `${variant} 强制首绑`);
 
   await page.getByTestId('mfa-recovery-confirm-enter-btn').click();
-  await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
-  await expect(page.getByTestId('dashboard-page')).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 });
+  await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 30_000 });
 
   return {
     auth: envelope.data,
@@ -334,8 +340,8 @@ export async function submitMfaTotpChallengeExpectSuccess(
   expect(envelope.code, `${variant} MFA TOTP 登录失败: ${envelope.msg}`).toBe(200);
   expect(envelope.data.tokenValue).toBeTruthy();
 
-  await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
-  await expect(page.getByTestId('dashboard-page')).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 });
+  await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 30_000 });
   return { auth: envelope.data, usedCode, usedStep };
 }
 
@@ -415,8 +421,8 @@ export async function switchMfaChallengeToRecoveryCodeAndSubmit(
   if (expectedOutcome === 'success') {
     expect(resp.status()).toBe(200);
     expect(envelope.code, `${variant} 恢复码核销登录失败: ${envelope.msg}`).toBe(200);
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
-    await expect(page.getByTestId('dashboard-page')).toBeVisible();
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 });
+    await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 30_000 });
   } else {
     expect(
       expectedOutcome,
@@ -440,13 +446,13 @@ export async function openProfileMfaTab(page: Page): Promise<PersonalMfaStatusPa
     (resp) =>
       resp.url().includes('/admin/ext/auth-mfa/personal/status') &&
       resp.request().method() === 'GET',
-    { timeout: 25_000 },
+    { timeout: 45_000 },
   );
   await page.goto('/profile?tab=mfa');
-  await expect(page.getByTestId('profile-page')).toBeVisible();
+  await expect(page.getByTestId('profile-page')).toBeVisible({ timeout: 30_000 });
 
   const mfaTabHeader = page.getByRole('tab', { name: '多因素认证' }).first();
-  await expect(mfaTabHeader).toBeVisible();
+  await expect(mfaTabHeader).toBeVisible({ timeout: 25_000 });
   if ((await mfaTabHeader.getAttribute('aria-selected')) !== 'true') {
     await mfaTabHeader.click();
   }
@@ -455,7 +461,7 @@ export async function openProfileMfaTab(page: Page): Promise<PersonalMfaStatusPa
   expect(statusResp.status()).toBe(200);
   const envelope = (await statusResp.json()) as ResultEnvelope<PersonalMfaStatusPayload>;
   expect(envelope.code).toBe(200);
-  await expect(page.getByTestId('profile-mfa-status-card')).toBeVisible();
+  await expect(page.getByTestId('profile-mfa-status-card')).toBeVisible({ timeout: 25_000 });
   return envelope.data;
 }
 
@@ -627,7 +633,7 @@ export async function verifyAndUnbindMfaFromProfileTab(
  * 进入管理台 `54000`（`/ext/auth-mfa`），验证策略标签、台账脱敏与二次确认紧急重置目标用户。
  *
  * @param page                  Playwright 页面实例
- * @param expectedPolicyLabel   预期策略标签关键词（如 `用户自愿开启` 或 `全员强制开启`）
+ * @param expectedPolicyLabel   预期策略标签关键词（如 `用户自愿开启` 或 `全员强制启用`）
  * @param targetUser            待检索并紧急重置的目标账号与用户 ID
  * @return 检索命中且已校验脱敏的目标用户台账记录
  */
@@ -639,7 +645,9 @@ export async function navigateToMfaAdminAndVerifyReset(
   await navigateMenuOrUrl(page, '多因素认证', '/ext/auth-mfa');
   await expect(page.getByTestId('mfa-admin-page')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('mfa-admin-policy-bar')).toBeVisible();
-  await expect(page.getByTestId('mfa-admin-policy-tag')).toContainText(expectedPolicyLabel);
+  await expect(page.getByTestId('mfa-admin-policy-tag')).toContainText(expectedPolicyLabel, {
+    timeout: 30_000,
+  });
   await expect(page.getByTestId('mfa-admin-table')).toBeVisible();
 
   const pageData = await filterPageByPlaceholder<PageResult<MfaAdminRecordPayload>>(

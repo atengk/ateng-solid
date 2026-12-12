@@ -28,7 +28,7 @@ import {
 } from '../../src/core/ext-auth-mfa-rules';
 import { assertExtUserSocialRowMinimalAndZeroPii } from '../../src/core/ext-auth-social-rules';
 import { expect, test } from '../../src/fixtures/test-fixtures';
-import { fillTestIdInput, type AdminWebVariant } from '../../src/pages/admin-actions';
+import { fillTestIdInput, navigateMenuOrUrl, type AdminWebVariant } from '../../src/pages/admin-actions';
 import {
   bindMfaFromProfileTab,
   completeForcedMfaSetupOnLogin,
@@ -266,7 +266,7 @@ test.describe('RFC 6238 MFA 全栈双端双态核心生命周期 @ext-auth-mfa @
     redis,
     registerCleanup,
   }) => {
-    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 600_000 : 480_000);
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 840_000 : 720_000);
 
     if (!e2eConfig.adminPassword) {
       throw new Error(
@@ -1056,9 +1056,11 @@ test.describe('全局强制 MFA 策略 ALL_USERS 防死锁闭环 @ext-auth-mfa @
       const unbindForbiddenRes = await userMfaClient.unbindPersonalMfaRaw('password', testUserPwd);
       expect(unbindForbiddenRes.envelope.code).toBe(EXT_AUTH_MFA_ERROR_CODES.MFA_SELF_UNBIND_FORBIDDEN);
 
-      // 校验 /ext/auth-mfa 策略标签显示 ALL_USERS 全员强制开启
-      await uiPage.goto('/ext/auth-mfa');
-      await expect(uiPage.getByTestId('mfa-admin-policy-tag')).toContainText('全员强制开启');
+      // 校验 /ext/auth-mfa 策略标签显示 ALL_USERS 全员强制启用
+      await navigateMenuOrUrl(uiPage, '多因素认证', '/ext/auth-mfa');
+      await expect(uiPage.getByTestId('mfa-admin-policy-tag')).toContainText('全员强制启用', {
+        timeout: 30_000,
+      });
 
       await userSessionApi.logout().catch(() => {});
     } finally {

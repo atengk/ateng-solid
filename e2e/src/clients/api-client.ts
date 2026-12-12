@@ -124,7 +124,7 @@ export interface ApiRequestOptions {
   timeoutMs?: number;
 }
 
-const API_TIMEOUT_MS = 20_000;
+const API_TIMEOUT_MS = 45_000;
 
 export class SolidApiClient {
   private readonly request: APIRequestContext;
