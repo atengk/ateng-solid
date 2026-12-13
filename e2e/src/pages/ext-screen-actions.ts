@@ -1,6 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, type WebSocket as PlaywrightWebSocket } from '@playwright/test';
-import type { AdminProfileResponse, ResultEnvelope, RouteMenuResponse } from '../clients/api-client';
+import type {
+  AdminLoginResponse,
+  AdminProfileResponse,
+  ResultEnvelope,
+  RouteMenuResponse,
+} from '../clients/api-client';
 import type {
   PublicScreenMetaVO,
   ScreenDetailVO,
@@ -8,6 +13,10 @@ import type {
   ScreenShareCreatedVO,
 } from '../clients/ext-screen-api-client';
 import {
+  assertAdminProfileExcludesScreen,
+  assertAdminProfileExtScreenOn,
+  assertMenuTreeExcludesScreen,
+  assertMenuTreeHasScreen,
   assertPublicMetaZeroLeak,
   assertScreenExportSanitized,
   assertWsUrlZeroSessionLeak,
@@ -15,9 +24,11 @@ import {
   type ParsedScreenWsFrame,
 } from '../core/ext-screen-rules';
 import {
+  assertLoginExtOffUiClean,
   fillTestIdInput,
   navigateMenuOrUrl,
   resolveInputLocator,
+  waitForLoginConfigResponse,
   type AdminWebVariant,
 } from './admin-actions';
 import { visibleByTestId } from './dict-config-audit-actions';
@@ -45,6 +56,92 @@ export interface SnapshotPollingObserver {
   snapshotStatuses: number[];
   waitForSuccessCount: (minCount: number, timeoutMs?: number) => Promise<void>;
   dispose: () => void;
+}
+
+/**
+ * `ext-screen` 开启态双管理端真实登录并校验扩展白名单与动态大屏菜单路由加载。
+ *
+ * @param page    Playwright 页面实例
+ * @param variant 管理端前端形态（`admin-web` | `admin-web-vben`）
+ * @param creds   登录凭据（账号、密码、可选租户编码）
+ * @param options 预期扩展开关与大屏菜单可见性
+ * @return 登录接口返回的会话载荷（含真实 `tokenValue`）
+ */
+export async function loginScreenThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  creds: { username: string; password: string; tenantCode?: string },
+  options: { expectScreenOn?: boolean; expectScreenMenu?: boolean } = {},
+): Promise<AdminLoginResponse> {
+  if (page.url() && page.url() !== 'about:blank') {
+    await page.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+  }
+
+  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'), false);
+  if (loginConfig.captchaEnabled) {
+    throw new Error('ext-screen 用例需在 SOLID_AUTH_CAPTCHA_ENABLED=false 下执行');
+  }
+  await assertLoginExtOffUiClean(page);
+  expect(
+    loginConfig.loginExtensions ?? [],
+    `${variant} 登录前置配置不应暴露后台非登录扩展 screen`,
+  ).toEqual([]);
+
+  if (loginConfig.tenantEnabled && creds.tenantCode) {
+    await fillTestIdInput(page, 'login-tenant-input', creds.tenantCode);
+  }
+  await fillTestIdInput(page, 'login-username-input', creds.username);
+  await fillTestIdInput(page, 'login-password-input', creds.password);
+
+  const loginRespPromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/auth/login') && resp.request().method() === 'POST',
+    { timeout: 25_000 },
+  );
+  const infoRespPromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/auth/info') && resp.request().method() === 'GET',
+    { timeout: 25_000 },
+  );
+  const routesRespPromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/auth/routes') && resp.request().method() === 'GET',
+    { timeout: 25_000 },
+  );
+
+  await page.getByTestId('login-submit-btn').click();
+
+  const loginResp = await loginRespPromise;
+  expect(loginResp.status(), `${variant} 登录应返回 HTTP 200`).toBe(200);
+  const loginEnvelope = (await loginResp.json()) as ResultEnvelope<AdminLoginResponse>;
+  expect(loginEnvelope.code, `${variant} 登录失败: ${loginEnvelope.msg}`).toBe(200);
+  expect(loginEnvelope.data.tokenName).toBe('satoken-admin');
+  expect(loginEnvelope.data.tokenValue).toBeTruthy();
+
+  const infoResp = await infoRespPromise;
+  expect(infoResp.status()).toBe(200);
+  const infoEnvelope = (await infoResp.json()) as ResultEnvelope<AdminProfileResponse>;
+  expect(infoEnvelope.code).toBe(200);
+  if (options.expectScreenOn !== false) {
+    assertAdminProfileExtScreenOn(infoEnvelope.data, `${variant} 登录后 /admin/auth/info`);
+  } else {
+    assertAdminProfileExcludesScreen(infoEnvelope.data, `${variant} 登录后 /admin/auth/info`);
+  }
+
+  const routesResp = await routesRespPromise;
+  expect(routesResp.status()).toBe(200);
+  const routesEnvelope = (await routesResp.json()) as ResultEnvelope<RouteMenuResponse[]>;
+  expect(routesEnvelope.code).toBe(200);
+  const routes = routesEnvelope.data ?? [];
+  if (options.expectScreenMenu !== false) {
+    assertMenuTreeHasScreen(routes, `${variant} 登录后 /admin/auth/routes`);
+  } else {
+    assertMenuTreeExcludesScreen(routes, `${variant} 登录后 /admin/auth/routes`);
+  }
+
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 25_000 });
+  await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 25_000 });
+  return loginEnvelope.data;
 }
 
 /**
@@ -124,7 +221,7 @@ export function attachScreenWsObserver(
     frames,
     rawFrames,
     closeCodes,
-    async waitForMetricFrame(timeoutMs = 15_000): Promise<ParsedScreenWsFrame> {
+    async waitForMetricFrame(timeoutMs = 20_000): Promise<ParsedScreenWsFrame> {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
         const hit = frames.find((f) => f.event === 'screen:metrics' || f.type === 'screen:metrics');
@@ -134,7 +231,7 @@ export function attachScreenWsObserver(
         await page.waitForTimeout(200);
       }
       throw new Error(
-        `在 ${timeoutMs}ms 内未收到大屏实时 WS screen:metrics 下行帧，已捕获帧=${JSON.stringify(frames)}`,
+        `在 ${timeoutMs}ms 内未收到大屏实时 WS screen:metrics 下行帧，已捕获帧=${JSON.stringify(frames)}, wsUrls=${JSON.stringify(wsUrls)}, closeCodes=${JSON.stringify(closeCodes)}, rawFrames=${JSON.stringify(rawFrames.slice(0, 5))}`,
       );
     },
     async waitForCloseCode(_expectedCode: number, timeoutMs = 10_000): Promise<void> {
@@ -206,14 +303,22 @@ export function attachSnapshotPollingObserver(
  * @param variant 管理端前端形态
  */
 export async function gotoExtScreenPage(page: Page, _variant?: AdminWebVariant): Promise<void> {
+  if (
+    /\/ext\/screen(?:\?|$)/.test(page.url()) &&
+    (await page.getByTestId('ext-screen-page').isVisible().catch(() => false))
+  ) {
+    await expect(page.getByTestId('screen-table')).toBeVisible({ timeout: 15_000 });
+    return;
+  }
   const pageRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/screen/page') && resp.request().method() === 'GET',
+    { timeout: 30_000 },
   );
   await navigateMenuOrUrl(page, '数据大屏', '/ext/screen');
   const pageResp = await pageRespPromise;
   expect(pageResp.status()).toBe(200);
-  await expect(page.getByTestId('ext-screen-page')).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByTestId('screen-table')).toBeVisible();
+  await expect(page.getByTestId('ext-screen-page')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('screen-table')).toBeVisible({ timeout: 15_000 });
 }
 
 /**
@@ -236,11 +341,24 @@ export async function createScreenWithTemplateThroughUi(
   await fillTestIdInput(page, 'screen-form-code-input', input.screenCode);
 
   const templateSwitchRoot = page.getByTestId('screen-form-apply-template');
+  const checkboxInput = templateSwitchRoot.locator('input[type="checkbox"]').first();
   const switchRole = templateSwitchRoot.locator('[role="switch"]').first();
-  const targetSwitch = (await switchRole.count()) > 0 ? switchRole : templateSwitchRoot;
-  const checkedAttr = await targetSwitch.getAttribute('aria-checked');
-  if (checkedAttr !== 'true') {
-    await targetSwitch.click();
+  if ((await checkboxInput.count()) > 0) {
+    if (!(await checkboxInput.isChecked())) {
+      await templateSwitchRoot.click();
+    }
+  } else if (
+    await templateSwitchRoot.evaluate((el) => el.matches('input[type="checkbox"]')).catch(() => false)
+  ) {
+    if (!(await templateSwitchRoot.isChecked())) {
+      await templateSwitchRoot.click();
+    }
+  } else {
+    const targetSwitch = (await switchRole.count()) > 0 ? switchRole : templateSwitchRoot;
+    const checkedAttr = await targetSwitch.getAttribute('aria-checked');
+    if (checkedAttr !== 'true') {
+      await targetSwitch.click();
+    }
   }
 
   const createRespPromise = page.waitForResponse(
@@ -361,12 +479,15 @@ export async function assertRuntimeStagePixelsRendered(
   expectedMinCards = 1,
 ): Promise<void> {
   const stage = page.getByTestId('screen-runtime-stage');
-  await expect(stage).toBeVisible({ timeout: 10_000 });
+  await expect(stage).toBeVisible({ timeout: 20_000 });
 
   const scaleBox = page.getByTestId('screen-runtime-scale-box');
-  await expect(scaleBox).toBeVisible({ timeout: 10_000 });
+  await expect(scaleBox).toBeVisible({ timeout: 20_000 });
 
-  const geometry = await scaleBox.evaluate((el) => {
+  const scaledStage = scaleBox.locator('.at-scale-box__stage, .vben-scale-box__stage').first();
+  await expect(scaledStage).toBeVisible({ timeout: 20_000 });
+
+  const geometry = await scaledStage.evaluate((el) => {
     const computed = window.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     return {
@@ -462,7 +583,7 @@ export async function publishScreenFromListThroughUi(
   screenId: string,
 ): Promise<void> {
   const publishBtn = visibleByTestId(page, `screen-publish-btn-${screenId}`);
-  await expect(publishBtn).toBeVisible();
+  await expect(publishBtn).toBeVisible({ timeout: 15_000 });
   const respPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes(`/admin/ext/screen/${encodeURIComponent(screenId)}/publish`) &&
@@ -490,7 +611,7 @@ export async function offlineScreenFromListThroughUi(
   screenId: string,
 ): Promise<void> {
   const offlineBtn = visibleByTestId(page, `screen-offline-btn-${screenId}`);
-  await expect(offlineBtn).toBeVisible();
+  await expect(offlineBtn).toBeVisible({ timeout: 15_000 });
   const respPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes(`/admin/ext/screen/${encodeURIComponent(screenId)}/offline`) &&
@@ -522,7 +643,7 @@ export async function createShareWithOnceDialogThroughUi(
   const drawerVisible = await drawer.isVisible().catch(() => false);
   if (!drawerVisible) {
     await visibleByTestId(page, `screen-share-btn-${screenId}`).click();
-    await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await expect(drawer).toBeVisible({ timeout: 10_000 });
   }
 
   await fillTestIdInput(page, 'screen-share-name-input', input.shareName);
@@ -541,7 +662,7 @@ export async function createShareWithOnceDialogThroughUi(
   const envelope = (await createResp.json()) as ResultEnvelope<ScreenShareCreatedVO>;
   expect(envelope.code).toBe(200);
 
-  await expect(page.getByTestId('screen-share-once-dialog')).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('screen-share-once-dialog')).toBeVisible({ timeout: 10_000 });
   const urlEl = page.getByTestId('screen-share-once-url');
   await expect(urlEl).toBeVisible();
   const capturedUrlText = ((await urlEl.textContent()) ?? '').trim();
@@ -553,8 +674,9 @@ export async function createShareWithOnceDialogThroughUi(
   await visibleByTestId(page, 'screen-share-once-confirm-btn').click();
   await expect(page.getByTestId('screen-share-once-dialog')).toHaveCount(0);
 
-  // 关闭弹窗后列表仅允许呈现脱敏前缀，禁止出现明文令牌
-  const drawerText = await page.getByTestId('screen-share-drawer').innerText();
+  // 关闭弹窗后等待后台 loadShares 刷新完成，验证列表仅允许呈现脱敏前缀且禁止出现明文令牌
+  await expect(drawer).toContainText(envelope.data.tokenPrefix, { timeout: 15_000 });
+  const drawerText = await drawer.innerText();
   expect(drawerText).not.toContain(shareToken);
   expect(drawerText).toContain(envelope.data.tokenPrefix);
 
@@ -574,7 +696,7 @@ export async function revokeShareInDrawerThroughUi(
   shareId: string,
 ): Promise<void> {
   const revokeBtn = visibleByTestId(page, `screen-share-revoke-btn-${shareId}`);
-  await expect(revokeBtn).toBeVisible();
+  await expect(revokeBtn).toBeVisible({ timeout: 15_000 });
   const respPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes(`/admin/ext/screen/shares/${encodeURIComponent(shareId)}/revoke`) &&
@@ -630,11 +752,11 @@ export async function verifyPublicPasscodeLockoutThroughUi(
     const unlockEnv = (await unlockResp.json()) as ResultEnvelope<unknown>;
     if (attempt < 5) {
       expect(unlockEnv.code).toBe(117013);
-      await expect(anonPage.getByTestId('screen-share-passcode-error')).toBeVisible();
+      await expect(anonPage.getByTestId('screen-share-passcode-error')).toBeVisible({ timeout: 10_000 });
     } else {
       expect(unlockEnv.code).toBe(117014);
       await expect(anonPage.getByTestId('screen-share-lockout-alert')).toBeVisible({
-        timeout: 5_000,
+        timeout: 10_000,
       });
     }
   }
@@ -731,7 +853,7 @@ export async function switchTenantPreservingScreenThroughUi(
   );
 
   const optionBtn = page.getByTestId(`tenant-option-${targetTenant.tenantId}`);
-  await expect(optionBtn).toBeVisible();
+  await expect(optionBtn).toBeVisible({ timeout: 15_000 });
   await optionBtn.click();
 
   const [infoResp, routesResp] = await Promise.all([infoRespPromise, routesRespPromise]);

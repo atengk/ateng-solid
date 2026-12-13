@@ -334,6 +334,15 @@ export async function probeScreenWsHandshake(
     }, timeoutMs);
 
     ws.addEventListener('open', () => {
+      // Cloud Gateway WebsocketRoutingFilter 会先返回 101 再拨号下游，需发送心跳并收到后端真实回执才判定握手通过
+      try {
+        ws.send('ping');
+      } catch {
+        // ignore send failure on immediate teardown
+      }
+    });
+
+    ws.addEventListener('message', () => {
       opened = true;
       try {
         ws.close(1000, 'probe');

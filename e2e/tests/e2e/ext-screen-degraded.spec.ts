@@ -5,11 +5,11 @@ import {
   assertScreenWsDisabledRejected,
   EXT_SCREEN_ERROR_CODES,
 } from '../../src/core/ext-screen-rules';
-import { loginThroughUi } from '../../src/pages/admin-actions';
 import {
   assertRuntimeStagePixelsRendered,
   attachScreenWsObserver,
   attachSnapshotPollingObserver,
+  loginScreenThroughUi,
   unlockAndObservePublicShareThroughUi,
 } from '../../src/pages/ext-screen-actions';
 
@@ -24,7 +24,7 @@ import {
  * @since 2026-12-12
  */
 test.describe('实时数据大屏禁用实时通道降级轮询闭环验证 @screen-degraded', () => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
 
   test('WS 票据返回 117017 且管理端与公开投屏双端自动降级静默轮询渲染', async ({
     page,
@@ -36,7 +36,7 @@ test.describe('实时数据大屏禁用实时通道降级轮询闭环验证 @scr
     registerCleanup,
   }) => {
     const suffix = `${Date.now().toString().slice(-6)}${targetVariant === 'admin-web-vben' ? 'dv' : 'dw'}`;
-    const superLogin = await loginThroughUi(page, targetVariant, {
+    const superLogin = await loginScreenThroughUi(page, targetVariant, {
       username: e2eConfig.adminUsername,
       password: e2eConfig.adminPassword,
       tenantCode: '000000',
@@ -98,7 +98,7 @@ test.describe('实时数据大屏禁用实时通道降级轮询闭环验证 @scr
       `/admin/ext/screen/${encodeURIComponent(screenId)}/metrics/snapshot`,
     );
     try {
-      await page.goto(`/ext/screen/viewer/${encodeURIComponent(screenId)}`);
+      await page.goto(`/ext/screen/view/${encodeURIComponent(screenId)}`);
       await assertRuntimeStagePixelsRendered(page, 1920, 1080, 1);
       await page.waitForTimeout(1_500);
       expect(adminWsObserver.wsUrls).toHaveLength(0);

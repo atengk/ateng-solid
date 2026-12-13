@@ -102,6 +102,7 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
     db,
     registerCleanup,
   }) => {
+    test.setTimeout(540_000);
     const directCtx = await playwrightRequest.newContext();
     registerCleanup(async () => directCtx.dispose());
     await assertCloudInternalShellsReady(

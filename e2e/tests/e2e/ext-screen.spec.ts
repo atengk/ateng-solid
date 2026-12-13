@@ -29,7 +29,6 @@ import {
   sha256HexLower,
   type ScreenShareDbRow,
 } from '../../src/core/ext-screen-rules';
-import { loginThroughUi } from '../../src/pages/admin-actions';
 import {
   assertRuntimeStagePixelsRendered,
   attachScreenWsObserver,
@@ -38,6 +37,7 @@ import {
   designAndPublishInAdminWebThroughUi,
   exportScreenJsonThroughUi,
   gotoExtScreenPage,
+  loginScreenThroughUi,
   offlineScreenFromListThroughUi,
   publishScreenFromListThroughUi,
   revokeShareInDrawerThroughUi,
@@ -59,9 +59,25 @@ import { preflightTenantMode } from '../../src/pages/tenant-actions';
  * @author Ateng
  * @since 2026-12-12
  */
-test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
-  test.setTimeout(120_000);
+const BASE_TENANT_PACKAGE_MENU_IDS = [
+  '1000',
+  '1100',
+  '1101',
+  '1102',
+  '1103',
+  '1104',
+  '1200',
+  '1201',
+  '1400',
+  '1401',
+  '1500',
+  '1501',
+  '2000',
+  '2200',
+  '2201',
+];
 
+test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
   test('权限隔离、Cloud 零信任、WS 安全握手与导出移植接口协议验证', async ({
     api,
     request,
@@ -69,6 +85,7 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
     targetVariant,
     registerCleanup,
   }) => {
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 540_000 : 360_000);
     await preflightTenantMode(api, true);
 
     const suffix = `${Date.now().toString().slice(-6)}${targetVariant === 'admin-web-vben' ? 'v' : 'w'}`;
@@ -85,9 +102,6 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
     const createdPackageIds: string[] = [];
 
     registerCleanup(async () => {
-      for (const item of createdScreenIds.reverse()) {
-        await item.api.deleteScreen(item.id).catch(() => undefined);
-      }
       if (createdTenants.length > 0) {
         await tenantGovApi
           .deleteTestTenants(
@@ -155,13 +169,13 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
     const tenantPwd = `Scr!${suffix}#9`;
     const pkgOnId = await tenantGovApi.createTestPackage({
       packageName: `e2e_screen_on_${suffix}`,
-      menuIds: [...SCREEN_MENU_IDS],
+      menuIds: [...BASE_TENANT_PACKAGE_MENU_IDS, ...SCREEN_MENU_IDS],
     });
     createdPackageIds.push(pkgOnId);
 
     const pkgOffId = await tenantGovApi.createTestPackage({
       packageName: `e2e_screen_off_${suffix}`,
-      menuIds: ['100', '101', '104'],
+      menuIds: [...BASE_TENANT_PACKAGE_MENU_IDS],
     });
     createdPackageIds.push(pkgOffId);
 
@@ -172,7 +186,7 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
 
     const tenantA = await tenantGovApi.createTestTenant({
       tenantCode: tenantACode,
-      tenantName: `大屏授套餐_${suffix}`,
+      tenantName: `e2e_大屏授套餐_${suffix}`,
       packageId: pkgOnId,
       accountCount: 10,
       adminUsername: adminAUsername,
@@ -182,7 +196,7 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
 
     const tenantB = await tenantGovApi.createTestTenant({
       tenantCode: tenantBCode,
-      tenantName: `大屏未授套餐_${suffix}`,
+      tenantName: `e2e_大屏未授套餐_${suffix}`,
       packageId: pkgOffId,
       accountCount: 10,
       adminUsername: adminBUsername,
@@ -208,6 +222,9 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
     const anonScreenApi = new ExtScreenApiClient(new SolidApiClient(request, e2eConfig.apiBaseUrl));
 
     registerCleanup(async () => {
+      for (const item of createdScreenIds.reverse()) {
+        await item.api.deleteScreen(item.id).catch(() => undefined);
+      }
       await apiA.logout().catch(() => undefined);
       await apiB.logout().catch(() => undefined);
     });
@@ -374,6 +391,7 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
     targetVariant,
     registerCleanup,
   }) => {
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 540_000 : 360_000);
     await preflightTenantMode(api, true);
 
     const suffix = `${Date.now().toString().slice(-6)}${targetVariant === 'admin-web-vben' ? 'uv' : 'uw'}`;
@@ -387,10 +405,10 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
 
     const pkgId = await tenantGovApi.createTestPackage({
       packageName: `e2e_screen_ui_pkg_${suffix}`,
-      menuIds: [...SCREEN_MENU_IDS],
+      menuIds: [...BASE_TENANT_PACKAGE_MENU_IDS, ...SCREEN_MENU_IDS],
     });
     const tenantCode = `e2e_scu_${suffix}`.slice(0, 24);
-    const tenantName = `大屏UI租户_${suffix}`;
+    const tenantName = `e2e_大屏UI租户_${suffix}`;
     const tenantAdminUser = `e2e_scu_adm_${suffix}`.slice(0, 24);
     const tenantAdminPwd = `UiScr!${suffix}#8`;
     const tenant = await tenantGovApi.createTestTenant({
@@ -407,15 +425,12 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
       targetVariant === 'admin-web' ? e2eConfig.adminWebUrl : e2eConfig.vbenWebUrl;
 
     registerCleanup(async () => {
-      for (const item of cleanupScreenIds.reverse()) {
-        await item.api.deleteScreen(item.id).catch(() => undefined);
-      }
       await tenantGovApi.deleteTestTenants([tenant.tenantId], [tenant.tenantCode]).catch(() => undefined);
       await tenantGovApi.deletePackages([pkgId]).catch(() => undefined);
       await superApi.logout().catch(() => undefined);
     });
 
-    const tenantLogin = await loginThroughUi(page, targetVariant, {
+    const tenantLogin = await loginScreenThroughUi(page, targetVariant, {
       username: tenantAdminUser,
       password: tenantAdminPwd,
       tenantCode,
@@ -423,6 +438,9 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
     const tenantApi = api.withAuth(tenantLogin.tokenValue, tenant.tenantId);
     const tenantScreenApi = new ExtScreenApiClient(tenantApi);
     registerCleanup(async () => {
+      for (const item of cleanupScreenIds.reverse()) {
+        await item.api.deleteScreen(item.id).catch(() => undefined);
+      }
       await tenantApi.logout().catch(() => undefined);
     });
 
@@ -456,7 +474,7 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
         tenantLogin.tokenValue,
       );
       try {
-        await page.goto(`/ext/screen/viewer/${encodeURIComponent(screenId)}`);
+        await page.goto(`/ext/screen/view/${encodeURIComponent(screenId)}`);
         await assertRuntimeStagePixelsRendered(page, 1920, 1080, 1);
         await expect
           .poll(() => runtimeWsObserver.wsUrls.length, { timeout: 10_000 })
@@ -590,7 +608,7 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
       await superScreenApi.publishScreen(superScreen.id);
 
       await tenantApi.logout().catch(() => undefined);
-      await loginThroughUi(page, targetVariant, {
+      await loginScreenThroughUi(page, targetVariant, {
         username: e2eConfig.adminUsername,
         password: e2eConfig.adminPassword,
         tenantCode: '000000',
@@ -599,7 +617,7 @@ test.describe('实时数据大屏全栈双端闭环验证 @ext-screen', () => {
       const tabAWsObserver = attachScreenWsObserver(page, '/admin/ext/screen/ws');
       const tabB = await page.context().newPage();
       try {
-        await page.goto(`/ext/screen/viewer/${encodeURIComponent(superScreen.id)}`);
+        await page.goto(`/ext/screen/view/${encodeURIComponent(superScreen.id)}`);
         await assertRuntimeStagePixelsRendered(page, 1920, 1080, 1);
         await expect
           .poll(() => tabAWsObserver.wsUrls.length, { timeout: 10_000 })

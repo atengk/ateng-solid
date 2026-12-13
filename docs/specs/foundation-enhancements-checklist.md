@@ -980,6 +980,14 @@
 - **关联议题**：[`atengk/ateng-ui#400`](https://github.com/atengk/ateng-ui/issues/400)
 - **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#400`](https://github.com/atengk/ateng-ui/issues/400)，提交 `1efd0b1`，已刷新本地 Yalc 并接入 `admin-web` 通过 `pnpm typecheck`；待递进正式版发布并锁回后勾选）
 
+### [U30] 高优先级（第二阶段 Wave 3 / Spec 8C 实机缺陷 · `ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/grid-layout-vue` 支持任意非 12 列（如 24 列）动态注入 GridStack 栅格列宽与水平偏移 CSS 规则
+
+- **源码锚点**：`packages/grid-layout-vue/src/style/index.css#L8`、`src/components/AtengGridLayout.vue#L255`
+- **底座现状与缺口**：`AtengGridLayout` 允许通过 `:column="24"` 或响应式断点传入非 12 列列数（容器挂载 `.gs-24` 与 `--at-grid-columns: 24`），但 `style/index.css` 仅引入 `gridstack/dist/gridstack.min.css`（仅含 `.gs-1` 与 `.gs-12`），GridStack 10.x 运行时仅动态生成 `gs-y` / `gs-h` 而不会生成 `gs-x` / `gs-w` 样式，导致 24 列下所有 `.at-grid-item` 坍缩为 `width: 0` 并堆叠在 `left: 0` 不可见。
+- **期望通用改造**：新增 `ensureGridColumnStyles(column)` 工具，在 `AtengGridLayout` 初始化及 `currentColumn` 变更时为 `column >= 2 && column !== 12` 动态幂等注入标准 `.gs-${col} > .grid-stack-item` 百分比列宽与 `[gs-x]`/`[gs-w]` 规则（兼容 SSR，不污染 1/12 列既有样式）。
+- **关联议题**：[`atengk/ateng-ui#401`](https://github.com/atengk/ateng-ui/issues/401)
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#401`](https://github.com/atengk/ateng-ui/issues/401)，提交 `8f240d6`，`Frontend CI #49058400109` 全绿，已刷新本地 Yalc 并接入 `admin-web` 通过全量构建与单测；待递进正式版发布并锁回后勾选）
+
 ---
 
 ## 4. 发版前历史弃用写法净切清理追踪（`v1.2.0` / `v1.1.0` 已全部随正式版生效）

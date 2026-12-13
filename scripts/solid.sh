@@ -1978,6 +1978,17 @@ invoke_server_for_mode_with_flags() {
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.realtime.enabled="* ]]; then
     flag_args="${flag_args} --ateng.boot.realtime.enabled=${shared_boot_rt_val}"
   fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.realtime.sse.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.boot.realtime.sse.enabled=${ext_notice_rt_val}"
+  fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.realtime.websocket.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.boot.realtime.websocket.enabled=${ext_screen_rt_val}"
+  fi
+  if [[ "$ext_screen_rt_val" == "true" && "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.realtime.cors.allowed-origins"* ]]; then
+    local rt_admin_origin="${E2E_ADMIN_WEB_URL:-http://localhost:28000}"
+    local rt_vben_origin="${E2E_VBEN_WEB_URL:-http://localhost:28001}"
+    flag_args="${flag_args} --ateng.boot.realtime.cors.allowed-origins=${rt_admin_origin%/},${rt_vben_origin%/}"
+  fi
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.openapi.enabled="* ]]; then
     flag_args="${flag_args} --ateng.solid.ext.openapi.enabled=${ext_openapi_val}"
   fi
@@ -2087,6 +2098,9 @@ invoke_server_for_mode_with_flags() {
     if [[ "$OPT_TEST_SUITE" == "ext-auth-otp" && "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.satoken.login-defense.max-retry-count="* ]]; then
       flag_args="${flag_args} --ateng.boot.satoken.login-defense.max-retry-count=6"
     fi
+  fi
+  if [[ "$target_mode" == "cloud" && "$TEST_BASE_SERVER_ARGS" != *"ateng.cloud.gateway.response-timeout="* ]]; then
+    flag_args="${flag_args} --ateng.cloud.gateway.response-timeout=60s"
   fi
   if [[ -n "$TEST_BASE_SERVER_ARGS" ]]; then
     OPT_SERVER_ARGS="${TEST_BASE_SERVER_ARGS} ${flag_args}"
@@ -2366,10 +2380,21 @@ run_playwright_slice() {
   local grep_pattern="$4"
   local strict_tenant="$5"
 
+  local trailing_has_grep="false"
+  local arg
+  for arg in "${TRAILING_ARGS[@]}"; do
+    case "$arg" in
+      -g|--grep|--grep=*|--grep-invert|--grep-invert=*)
+        trailing_has_grep="true"
+        break
+        ;;
+    esac
+  done
+
   local pw_args=()
   if [[ "$grep_mode" == "grep" && -n "$grep_pattern" ]]; then
     pw_args+=("--grep" "$grep_pattern")
-  elif [[ "$grep_mode" == "grep-invert" && -n "$grep_pattern" ]]; then
+  elif [[ "$grep_mode" == "grep-invert" && -n "$grep_pattern" && "$trailing_has_grep" != "true" ]]; then
     pw_args+=("--grep-invert" "$grep_pattern")
   fi
   if [[ "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
