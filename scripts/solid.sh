@@ -2141,12 +2141,28 @@ invoke_server_for_mode_with_flags() {
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.message.enabled="* ]]; then
     flag_args="${flag_args} --ateng.solid.ext.message.enabled=${ext_message_val}"
   fi
+  local sms_enabled_env="${SOLID_SMS_ENABLED:-false}"
+  local sms_default_channel_env="${SOLID_SMS_DEFAULT_CHANNEL:-}"
+  local otp_sms_channel_env="${SOLID_EXT_AUTH_OTP_SMS_CHANNEL:-}"
   if [[ "$ext_message_val" == "true" ]]; then
+    sms_enabled_env="${SOLID_SMS_ENABLED:-true}"
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.message.allow-platform-fallback="* ]]; then
       flag_args="${flag_args} --ateng.solid.ext.message.allow-platform-fallback=true"
     fi
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.message.allow-private-webhook-in-non-prod="* ]]; then
       flag_args="${flag_args} --ateng.solid.ext.message.allow-private-webhook-in-non-prod=true"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.sms.enabled="* ]]; then
+      flag_args="${flag_args} --ateng.boot.sms.enabled=${sms_enabled_env}"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.mail.enabled="* ]]; then
+      flag_args="${flag_args} --ateng.boot.mail.enabled=true"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.mail.allow-empty-accounts="* ]]; then
+      flag_args="${flag_args} --ateng.boot.mail.allow-empty-accounts=true"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.notification.enabled="* ]]; then
+      flag_args="${flag_args} --ateng.boot.notification.enabled=true"
     fi
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.sms.sandbox.enabled="* ]]; then
       flag_args="${flag_args} --ateng.boot.sms.sandbox.enabled=true"
@@ -2197,14 +2213,11 @@ invoke_server_for_mode_with_flags() {
       flag_args="${flag_args} --ateng.solid.ext.auth-social.providers.${pkey}.oidc.allow-insecure-http=true"
     fi
   fi
-  local sms_enabled_env="${SOLID_SMS_ENABLED:-false}"
-  local sms_default_channel_env="${SOLID_SMS_DEFAULT_CHANNEL:-}"
-  local otp_sms_channel_env="${SOLID_EXT_AUTH_OTP_SMS_CHANNEL:-}"
   if [[ "$ext_auth_otp_val" == "true" ]]; then
     sms_enabled_env="${SOLID_SMS_ENABLED:-true}"
     sms_default_channel_env="${SOLID_SMS_DEFAULT_CHANNEL:-mock}"
     otp_sms_channel_env="${SOLID_EXT_AUTH_OTP_SMS_CHANNEL:-mock}"
-    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.sms.enabled="* ]]; then
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.sms.enabled="* && "$flag_args" != *"ateng.boot.sms.enabled="* ]]; then
       flag_args="${flag_args} --ateng.boot.sms.enabled=${sms_enabled_env}"
     fi
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.sms.default-channel="* ]]; then

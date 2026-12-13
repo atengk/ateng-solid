@@ -2,7 +2,7 @@ import { request as playwrightRequest } from '@playwright/test';
 import { assertCloudInternalShellsReady } from '../../src/clients/cloud-probe-client';
 import { SolidApiClient, type RouteMenuResponse } from '../../src/clients/api-client';
 import { ExtMessageApiClient } from '../../src/clients/ext-message-api-client';
-import { RbacApiClient } from '../../src/clients/rbac-api-client';
+import { RbacApiClient, type MenuTreeNode } from '../../src/clients/rbac-api-client';
 import { TenantGovernanceApi } from '../../src/clients/tenant-api-client';
 import { assertSameTokenRejected } from '../../src/core/cloud-parity-rules';
 import {
@@ -46,13 +46,14 @@ import type { DbProbe } from '../../src/probes/db-probe';
  * @since 2026-12-13
  */
 
-function collectNonPlatformMenuIds(nodes: RouteMenuResponse[]): string[] {
+function collectNonPlatformMenuIds(nodes: Array<RouteMenuResponse | MenuTreeNode>): string[] {
   const collected = new Set<string>();
-  const walk = (list: RouteMenuResponse[]): void => {
+  const walk = (list: Array<RouteMenuResponse | MenuTreeNode>): void => {
     for (const node of list) {
-      if (node.platformOnly !== true) {
-        collected.add(String(node.id));
+      if (node.platformOnly === true) {
+        continue;
       }
+      collected.add(String(node.id));
       if (Array.isArray(node.children) && node.children.length > 0) {
         walk(node.children);
       }
@@ -150,8 +151,9 @@ test.describe('ext-message 多通道消息中心全栈黑盒闭环 @ext-message'
 
     const superProfile = await superAdminApi.getAuthInfo();
     expect(superProfile.enabledExtensions).toContain(MESSAGE_EXTENSION_ID);
-    const superRoutes = await superAdminApi.getAuthRoutes();
-    const packageMenuIds = collectNonPlatformMenuIds(superRoutes);
+    const superRbacApi = new RbacApiClient(superAdminApi);
+    const superMenuTree = await superRbacApi.getRoleGrantableMenuTree();
+    const packageMenuIds = collectNonPlatformMenuIds(superMenuTree);
 
     if (e2eConfig.serverMode === 'cloud') {
       for (const directEndpoint of [
@@ -424,6 +426,8 @@ test.describe('ext-message 多通道消息中心全栈黑盒闭环 @ext-message'
     );
 
     const dtTplCode = `e2e_tpl_dt_${suffix}`;
+    // Markdown 渲染引擎会对变量值中的 `_` 执行安全转义（\_），示例工单号采用连字符保持唯一且无歧义
+    const dtOrderNoExample = `E2E-${suffix.replace(/_/g, '-')}`;
     const { created: dtTemplate } = await createTemplateVerifyPreviewThroughUi(page, targetVariant, {
       templateName: `e2e_钉钉告警模板_${suffix}`,
       templateCode: dtTplCode,
@@ -445,11 +449,11 @@ test.describe('ext-message 多通道消息中心全栈黑盒闭环 @ext-message'
           key: 'orderNo',
           label: '工单号',
           required: true,
-          exampleValue: `E2E-${suffix}`,
+          exampleValue: dtOrderNoExample,
           defaultValue: 'E2E-000',
         },
       ],
-      expectedPreviewSubstring: `E2E-${suffix}`,
+      expectedPreviewSubstring: dtOrderNoExample,
     });
     registerCleanup(async () => {
       await tenantAMsgApi.deleteTemplate(dtTemplate.id).catch(() => {});
@@ -570,7 +574,7 @@ test.describe('ext-message 多通道消息中心全栈黑盒闭环 @ext-message'
     );
     assertFailedLogRetryPayloadEncrypted(
       failedLogRow,
-      [dingtalkWebhookUrl, dingtalkSecret, `E2E-${suffix}`],
+      [dingtalkWebhookUrl, dingtalkSecret, dtOrderNoExample],
       'Mock 500 失败台账',
     );
 
@@ -582,7 +586,7 @@ test.describe('ext-message 多通道消息中心全栈黑盒闭环 @ext-message'
       page,
       targetVariant,
       failedLogId,
-      `E2E-${suffix}`,
+      dtOrderNoExample,
     );
     expect(resendChild.status).toBe('SUCCESS');
     expect(resendChild.id).not.toBe(failedLogId);

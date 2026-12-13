@@ -121,13 +121,21 @@ async function closeVisibleDrawerByTestId(page: Page, contentTestId: string): Pr
     return;
   }
   const drawerRoot = content
-    .locator('xpath=ancestor::*[contains(@class,"el-drawer") or contains(@class,"ant-drawer") or @role="dialog"][1]')
+    .locator(
+      'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " el-drawer ") or contains(concat(" ", normalize-space(@class), " "), " ant-drawer-content ") or @role="dialog"][1]',
+    )
     .last();
-  const cancelBtn = drawerRoot
-    .getByRole('button', { name: /取\s*消|关\s*闭|Close/i })
+  const footerCloseBtn = drawerRoot
+    .locator('button')
+    .filter({ hasText: /^\s*(?:取\s*消|关\s*闭|Cancel|Close)\s*$/i })
     .first();
-  if (await cancelBtn.isVisible().catch(() => false)) {
-    await cancelBtn.click();
+  const headerCloseBtn = drawerRoot
+    .locator('.el-drawer__close-btn, .ant-drawer-close, button[aria-label="Close"]')
+    .first();
+  if (await footerCloseBtn.isVisible().catch(() => false)) {
+    await footerCloseBtn.click();
+  } else if (await headerCloseBtn.isVisible().catch(() => false)) {
+    await headerCloseBtn.click();
   } else {
     await page.keyboard.press('Escape');
   }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
@@ -431,20 +432,36 @@ export async function acquireMessageWebhookMockReceiver(
   return new MessageWebhookMockReceiverClient(server.baseUrl, server);
 }
 
-function parseCliFlag(argv: string[], flag: string): string | undefined {
-  const idx = argv.indexOf(flag);
-  if (idx >= 0 && idx + 1 < argv.length) {
-    return argv[idx + 1];
+function parseCliFlags(argv: string[]): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i] ?? '';
+    if (!token.startsWith('--')) {
+      continue;
+    }
+    const eqIndex = token.indexOf('=');
+    if (eqIndex > 2) {
+      result[token.slice(2, eqIndex)] = token.slice(eqIndex + 1);
+      continue;
+    }
+    const key = token.slice(2);
+    const nextToken = argv[i + 1];
+    if (nextToken !== undefined && !nextToken.startsWith('--')) {
+      result[key] = nextToken;
+      i += 1;
+    } else {
+      result[key] = 'true';
+    }
   }
-  return undefined;
+  return result;
 }
 
 async function runCli(): Promise<void> {
-  const argv = process.argv.slice(2);
-  const host = parseCliFlag(argv, '--host') ?? '127.0.0.1';
-  const portRaw = parseCliFlag(argv, '--port');
-  const port = portRaw ? Number(portRaw) : 0;
-  const readyFile = parseCliFlag(argv, '--ready-file');
+  const flags = parseCliFlags(process.argv.slice(2));
+  const host = flags.host || '127.0.0.1';
+  const portRaw = flags.port;
+  const port = portRaw !== undefined ? Number.parseInt(portRaw, 10) : 0;
+  const readyFile = flags['ready-file'] || '';
 
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error(`无效 --port 参数: ${portRaw}`);
@@ -452,14 +469,17 @@ async function runCli(): Promise<void> {
 
   const handle = await startMessageWebhookMockServer({ host, port });
   if (readyFile) {
+    const absReady = path.resolve(readyFile);
+    fs.mkdirSync(path.dirname(absReady), { recursive: true });
+    const tmpReady = `${absReady}.tmp`;
     fs.writeFileSync(
-      readyFile,
+      tmpReady,
       JSON.stringify({ baseUrl: handle.baseUrl, url: handle.baseUrl, host, port: handle.port }),
       'utf8',
     );
-  } else {
-    process.stdout.write(`${handle.baseUrl}\n`);
+    fs.renameSync(tmpReady, absReady);
   }
+  process.stdout.write(`${handle.baseUrl}\n`);
 
   const shutdown = (): void => {
     void handle.close().finally(() => process.exit(0));

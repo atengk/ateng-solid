@@ -94,6 +94,8 @@ export interface MenuTreeNode {
   icon?: string | null;
   /** 显示排序 */
   sort: number;
+  /** 是否仅平台默认租户可见维护 */
+  platformOnly?: boolean;
   /** 下级菜单集合 */
   children?: MenuTreeNode[];
 }

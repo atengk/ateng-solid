@@ -347,6 +347,9 @@ function updateServerDeployCompose(serverDir, id, ops, docReplacements, javaAndC
       if (prunedEnvVars.length > 0) {
         nextEnv = removeEnvVars(nextEnv, prunedEnvVars);
       }
+      if ((id.allExtensionSpecs || []).length > 0) {
+        nextEnv = applyExtensionRuntimeTogglesToEnv(nextEnv, id.allExtensionSpecs, selectedIdSet);
+      }
       nextEnv = safeReplaceWithProtection(nextEnv, [...imageReplacements, ...docReplacements, ...javaAndConfigReplacements], {
         replaceAuthor,
       });
