@@ -15,7 +15,7 @@
 #   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
 #   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
 #   check   [all|server|admin-web|admin-web-vben] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -154,7 +154,7 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
       --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
@@ -358,9 +358,9 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen) ;;
+      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message) ;;
       *)
-        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform 或 ext-screen（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen 或 ext-message（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -382,7 +382,7 @@ validate_runtime_args() {
     OPT_MODE="cloud"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" ) ]]; then
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" ) ]]; then
     log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
     exit 1
   fi
@@ -1612,6 +1612,11 @@ TEST_WEBHOOK_MOCK_WINPID=""
 TEST_WEBHOOK_MOCK_READY_FILE=""
 TEST_WEBHOOK_MOCK_STARTED=false
 TEST_WEBHOOK_MOCK_URL=""
+TEST_MSG_WEBHOOK_MOCK_PID=""
+TEST_MSG_WEBHOOK_MOCK_WINPID=""
+TEST_MSG_WEBHOOK_MOCK_READY_FILE=""
+TEST_MSG_WEBHOOK_MOCK_STARTED=false
+TEST_MSG_WEBHOOK_MOCK_URL=""
 
 stop_webhook_mock_receiver() {
   local msys_pid="$TEST_WEBHOOK_MOCK_PID"
@@ -1708,6 +1713,103 @@ start_webhook_mock_receiver() {
 
   export E2E_WEBHOOK_MOCK_URL="$TEST_WEBHOOK_MOCK_URL"
   log_ok "本地可控 Webhook Mock Receiver 已就绪: $TEST_WEBHOOK_MOCK_URL"
+}
+
+stop_message_webhook_mock_receiver() {
+  local msys_pid="$TEST_MSG_WEBHOOK_MOCK_PID"
+  local winpid="$TEST_MSG_WEBHOOK_MOCK_WINPID"
+  local ready_file="$TEST_MSG_WEBHOOK_MOCK_READY_FILE"
+  local started="$TEST_MSG_WEBHOOK_MOCK_STARTED"
+
+  TEST_MSG_WEBHOOK_MOCK_PID=""
+  TEST_MSG_WEBHOOK_MOCK_WINPID=""
+  TEST_MSG_WEBHOOK_MOCK_READY_FILE=""
+  TEST_MSG_WEBHOOK_MOCK_STARTED=false
+
+  [[ -n "$ready_file" ]] && rm -f "$ready_file" "${ready_file}.tmp"
+  if [[ "$started" != "true" ]]; then
+    return 0
+  fi
+  unset E2E_MESSAGE_WEBHOOK_MOCK_URL || true
+  if [[ -n "$msys_pid" ]] || [[ -n "$winpid" ]]; then
+    if is_pid_alive "$msys_pid" "$winpid"; then
+      log_info "正在停止本地消息中心 Webhook Mock Receiver 进程..."
+      stop_process_tree "$msys_pid" "$winpid" "" 5
+    fi
+  fi
+}
+
+start_message_webhook_mock_receiver() {
+  local e2e_dir="$1"
+
+  if [[ -n "${E2E_MESSAGE_WEBHOOK_MOCK_URL:-}" ]]; then
+    TEST_MSG_WEBHOOK_MOCK_URL="${E2E_MESSAGE_WEBHOOK_MOCK_URL%/}"
+    TEST_MSG_WEBHOOK_MOCK_STARTED=false
+    export E2E_MESSAGE_WEBHOOK_MOCK_URL="$TEST_MSG_WEBHOOK_MOCK_URL"
+    log_ok "复用外部预置消息中心 Webhook Mock Receiver: $TEST_MSG_WEBHOOK_MOCK_URL"
+    return 0
+  fi
+
+  local receiver_script="$e2e_dir/src/mocks/message-webhook-mock-receiver.ts"
+  if [[ ! -f "$receiver_script" ]]; then
+    log_err "未找到本地消息中心 Webhook Mock Receiver 脚本: $receiver_script"
+    exit 1
+  fi
+
+  mkdir -p "$LOG_DIR" "$PID_DIR"
+  local ready_file="$PID_DIR/.message-webhook-mock-receiver.ready.json"
+  local receiver_log="$LOG_DIR/message-webhook-mock-receiver.log"
+  local node_script="$receiver_script"
+  local node_ready="$ready_file"
+  if is_windows && command -v cygpath >/dev/null 2>&1; then
+    node_script="$(cygpath -m "$receiver_script")"
+    node_ready="$(cygpath -m "$ready_file")"
+  fi
+  rm -f "$ready_file" "${ready_file}.tmp"
+
+  register_test_cleanup_trap
+  nohup node "$node_script" \
+    --host=127.0.0.1 \
+    --port=0 \
+    --ready-file="$node_ready" \
+    > "$receiver_log" 2>&1 < /dev/null &
+  TEST_MSG_WEBHOOK_MOCK_PID="$!"
+  TEST_MSG_WEBHOOK_MOCK_READY_FILE="$ready_file"
+  TEST_MSG_WEBHOOK_MOCK_STARTED=true
+  if is_windows; then
+    TEST_MSG_WEBHOOK_MOCK_WINPID="$(get_winpid_for_msys_pid "$TEST_MSG_WEBHOOK_MOCK_PID" || true)"
+  fi
+
+  local wait_i=0
+  while [[ "$wait_i" -lt 15 ]]; do
+    if [[ -s "$ready_file" ]]; then
+      break
+    fi
+    if ! is_pid_alive "$TEST_MSG_WEBHOOK_MOCK_PID" "$TEST_MSG_WEBHOOK_MOCK_WINPID"; then
+      log_err "本地消息中心 Webhook Mock Receiver 启动失败，末尾日志 ($receiver_log)："
+      [[ -f "$receiver_log" ]] && tail -n 20 "$receiver_log" >&2 || true
+      stop_message_webhook_mock_receiver
+      exit 1
+    fi
+    sleep 1
+    wait_i=$((wait_i + 1))
+  done
+
+  if [[ ! -s "$ready_file" ]]; then
+    log_err "等待本地消息中心 Webhook Mock Receiver 就绪超时 (${receiver_log})"
+    stop_message_webhook_mock_receiver
+    exit 1
+  fi
+
+  TEST_MSG_WEBHOOK_MOCK_URL="$(node -e 'const fs=require("node:fs");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));process.stdout.write((d.baseUrl||"").replace(/\/+$/,""));' "$node_ready")"
+  if [[ -z "$TEST_MSG_WEBHOOK_MOCK_URL" ]]; then
+    log_err "解析本地消息中心 Webhook Mock Receiver 就绪文件 baseUrl 失败: $ready_file"
+    stop_message_webhook_mock_receiver
+    exit 1
+  fi
+
+  export E2E_MESSAGE_WEBHOOK_MOCK_URL="$TEST_MSG_WEBHOOK_MOCK_URL"
+  log_ok "本地可控消息中心 Webhook Mock Receiver 已就绪: $TEST_MSG_WEBHOOK_MOCK_URL"
 }
 
 stop_social_mock_idp() {
@@ -1880,6 +1982,7 @@ invoke_server_for_mode_with_flags() {
   local ext_screen_arg="${18:-}"
   local ext_screen_rt_arg="${19:-}"
   local ext_screen_demo_arg="${20:-}"
+  local ext_message_arg="${21:-}"
   local prev_mode="$OPT_MODE"
   local prev_server_args="$OPT_SERVER_ARGS"
   local prev_server_args_set="$OPT_SERVER_ARGS_SET"
@@ -1961,6 +2064,10 @@ invoke_server_for_mode_with_flags() {
       ext_screen_demo_val="true"
     fi
   fi
+  local ext_message_val="${ext_message_arg:-${SOLID_EXT_MESSAGE_ENABLED:-false}}"
+  if [[ "$OPT_TEST_SUITE" == "ext-message" && -z "$ext_message_arg" && -z "${SOLID_EXT_MESSAGE_ENABLED:-}" ]]; then
+    ext_message_val="true"
+  fi
   local shared_boot_rt_val="false"
   if [[ "$ext_notice_rt_val" == "true" || "$ext_screen_rt_val" == "true" ]]; then
     shared_boot_rt_val="true"
@@ -2030,6 +2137,29 @@ invoke_server_for_mode_with_flags() {
   fi
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.screen.demo-metrics-enabled="* ]]; then
     flag_args="${flag_args} --ateng.solid.ext.screen.demo-metrics-enabled=${ext_screen_demo_val}"
+  fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.message.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.solid.ext.message.enabled=${ext_message_val}"
+  fi
+  if [[ "$ext_message_val" == "true" ]]; then
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.message.allow-platform-fallback="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.message.allow-platform-fallback=true"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.message.allow-private-webhook-in-non-prod="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.message.allow-private-webhook-in-non-prod=true"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.sms.sandbox.enabled="* ]]; then
+      flag_args="${flag_args} --ateng.boot.sms.sandbox.enabled=true"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.sms.sandbox.log-only="* ]]; then
+      flag_args="${flag_args} --ateng.boot.sms.sandbox.log-only=true"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.mail.sandbox.enabled="* ]]; then
+      flag_args="${flag_args} --ateng.boot.mail.sandbox.enabled=true"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.mail.sandbox.log-only="* ]]; then
+      flag_args="${flag_args} --ateng.boot.mail.sandbox.log-only=true"
+    fi
   fi
   if [[ "$ext_open_platform_val" == "true" ]]; then
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.webhook.security.http-allowed-hosts"* ]]; then
@@ -2128,6 +2258,7 @@ invoke_server_for_mode_with_flags() {
   SOLID_EXT_SCREEN_ENABLED="$ext_screen_val" \
   SOLID_EXT_SCREEN_REALTIME_ENABLED="$ext_screen_rt_val" \
   SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED="$ext_screen_demo_val" \
+  SOLID_EXT_MESSAGE_ENABLED="$ext_message_val" \
   SOLID_SOCIAL_ENABLED="$social_boot_enabled_env" \
   SOLID_SMS_ENABLED="$sms_enabled_env" \
   SOLID_SMS_DEFAULT_CHANNEL="$sms_default_channel_env" \
@@ -2209,7 +2340,7 @@ cleanup_test_server_state() {
     restart)
       log_info "正在还原后端开关配置并重启服务 (captcha=$TEST_RESTORE_CAPTCHA, tenant=$TEST_RESTORE_TENANT)..."
       OPT_BUILD=false
-      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" || {
+      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" || {
         log_warn "还原重启后端服务失败，请手动检查服务状态"
       }
       ;;
@@ -2219,13 +2350,14 @@ cleanup_test_server_state() {
       invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" stop "" "" || {
         log_warn "停止临时切换模式后端失败，请手动检查服务状态"
       }
-      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" || {
+      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" || {
         log_warn "还原初始后端模式 ($restore_prev_mode) 失败，请手动检查服务状态"
       }
       ;;
   esac
   stop_social_mock_idp
   stop_webhook_mock_receiver
+  stop_message_webhook_mock_receiver
 }
 
 run_orchestration_cli() {
@@ -2278,7 +2410,7 @@ prepare_test_server_flags() {
   local action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
   IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
 
-  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" ) ]]; then
+  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" ) ]]; then
     action="restart"
     restore_mode="restart"
     target_captcha="${desired_captcha:-${cur_captcha:-false}}"
@@ -2332,6 +2464,7 @@ prepare_test_server_flags() {
       local flag_ext_job_local="" flag_ext_job_local_demo="" flag_ext_auth_social=""
       local flag_ext_auth_mfa="" flag_ext_auth_mfa_policy="" flag_ext_open_platform=""
       local flag_ext_screen="" flag_ext_screen_rt="" flag_ext_screen_demo=""
+      local flag_ext_message=""
       if [[ "$OPT_TEST_SUITE" == "ext-file" ]]; then
         flag_ext_file="${SOLID_EXT_FILE_ENABLED:-true}"
       elif [[ "$OPT_TEST_SUITE" == "ext-notice" ]]; then
@@ -2364,9 +2497,11 @@ prepare_test_server_flags() {
         flag_ext_screen="${SOLID_EXT_SCREEN_ENABLED:-true}"
         flag_ext_screen_rt="${SOLID_EXT_SCREEN_REALTIME_ENABLED:-true}"
         flag_ext_screen_demo="${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-true}"
+      elif [[ "$OPT_TEST_SUITE" == "ext-message" ]]; then
+        flag_ext_message="${SOLID_EXT_MESSAGE_ENABLED:-true}"
       fi
       log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
-      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy" "$flag_ext_open_platform" "$flag_ext_screen" "$flag_ext_screen_rt" "$flag_ext_screen_demo"
+      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy" "$flag_ext_open_platform" "$flag_ext_screen" "$flag_ext_screen_rt" "$flag_ext_screen_demo" "$flag_ext_message"
       TEST_DETECTED_CAPTCHA="${target_captcha:-true}"
       TEST_DETECTED_TENANT="${target_tenant:-false}"
       ;;
@@ -2485,12 +2620,12 @@ cmd_test() {
   local initial_desired_tenant="" initial_desired_captcha=""
   if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
     initial_desired_tenant="$OPT_TEST_TENANT"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" ]]; then
     initial_desired_tenant="true"
   fi
   if [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]]; then
     initial_desired_captcha="$OPT_TEST_CAPTCHA"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" ]]; then
     initial_desired_captcha="false"
   elif [[ "$OPT_TEST_SUITE" == "ext-auth-otp" ]]; then
     initial_desired_captcha="true"
@@ -2501,6 +2636,9 @@ cmd_test() {
   fi
   if [[ "$OPT_TEST_SUITE" == "ext-open-platform" ]]; then
     start_webhook_mock_receiver "$e2e_dir"
+  fi
+  if [[ "$OPT_TEST_SUITE" == "ext-message" ]]; then
+    start_message_webhook_mock_receiver "$e2e_dir"
   fi
 
   if [[ "$OPT_TEST_TENANT" != "matrix" && "$OPT_TEST_CAPTCHA" != "matrix" ]]; then
@@ -2549,7 +2687,7 @@ cmd_test() {
         "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" \
         "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" \
         "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" \
-        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" || {
+        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" || {
         test_rc=$?
         break
       }

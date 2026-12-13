@@ -13,6 +13,7 @@ import {
   verifyAndUpdateProfileThroughUi,
   verifyCoreSystemPagesThroughUi,
   verifyJobLocalExtOffEndpointsRejected,
+  verifyMessageExtOffEndpointsRejected,
   verifyMfaExtOffEndpointsRejected,
   verifyOpenPlatformExtOffEndpointsRejected,
   verifyOtpExtOffEndpointsRejected,
@@ -215,6 +216,11 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       adminApi,
       `${targetVariant} smoke`,
     );
+    await verifyMessageExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
 
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
@@ -326,6 +332,11 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     await expect(page.getByText('404 · 页面不存在')).toBeVisible();
     await expect(page.getByTestId('ext-screen-page')).toHaveCount(0);
     await expect(page.getByTestId('screen-table')).toHaveCount(0);
+
+    await page.goto('/ext/message');
+    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
+    await expect(page.getByTestId('message-page')).toHaveCount(0);
+    await expect(page.getByTestId('message-channel-table')).toHaveCount(0);
 
     // 5. 开启独立纯净上下文以测试用户登录个人中心，验证内存真明文保存、头像上传及 Redis 令牌生命周期
     const testUserContext = await browser.newContext({

@@ -567,6 +567,80 @@ export async function verifyScreenExtOffEndpointsRejected(
 }
 
 /**
+ * 校验 `ext=off` 纯内核状态下 `ext-message` 全部管理端接口（渠道/模板/选人/发送/日志）均被拒绝或未挂载；
+ * 函数内联状态码判断以保持零耦合，避免裁剪 `ext-message` 扩展时破坏纯内核基线编译。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名拦截校验开关
+ */
+export async function verifyMessageExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const assertInlineRejected = (
+    status: number,
+    code: number | undefined,
+    msg: string | undefined,
+    allowAnonymous401: boolean,
+    label: string,
+  ): void => {
+    const accepted =
+      status === 404 ||
+      code === 404 ||
+      code === 118001 ||
+      (allowAnonymous401 && (status === 401 || code === 401));
+    expect(
+      accepted,
+      `${label} 在 ext=off 下预期未挂载(404)或拒绝(118001/401)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
+    ).toBe(true);
+  };
+
+  for (const path of [
+    '/admin/ext/message/channels/page',
+    '/admin/ext/message/templates/page',
+    '/admin/ext/message/logs/page',
+    '/admin/ext/message/recipient-users',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', path);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(raw.status(), body.code, body.msg, false, `${contextLabel} GET ${path}`);
+  }
+
+  const sendRaw = await authApi.fetchRaw('POST', '/admin/ext/message/send', {
+    data: { templateCode: 'ext_off_probe', isTest: true },
+  });
+  const sendBody = (await sendRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+  assertInlineRejected(
+    sendRaw.status(),
+    sendBody.code,
+    sendBody.msg,
+    false,
+    `${contextLabel} POST /admin/ext/message/send`,
+  );
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwPath of [
+      '/admin/ext/message/channels/page',
+      '/admin/ext/message/logs/page',
+    ]) {
+      const anonRaw = await anonApi.fetchRaw('GET', gwPath);
+      const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+      assertInlineRejected(
+        anonRaw.status(),
+        anonBody.code,
+        anonBody.msg,
+        true,
+        `${contextLabel} 匿名直访 ${gwPath}`,
+      );
+    }
+  }
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例

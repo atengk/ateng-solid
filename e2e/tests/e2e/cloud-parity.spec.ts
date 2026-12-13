@@ -35,6 +35,7 @@ import {
   verifyAndUpdateProfileThroughUi,
   verifyCoreSystemPagesThroughUi,
   verifyJobLocalExtOffEndpointsRejected,
+  verifyMessageExtOffEndpointsRejected,
   verifyMfaExtOffEndpointsRejected,
   verifyOpenPlatformExtOffEndpointsRejected,
   verifyOtpExtOffEndpointsRejected,
@@ -304,6 +305,12 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       { checkGatewayAnonymous: true },
     );
     await verifyScreenExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
+    await verifyMessageExtOffEndpointsRejected(
       new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
       probeAdminApi,
       `Cloud 网关 ${targetVariant}`,
