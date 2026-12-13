@@ -237,8 +237,8 @@ flowchart LR
    - **前置底座准入**：须待 **`B52`**（`ateng-boot-webhook`）、**`B53`**（`NetUtil` SSRF 判别）、**`B55`**（`@ApiSign` + `RateLimiterStore`）、**`B56`**（`ateng-boot-http` 禁 3xx/Safe DNS/禁头部透传）与 **`C14`** / **`C15`** 在 `ateng-boot` / `ateng-cloud` `dev` 闭环刷新 `-SNAPSHOT`。
 3. **[`Spec 8C` — `ext-screen` + `ateng-boot-realtime` 解耦与共享引用计数裁剪](./phase2-wave3-spec8c-screen-and-realtime-decouple.md)（第三波推进 · 规格已定稿）**：
    - **前置底座准入**：须待 **`B57`**（`ateng-boot-realtime`）、**`B54`**（短票据核销）、**`C14`** / **`C16`**（`ateng-cloud-gateway` WS 链路加固）与 **`U26`~`U28`** 就绪；同步完成 `ateng-boot-realtime` 从 `ext-notice` 解耦、`extensions-manifest.mjs`/`guards.mjs` 共享依赖引用计数裁剪升级、双端 Docker Nginx/Vite WS 代理放行及分层双轨实时大屏。
-4. **`Spec 8D` — `ext-message`（第四波推进）**：
-   - **前置底座准入**：直接复用 `Spec 8C` 落地的共享底座引用计数裁剪机制，并须待 **`B53`**（`TemplateRenderUtil`）、**`B55`**（`ProductionSanityChecker`）、**`B58`**（`ateng-boot-notification`）、**`B59`**（`ateng-boot-sms`）、**`B60`**（`ateng-boot-mail`）及可选 **`B61`** / **`U29`** 就绪。
+4. **[`Spec 8D` — `ext-message` + `ateng-boot-{sms,mail}` 解耦与共享引用计数裁剪](./phase2-wave3-spec8d-message-center.md)（第四波推进 · 规格已定稿）**：
+   - **前置底座准入**：直接复用 `Spec 8C` 落地的共享底座引用计数裁剪机制，并须待 **`B53`**（`TemplateRenderUtil`）、**`B55`**（`ProductionSanityChecker`）、**`B58`**（`ateng-boot-notification`）、**`B59`**（`ateng-boot-sms`）、**`B60`**（`ateng-boot-mail`）及 **`B61`** / **`U29`** 就绪。
 5. **P1 梯队毕业节奏与发版锁版硬门禁**：
    - 总路线图 [`#190`](https://github.com/atengk/ateng-solid/issues/190) 保持 `OPEN`，P1（`ext-task-center`、`ext-workflow`、`ext-audit-diff`、`ext-sso-server`）与 P2 暂不预先拆建工单，待 Wave 3 (P0) 收口后由项目维护者决定何时开启 P1；
    - 严格遵守 [`foundation-first-gate.md`](../agents/foundation-first-gate.md)：`dev` 分支允许依赖底座 `-SNAPSHOT` / `yalc` 推进编码、验证与关单；**任何向 `main` 合入与正式发版前，必须待 `ateng-boot`、`ateng-cloud`、`ateng-ui` 发布递进正式版本并回写锁版配置**。
