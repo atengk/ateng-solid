@@ -190,7 +190,14 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
   // 0. full 模式下优先删除未选扩展目录并精确清理 VBen cspell 词表
   if (isFull && Array.isArray(id.prunedExtensionSpecs) && id.prunedExtensionSpecs.length > 0) {
     pruneFrontendExtensionAssets(vbenDir, id.prunedExtensionSpecs, 'adminWebVben', ops);
-    const wordsToRemove = id.prunedExtensionSpecs.flatMap(spec => spec.adminWebVben?.cspellWords || []);
+    const keptCspellWords = new Set(
+      (id.selectedExtensionSpecs || []).flatMap(spec =>
+        (spec.adminWebVben?.cspellWords || []).map(word => String(word).toLowerCase()),
+      ),
+    );
+    const wordsToRemove = id.prunedExtensionSpecs
+      .flatMap(spec => spec.adminWebVben?.cspellWords || [])
+      .filter(word => !keptCspellWords.has(String(word).toLowerCase()));
     const cspellPath = path.join(vbenDir, 'cspell.json');
     if (wordsToRemove.length > 0 && ops.isAlive(cspellPath)) {
       ops.writeText(cspellPath, removeCspellWords(ops.readText(cspellPath), wordsToRemove));

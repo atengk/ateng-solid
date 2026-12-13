@@ -118,6 +118,73 @@ export const SHARED_FOUNDATION_ASSETS = Object.freeze([
     ],
     javaMarkerBlocks: [],
   },
+  {
+    id: 'sms-mail',
+    label: '共享短信与邮件发送基础设施 (ateng-boot-sms / ateng-boot-mail)',
+    owners: ['auth-otp', 'message'],
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['SMS_MAIL_SHARED_DEP', 'SMS_MAIL_SHARED_CFG'],
+    anchorsExclusionPatterns: [/ateng\.boot\.(?:sms|mail)\./g, /ateng-boot-(?:sms|mail)/g],
+    hostDependencies: [
+      {
+        pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+        artifactId: 'ateng-boot-sms',
+        markerId: 'SMS_MAIL_SHARED_DEP',
+      },
+      {
+        pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+        artifactId: 'ateng-boot-mail',
+        markerId: 'SMS_MAIL_SHARED_DEP',
+      },
+      {
+        pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+        artifactId: 'ateng-boot-sms',
+        markerId: 'SMS_MAIL_SHARED_DEP',
+      },
+      {
+        pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+        artifactId: 'ateng-boot-mail',
+        markerId: 'SMS_MAIL_SHARED_DEP',
+      },
+      {
+        pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+        artifactId: 'ateng-boot-sms',
+        markerId: 'SMS_MAIL_SHARED_DEP',
+      },
+      {
+        pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+        artifactId: 'ateng-boot-mail',
+        markerId: 'SMS_MAIL_SHARED_DEP',
+      },
+    ],
+    yamlMarkerBlocks: [
+      { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'SMS_MAIL_SHARED_CFG' },
+      {
+        fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+        markerId: 'SMS_MAIL_SHARED_CFG',
+      },
+      {
+        fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+        markerId: 'SMS_MAIL_SHARED_CFG',
+      },
+      {
+        fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-local.example.yml',
+        markerId: 'SMS_MAIL_SHARED_CFG',
+      },
+      {
+        fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+        markerId: 'SMS_MAIL_SHARED_CFG',
+      },
+      {
+        fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+        markerId: 'SMS_MAIL_SHARED_CFG',
+      },
+      { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'SMS_MAIL_SHARED_CFG' },
+      { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'SMS_MAIL_SHARED_CFG' },
+      { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'SMS_MAIL_SHARED_CFG' },
+    ],
+    javaMarkerBlocks: [],
+  },
 ]);
 
 /**
@@ -390,7 +457,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
     skipProdFiles: false,
     anchorsExclusionPaths: [],
     anchorsExclusionMarkerIds: ['AUTH_OTP_DEP', 'AUTH_OTP_CFG', 'AUTH_OTP_COMPOSE'],
-    anchorsExclusionPatterns: [/ateng\.boot\.sms\./g, /ateng-boot-(?:sms|mail)/g],
+    anchorsExclusionPatterns: [],
     runtimeToggleConfigKeys: [
       'ateng.solid.ext.auth-otp.enabled',
       'ateng.solid.ext.auth-otp.sms.enabled',
@@ -1048,6 +1115,125 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       ],
       envDefaults: {
         SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED: 'false',
+      },
+    },
+  },
+  {
+    id: 'message',
+    label: '多通道消息模板与触达中心',
+    description: '五类外部触达渠道加密托管、模板变量防注入预览、零 PII 混发与根行 CAS 不可变重发台账',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['MESSAGE_DEP', 'MESSAGE_CFG', 'MESSAGE_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.boot\.notification\./g, /ateng-boot-notification/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.message.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_MESSAGE_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-message'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-message',
+          markerId: 'MESSAGE_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-message',
+          markerId: 'MESSAGE_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtMessageLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtMessageSendResendAndCleanupIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtMessageAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMessageContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMessageRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtMessageProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'MESSAGE_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-prod.yml', markerId: 'MESSAGE_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'MESSAGE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'MESSAGE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-prod.yml',
+          markerId: 'MESSAGE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'MESSAGE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'MESSAGE_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'MESSAGE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'MESSAGE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'MESSAGE_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'MESSAGE_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-message'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-message'],
+      extraPaths: ['tests/extensions/extMessageViews.spec.ts'],
+      jsMarkerBlocks: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-message'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: [
+        'aliyun',
+        'chuanglan',
+        'cloopen',
+        'ctyun',
+        'dingtalk',
+        'extmsg',
+        'feishu',
+        'jdcloud',
+        'qiniu',
+        'retryable',
+        'starttls',
+        'unisms',
+        'wathet',
+        'wecom',
+        'xoauth',
+        'yunpian',
+        'zhutong',
+      ],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-message-api-client.ts',
+        'e2e/src/core/ext-message-rules.ts',
+        'e2e/src/mocks/message-webhook-mock-receiver.ts',
+        'e2e/src/pages/ext-message-actions.ts',
+        'e2e/tests/e2e/ext-message.spec.ts',
+        'e2e/tests/unit/ext-message-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['MESSAGE_COMPOSE'],
+      envVars: ['SOLID_EXT_MESSAGE_ENABLED', 'SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK'],
+      envDefaults: {
+        SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK: 'false',
       },
     },
   },

@@ -1247,6 +1247,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_AUTH_MFA'), false);
   assert.equal(fullNoneEnv.includes('EXT_OPEN_PLATFORM'), false);
   assert.equal(fullNoneEnv.includes('EXT_SCREEN'), false);
+  assert.equal(fullNoneEnv.includes('EXT_MESSAGE'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1261,6 +1262,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_AUTH_MFA'), false);
   assert.equal(fullFileEnv.includes('EXT_OPEN_PLATFORM'), false);
   assert.equal(fullFileEnv.includes('EXT_SCREEN'), false);
+  assert.equal(fullFileEnv.includes('EXT_MESSAGE'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1288,6 +1290,8 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_SCREEN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_SCREEN_REALTIME_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2314,6 +2318,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
     'SOLID_EXT_AUTH_OTP_EMAIL_ENABLED',
   ]);
   assert.deepEqual(otpSpec.anchorsExclusionMarkerIds, ['AUTH_OTP_DEP', 'AUTH_OTP_CFG', 'AUTH_OTP_COMPOSE']);
+  assert.deepEqual(otpSpec.anchorsExclusionPatterns, []);
   assert.deepEqual(otpSpec.adminWeb.moduleDirs, ['src/modules/ext-auth-otp']);
   assert.deepEqual(otpSpec.adminWeb.extraPaths, ['tests/extensions/extAuthOtpLogin.spec.ts']);
   assert.deepEqual(otpSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-auth-otp']);
@@ -2350,8 +2355,9 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_JOB_LOCAL'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_AUTH_SOCIAL'), false);
   assert.equal(fullOtpOnlyEnv.includes('SOCIAL_BOOT'), false);
-  assert.equal(fullOtpOnlyEnv.includes('EXT_AUTH_MFA'), false);
+    assert.equal(fullOtpOnlyEnv.includes('EXT_AUTH_MFA'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_OPEN_PLATFORM'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_MESSAGE'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -2578,7 +2584,8 @@ test('REAL-EXT-8: real workspace prunes auth-otp cleanly on --extensions file,no
       assert.match(ymlText, /auth-otp:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AUTH_OTP_ENABLED:true\}/);
       assert.match(ymlText, /auth-otp:[\s\S]*?sms:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AUTH_OTP_SMS_ENABLED:true\}/);
       assert.match(ymlText, /auth-otp:[\s\S]*?email:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:true\}/);
-      assert.match(ymlText, /\r?\n[ \t]*sms:\s*\r?\n[ \t]*enabled:\s*\$\{SOLID_SMS_ENABLED:false\}/);
+      assert.equal(ymlText.includes('EXT:SMS_MAIL_SHARED_CFG'), true);
+      assert.doesNotMatch(ymlText, /\r?\n[ \t]*sms:\s*\r?\n[ \t]*enabled:\s*\$\{SOLID_SMS_ENABLED:false\}/);
     }
 
     const brandBootBaseYml = fs.readFileSync(
@@ -4647,39 +4654,47 @@ test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, 
   assert.equal(realtimeAsset.hostDependencies.length, 2);
   assert.equal(realtimeAsset.yamlMarkerBlocks.length, 6);
 
-  // notice × screen 四态引用计数归零判定
-  assert.deepEqual(resolvePrunedSharedAssets(['notice']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['screen']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'screen']), []);
+  // notice × screen 与 auth-otp × message 四态引用计数归零判定
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'screen', 'auth-otp', 'message']), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice']).map(a => a.id),
+    ['sms-mail'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['auth-otp']).map(a => a.id),
+    ['realtime'],
+  );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
-    ['realtime'],
+    ['realtime', 'sms-mail'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets([]).map(a => a.id),
-    ['realtime'],
+    ['realtime', 'sms-mail'],
   );
   assert.deepEqual(resolvePrunedSharedAssets(['alpha'], SHARED_FOUNDATION_ASSETS, { allExtensionIds: ['alpha', 'beta'] }), []);
 
-  // Spec 8D 多共享底座共存无冲突扩展示意
+  // 多共享底座共存无冲突扩展示意
   const multiSharedAssets = [
     ...SHARED_FOUNDATION_ASSETS,
     {
-      id: 'messaging-channels',
-      label: '共享短信与邮件渠道底座',
-      owners: ['auth-otp', 'message'],
+      id: 'custom-shared',
+      label: '自定义双扩展共享资产',
+      owners: ['file', 'openapi'],
       hostDependencies: [],
       yamlMarkerBlocks: [],
     },
   ];
-  assert.deepEqual(resolvePrunedSharedAssets(['auth-otp', 'screen'], multiSharedAssets), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['auth-otp', 'screen', 'file'], multiSharedAssets), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['screen'], multiSharedAssets).map(a => a.id),
-    ['messaging-channels'],
+    resolvePrunedSharedAssets(['screen', 'message'], multiSharedAssets).map(a => a.id),
+    ['custom-shared'],
   );
   assert.deepEqual(
-    resolvePrunedSharedAssets(['file'], multiSharedAssets).map(a => a.id),
-    ['realtime', 'messaging-channels'],
+    resolvePrunedSharedAssets(['job-local'], multiSharedAssets).map(a => a.id),
+    ['realtime', 'sms-mail', 'custom-shared'],
   );
 
   // screen 扩展声明校验
@@ -5244,5 +5259,575 @@ test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pr
     fs.rmSync(dirNoticeOnlyRt, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirZeroRt, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirAllRt, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest, and compose env rendering work cleanly', () => {
+  const smsMailAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'sms-mail');
+  assert.ok(smsMailAsset);
+  assert.deepEqual(smsMailAsset.owners, ['auth-otp', 'message']);
+  assert.deepEqual(smsMailAsset.anchorsExclusionMarkerIds, ['SMS_MAIL_SHARED_DEP', 'SMS_MAIL_SHARED_CFG']);
+  assert.equal(smsMailAsset.anchorsExclusionPatterns.length, 2);
+  assert.equal(smsMailAsset.hostDependencies.length, 6);
+  assert.equal(smsMailAsset.yamlMarkerBlocks.length, 9);
+  assert.deepEqual(smsMailAsset.javaMarkerBlocks, []);
+
+  // auth-otp × message 四态引用计数归零判定（结合 realtime）
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'message']), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'screen']).map(a => a.id),
+    ['sms-mail'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['auth-otp']).map(a => a.id),
+    ['realtime'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
+    ['realtime', 'sms-mail'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets([]).map(a => a.id),
+    ['realtime', 'sms-mail'],
+  );
+
+  // auth-otp 独占 sms/mail 正则必须已清空
+  const otpSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'auth-otp');
+  assert.ok(otpSpec);
+  assert.deepEqual(otpSpec.anchorsExclusionPatterns, []);
+
+  // message 扩展声明校验
+  const messageSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'message');
+  assert.ok(messageSpec);
+  assert.deepEqual(messageSpec.requiresExtensions, []);
+  assert.equal(messageSpec.requiresServer, true);
+  assert.equal(messageSpec.skipProdFiles, false);
+  assert.deepEqual(messageSpec.anchorsExclusionMarkerIds, ['MESSAGE_DEP', 'MESSAGE_CFG', 'MESSAGE_COMPOSE']);
+  assert.equal(messageSpec.anchorsExclusionPatterns.length, 2);
+  assert.deepEqual(messageSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.message.enabled']);
+  assert.deepEqual(messageSpec.runtimeToggleEnvVars, ['SOLID_EXT_MESSAGE_ENABLED']);
+  assert.deepEqual(messageSpec.server.mavenModules, ['ateng-solid-ext-message']);
+  assert.equal(messageSpec.server.hostDependencies.length, 2);
+  assert.equal(messageSpec.server.extraPaths.length, 5);
+  assert.deepEqual(messageSpec.server.classSuffixes, ['ExtMessageProperties']);
+  assert.equal(messageSpec.server.yamlMarkerBlocks.length, 10);
+  assert.equal(messageSpec.server.javaMarkerBlocks.length, 1);
+  assert.deepEqual(messageSpec.server.gatewayRouteIds, ['solid-ext-message']);
+  assert.deepEqual(messageSpec.server.gatewayExcludePaths, []);
+  assert.deepEqual(messageSpec.server.securityExcludePaths, []);
+  assert.deepEqual(messageSpec.adminWeb.moduleDirs, ['src/modules/ext-message']);
+  assert.deepEqual(messageSpec.adminWeb.extraPaths, ['tests/extensions/extMessageViews.spec.ts']);
+  assert.deepEqual(messageSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-message']);
+  assert.deepEqual(messageSpec.adminWebVben.cspellWords, [
+    'aliyun',
+    'chuanglan',
+    'cloopen',
+    'ctyun',
+    'dingtalk',
+    'extmsg',
+    'feishu',
+    'jdcloud',
+    'qiniu',
+    'retryable',
+    'starttls',
+    'unisms',
+    'wathet',
+    'wecom',
+    'xoauth',
+    'yunpian',
+    'zhutong',
+  ]);
+  assert.equal(messageSpec.e2e.extraPaths.length, 6);
+  assert.deepEqual(messageSpec.compose.markerIds, ['MESSAGE_COMPOSE']);
+  assert.deepEqual(messageSpec.compose.envVars, [
+    'SOLID_EXT_MESSAGE_ENABLED',
+    'SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK',
+  ]);
+  assert.deepEqual(messageSpec.compose.envDefaults, {
+    SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK: 'false',
+  });
+
+  // Compose Env 渲染四态校验（含 brand 态下 allow-platform-fallback 安全锁死 false）
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MESSAGE_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
+
+  const fullMessageOnlyEnv = buildEnv('full', 'message');
+  assert.match(fullMessageOnlyEnv, /^ACME_ERP_EXT_MESSAGE_ENABLED=true$/m);
+  assert.match(fullMessageOnlyEnv, /^ACME_ERP_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
+  assert.equal(fullMessageOnlyEnv.includes('EXT_AUTH_OTP'), false);
+
+  const brandMessageEnv = buildEnv('brand', 'message');
+  assert.match(brandMessageEnv, /^SOLID_EXT_MESSAGE_ENABLED=true$/m);
+  assert.match(brandMessageEnv, /^SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
+  assert.match(brandMessageEnv, /^SOLID_EXT_AUTH_OTP_ENABLED=false$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
+});
+
+test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-message'))) {
+    return;
+  }
+
+  const dirMessageOnlySms = makeTempDir('solid-real-sms-msg-only-');
+  const dirOtpOnlySms = makeTempDir('solid-real-sms-otp-only-');
+  const dirZeroSms = makeTempDir('solid-real-sms-zero-');
+  const dirAllSms = makeTempDir('solid-real-sms-all-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirMessageOnlySms);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirOtpOnlySms);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirZeroSms);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAllSms);
+
+    const e2eMessageFixtures = [
+      'e2e/src/clients/ext-message-api-client.ts',
+      'e2e/src/core/ext-message-rules.ts',
+      'e2e/src/mocks/message-webhook-mock-receiver.ts',
+      'e2e/src/pages/ext-message-actions.ts',
+      'e2e/tests/e2e/ext-message.spec.ts',
+      'e2e/tests/unit/ext-message-rules.spec.ts',
+    ];
+    for (const targetDir of [dirOtpOnlySms, dirZeroSms]) {
+      for (const rel of e2eMessageFixtures) {
+        writeFile(path.join(targetDir, rel), 'export const messageE2eFixture = "ateng-solid";\n');
+      }
+    }
+
+    const prevCwd = process.cwd();
+    let resMessageOnlySms;
+    let resOtpOnlySms;
+    let resZeroSms;
+    let resAllSms;
+    try {
+      process.chdir(dirMessageOnlySms);
+      resMessageOnlySms = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,job-local,auth-social,auth-mfa,open-platform,screen,message',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirOtpOnlySms);
+      resOtpOnlySms = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirZeroSms);
+      resZeroSms = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,job-local,auth-social,auth-mfa,open-platform,screen',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirAllSms);
+      resAllSms = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：单裁 auth-otp（保留 message）-> 保留 ateng-boot-{sms,mail} 与 SMS_MAIL_SHARED_*，仅清除 auth-otp
+    assert.equal(resMessageOnlySms.exitCode, 0);
+    assert.equal(resMessageOnlySms.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resMessageOnlySms.report.guardReport.residualHits, []);
+    assert.deepEqual(resMessageOnlySms.report.stackProfile.prunedSharedAssets, []);
+
+    const srvMessageOnly = path.join(dirMessageOnlySms, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvMessageOnly, 'ateng-solid-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(srvMessageOnly, 'acme-erp-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(srvMessageOnly, 'acme-erp-ext-message')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvMessageOnly,
+          'acme-erp-ext-message',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'message',
+          'properties',
+          'AcmeErpExtMessageProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvMessageOnly,
+          'acme-erp-common',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'common',
+          'autoconfigure',
+          'MessageCommonAutoConfiguration.java',
+        ),
+      ),
+      true,
+    );
+
+    for (const pomRel of [
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvMessageOnly, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-sms'), true);
+      assert.equal(pomText.includes('ateng-boot-mail'), true);
+      assert.equal(pomText.includes('EXT:SMS_MAIL_SHARED_DEP'), true);
+      assert.equal(pomText.includes('ext-auth-otp'), false);
+      assert.equal(pomText.includes('EXT:AUTH_OTP_DEP'), false);
+    }
+    assert.equal(
+      fs.readFileSync(path.join(srvMessageOnly, 'acme-erp-bootstrap/pom.xml'), 'utf8').includes('acme-erp-ext-message'),
+      true,
+    );
+    assert.equal(
+      fs
+        .readFileSync(path.join(srvMessageOnly, 'acme-erp-cloud/acme-erp-cloud-system/pom.xml'), 'utf8')
+        .includes('acme-erp-ext-message'),
+      true,
+    );
+
+    for (const sharedYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvMessageOnly, sharedYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:SMS_MAIL_SHARED_CFG'), true);
+      assert.equal(ymlText.includes('EXT:AUTH_OTP_CFG'), false);
+    }
+
+    for (const msgYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      assert.equal(fs.readFileSync(path.join(srvMessageOnly, msgYmlRel), 'utf8').includes('EXT:MESSAGE_CFG'), true);
+    }
+
+    const msgOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvMessageOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(msgOnlyRoutes.some(r => r.id === 'acme-erp-ext-message'), true);
+    assert.equal(msgOnlyRoutes.some(r => String(r.id).includes('ext-auth-otp')), false);
+
+    assert.equal(
+      fs.existsSync(path.join(dirMessageOnlySms, 'acme-erp-admin-web', 'src', 'modules', 'ext-auth-otp')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirMessageOnlySms, 'acme-erp-admin-web', 'src', 'modules', 'ext-message')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirMessageOnlySms, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-message'),
+      ),
+      true,
+    );
+    const msgOnlyVbenCspell = JSON.parse(
+      fs.readFileSync(path.join(dirMessageOnlySms, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    for (const word of ['extmsg', 'retryable', 'dingtalk', 'feishu', 'wecom']) {
+      assert.equal(msgOnlyVbenCspell.words.includes(word), true);
+    }
+
+    for (const envPath of [
+      path.join(dirMessageOnlySms, 'deploy', 'compose', '.env.example'),
+      path.join(srvMessageOnly, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:AUTH_OTP_COMPOSE'), false);
+      assert.equal(envText.includes('EXT_AUTH_OTP'), false);
+      assert.match(envText, /^ACME_ERP_EXT_MESSAGE_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
+    }
+
+    // 2. 组合 2：单裁 message（保留 auth-otp）-> 精准净除 ext-message 与独占底座 ateng-boot-notification，保留 sms/mail 与 auth-otp
+    assert.equal(resOtpOnlySms.exitCode, 0);
+    assert.equal(resOtpOnlySms.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resOtpOnlySms.report.guardReport.residualHits, []);
+    assert.deepEqual(resOtpOnlySms.report.stackProfile.prunedSharedAssets, []);
+
+    const srvOtpOnly = path.join(dirOtpOnlySms, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvOtpOnly, 'ateng-solid-ext-message')), false);
+    assert.equal(fs.existsSync(path.join(srvOtpOnly, 'acme-erp-ext-message')), false);
+    assert.equal(fs.existsSync(path.join(srvOtpOnly, 'acme-erp-ext-auth-otp')), true);
+
+    for (const removedMsgTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtMessageLifecycleAndApiIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtMessageSendResendAndCleanupIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtMessageAssemblyIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtMessageContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtMessageRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvOtpOnly, removedMsgTestRel)), false);
+    }
+
+    for (const pomRel of [
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvOtpOnly, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-sms'), true);
+      assert.equal(pomText.includes('ateng-boot-mail'), true);
+      assert.equal(pomText.includes('EXT:SMS_MAIL_SHARED_DEP'), true);
+      assert.equal(pomText.includes('ext-message'), false);
+      assert.equal(pomText.includes('EXT:MESSAGE_DEP'), false);
+      assert.equal(pomText.includes('ateng-boot-notification'), false);
+    }
+    assert.equal(
+      fs.readFileSync(path.join(srvOtpOnly, 'acme-erp-bootstrap/pom.xml'), 'utf8').includes('acme-erp-ext-auth-otp'),
+      true,
+    );
+
+    for (const msgYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-prod.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-prod.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvOtpOnly, msgYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:MESSAGE_CFG'), false);
+      assert.equal(ymlText.includes('allow-platform-fallback'), false);
+    }
+
+    for (const sharedOtpYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      assert.equal(
+        fs.readFileSync(path.join(srvOtpOnly, sharedOtpYmlRel), 'utf8').includes('EXT:SMS_MAIL_SHARED_CFG'),
+        true,
+      );
+    }
+
+    const gwContractJava = fs.readFileSync(
+      path.join(
+        srvOtpOnly,
+        'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      ),
+      'utf8',
+    );
+    assert.equal(gwContractJava.includes('EXT:MESSAGE_CFG'), false);
+    assert.equal(gwContractJava.includes('ext.message.'), false);
+
+    const otpOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvOtpOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(otpOnlyRoutes.some(r => r.id === 'acme-erp-ext-auth-otp'), true);
+    assert.equal(otpOnlyRoutes.some(r => String(r.id).includes('ext-message')), false);
+
+    assert.equal(fs.existsSync(path.join(dirOtpOnlySms, 'acme-erp-admin-web', 'src', 'modules', 'ext-message')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirOtpOnlySms, 'acme-erp-admin-web', 'tests', 'extensions', 'extMessageViews.spec.ts')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirOtpOnlySms, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-message'),
+      ),
+      false,
+    );
+
+    const otpOnlyVbenCspell = JSON.parse(
+      fs.readFileSync(path.join(dirOtpOnlySms, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    for (const removedWord of [
+      'aliyun',
+      'chuanglan',
+      'cloopen',
+      'ctyun',
+      'extmsg',
+      'jdcloud',
+      'qiniu',
+      'retryable',
+      'starttls',
+      'unisms',
+      'wathet',
+      'xoauth',
+      'yunpian',
+      'zhutong',
+    ]) {
+      assert.equal(otpOnlyVbenCspell.words.includes(removedWord), false);
+    }
+    for (const sharedWord of ['dingtalk', 'feishu', 'wecom', 'satoken', 'atengk']) {
+      assert.equal(otpOnlyVbenCspell.words.includes(sharedWord), true);
+    }
+
+    for (const rel of e2eMessageFixtures) {
+      assert.equal(fs.existsSync(path.join(dirOtpOnlySms, rel)), false);
+    }
+
+    for (const envPath of [
+      path.join(dirOtpOnlySms, 'deploy', 'compose', '.env.example'),
+      path.join(srvOtpOnly, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:MESSAGE_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_MESSAGE_/m.test(envText), false);
+      assert.match(envText, /^ACME_ERP_EXT_AUTH_OTP_ENABLED=true$/m);
+    }
+
+    // 3. 组合 3：同时裁剪 auth-otp 与 message（引用计数归零）-> 彻底净除 ateng-boot-{sms,mail,notification} 与全套共享/独占围栏
+    assert.equal(resZeroSms.exitCode, 0);
+    assert.equal(resZeroSms.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resZeroSms.report.guardReport.residualHits, []);
+    assert.deepEqual(resZeroSms.report.stackProfile.prunedSharedAssets, ['sms-mail']);
+
+    const srvZeroSms = path.join(dirZeroSms, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvZeroSms, 'acme-erp-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(srvZeroSms, 'acme-erp-ext-message')), false);
+
+    for (const pomRel of [
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvZeroSms, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-sms'), false);
+      assert.equal(pomText.includes('ateng-boot-mail'), false);
+      assert.equal(pomText.includes('ateng-boot-notification'), false);
+      assert.equal(pomText.includes('EXT:SMS_MAIL_SHARED_DEP'), false);
+      assert.equal(pomText.includes('EXT:AUTH_OTP_DEP'), false);
+      assert.equal(pomText.includes('EXT:MESSAGE_DEP'), false);
+    }
+
+    for (const sharedYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvZeroSms, sharedYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:SMS_MAIL_SHARED_CFG'), false);
+      assert.equal(ymlText.includes('SMS_MAIL_SHARED'), false);
+      assert.equal(ymlText.includes('ateng.boot.sms'), false);
+      assert.equal(ymlText.includes('ateng.boot.mail'), false);
+      assert.equal(ymlText.includes('EXT:AUTH_OTP_CFG'), false);
+      assert.equal(ymlText.includes('EXT:MESSAGE_CFG'), false);
+    }
+
+    for (const rel of e2eMessageFixtures) {
+      assert.equal(fs.existsSync(path.join(dirZeroSms, rel)), false);
+    }
+    for (const envPath of [
+      path.join(dirZeroSms, 'deploy', 'compose', '.env.example'),
+      path.join(srvZeroSms, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:AUTH_OTP_COMPOSE'), false);
+      assert.equal(envText.includes('EXT:MESSAGE_COMPOSE'), false);
+      assert.equal(envText.includes('EXT_AUTH_OTP'), false);
+      assert.equal(envText.includes('EXT_MESSAGE'), false);
+    }
+
+    // 4. 组合 4：全部保留场景 -> auth-otp + message + ateng-boot-{sms,mail,notification} 均完整保留且双红线全绿
+    assert.equal(resAllSms.exitCode, 0);
+    assert.equal(resAllSms.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAllSms.report.guardReport.residualHits, []);
+    assert.deepEqual(resAllSms.report.stackProfile.prunedSharedAssets, []);
+
+    const srvAllSms = path.join(dirAllSms, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvAllSms, 'acme-erp-ext-auth-otp')), true);
+    assert.equal(fs.existsSync(path.join(srvAllSms, 'acme-erp-ext-message')), true);
+    assert.equal(
+      fs
+        .readFileSync(path.join(srvAllSms, 'acme-erp-bootstrap', 'pom.xml'), 'utf8')
+        .includes('EXT:SMS_MAIL_SHARED_DEP'),
+      true,
+    );
+    const allBootYml = fs.readFileSync(
+      path.join(srvAllSms, 'acme-erp-bootstrap', 'src', 'main', 'resources', 'application.yml'),
+      'utf8',
+    );
+    assert.equal(allBootYml.includes('EXT:SMS_MAIL_SHARED_CFG'), true);
+    assert.equal(allBootYml.includes('EXT:AUTH_OTP_CFG'), true);
+    assert.equal(allBootYml.includes('EXT:MESSAGE_CFG'), true);
+    assert.equal(
+      fs.existsSync(path.join(dirAllSms, 'acme-erp-admin-web', 'src', 'modules', 'ext-message')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirAllSms, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-message'),
+      ),
+      true,
+    );
+    for (const envPath of [
+      path.join(dirAllSms, 'deploy', 'compose', '.env.example'),
+      path.join(srvAllSms, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_MESSAGE_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
+    }
+  } finally {
+    fs.rmSync(dirMessageOnlySms, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirOtpOnlySms, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirZeroSms, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAllSms, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
