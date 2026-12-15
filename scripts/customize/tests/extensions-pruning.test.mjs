@@ -1248,6 +1248,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_OPEN_PLATFORM'), false);
   assert.equal(fullNoneEnv.includes('EXT_SCREEN'), false);
   assert.equal(fullNoneEnv.includes('EXT_MESSAGE'), false);
+  assert.equal(fullNoneEnv.includes('EXT_TASK_CENTER'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1263,6 +1264,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_OPEN_PLATFORM'), false);
   assert.equal(fullFileEnv.includes('EXT_SCREEN'), false);
   assert.equal(fullFileEnv.includes('EXT_MESSAGE'), false);
+  assert.equal(fullFileEnv.includes('EXT_TASK_CENTER'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1292,6 +1294,8 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2358,6 +2362,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
     assert.equal(fullOtpOnlyEnv.includes('EXT_AUTH_MFA'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_OPEN_PLATFORM'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_MESSAGE'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_TASK_CENTER'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -5383,6 +5388,8 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -5829,5 +5836,475 @@ test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full
     fs.rmSync(dirOtpOnlySms, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirZeroSms, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirAllSms, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-21: OFFICIAL_EXTENSIONS registers task-center cleanly with zero new SHARED_FOUNDATION_ASSETS and renders full/brand compose env defaults', () => {
+  // 1. 严禁新增共享底座引用计数条目，与 file 100% 正交独立
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['task-center']).map(asset => asset.id),
+    ['realtime', 'sms-mail'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['file', 'task-center']).map(asset => asset.id),
+    ['realtime', 'sms-mail'],
+  );
+
+  // 2. task-center 声明式清单字段完整性校验
+  const taskCenterSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'task-center');
+  assert.ok(taskCenterSpec);
+  assert.deepEqual(taskCenterSpec.requiresExtensions, []);
+  assert.equal(taskCenterSpec.requiresServer, true);
+  assert.equal(taskCenterSpec.skipProdFiles, false);
+  assert.deepEqual(taskCenterSpec.anchorsExclusionMarkerIds, [
+    'TASK_CENTER_DEP',
+    'TASK_CENTER_CFG',
+    'TASK_CENTER_COMPOSE',
+  ]);
+  assert.equal(taskCenterSpec.anchorsExclusionPatterns.length, 2);
+  assert.deepEqual(taskCenterSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.task-center.enabled']);
+  assert.deepEqual(taskCenterSpec.runtimeToggleEnvVars, ['SOLID_EXT_TASK_CENTER_ENABLED']);
+  assert.deepEqual(taskCenterSpec.server.mavenModules, ['ateng-solid-ext-task-center']);
+  assert.equal(taskCenterSpec.server.hostDependencies.length, 2);
+  assert.equal(taskCenterSpec.server.extraPaths.length, 6);
+  assert.deepEqual(taskCenterSpec.server.classSuffixes, ['ExtTaskCenterProperties', 'ExtTaskCenterPropertiesTest']);
+  assert.equal(taskCenterSpec.server.yamlMarkerBlocks.length, 8);
+  assert.equal(taskCenterSpec.server.javaMarkerBlocks.length, 1);
+  assert.deepEqual(taskCenterSpec.server.gatewayRouteIds, ['solid-ext-task-center']);
+  assert.equal(taskCenterSpec.server.gatewayRouteIds.includes('solid-storage-local'), false);
+  assert.deepEqual(taskCenterSpec.server.gatewayExcludePaths, []);
+  assert.deepEqual(taskCenterSpec.server.securityExcludePaths, []);
+  assert.deepEqual(taskCenterSpec.adminWeb.moduleDirs, ['src/modules/ext-task-center']);
+  assert.deepEqual(taskCenterSpec.adminWeb.extraPaths, ['tests/extensions/extTaskCenterViews.spec.ts']);
+  assert.deepEqual(taskCenterSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-task-center']);
+  assert.deepEqual(taskCenterSpec.adminWebVben.cspellWords, ['taskcenter']);
+  assert.equal(taskCenterSpec.e2e.extraPaths.length, 5);
+  assert.deepEqual(taskCenterSpec.compose.markerIds, ['TASK_CENTER_COMPOSE']);
+  assert.deepEqual(taskCenterSpec.compose.envVars, [
+    'SOLID_EXT_TASK_CENTER_ENABLED',
+    'SOLID_EXT_TASK_CENTER_UPLOAD_MODE',
+  ]);
+  assert.deepEqual(taskCenterSpec.compose.envDefaults, {
+    SOLID_EXT_TASK_CENTER_UPLOAD_MODE: 'AUTO',
+  });
+
+  // 3. Compose Env 五态渲染与 file × task-center 正交隔离校验
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_TASK_CENTER_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
+
+  const fullTaskCenterOnlyEnv = buildEnv('full', 'task-center');
+  assert.match(fullTaskCenterOnlyEnv, /^ACME_ERP_EXT_TASK_CENTER_ENABLED=true$/m);
+  assert.match(fullTaskCenterOnlyEnv, /^ACME_ERP_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
+  assert.match(fullTaskCenterOnlyEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
+  assert.equal(fullTaskCenterOnlyEnv.includes('EXT_FILE'), false);
+
+  const fullFileOnlyEnv = buildEnv('full', 'file');
+  assert.match(fullFileOnlyEnv, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
+  assert.match(fullFileOnlyEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
+  assert.equal(fullFileOnlyEnv.includes('EXT_TASK_CENTER'), false);
+
+  const brandTaskCenterEnv = buildEnv('brand', 'task-center');
+  assert.match(brandTaskCenterEnv, /^SOLID_EXT_TASK_CENTER_ENABLED=true$/m);
+  assert.match(brandTaskCenterEnv, /^SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandTaskCenterEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
+  assert.match(brandTaskCenterEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
+});
+
+test('REAL-EXT-22: real workspace 3-way file × task-center matrix passes full pruning, preserves solid-storage-local 60s timeout and core bridges', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-task-center'))) {
+    return;
+  }
+
+  const dirFileOnlyPrunedTc = makeTempDir('solid-real-tc-pruned-');
+  const dirTaskCenterOnlyPrunedFile = makeTempDir('solid-real-tc-kept-no-file-');
+  const dirAllTc = makeTempDir('solid-real-tc-all-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirFileOnlyPrunedTc);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirTaskCenterOnlyPrunedFile);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAllTc);
+
+    const e2eTaskCenterFixtures = [
+      'e2e/src/clients/ext-task-center-api-client.ts',
+      'e2e/src/core/ext-task-center-rules.ts',
+      'e2e/src/pages/ext-task-center-actions.ts',
+      'e2e/tests/e2e/ext-task-center.spec.ts',
+      'e2e/tests/unit/ext-task-center-rules.spec.ts',
+    ];
+    for (const rel of e2eTaskCenterFixtures) {
+      writeFile(path.join(dirFileOnlyPrunedTc, rel), 'export const taskCenterE2eFixture = "ateng-solid";\n');
+    }
+
+    const prevCwd = process.cwd();
+    let resPrunedTc;
+    let resPrunedFileKeptTc;
+    let resAllTc;
+    try {
+      process.chdir(dirFileOnlyPrunedTc);
+      resPrunedTc = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirTaskCenterOnlyPrunedFile);
+      resPrunedFileKeptTc = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirAllTc);
+      resAllTc = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：单裁 task-center（保留 file 等其余 10 个扩展）
+    assert.equal(resPrunedTc.exitCode, 0);
+    assert.equal(resPrunedTc.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPrunedTc.report.guardReport.residualHits, []);
+    assert.deepEqual(resPrunedTc.report.stackProfile.prunedSharedAssets, []);
+
+    const srvPrunedTc = path.join(dirFileOnlyPrunedTc, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvPrunedTc, 'ateng-solid-ext-task-center')), false);
+    assert.equal(fs.existsSync(path.join(srvPrunedTc, 'acme-erp-ext-task-center')), false);
+    assert.equal(fs.existsSync(path.join(srvPrunedTc, 'acme-erp-ext-file')), true);
+
+    for (const removedTcTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtTaskCenterLifecycleAndApiIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/SysUserAsyncTaskIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtTaskCenterAssemblyIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtTaskCenterEnabledIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtTaskCenterContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtTaskCenterRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPrunedTc, removedTcTestRel)), false);
+    }
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvPrunedTc, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-task-center'), false);
+      assert.equal(pomText.includes('EXT:TASK_CENTER_DEP'), false);
+      assert.equal(pomText.includes('acme-erp-ext-file'), true);
+      assert.equal(pomText.includes('EXT:FILE_DEP'), true);
+    }
+    const sysPomPrunedTc = fs.readFileSync(path.join(srvPrunedTc, 'acme-erp-system/pom.xml'), 'utf8');
+    assert.equal(sysPomPrunedTc.includes('ateng-boot-storage'), true);
+    assert.equal(sysPomPrunedTc.includes('ateng-boot-excel'), true);
+
+    for (const tcYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvPrunedTc, tcYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:TASK_CENTER_CFG'), false);
+      assert.equal(ymlText.includes('task-center.'), false);
+      assert.equal(ymlText.includes('EXT:FILE_CFG'), true);
+    }
+
+    const gwContractPrunedTc = fs.readFileSync(
+      path.join(
+        srvPrunedTc,
+        'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      ),
+      'utf8',
+    );
+    assert.equal(gwContractPrunedTc.includes('EXT:TASK_CENTER_CFG'), false);
+    assert.equal(gwContractPrunedTc.includes('ext.task-center.'), false);
+
+    // 关键门禁：裁剪 task-center 绝不可误伤核心本地下载路由 solid-storage-local 的 60000ms 超时
+    const prunedTcRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPrunedTc, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(prunedTcRoutes.some(r => String(r.id).includes('ext-task-center')), false);
+    assert.equal(prunedTcRoutes.some(r => r.id === 'acme-erp-ext-file'), true);
+    const localDownloadRoutePrunedTc = prunedTcRoutes.find(r => r.id === 'acme-erp-storage-local');
+    assert.ok(localDownloadRoutePrunedTc);
+    assert.equal(localDownloadRoutePrunedTc.metadata?.['response-timeout'], 60000);
+
+    for (const gwRouteYmlRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const gwYml = fs.readFileSync(path.join(srvPrunedTc, gwRouteYmlRel), 'utf8');
+      assert.match(gwYml, /id:\s*acme-erp-storage-local[\s\S]*?response-timeout:\s*60000/);
+      assert.equal(gwYml.includes('ext-task-center'), false);
+    }
+
+    const archGuardPrunedTc = fs.readFileSync(
+      path.join(srvPrunedTc, 'acme-erp-bootstrap/src/test/java/com/acme/erp/ArchitectureGuardTest.java'),
+      'utf8',
+    );
+    assert.equal(archGuardPrunedTc.includes('ExtMessageProperties'), false);
+    assert.equal(archGuardPrunedTc.includes('ExtTaskCenterProperties'), false);
+    assert.equal(
+      fs.existsSync(
+        path.join(srvPrunedTc, 'acme-erp-bootstrap/src/test/java/com/acme/erp/ext/taskcenter/ArchGuardValidTaskCenterSample.java'),
+      ),
+      true,
+    );
+
+    assert.equal(fs.existsSync(path.join(dirFileOnlyPrunedTc, 'acme-erp-admin-web', 'src', 'modules', 'ext-task-center')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirFileOnlyPrunedTc, 'acme-erp-admin-web', 'tests', 'extensions', 'extTaskCenterViews.spec.ts')),
+      false,
+    );
+    assert.equal(fs.existsSync(path.join(dirFileOnlyPrunedTc, 'acme-erp-admin-web', 'src', 'modules', 'ext-file')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirFileOnlyPrunedTc, 'acme-erp-admin-web', 'src', 'extensions', 'asyncTaskBridge.ts')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirFileOnlyPrunedTc, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-task-center'),
+      ),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirFileOnlyPrunedTc, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-file')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirFileOnlyPrunedTc, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'extensions', 'async-task-bridge.ts'),
+      ),
+      true,
+    );
+    const prunedTcCspell = JSON.parse(
+      fs.readFileSync(path.join(dirFileOnlyPrunedTc, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    assert.equal(prunedTcCspell.words.includes('taskcenter'), false);
+
+    for (const rel of e2eTaskCenterFixtures) {
+      assert.equal(fs.existsSync(path.join(dirFileOnlyPrunedTc, rel)), false);
+    }
+    assert.equal(fs.existsSync(path.join(dirFileOnlyPrunedTc, 'e2e', 'tests', 'e2e', 'ext-file.spec.ts')), true);
+
+    for (const envPath of [
+      path.join(dirFileOnlyPrunedTc, 'deploy', 'compose', '.env.example'),
+      path.join(srvPrunedTc, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:TASK_CENTER_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_TASK_CENTER_/m.test(envText), false);
+      assert.match(envText, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
+    }
+
+    // 2. 组合 2：单裁 file（保留 task-center 等其余 10 个扩展）
+    assert.equal(resPrunedFileKeptTc.exitCode, 0);
+    assert.equal(resPrunedFileKeptTc.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPrunedFileKeptTc.report.guardReport.residualHits, []);
+    assert.deepEqual(resPrunedFileKeptTc.report.stackProfile.prunedSharedAssets, []);
+
+    const srvKeptTc = path.join(dirTaskCenterOnlyPrunedFile, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvKeptTc, 'ateng-solid-ext-file')), false);
+    assert.equal(fs.existsSync(path.join(srvKeptTc, 'acme-erp-ext-file')), false);
+    assert.equal(fs.existsSync(path.join(srvKeptTc, 'acme-erp-ext-task-center')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvKeptTc,
+          'acme-erp-ext-task-center',
+          'src',
+          'main',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'taskcenter',
+          'properties',
+          'AcmeErpExtTaskCenterProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvKeptTc,
+          'acme-erp-ext-task-center',
+          'src',
+          'test',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'ext',
+          'taskcenter',
+          'properties',
+          'AcmeErpExtTaskCenterPropertiesTest.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvKeptTc,
+          'acme-erp-bootstrap',
+          'src',
+          'test',
+          'java',
+          'com',
+          'acme',
+          'erp',
+          'SysUserAsyncTaskIntegrationTest.java',
+        ),
+      ),
+      true,
+    );
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvKeptTc, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-file'), false);
+      assert.equal(pomText.includes('EXT:FILE_DEP'), false);
+      assert.equal(pomText.includes('acme-erp-ext-task-center'), true);
+      assert.equal(pomText.includes('EXT:TASK_CENTER_DEP'), true);
+    }
+    const sysPomKeptTc = fs.readFileSync(path.join(srvKeptTc, 'acme-erp-system/pom.xml'), 'utf8');
+    assert.equal(sysPomKeptTc.includes('ateng-boot-storage'), true);
+    assert.equal(sysPomKeptTc.includes('ateng-boot-excel'), true);
+
+    for (const ymlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvKeptTc, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:FILE_CFG'), false);
+      assert.equal(ymlText.includes('EXT:TASK_CENTER_CFG'), true);
+    }
+
+    const keptTcRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvKeptTc, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(keptTcRoutes.some(r => String(r.id).includes('ext-file')), false);
+    const tcRouteKept = keptTcRoutes.find(r => r.id === 'acme-erp-ext-task-center');
+    assert.ok(tcRouteKept);
+    assert.equal(tcRouteKept.metadata?.['response-timeout'], 60000);
+    const localDownloadRouteKeptTc = keptTcRoutes.find(r => r.id === 'acme-erp-storage-local');
+    assert.ok(localDownloadRouteKeptTc);
+    assert.equal(localDownloadRouteKeptTc.metadata?.['response-timeout'], 60000);
+
+    assert.equal(
+      fs.existsSync(path.join(dirTaskCenterOnlyPrunedFile, 'acme-erp-admin-web', 'src', 'modules', 'ext-file')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirTaskCenterOnlyPrunedFile, 'acme-erp-admin-web', 'src', 'modules', 'ext-task-center')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirTaskCenterOnlyPrunedFile, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-file'),
+      ),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          dirTaskCenterOnlyPrunedFile,
+          'acme-erp-admin-web-vben',
+          'apps',
+          'web-admin',
+          'src',
+          'modules',
+          'ext-task-center',
+        ),
+      ),
+      true,
+    );
+
+    for (const envPath of [
+      path.join(dirTaskCenterOnlyPrunedFile, 'deploy', 'compose', '.env.example'),
+      path.join(srvKeptTc, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:FILE_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_FILE_/m.test(envText), false);
+      assert.match(envText, /^ACME_ERP_EXT_TASK_CENTER_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
+      assert.match(envText, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
+    }
+
+    // 3. 组合 3：全部保留（--extensions all）-> 双扩展、路由与前端均完整保留且零残留命中
+    assert.equal(resAllTc.exitCode, 0);
+    assert.equal(resAllTc.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAllTc.report.guardReport.residualHits, []);
+    assert.deepEqual(resAllTc.report.stackProfile.prunedSharedAssets, []);
+
+    const srvAllTc = path.join(dirAllTc, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvAllTc, 'acme-erp-ext-file')), true);
+    assert.equal(fs.existsSync(path.join(srvAllTc, 'acme-erp-ext-task-center')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirAllTc, 'acme-erp-admin-web', 'src', 'modules', 'ext-task-center')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirAllTc, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-task-center')),
+      true,
+    );
+    const allTcRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvAllTc, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(allTcRoutes.find(r => r.id === 'acme-erp-storage-local')?.metadata?.['response-timeout'], 60000);
+    assert.equal(allTcRoutes.find(r => r.id === 'acme-erp-ext-file')?.metadata?.['response-timeout'], 60000);
+    assert.equal(allTcRoutes.find(r => r.id === 'acme-erp-ext-task-center')?.metadata?.['response-timeout'], 60000);
+    for (const envPath of [
+      path.join(dirAllTc, 'deploy', 'compose', '.env.example'),
+      path.join(srvAllTc, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_FILE_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_TASK_CENTER_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
+    }
+  } finally {
+    fs.rmSync(dirFileOnlyPrunedTc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirTaskCenterOnlyPrunedFile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAllTc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

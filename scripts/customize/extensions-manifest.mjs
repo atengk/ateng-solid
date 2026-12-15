@@ -1237,6 +1237,102 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'task-center',
+    label: '异步任务与大文件导入导出中心',
+    description: 'DB + Redis 协同异步任务引擎、三模一步安全上传、租户与节点双层配额及万级流式 Excel 纠错闭环',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['TASK_CENTER_DEP', 'TASK_CENTER_CFG', 'TASK_CENTER_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.solid\.ext\.task-center\./g, /ateng-solid-ext-task-center/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.task-center.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_TASK_CENTER_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-task-center'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-task-center',
+          markerId: 'TASK_CENTER_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-task-center',
+          markerId: 'TASK_CENTER_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtTaskCenterLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/SysUserAsyncTaskIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtTaskCenterAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtTaskCenterEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtTaskCenterContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtTaskCenterRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtTaskCenterProperties', 'ExtTaskCenterPropertiesTest'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'TASK_CENTER_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'TASK_CENTER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'TASK_CENTER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'TASK_CENTER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'TASK_CENTER_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'TASK_CENTER_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'TASK_CENTER_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'TASK_CENTER_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'TASK_CENTER_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-task-center'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-task-center'],
+      extraPaths: ['tests/extensions/extTaskCenterViews.spec.ts'],
+      jsMarkerBlocks: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-task-center'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: ['taskcenter'],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-task-center-api-client.ts',
+        'e2e/src/core/ext-task-center-rules.ts',
+        'e2e/src/pages/ext-task-center-actions.ts',
+        'e2e/tests/e2e/ext-task-center.spec.ts',
+        'e2e/tests/unit/ext-task-center-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['TASK_CENTER_COMPOSE'],
+      envVars: ['SOLID_EXT_TASK_CENTER_ENABLED', 'SOLID_EXT_TASK_CENTER_UPLOAD_MODE'],
+      envDefaults: {
+        SOLID_EXT_TASK_CENTER_UPLOAD_MODE: 'AUTO',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
