@@ -1250,6 +1250,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_MESSAGE'), false);
   assert.equal(fullNoneEnv.includes('EXT_TASK_CENTER'), false);
   assert.equal(fullNoneEnv.includes('EXT_AUDIT_DIFF'), false);
+  assert.equal(fullNoneEnv.includes('EXT_SSO_SERVER'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1267,6 +1268,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_MESSAGE'), false);
   assert.equal(fullFileEnv.includes('EXT_TASK_CENTER'), false);
   assert.equal(fullFileEnv.includes('EXT_AUDIT_DIFF'), false);
+  assert.equal(fullFileEnv.includes('EXT_SSO_SERVER'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1300,6 +1302,10 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ISSUER=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2368,6 +2374,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_MESSAGE'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_TASK_CENTER'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_SSO_SERVER'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -5397,6 +5404,10 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ISSUER=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -6386,6 +6397,7 @@ test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero ne
   assert.match(fullAuditDiffOnlyEnv, /^ACME_ERP_EXT_AUDIT_DIFF_ENABLED=true$/m);
   assert.match(fullAuditDiffOnlyEnv, /^ACME_ERP_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_TASK_CENTER'), false);
+  assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
 
   const fullTaskCenterOnlyEnv = buildEnv('full', 'task-center');
   assert.equal(fullTaskCenterOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
@@ -6398,6 +6410,10 @@ test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero ne
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ISSUER=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
 });
 
 test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, preserves Noop SPI bridges and oper-log-detail 6th slot', async () => {
@@ -6695,5 +6711,517 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
     fs.rmSync(dirPrunedAuditDiff, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirAuditDiffOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirAllAuditDiff, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero new SHARED_FOUNDATION_ASSETS and renders full/brand compose env defaults', () => {
+  // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（AuthPostLogoutHook / getOidcUserClaims / allowZeroMenuAuth / /403 为常驻内核）
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['sso-server']).map(asset => asset.id).sort(),
+    ['realtime', 'sms-mail'],
+  );
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp']).map(asset => asset.id), []);
+
+  // 2. sso-server 声明式清单字段完整性校验
+  const ssoSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'sso-server');
+  assert.ok(ssoSpec);
+  assert.deepEqual(ssoSpec.requiresExtensions, []);
+  assert.equal(ssoSpec.requiresServer, true);
+  assert.equal(ssoSpec.skipProdFiles, false);
+  assert.deepEqual(ssoSpec.anchorsExclusionMarkerIds, [
+    'SSO_SERVER_DEP',
+    'SSO_SERVER_CFG',
+    'SSO_SERVER_PROXY',
+    'SSO_SERVER_COMPOSE',
+  ]);
+  assert.deepEqual(ssoSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.sso-server.enabled']);
+  assert.deepEqual(ssoSpec.runtimeToggleEnvVars, ['SOLID_EXT_SSO_SERVER_ENABLED']);
+  assert.deepEqual(ssoSpec.server.mavenModules, [
+    'ateng-solid-ext-sso-server-api',
+    'ateng-solid-ext-sso-server-auth',
+    'ateng-solid-ext-sso-server-storage',
+  ]);
+  assert.equal(ssoSpec.server.hostDependencies.length, 4);
+  assert.equal(ssoSpec.server.extraPaths.length, 6);
+  assert.deepEqual(ssoSpec.server.classSuffixes, [
+    'ExtSsoServerProperties',
+    'SsoClientLoader',
+    'SsoConsentStore',
+    'SsoJwkSetProvider',
+    'SsoJwsSigner',
+    'SsoSubjectResolver',
+    'SsoUserClaimsProvider',
+  ]);
+  assert.equal(ssoSpec.server.yamlMarkerBlocks.length, 7);
+  assert.equal(ssoSpec.server.javaMarkerBlocks.length, 2);
+  assert.deepEqual(ssoSpec.server.gatewayRouteIds, [
+    'solid-ext-sso-server-wellknown',
+    'solid-ext-sso-server-protocol',
+    'solid-ext-sso-server-auth-admin',
+    'solid-ext-sso-server-manage',
+  ]);
+  assert.deepEqual(ssoSpec.server.gatewayExcludePaths, ['/.well-known/*', '/oauth2/*']);
+  assert.deepEqual(ssoSpec.server.securityExcludePaths, []);
+  assert.deepEqual(ssoSpec.adminWeb.moduleDirs, ['src/modules/ext-sso-server']);
+  assert.deepEqual(ssoSpec.adminWeb.extraPaths, ['tests/extensions/extSsoServerViews.spec.ts']);
+  assert.deepEqual(ssoSpec.adminWeb.jsMarkerBlocks, [{ fileRelPath: 'vite.config.ts', markerId: 'SSO_SERVER_PROXY' }]);
+  assert.deepEqual(ssoSpec.adminWeb.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'SSO_SERVER_PROXY' },
+  ]);
+  assert.deepEqual(ssoSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-sso-server']);
+  assert.deepEqual(ssoSpec.adminWebVben.jsMarkerBlocks, [
+    { fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'SSO_SERVER_PROXY' },
+  ]);
+  assert.deepEqual(ssoSpec.adminWebVben.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'SSO_SERVER_PROXY' },
+  ]);
+  assert.deepEqual(ssoSpec.adminWebVben.cspellWords, [
+    'authreq',
+    'jwks',
+    'oidc',
+    'openid',
+    'pkce',
+    'reauth',
+    'rememberable',
+    'ssocli',
+    'ssosec',
+    'userinfo',
+  ]);
+  assert.deepEqual(ssoSpec.e2e.extraPaths, []);
+  assert.deepEqual(ssoSpec.compose.markerIds, ['SSO_SERVER_COMPOSE']);
+  assert.deepEqual(ssoSpec.compose.envVars, [
+    'SOLID_EXT_SSO_SERVER_ENABLED',
+    'SOLID_EXT_SSO_SERVER_ISSUER',
+    'SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN',
+    'SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP',
+  ]);
+  assert.deepEqual(ssoSpec.compose.envDefaults, {
+    SOLID_EXT_SSO_SERVER_ISSUER: '',
+    SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN: 'http://localhost:28000',
+    SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP: 'false',
+  });
+
+  // 3. Compose Env 五态渲染与 sso-server × audit-diff 正交隔离校验
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_SSO_SERVER_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_SSO_SERVER_ISSUER=$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+
+  const fullSsoOnlyEnv = buildEnv('full', 'sso-server');
+  assert.match(fullSsoOnlyEnv, /^ACME_ERP_EXT_SSO_SERVER_ENABLED=true$/m);
+  assert.match(fullSsoOnlyEnv, /^ACME_ERP_EXT_SSO_SERVER_ISSUER=$/m);
+  assert.match(fullSsoOnlyEnv, /^ACME_ERP_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+  assert.match(fullSsoOnlyEnv, /^ACME_ERP_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+  assert.equal(fullSsoOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
+
+  const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
+  assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
+
+  const brandSsoEnv = buildEnv('brand', 'sso-server');
+  assert.match(brandSsoEnv, /^SOLID_EXT_SSO_SERVER_ENABLED=true$/m);
+  assert.match(brandSsoEnv, /^SOLID_EXT_SSO_SERVER_ISSUER=$/m);
+  assert.match(brandSsoEnv, /^SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+  assert.match(brandSsoEnv, /^SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+  assert.match(brandSsoEnv, /^SOLID_EXT_AUDIT_DIFF_ENABLED=false$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ISSUER=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+});
+
+test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning and preserves core SPI, OidcUserClaims, allowZeroMenuAuth and /403 dual exit', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-sso-server-api'))) {
+    return;
+  }
+
+  const dirPrunedSso = makeTempDir('solid-real-sso-pruned-');
+  const dirJointPruned = makeTempDir('solid-real-sso-joint-pruned-');
+  const dirSsoOnly = makeTempDir('solid-real-sso-only-');
+  const dirAllSso = makeTempDir('solid-real-sso-all-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPrunedSso);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirJointPruned);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirSsoOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAllSso);
+
+    const prevCwd = process.cwd();
+    let resPrunedSso;
+    let resJointPruned;
+    let resSsoOnly;
+    let resAllSso;
+    try {
+      process.chdir(dirPrunedSso);
+      resPrunedSso = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirJointPruned);
+      resJointPruned = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-mfa,open-platform,screen,message',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirSsoOnly);
+      resSsoOnly = await runCli(commonCliArgs(['--extensions', 'sso-server', '--allow-prerelease']));
+      process.chdir(dirAllSso);
+      resAllSso = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：单裁 sso-server（保留其余 12 个扩展与常驻内核 SPI/零菜单免登/403 双出口）
+    assert.equal(resPrunedSso.exitCode, 0);
+    assert.equal(resPrunedSso.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPrunedSso.report.guardReport.residualHits, []);
+    assert.deepEqual(resPrunedSso.report.stackProfile.prunedSharedAssets, []);
+
+    const srvPrunedSso = path.join(dirPrunedSso, 'acme-erp-server');
+    for (const slice of ['api', 'auth', 'storage']) {
+      assert.equal(fs.existsSync(path.join(srvPrunedSso, `ateng-solid-ext-sso-server-${slice}`)), false);
+      assert.equal(fs.existsSync(path.join(srvPrunedSso, `acme-erp-ext-sso-server-${slice}`)), false);
+    }
+
+    const rootPomPrunedSso = fs.readFileSync(path.join(srvPrunedSso, 'pom.xml'), 'utf8');
+    assert.equal(rootPomPrunedSso.includes('ext-sso-server'), false);
+    assert.equal(rootPomPrunedSso.includes('SSO_SERVER'), false);
+
+    for (const pomRel of [
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvPrunedSso, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-sso-server'), false);
+      assert.equal(pomText.includes('EXT:SSO_SERVER_DEP'), false);
+      assert.equal(pomText.includes('ateng-boot-oauth2-server'), false);
+    }
+
+    for (const removedCloudRel of [
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/java/com/acme/erp/cloud/auth/config/ExtSsoServerDubboReferenceConfiguration.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/java/com/acme/erp/cloud/system/facade/RemoteSsoServerRuntimeDubboFacade.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/java/com/acme/erp/cloud/gateway/config/SsoServerGatewayCorsOriginProvider.java',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/test/java/com/acme/erp/cloud/auth/CloudAuthExtSsoServerIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/RemoteSsoServerRuntimeDubboFacadeTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtSsoServerContractAndRouteTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPrunedSso, removedCloudRel)), false);
+    }
+
+    for (const ymlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvPrunedSso, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:SSO_SERVER_CFG'), false);
+      assert.equal(ymlText.includes('sso-server:'), false);
+      assert.equal(ymlText.includes('/.well-known/*'), false);
+      assert.equal(ymlText.includes('/oauth2/*'), false);
+    }
+
+    for (const gwTestRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+    ]) {
+      const gwTestText = fs.readFileSync(path.join(srvPrunedSso, gwTestRel), 'utf8');
+      assert.equal(gwTestText.includes('EXT:SSO_SERVER_CFG'), false);
+      assert.equal(gwTestText.includes('/.well-known/*'), false);
+      assert.equal(gwTestText.includes('/oauth2/*'), false);
+    }
+
+    const prunedSsoRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPrunedSso, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(prunedSsoRoutes.some(r => String(r.id).includes('ext-sso-server')), false);
+    assert.equal(prunedSsoRoutes.some(r => r.id === 'acme-erp-ext-audit-diff'), true);
+
+    // 关键门禁：裁剪 sso-server 后共享内核 SPI、OIDC Claims DTO、零菜单豁免与 /403 双出口完整留存
+    assert.equal(
+      fs.existsSync(
+        path.join(srvPrunedSso, 'acme-erp-common/src/main/java/com/acme/erp/common/spi/auth/AuthPostLogoutHook.java'),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvPrunedSso,
+          'acme-erp-system-api/src/main/java/com/acme/erp/system/api/dto/OidcUserClaimsDTO.java',
+        ),
+      ),
+      true,
+    );
+    const remoteUserServicePruned = fs.readFileSync(
+      path.join(
+        srvPrunedSso,
+        'acme-erp-system-api/src/main/java/com/acme/erp/system/api/service/RemoteUserService.java',
+      ),
+      'utf8',
+    );
+    assert.equal(remoteUserServicePruned.includes('getOidcUserClaims'), true);
+
+    const webPrunedSso = path.join(dirPrunedSso, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webPrunedSso, 'src', 'modules', 'ext-sso-server')), false);
+    assert.equal(
+      fs.existsSync(path.join(webPrunedSso, 'tests', 'extensions', 'extSsoServerViews.spec.ts')),
+      false,
+    );
+    for (const proxyRel of ['vite.config.ts', 'deploy/docker/default.conf.template']) {
+      const proxyText = fs.readFileSync(path.join(webPrunedSso, proxyRel), 'utf8');
+      assert.equal(proxyText.includes('EXT:SSO_SERVER_PROXY'), false);
+      assert.equal(proxyText.includes('/.well-known'), false);
+      assert.equal(proxyText.includes('/oauth2'), false);
+    }
+    assert.equal(
+      fs.readFileSync(path.join(webPrunedSso, 'src', 'router', 'guards.ts'), 'utf8').includes('allowZeroMenuAuth'),
+      true,
+    );
+    assert.equal(fs.existsSync(path.join(webPrunedSso, 'src', 'views', 'error', '403.vue')), true);
+
+    const vbenPrunedSso = path.join(dirPrunedSso, 'acme-erp-admin-web-vben');
+    assert.equal(
+      fs.existsSync(path.join(vbenPrunedSso, 'apps', 'web-admin', 'src', 'modules', 'ext-sso-server')),
+      false,
+    );
+    for (const vbenProxyRel of ['apps/web-admin/vite.config.ts', 'deploy/docker/default.conf.template']) {
+      const vbenProxyText = fs.readFileSync(path.join(vbenPrunedSso, vbenProxyRel), 'utf8');
+      assert.equal(vbenProxyText.includes('EXT:SSO_SERVER_PROXY'), false);
+      assert.equal(vbenProxyText.includes('/.well-known'), false);
+      assert.equal(vbenProxyText.includes('/oauth2'), false);
+    }
+    const vbenPrunedSsoCspell = JSON.parse(fs.readFileSync(path.join(vbenPrunedSso, 'cspell.json'), 'utf8'));
+    for (const removedWord of ['authreq', 'jwks', 'openid', 'pkce', 'reauth', 'rememberable', 'ssocli', 'ssosec', 'userinfo']) {
+      assert.equal(vbenPrunedSsoCspell.words.includes(removedWord), false);
+    }
+    // auth-social 保留时共享词条 oidc 必须继续留存
+    assert.equal(vbenPrunedSsoCspell.words.includes('oidc'), true);
+    assert.equal(
+      fs.readFileSync(path.join(vbenPrunedSso, 'apps', 'web-admin', 'src', 'router', 'guard.ts'), 'utf8').includes(
+        'allowZeroMenuAuth',
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(vbenPrunedSso, 'apps', 'web-admin', 'src', 'layouts', 'fallback-layout.vue')),
+      true,
+    );
+
+    for (const envPath of [
+      path.join(dirPrunedSso, 'deploy', 'compose', '.env.example'),
+      path.join(srvPrunedSso, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:SSO_SERVER_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_SSO_SERVER_/m.test(envText), false);
+    }
+
+    // 2. 组合 2：联合裁剪 sso-server + audit-diff + task-center + auth-social
+    assert.equal(resJointPruned.exitCode, 0);
+    assert.equal(resJointPruned.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resJointPruned.report.guardReport.residualHits, []);
+    assert.deepEqual(resJointPruned.report.stackProfile.prunedSharedAssets, []);
+
+    const srvJoint = path.join(dirJointPruned, 'acme-erp-server');
+    for (const prunedMod of [
+      'acme-erp-ext-sso-server-api',
+      'acme-erp-ext-sso-server-auth',
+      'acme-erp-ext-sso-server-storage',
+      'acme-erp-ext-audit-diff',
+      'acme-erp-ext-task-center',
+      'acme-erp-ext-auth-social-api',
+      'acme-erp-ext-auth-social-auth',
+      'acme-erp-ext-auth-social-storage',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvJoint, prunedMod)), false);
+    }
+    const jointRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvJoint, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(jointRoutes.some(r => String(r.id).includes('ext-sso-server')), false);
+    assert.equal(jointRoutes.some(r => String(r.id).includes('ext-audit-diff')), false);
+    assert.equal(jointRoutes.some(r => String(r.id).includes('ext-task-center')), false);
+    assert.equal(jointRoutes.some(r => String(r.id).includes('ext-auth-social')), false);
+
+    const vbenJointCspell = JSON.parse(
+      fs.readFileSync(path.join(dirJointPruned, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    assert.equal(vbenJointCspell.words.includes('oidc'), false);
+    assert.equal(vbenJointCspell.words.includes('jwks'), false);
+    assert.equal(vbenJointCspell.words.includes('auditdiff'), false);
+
+    // 3. 组合 3：单留 sso-server（裁剪其余 12 个扩展）-> 完整保留三切片模块、Cloud 桥接、4 条路由与双端代理，且归零 realtime/sms-mail
+    assert.equal(resSsoOnly.exitCode, 0);
+    assert.equal(resSsoOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resSsoOnly.report.guardReport.residualHits, []);
+    assert.deepEqual([...resSsoOnly.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+
+    const srvOnlySso = path.join(dirSsoOnly, 'acme-erp-server');
+    for (const slice of ['api', 'auth', 'storage']) {
+      assert.equal(fs.existsSync(path.join(srvOnlySso, `acme-erp-ext-sso-server-${slice}`)), true);
+    }
+    for (const otherMod of [
+      'acme-erp-ext-audit-diff',
+      'acme-erp-ext-file',
+      'acme-erp-ext-open-platform',
+      'acme-erp-ext-screen',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvOnlySso, otherMod)), false);
+    }
+    for (const retainedJavaRel of [
+      'acme-erp-ext-sso-server-api/src/main/java/com/acme/erp/ext/sso/server/api/properties/AcmeErpExtSsoServerProperties.java',
+      'acme-erp-ext-sso-server-auth/src/main/java/com/acme/erp/ext/sso/server/auth/spi/AcmeErpSsoClientLoader.java',
+      'acme-erp-ext-sso-server-auth/src/main/java/com/acme/erp/ext/sso/server/auth/spi/AcmeErpSsoConsentStore.java',
+      'acme-erp-ext-sso-server-auth/src/main/java/com/acme/erp/ext/sso/server/auth/spi/AcmeErpSsoJwkSetProvider.java',
+      'acme-erp-ext-sso-server-auth/src/main/java/com/acme/erp/ext/sso/server/auth/spi/AcmeErpSsoJwsSigner.java',
+      'acme-erp-ext-sso-server-auth/src/main/java/com/acme/erp/ext/sso/server/auth/spi/AcmeErpSsoSubjectResolver.java',
+      'acme-erp-ext-sso-server-auth/src/main/java/com/acme/erp/ext/sso/server/auth/spi/AcmeErpSsoUserClaimsProvider.java',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/java/com/acme/erp/cloud/auth/config/ExtSsoServerDubboReferenceConfiguration.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/java/com/acme/erp/cloud/system/facade/RemoteSsoServerRuntimeDubboFacade.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/java/com/acme/erp/cloud/gateway/config/SsoServerGatewayCorsOriginProvider.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvOnlySso, retainedJavaRel)), true);
+    }
+    const ssoSpringFactories = fs.readFileSync(
+      path.join(srvOnlySso, 'acme-erp-ext-sso-server-api/src/main/resources/META-INF/spring.factories'),
+      'utf8',
+    );
+    assert.equal(
+      ssoSpringFactories.includes('com.acme.erp.ext.sso.server.api.env.ExtSsoServerEnvironmentPostProcessor'),
+      true,
+    );
+
+    const onlySsoRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvOnlySso, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    for (const expectedRouteId of [
+      'acme-erp-ext-sso-server-wellknown',
+      'acme-erp-ext-sso-server-protocol',
+      'acme-erp-ext-sso-server-auth-admin',
+      'acme-erp-ext-sso-server-manage',
+    ]) {
+      assert.equal(onlySsoRoutes.some(r => r.id === expectedRouteId), true);
+    }
+    assert.equal(onlySsoRoutes.some(r => String(r.id).includes('ext-audit-diff')), false);
+
+    const webOnlySso = path.join(dirSsoOnly, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webOnlySso, 'src', 'modules', 'ext-sso-server')), true);
+    assert.equal(fs.existsSync(path.join(webOnlySso, 'tests', 'extensions', 'extSsoServerViews.spec.ts')), true);
+    assert.equal(fs.readFileSync(path.join(webOnlySso, 'vite.config.ts'), 'utf8').includes('EXT:SSO_SERVER_PROXY'), true);
+    assert.equal(fs.readFileSync(path.join(webOnlySso, 'vite.config.ts'), 'utf8').includes('EXT:OPENAPI_PROXY'), false);
+    assert.equal(fs.readFileSync(path.join(webOnlySso, 'vite.config.ts'), 'utf8').includes('EXT:SCREEN_PROXY'), false);
+    assert.equal(
+      fs
+        .readFileSync(path.join(webOnlySso, 'deploy', 'docker', 'default.conf.template'), 'utf8')
+        .includes('EXT:SSO_SERVER_PROXY'),
+      true,
+    );
+
+    const vbenOnlySso = path.join(dirSsoOnly, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenOnlySso, 'apps', 'web-admin', 'src', 'modules', 'ext-sso-server')), true);
+    assert.equal(
+      fs.readFileSync(path.join(vbenOnlySso, 'apps', 'web-admin', 'vite.config.ts'), 'utf8').includes('EXT:SSO_SERVER_PROXY'),
+      true,
+    );
+    assert.equal(
+      fs
+        .readFileSync(path.join(vbenOnlySso, 'deploy', 'docker', 'default.conf.template'), 'utf8')
+        .includes('EXT:SSO_SERVER_PROXY'),
+      true,
+    );
+    const vbenOnlySsoCspell = JSON.parse(fs.readFileSync(path.join(vbenOnlySso, 'cspell.json'), 'utf8'));
+    assert.equal(vbenOnlySsoCspell.words.includes('oidc'), true);
+    assert.equal(vbenOnlySsoCspell.words.includes('jwks'), true);
+    assert.equal(vbenOnlySsoCspell.words.includes('pkce'), true);
+    assert.equal(vbenOnlySsoCspell.words.includes('auditdiff'), false);
+
+    for (const envPath of [
+      path.join(dirSsoOnly, 'deploy', 'compose', '.env.example'),
+      path.join(srvOnlySso, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ISSUER=$/m);
+      assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+      assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+    }
+
+    // 4. 组合 4：全保留（--extensions all）-> sso-server 与其余扩展完整共存，双红线全绿
+    assert.equal(resAllSso.exitCode, 0);
+    assert.equal(resAllSso.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAllSso.report.guardReport.residualHits, []);
+    assert.deepEqual(resAllSso.report.stackProfile.prunedSharedAssets, []);
+
+    const srvAllSso = path.join(dirAllSso, 'acme-erp-server');
+    for (const slice of ['api', 'auth', 'storage']) {
+      assert.equal(fs.existsSync(path.join(srvAllSso, `acme-erp-ext-sso-server-${slice}`)), true);
+    }
+    assert.equal(
+      fs.existsSync(path.join(dirAllSso, 'acme-erp-admin-web', 'src', 'modules', 'ext-sso-server')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirAllSso, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-sso-server')),
+      true,
+    );
+    const allSsoRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvAllSso, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    for (const expectedRouteId of [
+      'acme-erp-ext-sso-server-wellknown',
+      'acme-erp-ext-sso-server-protocol',
+      'acme-erp-ext-sso-server-auth-admin',
+      'acme-erp-ext-sso-server-manage',
+    ]) {
+      assert.equal(allSsoRoutes.some(r => r.id === expectedRouteId), true);
+    }
+    for (const envPath of [
+      path.join(dirAllSso, 'deploy', 'compose', '.env.example'),
+      path.join(srvAllSso, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ISSUER=$/m);
+      assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
+      assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+    }
+  } finally {
+    fs.rmSync(dirPrunedSso, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirJointPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirSsoOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAllSso, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

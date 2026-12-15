@@ -1432,6 +1432,150 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'sso-server',
+    label: '企业统一身份源（OAuth 2.0 / OIDC IdP）',
+    description:
+      '基于 ateng-boot-oauth2-server 与三切片双装配的企业统一身份源（Discovery/JWKS、两阶段授权确认、托管 JWK 轮换与路径级动态 CORS）',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['SSO_SERVER_DEP', 'SSO_SERVER_CFG', 'SSO_SERVER_PROXY', 'SSO_SERVER_COMPOSE'],
+    anchorsExclusionPatterns: [
+      /ateng\.boot\.oauth2\.server\./g,
+      /ateng-boot-oauth2-server/g,
+      /ateng\.solid\.ext\.sso-server\./g,
+      /ateng-solid-ext-sso-server(?:-(?:api|auth|storage))?/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.sso-server.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_SSO_SERVER_ENABLED'],
+    server: {
+      mavenModules: [
+        'ateng-solid-ext-sso-server-api',
+        'ateng-solid-ext-sso-server-auth',
+        'ateng-solid-ext-sso-server-storage',
+      ],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-sso-server-auth',
+          markerId: 'SSO_SERVER_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-sso-server-storage',
+          markerId: 'SSO_SERVER_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+          artifactId: 'ateng-solid-ext-sso-server-auth',
+          markerId: 'SSO_SERVER_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-sso-server-storage',
+          markerId: 'SSO_SERVER_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/java/io/github/atengk/solid/cloud/auth/config/ExtSsoServerDubboReferenceConfiguration.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteSsoServerRuntimeDubboFacade.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/java/io/github/atengk/solid/cloud/gateway/config/SsoServerGatewayCorsOriginProvider.java',
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtSsoServerIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/RemoteSsoServerRuntimeDubboFacadeTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtSsoServerContractAndRouteTest.java',
+      ],
+      classSuffixes: [
+        'ExtSsoServerProperties',
+        'SsoClientLoader',
+        'SsoConsentStore',
+        'SsoJwkSetProvider',
+        'SsoJwsSigner',
+        'SsoSubjectResolver',
+        'SsoUserClaimsProvider',
+      ],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'SSO_SERVER_CFG' },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+          markerId: 'SSO_SERVER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'SSO_SERVER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'SSO_SERVER_CFG',
+        },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'SSO_SERVER_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'SSO_SERVER_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'SSO_SERVER_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'SSO_SERVER_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'SSO_SERVER_CFG',
+        },
+      ],
+      gatewayRouteIds: [
+        'solid-ext-sso-server-wellknown',
+        'solid-ext-sso-server-protocol',
+        'solid-ext-sso-server-auth-admin',
+        'solid-ext-sso-server-manage',
+      ],
+      gatewayExcludePaths: ['/.well-known/*', '/oauth2/*'],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-sso-server'],
+      extraPaths: ['tests/extensions/extSsoServerViews.spec.ts'],
+      jsMarkerBlocks: [{ fileRelPath: 'vite.config.ts', markerId: 'SSO_SERVER_PROXY' }],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'SSO_SERVER_PROXY' }],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-sso-server'],
+      extraPaths: [],
+      jsMarkerBlocks: [{ fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'SSO_SERVER_PROXY' }],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'SSO_SERVER_PROXY' }],
+      cspellWords: [
+        'authreq',
+        'jwks',
+        'oidc',
+        'openid',
+        'pkce',
+        'reauth',
+        'rememberable',
+        'ssocli',
+        'ssosec',
+        'userinfo',
+      ],
+    },
+    e2e: {
+      extraPaths: [],
+    },
+    compose: {
+      markerIds: ['SSO_SERVER_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_SSO_SERVER_ENABLED',
+        'SOLID_EXT_SSO_SERVER_ISSUER',
+        'SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN',
+        'SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP',
+      ],
+      envDefaults: {
+        SOLID_EXT_SSO_SERVER_ISSUER: '',
+        SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN: 'http://localhost:28000',
+        SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP: 'false',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
