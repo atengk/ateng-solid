@@ -32,7 +32,7 @@
 | **第二阶段 Wave 1**（可插拔基建 + `ext-file` / `ext-notice` / `ext-openapi`） | **B35** (`#1198`)、**B36** (`#1199`)、**B37** (`#1201`)、**B40** (`#1200`)、**B41** (`#1202`)、**B42** (`#1203`)、**B43** (`#1204`)、**B44** (`#1205`)、**C13** (`#214`) | 🟢 **底座 dev 已全量闭环（`-SNAPSHOT` 联调中）** | 上述 `ateng-boot` / `ateng-cloud` 议题均已合入各自 `dev` 并完成局部 `1.2.2-SNAPSHOT` / `1.1.2-SNAPSHOT` 刷新，支持 `#151` 与 Wave 1 模块推进 | 合入 `main` 前待 `ateng-boot v1.2.2` / `ateng-cloud v1.1.2` 发布正式版并锁回 |
 | **第二阶段 Wave 2**（`ext-auth-otp` / `ext-job-local` / `ext-auth-social`；`ext-job-snail` 与 `ext-job-xxl` 已裁出） | **B38** (`#1206`)、**B39** (`#1207`)、**B45** (`#1208`)、**B46** (`#1209`)、**B47** (`#1210`)、**B48** (`#1211`)、**B49** (`#1216`)、**B50** (`#1217`) | 🟢 **底座 dev 已全量闭环（`1.2.2-SNAPSHOT` 已刷新）** | Wave 2 架构蓝图已定稿（[`#159`](https://github.com/atengk/ateng-solid/issues/159)），`Spec 7C` 详规与 `ADR-0015` 已定稿；`B38`（`f8940d6f`）、`B39`（`60b8a425..44ae956c`）、`B45~B48`、`B49`（`119db7fd`）与 `B50`（`cb775999`）均已在 `ateng-boot dev` 闭环并刷新本地 `1.2.2-SNAPSHOT`（外部 `ateng-boot` 源码保持只读） | `Spec 7A/7B/7C` 均已具备本地 `-SNAPSHOT` 联调与编码条件；合入 `main` 前仍须待 `ateng-boot v1.2.2` 发布正式版、关闭 `#1217` 并锁回正式版本号 |
 | **第二阶段 Wave 3 (P0)**（`ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message`） | **B51~B61** (`#1218`~`#1232`)、**C14~C18** (`#215`~`#219`)、**U24~U29** (`#395`~`#400`) | 🟢 **底座 dev 已全量闭环（22 项全部落地 `-SNAPSHOT` / `yalc`）** | [Wave 3 (P0) 架构总蓝图](./phase2-wave3-p0-extensions-blueprint.md) 已定稿（[`#198`](https://github.com/atengk/ateng-solid/issues/198)）；22 项通用议题均已在三底座 `dev` 实现并关单（`ateng-boot` `3a9c1ee4`、`ateng-cloud` `519c804`（含实测暴露的 `C18` [`atengk/ateng-cloud#219`](https://github.com/atengk/ateng-cloud/issues/219)）、`ateng-ui` `c821278`，外部三仓仅在确认修复 `C18` 后提交底座自身通用修复并保持上层零专属污染）；三底座本地 Maven `1.2.2-SNAPSHOT` / `1.1.2-SNAPSHOT` 与 Yalc 均已刷新就绪 | 已全面支撑 `Spec 8A/8B` 单体与 Cloud 全链路本地联调验收；合入 `main` 发版前须待三底座发布递进正式版并锁回正式版本号 |
-| **第二阶段 Wave 3 (P1)**（`ext-task-center` / `ext-workflow` / `ext-audit-diff` / `ext-sso-server`） | **B62~B71** (`#1233`~`#1241`、`#1254`)、**C19~C21** (`#220`~`#222`)、**U31~U36** (`#402`~`#407`) | 🟢 **底座 dev 已全量闭环（19 项全部关单；`B62~B71`/`C19~C21`/`U31~U34` 已刷新 `-SNAPSHOT` / `yalc`）** | [Wave 3 (P1) 架构总蓝图](./phase2-wave3-p1-extensions-blueprint.md) 已定稿（[`#237`](https://github.com/atengk/ateng-solid/issues/237)）；全部 19 项通用议题均已在三底座 `dev` 实现并关单（`ateng-boot` `1ab2f20b`（含 `B71` `#1254`）、`ateng-cloud` `89db00e`、`ateng-ui` `4211e10`，外部三仓工作区均洁净）；`B62~B71`（`1.2.2-SNAPSHOT`）、`C19~C21`（`1.1.2-SNAPSHOT`）与 `U31~U34`（本地 Yalc）均已无痕刷新并验真（`U35~U36` 已于 `ateng-ui dev` 闭环，待 `Spec 9D` 接入时推送本地 Yalc） | 已全面支撑 `Spec 9A~9C` 本地联调落地（`Spec 9D` 接入前补推 `U35~U36` 本地 Yalc）；合入 `main` 发版前须待三底座发布递进正式版并锁回正式版本号 |
+| **第二阶段 Wave 3 (P1)**（`ext-task-center` / `ext-workflow` / `ext-audit-diff` / `ext-sso-server`） | **B62~B72**（`#1233`~`#1241`、`#1254`、`#1255`）、**C19~C21** (`#220`~`#222`)、**U31~U36** (`#402`~`#407`) | 🟢 **底座 dev 已全量闭环（20 项全部刷新 `-SNAPSHOT` / `yalc`，`Spec 9D` `T0` 已解锁）** | [Wave 3 (P1) 架构总蓝图](./phase2-wave3-p1-extensions-blueprint.md) 已定稿（[`#237`](https://github.com/atengk/ateng-solid/issues/237)）；三底座 20 项通用议题均已在各自 `dev` 全部实现并刷新本地：`ateng-boot` `e997c440`（`B62~B72` 均已于隔离副本无痕刷新本地 `1.2.2-SNAPSHOT`，`#1255` 随合入 `main` 关闭）、`ateng-cloud` `89db00e`（`C19~C21` 已刷新 `1.1.2-SNAPSHOT`）、`ateng-ui` `4211e10`（`U31~U34` 与 `U35~U36` 均已通过 `pnpm pack` + `yalc publish --push --replace` 推送至本地 Yalc 仓库并验真 `./viewer` / `./renderer`，外部三仓工作区均洁净） | 已全面支撑 `Spec 9A ~ 9D` 本地 `-SNAPSHOT`/`yalc` 全链路联调落地（`Spec 9D` `T0` 已解锁待按 `T1 ~ T6` 推进）；合入 `main` 发版前须待三底座发布递进正式版并锁回正式版本号 |
 
 ---
 
@@ -664,6 +664,16 @@
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层魔改覆盖 `OAuth2LogoutEndpoint`、自写 `OAuth2ServerTemplate` 包装补丁或编写旁路 Redis 扫描清理脚本绕过**。
 - **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1254`](https://github.com/atengk/ateng-boot/issues/1254)，提交 `1ab2f20b`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `VerifiedIdTokenHint.tenantId` 与 `LogoutProperties.tenantClaimName`，待 `v1.2.2` 发布正式版并锁回后勾选）
 
+### [B72] 高优先级（第二阶段 Wave 3 P1 / Spec 9D 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-workflow` 补充 `WorkflowEdge.properties` 扩展属性与 `FieldPermissionGuard` 数组行级二级权限
+
+- **源码锚点**：`ateng-boot-workflow/.../model/graph/WorkflowEdge.java#L20-L65`、`.../core/FieldPermissionGuard.java#L53-L95`
+- **问题描述与期望通用改造**：
+  1. `WorkflowNode` 已携带 `Map<String, Object> properties` 扩展元数据，而 `WorkflowEdge` 缺少 `properties` 字段，导致可视化流程图设计器（如 `@atengk/flow-vue`）导出的边折线拐点 `pointsList` 与标签偏移坐标 `text.{x,y}` 在落库与快照序列化时被静默丢弃，削弱纯 SVG 只读预览保真度；期望在 `WorkflowEdge` 增加可选 `Map<String, Object> properties = new LinkedHashMap<>()`（100% 向后兼容）；
+  2. `FieldPermissionGuard#applyAndValidate` 当前仅对顶层 `merged.get(fieldName)` 做键值查找。当节点权限矩阵配置子表二级列权限（如 `items.unitPrice: READONLY` 或 `items.amount: REQUIRED`，对应前端 `AtengSubForm` 列权限）时，一方面 `REQUIRED` 因顶层无点号键而误报缺失（`65023`），另一方面传入 `items: [{ unitPrice: 999 }]` 数组可完全绕过 `READONLY`/`HIDDEN` 写保护（若修改原有行或新增行）。期望在 `FieldPermissionGuard` 增补标准点路径数组二级列权限识别：对 `<collectionKey>.<childKey>` 的 `READONLY`/`HIDDEN` 禁止在 `incomingDelta` 中篡改或注入（`REJECT` 抛 `65022`，`IGNORE` 剥离，保留既有行原始列值），并对合并后非空/必填集合中的每一行校验子列 `REQUIRED`（缺漏抛 `65023`），同时提供按节点权限矩阵剥离顶层及集合行内 `HIDDEN` 字段的辅助方法，补齐单元回归测试。
+- **关联议题**：[`atengk/ateng-boot#1255`](https://github.com/atengk/ateng-boot/issues/1255)（服务 `ext-workflow`，关联 [Wave 3 P1 蓝图](./phase2-wave3-p1-extensions-blueprint.md) 与 [Spec 9D](./phase2-wave3-spec9d-workflow.md)）
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层把边坐标借壳写入 `START` 节点或放弃 `subform.childField` 二级列权限防篡改，且未经用户明确确认严禁直接修改外部 `ateng-boot` 仓库源码**。
+- **核实状态**：- [ ] `ateng-boot dev` 已实现（[`atengk/ateng-boot#1255`](https://github.com/atengk/ateng-boot/issues/1255)，提交 `e997c440`，`Closes #1255` 待合入 `main` 自动关闭；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `WorkflowEdge.properties`、`FieldPermissionGuard.stripHiddenFields` 及 `WorkflowTemplate.{stripHiddenFields,getTaskVisibleFormData,getInstanceVisibleFormData}`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
 ---
 
 ## 2. `ateng-cloud`（`1.1.1` 正式锁版 · 对齐 `ateng-boot:1.2.1`）
@@ -1117,14 +1127,14 @@
 - **源码锚点**：`packages/flow-vue/src/components/AtengFlowPropertyPanel.vue#L59-L62,#L155-L192`、`AtengFlowViewer.vue#L118-L140`、`AtengFlowCanvas.vue#L146`
 - **期望通用改造**：修复 `isTaskNode` 误匹配 `service-task`/`cc-task` 且漏 `approval-card` 并加属性扩展槽；修复 `AtengFlowViewer` 残留状态清理与边动画实时刷新；导出剥离瞬态保留 `pointsList` 与节点宽高；拆出 `./viewer` 子路径（仅服务自研端）。
 - **关联议题**：[`atengk/ateng-ui#406`](https://github.com/atengk/ateng-ui/issues/406)（服务自研端 `ext-workflow`）
-- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#406`](https://github.com/atengk/ateng-ui/issues/406)，提交 `1e17214` / `4211e10`，`@atengk/flow-vue` 待 `Spec 9D` 接入时推送本地 Yalc；待递进正式版发布并锁回后勾选）
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#406`](https://github.com/atengk/ateng-ui/issues/406)，提交 `1e17214` / `4211e10`，已基于 `4211e10` 重建 `dist` 并通过 `pnpm pack` + `yalc publish --push --replace` 推送至本地 Yalc 仓库就绪，验真 `./viewer` 入口且零 `workspace:*`，待 `Spec 9D` `T5` 接入 `admin-web`；待递进正式版发布并锁回后勾选）
 
 ### [U36] 高优先级（第二阶段 Wave 3 P1 / Spec 9D 阻断前置 · `ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/form-designer-vue` 统一控件命名/选项、`readonly` 修复、子表列权限与拆分 `./renderer`
 
 - **源码锚点**：`packages/form-designer-vue/src/presets/element-plus/{widgets.ts,ecosystem.ts}`、`src/generator/CodeGenerator.ts`、`src/containers/AtengSubForm.vue`
 - **期望通用改造**：统一短名与 `props.options`、补全常用控件适配器、修复 `readonly` 退化及 `elTransferAdapter`、增强 `AtengSubForm` 二级列权限与校验、暴露 `ElUpload` 直传钩子与属性面板、拆出 `./renderer` 纯渲染子路径（仅服务自研端）。
 - **关联议题**：[`atengk/ateng-ui#407`](https://github.com/atengk/ateng-ui/issues/407)（服务自研端 `ext-workflow`）
-- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#407`](https://github.com/atengk/ateng-ui/issues/407)，提交 `238f043` / `4211e10`，`@atengk/form-designer-vue` 待 `Spec 9D` 接入时推送本地 Yalc；待递进正式版发布并锁回后勾选）
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#407`](https://github.com/atengk/ateng-ui/issues/407)，提交 `238f043` / `4211e10`，已基于 `4211e10` 重建 `dist` 并通过 `pnpm pack` + `yalc publish --push --replace` 推送至本地 Yalc 仓库就绪，验真 `./renderer` 与 `./presets/element-plus` 入口且零 `workspace:*`，待 `Spec 9D` `T5` 接入 `admin-web`；待递进正式版发布并锁回后勾选）
 
 ---
 
