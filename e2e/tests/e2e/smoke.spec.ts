@@ -20,6 +20,7 @@ import {
   verifyScreenExtOffEndpointsRejected,
   verifySocialExtOffEndpointsRejected,
   verifyTaskCenterExtOffEndpointsRejected,
+  verifyAuditDiffExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
 import type { DbProbe } from '../../src/probes/db-probe';
 
@@ -223,6 +224,11 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `${targetVariant} smoke`,
     );
     await verifyTaskCenterExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
+    await verifyAuditDiffExtOffEndpointsRejected(
       new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
       adminApi,
       `${targetVariant} smoke`,

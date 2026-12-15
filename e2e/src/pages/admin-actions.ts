@@ -714,6 +714,63 @@ export async function verifyTaskCenterExtOffEndpointsRejected(
 }
 
 /**
+ * 校验 `ext=off` 纯内核模式下字段级数据变更审计扩展接口未挂载或被拒绝（`404`；Cloud 匿名拦截 `401`）。
+ *
+ * @param anonApi      匿名 API 客户端
+ * @param authApi      已登录超管 API 客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名拦截校验开关
+ */
+export async function verifyAuditDiffExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const assertInlineRejected = (
+    status: number,
+    code: number | undefined,
+    msg: string | undefined,
+    allowAnonymous401: boolean,
+    label: string,
+  ): void => {
+    const accepted =
+      status === 404 ||
+      code === 404 ||
+      (allowAnonymous401 && (status === 401 || code === 401));
+    expect(
+      accepted,
+      `${label} 在 ext=off 下预期未挂载(404)或匿名拦截(401)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
+    ).toBe(true);
+  };
+
+  for (const path of [
+    '/admin/ext/audit-diff/page',
+    '/admin/ext/audit-diff/biz-types',
+    '/admin/ext/audit-diff/by-trace?traceId=e2e-ext-off',
+    '/admin/ext/audit-diff/1',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', path);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(raw.status(), body.code, body.msg, false, `${contextLabel} GET ${path}`);
+  }
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwPath of ['/admin/ext/audit-diff/page', '/admin/ext/audit-diff/biz-types']) {
+      const anonRaw = await anonApi.fetchRaw('GET', gwPath);
+      const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+      assertInlineRejected(
+        anonRaw.status(),
+        anonBody.code,
+        anonBody.msg,
+        true,
+        `${contextLabel} 匿名直访 ${gwPath}`,
+      );
+    }
+  }
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例

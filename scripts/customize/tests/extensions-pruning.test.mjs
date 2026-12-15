@@ -6351,7 +6351,7 @@ test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero ne
   assert.deepEqual(auditDiffSpec.adminWeb.extraPaths, ['tests/extensions/extAuditDiffViews.spec.ts']);
   assert.deepEqual(auditDiffSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-audit-diff']);
   assert.deepEqual(auditDiffSpec.adminWebVben.cspellWords, ['auditdiff']);
-  assert.deepEqual(auditDiffSpec.e2e.extraPaths, []);
+  assert.equal(auditDiffSpec.e2e.extraPaths.length, 5);
   assert.deepEqual(auditDiffSpec.compose.markerIds, ['AUDIT_DIFF_COMPOSE']);
   assert.deepEqual(auditDiffSpec.compose.envVars, [
     'SOLID_EXT_AUDIT_DIFF_ENABLED',
@@ -6415,6 +6415,14 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
     copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAuditDiffOnly);
     copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAllAuditDiff);
 
+    const e2eAuditDiffFixtures = [
+      'e2e/src/clients/ext-audit-diff-api-client.ts',
+      'e2e/src/core/ext-audit-diff-rules.ts',
+      'e2e/src/pages/ext-audit-diff-actions.ts',
+      'e2e/tests/e2e/ext-audit-diff.spec.ts',
+      'e2e/tests/unit/ext-audit-diff-rules.spec.ts',
+    ];
+
     const prevCwd = process.cwd();
     let resPrunedAuditDiff;
     let resAuditDiffOnly;
@@ -6425,11 +6433,14 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
         commonCliArgs([
           '--extensions',
           'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center',
+          '--keep-e2e',
           '--allow-prerelease',
         ]),
       );
       process.chdir(dirAuditDiffOnly);
-      resAuditDiffOnly = await runCli(commonCliArgs(['--extensions', 'audit-diff', '--allow-prerelease']));
+      resAuditDiffOnly = await runCli(
+        commonCliArgs(['--extensions', 'audit-diff', '--keep-e2e', '--allow-prerelease']),
+      );
       process.chdir(dirAllAuditDiff);
       resAllAuditDiff = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
     } finally {
@@ -6567,6 +6578,11 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
     );
     assert.equal(prunedAdVbenCspell.words.includes('auditdiff'), false);
 
+    for (const rel of e2eAuditDiffFixtures) {
+      assert.equal(fs.existsSync(path.join(dirPrunedAuditDiff, rel)), false);
+    }
+    assert.equal(fs.existsSync(path.join(dirPrunedAuditDiff, 'e2e', 'tests', 'e2e', 'ext-task-center.spec.ts')), true);
+
     for (const envPath of [
       path.join(dirPrunedAuditDiff, 'deploy', 'compose', '.env.example'),
       path.join(srvPrunedAd, 'deploy', 'compose', '.env.example'),
@@ -6630,6 +6646,11 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
       ),
       true,
     );
+
+    for (const rel of e2eAuditDiffFixtures) {
+      assert.equal(fs.existsSync(path.join(dirAuditDiffOnly, rel)), true);
+    }
+    assert.equal(fs.existsSync(path.join(dirAuditDiffOnly, 'e2e', 'tests', 'e2e', 'ext-task-center.spec.ts')), false);
 
     for (const envPath of [
       path.join(dirAuditDiffOnly, 'deploy', 'compose', '.env.example'),

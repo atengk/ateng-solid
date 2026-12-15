@@ -1416,7 +1416,13 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       cspellWords: ['auditdiff'],
     },
     e2e: {
-      extraPaths: [],
+      extraPaths: [
+        'e2e/src/clients/ext-audit-diff-api-client.ts',
+        'e2e/src/core/ext-audit-diff-rules.ts',
+        'e2e/src/pages/ext-audit-diff-actions.ts',
+        'e2e/tests/e2e/ext-audit-diff.spec.ts',
+        'e2e/tests/unit/ext-audit-diff-rules.spec.ts',
+      ],
     },
     compose: {
       markerIds: ['AUDIT_DIFF_COMPOSE'],

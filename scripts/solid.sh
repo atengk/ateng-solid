@@ -15,7 +15,7 @@
 #   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
 #   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
 #   check   [all|server|admin-web|admin-web-vben] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -154,7 +154,7 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
       --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
@@ -358,9 +358,9 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center) ;;
+      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff) ;;
       *)
-        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message 或 ext-task-center（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center 或 ext-audit-diff（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -382,7 +382,7 @@ validate_runtime_args() {
     OPT_MODE="cloud"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" ) ]]; then
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" ) ]]; then
     log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
     exit 1
   fi
@@ -1985,6 +1985,8 @@ invoke_server_for_mode_with_flags() {
   local ext_message_arg="${21:-}"
   local ext_task_center_arg="${22:-}"
   local ext_task_center_upload_mode_arg="${23:-}"
+  local ext_audit_diff_arg="${24:-}"
+  local ext_audit_diff_retention_days_arg="${25:-}"
   local prev_mode="$OPT_MODE"
   local prev_server_args="$OPT_SERVER_ARGS"
   local prev_server_args_set="$OPT_SERVER_ARGS_SET"
@@ -2075,6 +2077,11 @@ invoke_server_for_mode_with_flags() {
   if [[ "$OPT_TEST_SUITE" == "ext-task-center" && -z "$ext_task_center_arg" && -z "${SOLID_EXT_TASK_CENTER_ENABLED:-}" ]]; then
     ext_task_center_val="true"
   fi
+  local ext_audit_diff_val="${ext_audit_diff_arg:-${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}}"
+  local ext_audit_diff_retention_days_val="${ext_audit_diff_retention_days_arg:-${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}}"
+  if [[ "$OPT_TEST_SUITE" == "ext-audit-diff" && -z "$ext_audit_diff_arg" && -z "${SOLID_EXT_AUDIT_DIFF_ENABLED:-}" ]]; then
+    ext_audit_diff_val="true"
+  fi
   local shared_boot_rt_val="false"
   if [[ "$ext_notice_rt_val" == "true" || "$ext_screen_rt_val" == "true" ]]; then
     shared_boot_rt_val="true"
@@ -2153,6 +2160,12 @@ invoke_server_for_mode_with_flags() {
   fi
   if [[ "$ext_task_center_val" == "true" && "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.task-center.upload-mode="* ]]; then
     flag_args="${flag_args} --ateng.solid.ext.task-center.upload-mode=${ext_task_center_upload_mode_val}"
+  fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.audit-diff.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.solid.ext.audit-diff.enabled=${ext_audit_diff_val}"
+  fi
+  if [[ "$ext_audit_diff_val" == "true" && "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.audit-diff.retention-days="* ]]; then
+    flag_args="${flag_args} --ateng.solid.ext.audit-diff.retention-days=${ext_audit_diff_retention_days_val}"
   fi
   local sms_enabled_env="${SOLID_SMS_ENABLED:-false}"
   local sms_default_channel_env="${SOLID_SMS_DEFAULT_CHANNEL:-}"
@@ -2287,6 +2300,8 @@ invoke_server_for_mode_with_flags() {
   SOLID_EXT_MESSAGE_ENABLED="$ext_message_val" \
   SOLID_EXT_TASK_CENTER_ENABLED="$ext_task_center_val" \
   SOLID_EXT_TASK_CENTER_UPLOAD_MODE="$ext_task_center_upload_mode_val" \
+  SOLID_EXT_AUDIT_DIFF_ENABLED="$ext_audit_diff_val" \
+  SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS="$ext_audit_diff_retention_days_val" \
   SOLID_SOCIAL_ENABLED="$social_boot_enabled_env" \
   SOLID_SMS_ENABLED="$sms_enabled_env" \
   SOLID_SMS_DEFAULT_CHANNEL="$sms_default_channel_env" \
@@ -2368,7 +2383,7 @@ cleanup_test_server_state() {
     restart)
       log_info "正在还原后端开关配置并重启服务 (captcha=$TEST_RESTORE_CAPTCHA, tenant=$TEST_RESTORE_TENANT)..."
       OPT_BUILD=false
-      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" || {
+      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" || {
         log_warn "还原重启后端服务失败，请手动检查服务状态"
       }
       ;;
@@ -2378,7 +2393,7 @@ cleanup_test_server_state() {
       invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" stop "" "" || {
         log_warn "停止临时切换模式后端失败，请手动检查服务状态"
       }
-      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" || {
+      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" || {
         log_warn "还原初始后端模式 ($restore_prev_mode) 失败，请手动检查服务状态"
       }
       ;;
@@ -2438,7 +2453,7 @@ prepare_test_server_flags() {
   local action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
   IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
 
-  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" ) ]]; then
+  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" ) ]]; then
     action="restart"
     restore_mode="restart"
     target_captcha="${desired_captcha:-${cur_captcha:-false}}"
@@ -2493,6 +2508,7 @@ prepare_test_server_flags() {
       local flag_ext_auth_mfa="" flag_ext_auth_mfa_policy="" flag_ext_open_platform=""
       local flag_ext_screen="" flag_ext_screen_rt="" flag_ext_screen_demo=""
       local flag_ext_message="" flag_ext_task_center="" flag_ext_task_center_upload_mode=""
+      local flag_ext_audit_diff="" flag_ext_audit_diff_retention_days=""
       if [[ "$OPT_TEST_SUITE" == "ext-file" ]]; then
         flag_ext_file="${SOLID_EXT_FILE_ENABLED:-true}"
       elif [[ "$OPT_TEST_SUITE" == "ext-notice" ]]; then
@@ -2530,9 +2546,12 @@ prepare_test_server_flags() {
       elif [[ "$OPT_TEST_SUITE" == "ext-task-center" ]]; then
         flag_ext_task_center="${SOLID_EXT_TASK_CENTER_ENABLED:-true}"
         flag_ext_task_center_upload_mode="${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}"
+      elif [[ "$OPT_TEST_SUITE" == "ext-audit-diff" ]]; then
+        flag_ext_audit_diff="${SOLID_EXT_AUDIT_DIFF_ENABLED:-true}"
+        flag_ext_audit_diff_retention_days="${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}"
       fi
       log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
-      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy" "$flag_ext_open_platform" "$flag_ext_screen" "$flag_ext_screen_rt" "$flag_ext_screen_demo" "$flag_ext_message" "$flag_ext_task_center" "$flag_ext_task_center_upload_mode"
+      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy" "$flag_ext_open_platform" "$flag_ext_screen" "$flag_ext_screen_rt" "$flag_ext_screen_demo" "$flag_ext_message" "$flag_ext_task_center" "$flag_ext_task_center_upload_mode" "$flag_ext_audit_diff" "$flag_ext_audit_diff_retention_days"
       TEST_DETECTED_CAPTCHA="${target_captcha:-true}"
       TEST_DETECTED_TENANT="${target_tenant:-false}"
       ;;
@@ -2651,12 +2670,12 @@ cmd_test() {
   local initial_desired_tenant="" initial_desired_captcha=""
   if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
     initial_desired_tenant="$OPT_TEST_TENANT"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" ]]; then
     initial_desired_tenant="true"
   fi
   if [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]]; then
     initial_desired_captcha="$OPT_TEST_CAPTCHA"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" ]]; then
     initial_desired_captcha="false"
   elif [[ "$OPT_TEST_SUITE" == "ext-auth-otp" ]]; then
     initial_desired_captcha="true"
@@ -2718,7 +2737,7 @@ cmd_test() {
         "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" \
         "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" \
         "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" \
-        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" || {
+        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" || {
         test_rc=$?
         break
       }

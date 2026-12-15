@@ -47,56 +47,82 @@ export async function verifyReadOnlyOperLogThroughUi(
     expectedOperateLabel: string;
     expectedBrowser: string;
     expectedOs: string;
+    expectAuditDiffExtOff?: boolean;
   },
 ): Promise<void> {
-  await navigateAndLoadGet<PageResult<OperLogItem>>(
-    page,
-    '操作日志',
-    '/system/oper-log',
-    'sys-oper-log-page',
-    '/admin/system/log/oper/page',
-  );
+  const expectAuditDiffOff = options.expectAuditDiffExtOff ?? true;
+  const capturedAuditDiffUrls: string[] = [];
+  const auditDiffReqListener = (req: { url: () => string }): void => {
+    const url = req.url();
+    if (url.includes('/admin/ext/audit-diff')) {
+      capturedAuditDiffUrls.push(url);
+    }
+  };
+  if (expectAuditDiffOff) {
+    page.on('request', auditDiffReqListener);
+  }
+  try {
+    await navigateAndLoadGet<PageResult<OperLogItem>>(
+      page,
+      '操作日志',
+      '/system/oper-log',
+      'sys-oper-log-page',
+      '/admin/system/log/oper/page',
+    );
 
-  const pageRoot = page.getByTestId('sys-oper-log-page').first();
-  await assertContainerStrictlyReadOnly(pageRoot, '操作日志页');
+    const pageRoot = page.getByTestId('sys-oper-log-page').first();
+    await assertContainerStrictlyReadOnly(pageRoot, '操作日志页');
 
-  const filtered = await filterByTestIdInput<PageResult<OperLogItem>>(
-    page,
-    'oper-log-query-user',
-    options.operatorUsername,
-    '/admin/system/log/oper/page',
-  );
-  const targetRow = (filtered.records ?? []).find(
-    (item) => item.module === '系统参数' && item.operateType === 2,
-  );
-  expect(targetRow, `操作日志应检索到 ${options.operatorUsername} 的修改系统参数记录`).toBeDefined();
+    const filtered = await filterByTestIdInput<PageResult<OperLogItem>>(
+      page,
+      'oper-log-query-user',
+      options.operatorUsername,
+      '/admin/system/log/oper/page',
+    );
+    const targetRow = (filtered.records ?? []).find(
+      (item) => item.module === '系统参数' && item.operateType === 2,
+    );
+    expect(targetRow, `操作日志应检索到 ${options.operatorUsername} 的修改系统参数记录`).toBeDefined();
 
-  const matchedTr = resolveTableBodyLocator(page, variant)
-    .locator('tr', { hasText: options.operatorUsername })
-    .first();
-  await expect(matchedTr).toContainText(options.expectedOperateLabel);
-  await expect(matchedTr).toContainText('成功');
+    const matchedTr = resolveTableBodyLocator(page, variant)
+      .locator('tr', { hasText: options.operatorUsername })
+      .first();
+    await expect(matchedTr).toContainText(options.expectedOperateLabel);
+    await expect(matchedTr).toContainText('成功');
 
-  const detailRespPromise = page.waitForResponse(
-    (resp) =>
-      resp.url().includes(`/admin/system/log/oper/${targetRow!.id}`) &&
-      resp.request().method() === 'GET',
-  );
-  await visibleByTestId(page, `oper-log-detail-btn-${targetRow!.id}`).click();
-  await unwrapResultResponse<OperLogItem>(await detailRespPromise, '加载操作日志详情');
+    const detailRespPromise = page.waitForResponse(
+      (resp) =>
+        resp.url().includes(`/admin/system/log/oper/${targetRow!.id}`) &&
+        resp.request().method() === 'GET',
+    );
+    await visibleByTestId(page, `oper-log-detail-btn-${targetRow!.id}`).click();
+    await unwrapResultResponse<OperLogItem>(await detailRespPromise, '加载操作日志详情');
 
-  const detailBody = page.getByTestId('oper-log-detail-body').last();
-  await expect(detailBody).toBeVisible();
-  await expect(detailBody).toContainText(options.operatorUsername);
-  await expect(detailBody).toContainText(options.expectedBrowser);
-  await expect(detailBody).toContainText(options.expectedOs);
+    const detailBody = page.getByTestId('oper-log-detail-body').last();
+    await expect(detailBody).toBeVisible();
+    await expect(detailBody).toContainText(options.operatorUsername);
+    await expect(detailBody).toContainText(options.expectedBrowser);
+    await expect(detailBody).toContainText(options.expectedOs);
 
-  const reqParamsPre = page.getByTestId('oper-log-req-params').last();
-  await expect(reqParamsPre).toContainText('[EXCLUDED]');
-  const reqText = (await reqParamsPre.textContent()) ?? '';
-  expect(reqText).not.toContain(options.forbiddenPlaintext);
+    const reqParamsPre = page.getByTestId('oper-log-req-params').last();
+    await expect(reqParamsPre).toContainText('[EXCLUDED]');
+    const reqText = (await reqParamsPre.textContent()) ?? '';
+    expect(reqText).not.toContain(options.forbiddenPlaintext);
 
-  await page.getByRole('button', { name: /关\s*闭/ }).last().click();
+    if (expectAuditDiffOff) {
+      await expect(page.getByTestId('audit-diff-oper-log-panel')).toHaveCount(0);
+      expect(
+        capturedAuditDiffUrls,
+        `ext=off 打开操作日志详情抽屉严禁请求 /admin/ext/audit-diff/**，实际捕获: ${capturedAuditDiffUrls.join(', ')}`,
+      ).toEqual([]);
+    }
+
+    await page.getByRole('button', { name: /关\s*闭/ }).last().click();
+  } finally {
+    if (expectAuditDiffOff) {
+      page.off('request', auditDiffReqListener);
+    }
+  }
 }
 
 /**
