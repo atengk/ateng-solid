@@ -29,7 +29,8 @@
 | 可插拔扩展：`ext-message` 多通道消息中心 | `@ext-message` | Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` 纯内核无 `57000`/全接口拒止、自研与 VBen 双端渠道留空编辑与 `is_test=1` 连通性试发、模板未声明变量报错与 `<iframe sandbox="">` 后端权威预览、零 PII 内部选人混发、本地独立 Mock Receiver（`500 -> 200`）真投递失败密文挂起与不可变重发 CAS 闭环（`retry_resolved=1` + 成功清密文）及 `allow-platform-fallback` 平台共享兜底与短信归属锁定隔离（`118008`/`118017`/`118018`） | `message-webhook-mock-receiver.ts` · `ext-message-api-client.ts` · `ext-message-actions.ts` · `ext-message-rules.ts` | [`ext-message.spec.ts`](./tests/e2e/ext-message.spec.ts) |
 | 可插拔扩展：`ext-task-center` 异步任务中心 | `@ext-task-center` | Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` 纯内核无 `task-center-header-trigger`/全接口拒止与 `sys_user` 双模式开关隐藏、`58000~58002` 套餐门控、`sys_user_export` 异步导出抽屉追踪/产物下载/DB `v1:` 密文与 VO 零 `paramsJson` 泄漏、`>500` 行混合 `sys_user_import` 部分提交 `PARTIAL_SUCCESS` 与脱敏预览/`《纠错清单.xlsx》` 及写库禁重跑（`119008`）、只读不可变重跑（`rerun_from_task_id`）、IDOR 防枚举 `119001` 与 `/manage/**` 零下载重跑 + UI 带原因强制取消、超管切观察租户抽屉状态瞬清及 Redis 零明文 | `ext-task-center-api-client.ts` · `ext-task-center-actions.ts` · `ext-task-center-rules.ts` | [`ext-task-center.spec.ts`](./tests/e2e/ext-task-center.spec.ts) |
 | 可插拔扩展：`ext-audit-diff` 数据变更审计 | `@ext-audit-diff` | Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、套餐门控 `60000~60001` 与未授套餐 `403`、`ext=off` 纯内核无 `/ext/audit-diff` 与操作日志抽屉零请求/零面板、休眠扩展菜单零回流与上下文标签校验、用户建改删及脱敏/改密 `***[ENCRYPTED_CHANGED]`、敏感配置 `***[PROTECTED]`、个人中心跨壳 `ownerTenantId=0` 观察隔离、异常回滚零幻影落库探针、`'oper-log-detail'` 插槽与 `/ext/audit-diff` ⇄ `/system/oper-log` `?traceId=` 双向跳转、写请求 `405` 拒止 | `ext-audit-diff-api-client.ts` · `ext-audit-diff-actions.ts` · `ext-audit-diff-rules.ts` | [`ext-audit-diff.spec.ts`](./tests/e2e/ext-audit-diff.spec.ts) |
-| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 12 个扩展纯规则/RFC 6238/Mock IdP/Webhook Receiver 协议断言（21 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `totp.ts` · `ext-*-rules.ts` · `oidc-mock-idp.ts` · `webhook-mock-receiver.ts` · `message-webhook-mock-receiver.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
+| 可插拔扩展：`ext-sso-server` 企业统一身份源 | `@ext-sso-server` | Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` 双端下线与协议 7 端点拒止、零菜单+MFA 登录过 `/sso/consent` Scope 裁剪与 PKCE `S256`、`RS256` JWKS/`at_hash`/方案 A 严谨验证、Public 客户端刷新轮转、Discovery/JWKS 与动态白名单 CORS + Redis `solid:ext:sso-server:cors:origins`、客户端密钥宽限期双活与吊销、管理台三页签及个人中心「已授权应用」撤权、RP 登出（`logout-primary-session=false`）与 JWK 轮换及多租户隔离与 `/403`/Open Redirect 守卫 | `ext-sso-server-api-client.ts` · `ext-sso-server-actions.ts` · `ext-sso-server-rules.ts` | [`ext-sso-server.spec.ts`](./tests/e2e/ext-sso-server.spec.ts) |
+| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 13 个扩展纯规则/RFC 6238/Mock IdP/Webhook Receiver/OIDC IdP 协议断言（22 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `totp.ts` · `ext-*-rules.ts` · `oidc-mock-idp.ts` · `webhook-mock-receiver.ts` · `message-webhook-mock-receiver.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
 
 ---
 
@@ -119,7 +120,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 
 | `--suite` 值 | 对应标签过滤 (`grep` / `grepInvert`) | 默认开关约定 | 备注与约束 |
 | :--- | :--- | :--- | :--- |
-| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`、`@ext-auth-otp`、`@ext-job-local`、`@ext-auth-social`、`@ext-auth-mfa`、`@ext-open-platform`、`@ext-screen`、`@screen-degraded`、`@ext-message`、`@ext-task-center`、`@ext-audit-diff`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
+| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`、`@ext-auth-otp`、`@ext-job-local`、`@ext-auth-social`、`@ext-auth-mfa`、`@ext-open-platform`、`@ext-screen`、`@screen-degraded`、`@ext-message`、`@ext-task-center`、`@ext-audit-diff`、`@ext-sso-server`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
 | `smoke` | `--grep @smoke`（等价 `--smoke`） | 要求 `captcha=false` | 快速核验双端登录、纯内核路由菜单与 `e2e_` 基础 CRUD |
 | `tenant` | `@tenant-off` / `@tenant-on` | 要求 `captcha=false`；支持 `--tenant matrix` | 全生命周期验证多租户关闭/开启双态 |
 | `auth` | `@captcha-on` / `@auth-security` | 支持 `--captcha matrix`（先开后关） | 覆盖图形验证码开启态与防枚举/锁定/改密强退安全态 |
@@ -136,6 +137,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 | `ext-message` | `--grep @ext-message` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_MESSAGE_ENABLED=true`，自动拉起群机器人 Mock Receiver（[`message-webhook-mock-receiver.ts`](./src/mocks/message-webhook-mock-receiver.ts)） | 拒绝组合 `--captcha true`；支持 `--mode monolith \| cloud` 双端双态闭环验收 |
 | `ext-task-center` | `--grep @ext-task-center` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_TASK_CENTER_ENABLED=true`、`SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO` | 拒绝组合 `--captcha true`；零外部 Mock 进程，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
 | `ext-audit-diff` | `--grep @ext-audit-diff` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_AUDIT_DIFF_ENABLED=true`、`SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180` | 拒绝组合 `--captcha true`；零外部 Mock 进程，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
+| `ext-sso-server` | `--grep @ext-sso-server` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_SSO_SERVER_ENABLED=true`、`SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=true` 并按需激活 `auth-mfa`（`OPTIONAL`） | 拒绝组合 `--captcha true`；环回回调在浏览器路由无害截获，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
 
 4. **边界与防御**：
    - `orchestration.ts` 对 `monolith` 全量默认排除 `@cloud`（`grepInvert` 追加 `@cloud`），防止误连接未启动的 `28101`/`28102` 内部端口；`--suite cloud` 与 `--mode monolith` 显式组合时脚本前置拒绝；
@@ -190,7 +192,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 3. **边界与防御**：
    - 若直接调用 Playwright 跑 `@cloud` 而内部壳未就绪，[`assertCloudInternalShellsReady`](./src/clients/cloud-probe-client.ts) 先行探测 `/actuator/health/readiness` 并立即报错提示标准启动命令，避免误报晦涩连接异常。
 
-### 3.6 可插拔扩展十二域验收闭环 (`ext-file` / `ext-notice` / `ext-openapi` / `ext-auth-otp` / `ext-job-local` / `ext-auth-social` / `ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message` / `ext-task-center` / `ext-audit-diff`)
+### 3.6 可插拔扩展十三域验收闭环 (`ext-file` / `ext-notice` / `ext-openapi` / `ext-auth-otp` / `ext-job-local` / `ext-auth-social` / `ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message` / `ext-task-center` / `ext-audit-diff` / `ext-sso-server`)
 
 1. **专属配置**（通过 `scripts/solid.sh` 自动切配并测后还原，或通过环境变量注入）：
    - 当执行 `--suite ext-file`、`--suite ext-notice`、`--suite ext-openapi` 或 `--suite ext-job-local` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`，并自动开启对应扩展开关（`SOLID_EXT_FILE_ENABLED` / `SOLID_EXT_NOTICE_ENABLED` + `SOLID_EXT_NOTICE_REALTIME_ENABLED` / `SOLID_EXT_OPENAPI_ENABLED` / `SOLID_EXT_JOB_LOCAL_ENABLED` + `SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED`），测后自动恢复初始状态；
@@ -202,6 +204,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
    - 当执行 `--suite ext-message` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_MESSAGE_ENABLED=true`，在 `127.0.0.1` 随机空闲端口自动拉起独立的群机器人 Webhook Mock Receiver（[`src/mocks/message-webhook-mock-receiver.ts`](./src/mocks/message-webhook-mock-receiver.ts)）注入 `E2E_MESSAGE_WEBHOOK_MOCK_URL`，同时向后端自动注入 `ateng.solid.ext.message.allow-platform-fallback=true`、`ateng.solid.ext.message.allow-private-webhook-in-non-prod=true` 及 `ateng.boot.{sms,mail}.sandbox.{enabled,log-only}=true`，测后自动停机清理并还原服务状态。
    - 当执行 `--suite ext-task-center` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_TASK_CENTER_ENABLED=true` 与 `SOLID_EXT_TASK_CENTER_UPLOAD_MODE=${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}`（无额外外部 Mock 进程依赖），测后自动还原服务状态。
    - 当执行 `--suite ext-audit-diff` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_AUDIT_DIFF_ENABLED=true` 与 `SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}`（无额外外部 Mock 进程依赖），测后自动还原服务状态。
+   - 当执行 `--suite ext-sso-server` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_SSO_SERVER_ENABLED=true`、`SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=true` 并联动开启 `SOLID_EXT_AUTH_MFA_ENABLED=true`（`OPTIONAL`），环回回调由 Playwright 浏览器路由无害截获，测后自动还原服务状态。
 2. **真实调用与断言切片**：
 
 ```bash
@@ -264,6 +267,10 @@ bash scripts/solid.sh test all --mode cloud --suite ext-task-center
 # 14. ext-audit-diff 数据变更审计（双端双态全生命周期黑盒闭环，无需 Mock 进程）
 bash scripts/solid.sh test all --suite ext-audit-diff
 bash scripts/solid.sh test all --mode cloud --suite ext-audit-diff
+
+# 15. ext-sso-server 企业统一身份源（双端双态 14 场景 + Cloud 零信任闭环）
+bash scripts/solid.sh test all --suite ext-sso-server
+bash scripts/solid.sh test all --mode cloud --suite ext-sso-server
 ```
 
    - **`ext-file`**：校验未购套餐菜单隐藏与 `403` 拦截、个人中心头像 `<=2MB` 图片防线 `100004`、`SERVER_PROXY`/`AUTO` 上传、8KB 魔数安全闸、公开/预签名外链与 XSS 转义预览，以及 [`ext-file-longtail.spec.ts`](./tests/e2e/ext-file-longtail.spec.ts) 中的实时取消 `abort`/重试、上传中途切租户中止与 `uploadToken` 篡改 `110004`、PDF `iframe` 预览及选中超 50 条禁止发起 `DELETE`；
@@ -278,6 +285,7 @@ bash scripts/solid.sh test all --mode cloud --suite ext-audit-diff
    - **`ext-message`**：依托独立可控群机器人 Mock Receiver（[`message-webhook-mock-receiver.ts`](./src/mocks/message-webhook-mock-receiver.ts)，零被测服务端后门）与非生产 SMS/Mail 沙箱在单体与 Cloud 双态、自研与 VBen 双端贯通校验 Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、渠道密文落库 + 编辑留空不改 + 详情零明文 + 连通性试发（`is_test=1` 禁重发）、声明变量校准与 `<iframe sandbox="" referrerpolicy="no-referrer">` 后端权威 HTML 预览及防 XSS 校验、零 PII 内部在职选人与显式目标混发、`500 -> 200` 真实 HTTP 投递失败密文快照与 UI 不可变重发 CAS 闭环（`retry_resolved=1` + 成功后清密文），以及 `allow-platform-fallback=true` 下仅平台 `platform_shared=1` 共享 SMS/EMAIL 兜底而群机器人跨租户拒止（`118008`/`118017`）与租户自建短信模板路由锁（`118018`）。
    - **`ext-task-center`**：在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳直击 `/admin/ext/task-center/**` 缺 `SA-SAME-TOKEN` `403`、套餐 `58000~58002` 门控显隐与 `403` 拦截、用户管理页 `sys_user_export` 异步导出非误导提示 + 顶栏抽屉追踪 + 5 分钟短链下载 `.xlsx` + DB `ext_async_task` `v1:` 密文与 VO 零 `paramsJson` 泄漏、`>500` 行混合 `sys_user_import` 切换大批量异步导入 `PARTIAL_SUCCESS`（`source_cleaned=1` + 脱敏预览弹窗与流式《纠错清单.xlsx》+ 写库禁重跑 `119008`）、只读导出任务不可变重跑（`rerun_from_task_id` 独立成行）、同租户 IDOR 与跨租户防枚举 `119001`、`/manage/**` 治理 Tab 物理零下载重跑及 UI 带原因强制取消，以及超管切入观察租户时顶栏抽屉状态瞬时清空与 Redis 零明文巡检。
    - **`ext-audit-diff`**：在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳直击 `/admin/ext/audit-diff/**` 缺 `SA-SAME-TOKEN` `403` 与 `POST / DELETE / PUT / PATCH` `405` 拒止、套餐 `60000~60001` 门控显隐与 `403` 拦截、休眠扩展菜单零回流与上下文关联标签解析、用户建改删（`CREATE`/`UPDATE`/`DELETE`）及 PII `MASKED` / 改密 `***[ENCRYPTED_CHANGED]`、敏感配置 `***[PROTECTED]` 遮罩、`@OperateLog` 跨库 `ext_audit_diff.trace_id` 实时直落（含个人中心个人资料修改 `ownerTenantId=0` 平台观测隔离）、异常事务回滚零幻影落库探针、操作日志 `'oper-log-detail'` 扩展面板与 `/ext/audit-diff` ⇄ `/system/oper-log` `?traceId=` 双向跳转及跨租户 `121001` 防枚举隔离。
+   - **`ext-sso-server`**：在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳直击 `/.well-known/openid-configuration`、`/oauth2/**` 与 `/admin/ext/sso-server/**` 缺 `SA-SAME-TOKEN` `403` 拦截、零菜单+MFA 员工经 `/sso/consent` Scope 裁剪与 PKCE `S256` 换票、`RS256` JWKS 零私钥及 `id_token` / `at_hash` / 方案 A 裁剪断言、Public 客户端刷新轮转、Discovery/JWKS 与动态白名单 CORS + Redis `solid:ext:sso-server:cors:origins` 投影、密钥宽限期双活与吊销、`ext=off` 双端下线、个人中心「已授权应用」与管理台三页签联动撤权、RP-Initiated Logout（`logout-primary-session=false`）及 JWK 密钥轮换与多租户隔离。
 3. **边界与防御**：
    - `ext-openapi` 仅在非 `prod` Profile 下生效；当服务处于 `realtime=false` 时，`@notice-degraded` 与 `@screen-degraded` 须分别通过 `-- --grep @notice-degraded` / `-- --grep @screen-degraded` 单独触发，避免与实时流断言混淆。
 
@@ -319,6 +327,7 @@ bash scripts/solid.sh test all --mode cloud --suite ext-audit-diff
 | `E2E_WEBHOOK_MOCK_URL` | `""`（由 `solid.sh` 自动启动并注入） | 开放平台 Webhook Mock 地址 | 可选覆盖为预启动的 `ext-open-platform` Mock Receiver 基地址 |
 | `E2E_MESSAGE_WEBHOOK_MOCK_URL` | `""`（由 `solid.sh` 自动启动并注入） | 消息中心 Mock Webhook 地址 | 可选覆盖为预启动的 `ext-message` 群机器人 Mock Receiver 基地址 |
 | `SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS` | `180` | 数据变更审计保留天数 | 可选覆盖 `--suite ext-audit-diff` 自动启用扩展时的 `ateng.solid.ext.audit-diff.retention-days` 注入值 |
+| `SOLID_EXT_SSO_SERVER_ISSUER` / `ADMIN_ORIGIN` / `ALLOW_INSECURE_HTTP` | `http://127.0.0.1:28100` / `http://localhost:28000` / `true` | 企业统一身份源测试参数 | 可选覆盖 `--suite ext-sso-server` 自动启用扩展时的 `ateng.solid.ext.sso-server.*` 注入值 |
 
 ### 5.2 包级脚本、透传调试与排查常用指令
 
@@ -350,6 +359,7 @@ bash scripts/solid.sh test all --suite ext-screen                 # 扩展：实
 bash scripts/solid.sh test all --suite ext-message                # 扩展：多通道消息中心双端双态验收
 bash scripts/solid.sh test all --suite ext-task-center            # 扩展：异步任务中心双端双态验收
 bash scripts/solid.sh test all --suite ext-audit-diff             # 扩展：数据变更审计双端双态验收
+bash scripts/solid.sh test all --suite ext-sso-server             # 扩展：企业统一身份源双端双态验收
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 
 # 3. 尾随 -- 透传 Playwright 调试参数（单文件、有头浏览器、指定单 Project）

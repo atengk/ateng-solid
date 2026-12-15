@@ -126,6 +126,17 @@ export class RedisProbe {
   }
 
   /**
+   * 查询指定 Set 集合键的全部成员（键不存在时返回空数组）。
+   *
+   * @param relativeKey 业务键名或原始完整键名
+   * @param usePrefix   是否自动拼接全局 `key-prefix`（默认 `true`；扩展专属固定前缀键传 `false`）
+   * @return 集合成员字符串数组
+   */
+  async smembers(relativeKey: string, usePrefix = true): Promise<string[]> {
+    return this.client.smembers(this.resolveKey(relativeKey, usePrefix));
+  }
+
+  /**
    * 查询指定键的剩余生存时间（秒）：`-2` 表示不存在，`-1` 表示永不过期。
    *
    * @param relativeKey 业务键名或原始完整键名

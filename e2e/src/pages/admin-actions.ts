@@ -771,6 +771,112 @@ export async function verifyAuditDiffExtOffEndpointsRejected(
 }
 
 /**
+ * 校验统一身份源扩展停用（`ext=off`）时，协议 7 端点、两阶段授权桥接及 `/admin/ext/sso-server/**` 管理端接口均未挂载或受控拒止（零静默旁路）。
+ */
+export async function verifySsoServerExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const assertInlineRejected = (
+    status: number,
+    code: number | undefined,
+    msg: string | undefined,
+    allowAnonymous401: boolean,
+    label: string,
+  ): void => {
+    const accepted =
+      status === 404 ||
+      code === 404 ||
+      (allowAnonymous401 && (status === 401 || code === 401 || status === 403 || code === 403));
+    expect(
+      accepted,
+      `${label} 在 ext=off 下预期未挂载(404)或匿名/权限受控拦截(401/403)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
+    ).toBe(true);
+  };
+
+  for (const protocolGetPath of [
+    '/.well-known/openid-configuration',
+    '/.well-known/jwks.json',
+    '/oauth2/authorize',
+    '/oauth2/userinfo',
+    '/oauth2/logout',
+  ]) {
+    const raw = await anonApi.fetchRaw('GET', protocolGetPath);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(
+      raw.status(),
+      body.code,
+      body.msg,
+      true,
+      `${contextLabel} GET ${protocolGetPath}`,
+    );
+  }
+
+  for (const protocolPostPath of ['/oauth2/token', '/oauth2/revoke']) {
+    const raw = await anonApi.fetchRaw('POST', protocolPostPath);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(
+      raw.status(),
+      body.code,
+      body.msg,
+      true,
+      `${contextLabel} POST ${protocolPostPath}`,
+    );
+  }
+
+  for (const manageGetPath of [
+    '/admin/ext/sso-server/clients/page',
+    '/admin/ext/sso-server/grants/page',
+    '/admin/ext/sso-server/keys/overview',
+    '/admin/ext/sso-server/personal/grants',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', manageGetPath);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(
+      raw.status(),
+      body.code,
+      body.msg,
+      false,
+      `${contextLabel} GET ${manageGetPath}`,
+    );
+  }
+
+  const inspectRaw = await authApi.fetchRaw('POST', '/admin/ext/sso-server/authorize/inspect', {
+    data: { authReqId: 'ext-off-probe' },
+  });
+  const inspectBody = (await inspectRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertInlineRejected(
+    inspectRaw.status(),
+    inspectBody.code,
+    inspectBody.msg,
+    false,
+    `${contextLabel} POST /admin/ext/sso-server/authorize/inspect`,
+  );
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwPath of [
+      '/admin/ext/sso-server/clients/page',
+      '/admin/ext/sso-server/keys/overview',
+    ]) {
+      const anonRaw = await anonApi.fetchRaw('GET', gwPath);
+      const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+      assertInlineRejected(
+        anonRaw.status(),
+        anonBody.code,
+        anonBody.msg,
+        true,
+        `${contextLabel} 匿名直访 ${gwPath}`,
+      );
+    }
+  }
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例

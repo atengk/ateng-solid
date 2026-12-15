@@ -1559,7 +1559,13 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       ],
     },
     e2e: {
-      extraPaths: [],
+      extraPaths: [
+        'e2e/src/clients/ext-sso-server-api-client.ts',
+        'e2e/src/core/ext-sso-server-rules.ts',
+        'e2e/src/pages/ext-sso-server-actions.ts',
+        'e2e/tests/e2e/ext-sso-server.spec.ts',
+        'e2e/tests/unit/ext-sso-server-rules.spec.ts',
+      ],
     },
     compose: {
       markerIds: ['SSO_SERVER_COMPOSE'],

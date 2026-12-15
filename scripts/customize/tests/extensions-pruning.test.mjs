@@ -6791,7 +6791,13 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
     'ssosec',
     'userinfo',
   ]);
-  assert.deepEqual(ssoSpec.e2e.extraPaths, []);
+  assert.deepEqual(ssoSpec.e2e.extraPaths, [
+    'e2e/src/clients/ext-sso-server-api-client.ts',
+    'e2e/src/core/ext-sso-server-rules.ts',
+    'e2e/src/pages/ext-sso-server-actions.ts',
+    'e2e/tests/e2e/ext-sso-server.spec.ts',
+    'e2e/tests/unit/ext-sso-server-rules.spec.ts',
+  ]);
   assert.deepEqual(ssoSpec.compose.markerIds, ['SSO_SERVER_COMPOSE']);
   assert.deepEqual(ssoSpec.compose.envVars, [
     'SOLID_EXT_SSO_SERVER_ENABLED',
@@ -6869,6 +6875,14 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     copyRealWorkspaceWithoutHeavyDirs(realRoot, dirSsoOnly);
     copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAllSso);
 
+    const e2eSsoServerFixtures = [
+      'e2e/src/clients/ext-sso-server-api-client.ts',
+      'e2e/src/core/ext-sso-server-rules.ts',
+      'e2e/src/pages/ext-sso-server-actions.ts',
+      'e2e/tests/e2e/ext-sso-server.spec.ts',
+      'e2e/tests/unit/ext-sso-server-rules.spec.ts',
+    ];
+
     const prevCwd = process.cwd();
     let resPrunedSso;
     let resJointPruned;
@@ -6880,6 +6894,7 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
         commonCliArgs([
           '--extensions',
           'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff',
+          '--keep-e2e',
           '--allow-prerelease',
         ]),
       );
@@ -6892,7 +6907,9 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
         ]),
       );
       process.chdir(dirSsoOnly);
-      resSsoOnly = await runCli(commonCliArgs(['--extensions', 'sso-server', '--allow-prerelease']));
+      resSsoOnly = await runCli(
+        commonCliArgs(['--extensions', 'sso-server', '--keep-e2e', '--allow-prerelease']),
+      );
       process.chdir(dirAllSso);
       resAllSso = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
     } finally {
@@ -7048,6 +7065,10 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
       assert.equal(envText.includes('EXT:SSO_SERVER_COMPOSE'), false);
       assert.equal(/^[A-Z0-9_]*EXT_SSO_SERVER_/m.test(envText), false);
     }
+    for (const rel of e2eSsoServerFixtures) {
+      assert.equal(fs.existsSync(path.join(dirPrunedSso, rel)), false);
+    }
+    assert.equal(fs.existsSync(path.join(dirPrunedSso, 'e2e', 'tests', 'e2e', 'ext-audit-diff.spec.ts')), true);
 
     // 2. 组合 2：联合裁剪 sso-server + audit-diff + task-center + auth-social
     assert.equal(resJointPruned.exitCode, 0);
@@ -7178,6 +7199,10 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
       assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
       assert.match(envText, /^ACME_ERP_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
     }
+    for (const rel of e2eSsoServerFixtures) {
+      assert.equal(fs.existsSync(path.join(dirSsoOnly, rel)), true);
+    }
+    assert.equal(fs.existsSync(path.join(dirSsoOnly, 'e2e', 'tests', 'e2e', 'ext-audit-diff.spec.ts')), false);
 
     // 4. 组合 4：全保留（--extensions all）-> sso-server 与其余扩展完整共存，双红线全绿
     assert.equal(resAllSso.exitCode, 0);
