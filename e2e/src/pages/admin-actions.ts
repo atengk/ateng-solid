@@ -641,12 +641,86 @@ export async function verifyMessageExtOffEndpointsRejected(
 }
 
 /**
+ * 校验 `ext=off` 纯内核基线下 `ext-task-center` 全接口未挂载（已登录返 `404`；Cloud 网关匿名拦截 `401`/`404`）。
+ * 严禁引入任何 `ext-task-center-*` 文件，确保白标裁剪移除扩展 E2E 资产后本模块零耦合可编译。
+ *
+ * @param anonApi      匿名基础 API 客户端
+ * @param authApi      已认证管理员 API 客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名拦截校验开关
+ */
+export async function verifyTaskCenterExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const assertInlineRejected = (
+    status: number,
+    code: number | undefined,
+    msg: string | undefined,
+    allowAnonymous401: boolean,
+    label: string,
+  ): void => {
+    const accepted =
+      status === 404 ||
+      code === 404 ||
+      (allowAnonymous401 && (status === 401 || code === 401));
+    expect(
+      accepted,
+      `${label} 在 ext=off 下预期未挂载(404)或匿名拦截(401)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
+    ).toBe(true);
+  };
+
+  for (const path of [
+    '/admin/ext/task-center/my/tasks/recent',
+    '/admin/ext/task-center/my/tasks/page',
+    '/admin/ext/task-center/my/handlers',
+    '/admin/ext/task-center/manage/tasks/page',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', path);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(raw.status(), body.code, body.msg, false, `${contextLabel} GET ${path}`);
+  }
+
+  for (const [postPath, payload] of [
+    ['/admin/ext/task-center/my/tasks', { taskCode: 'sys_user_export' }],
+    [
+      '/admin/ext/task-center/my/upload/init',
+      { taskCode: 'sys_user_import', originalName: 'ext_off_probe.xlsx', fileSize: 128 },
+    ],
+  ] as const) {
+    const raw = await authApi.fetchRaw('POST', postPath, { data: payload });
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(raw.status(), body.code, body.msg, false, `${contextLabel} POST ${postPath}`);
+  }
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwPath of [
+      '/admin/ext/task-center/my/tasks/recent',
+      '/admin/ext/task-center/manage/tasks/page',
+    ]) {
+      const anonRaw = await anonApi.fetchRaw('GET', gwPath);
+      const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+      assertInlineRejected(
+        anonRaw.status(),
+        anonBody.code,
+        anonBody.msg,
+        true,
+        `${contextLabel} 匿名直访 ${gwPath}`,
+      );
+    }
+  }
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例
  */
 export async function assertWorkspaceHeaderExtOffUiClean(page: Page): Promise<void> {
   await expect(page.getByTestId('extension-slot-header-right')).toHaveCount(0);
+  await expect(page.getByTestId('task-center-header-trigger')).toHaveCount(0);
   const sidebar = page.locator('aside, nav[aria-label="主导航"], [role="menu"]');
   await expect(sidebar.first()).toBeVisible();
   await expect(
@@ -979,6 +1053,40 @@ export async function verifyCoreSystemPagesThroughUi(
   expect(matchedUser?.phone?.startsWith(expected.maskedPhonePrefix)).toBe(true);
   expect(matchedUser?.phone?.endsWith(expected.maskedPhoneSuffix)).toBe(true);
   await expect(page.getByText(expected.username).first()).toBeVisible();
+  await expect(page.getByTestId('task-center-header-trigger')).toHaveCount(0);
+  await expect(page.getByTestId('user-export-async-all')).toHaveCount(0);
+  await expect(page.getByTestId('user-export-async-selected')).toHaveCount(0);
+
+  const userImportBtn = page.getByTestId('user-import-btn').first();
+  if (await userImportBtn.isVisible().catch(() => false)) {
+    await userImportBtn.click();
+    const templateBtn = page
+      .locator('[data-testid="user-import-template-btn"], [data-testid="excel-import-template-btn"]')
+      .first();
+    await expect(templateBtn).toBeVisible();
+    await expect(page.getByTestId('user-import-mode-switch')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    if (await templateBtn.isVisible().catch(() => false)) {
+      const dialogRoot = templateBtn
+        .locator(
+          'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " el-dialog ") or contains(concat(" ", normalize-space(@class), " "), " ant-modal-content ") or @role="dialog"][1]',
+        )
+        .last();
+      const closeBtn = dialogRoot
+        .locator('button')
+        .filter({ hasText: /^\s*(?:关\s*闭|Close)\s*$/i })
+        .first();
+      if (await closeBtn.isVisible().catch(() => false)) {
+        await closeBtn.click();
+      } else {
+        await dialogRoot
+          .locator('.el-dialog__headerbtn, .ant-modal-close, button[aria-label="Close"]')
+          .first()
+          .click();
+      }
+    }
+    await expect(templateBtn).not.toBeVisible();
+  }
 
   // 4. 动态字典双面板精确检索与页面渲染断言
   const dictInitPromise = page.waitForResponse(

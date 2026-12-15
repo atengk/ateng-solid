@@ -41,6 +41,7 @@ import {
   verifyOtpExtOffEndpointsRejected,
   verifyScreenExtOffEndpointsRejected,
   verifySocialExtOffEndpointsRejected,
+  verifyTaskCenterExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
 import {
   verifyReadOnlyLoginLogThroughUi,
@@ -263,6 +264,7 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       `Cloud 网关 ${targetVariant} /admin/system/role/menu-tree`,
     );
     await expect(page.getByTestId('openapi-header-trigger')).toHaveCount(0);
+    await expect(page.getByTestId('task-center-header-trigger')).toHaveCount(0);
     for (const gwDocOffPath of ['/swagger-ui/index.html', '/v3/api-docs']) {
       const gwDocOffRaw = await probeAdminApi.fetchRaw('GET', gwDocOffPath);
       const gwDocOffBody = (await gwDocOffRaw.json().catch(() => ({}))) as { code?: number };
@@ -311,6 +313,12 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       { checkGatewayAnonymous: true },
     );
     await verifyMessageExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
+    await verifyTaskCenterExtOffEndpointsRejected(
       new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
       probeAdminApi,
       `Cloud 网关 ${targetVariant}`,
