@@ -877,6 +877,74 @@ export async function verifySsoServerExtOffEndpointsRejected(
 }
 
 /**
+ * 校验轻量审批工作流扩展停用（`ext=off`）时，核心 `/admin/ext/workflow/**` 管理、工作台与附件初始化端点均未挂载或受控拒止。
+ */
+export async function verifyWorkflowExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const assertInlineRejected = (
+    status: number,
+    code: number | undefined,
+    msg: string | undefined,
+    allowAnonymous401: boolean,
+    label: string,
+  ): void => {
+    const accepted =
+      status === 404 ||
+      code === 404 ||
+      code === 120001 ||
+      (allowAnonymous401 && (status === 401 || code === 401 || status === 403 || code === 403));
+    expect(
+      accepted,
+      `${label} 在 ext=off 下预期未挂载(404/120001)或匿名受控拦截(401/403)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
+    ).toBe(true);
+  };
+
+  for (const getPath of [
+    '/admin/ext/workflow/definitions/page',
+    '/admin/ext/workflow/tasks/todo/page',
+    '/admin/ext/workflow/definitions/available',
+    '/admin/ext/workflow/manage/instances/page',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', getPath);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(raw.status(), body.code, body.msg, false, `${contextLabel} GET ${getPath}`);
+  }
+
+  const initRaw = await authApi.fetchRaw('POST', '/admin/ext/workflow/attachments/upload-init', {
+    data: { fileName: 'ext-off-probe.pdf', fileSize: 128, contentType: 'application/pdf' },
+  });
+  const initBody = (await initRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+  assertInlineRejected(
+    initRaw.status(),
+    initBody.code,
+    initBody.msg,
+    false,
+    `${contextLabel} POST /admin/ext/workflow/attachments/upload-init`,
+  );
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwPath of [
+      '/admin/ext/workflow/definitions/page',
+      '/admin/ext/workflow/tasks/todo/page',
+    ]) {
+      const anonRaw = await anonApi.fetchRaw('GET', gwPath);
+      const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+      assertInlineRejected(
+        anonRaw.status(),
+        anonBody.code,
+        anonBody.msg,
+        true,
+        `${contextLabel} 匿名直访 ${gwPath}`,
+      );
+    }
+  }
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例

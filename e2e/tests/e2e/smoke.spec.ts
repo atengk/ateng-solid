@@ -22,7 +22,9 @@ import {
   verifyTaskCenterExtOffEndpointsRejected,
   verifyAuditDiffExtOffEndpointsRejected,
   verifySsoServerExtOffEndpointsRejected,
+  verifyWorkflowExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
+import { verifyWorkflowExtOffPagesNotFound } from '../../src/pages/ext-workflow-actions';
 import type { DbProbe } from '../../src/probes/db-probe';
 
 /**
@@ -241,6 +243,12 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `${targetVariant} smoke`,
     );
 
+    await verifyWorkflowExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
+
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
 
@@ -365,6 +373,8 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     await page.goto('/sso/consent');
     await expect(page.getByText('404 · 页面不存在')).toBeVisible();
     await expect(page.getByTestId('sso-consent-page')).toHaveCount(0);
+
+    await verifyWorkflowExtOffPagesNotFound(page);
 
     // 5. 开启独立纯净上下文以测试用户登录个人中心，验证内存真明文保存、头像上传及 Redis 令牌生命周期
     const testUserContext = await browser.newContext({
