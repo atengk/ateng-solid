@@ -1333,6 +1333,99 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'audit-diff',
+    label: '字段级数据变更 Diff 审计',
+    description: '基于 ateng-boot-audit-diff 与核心 SPI 的字段级数据变更审计（默认关闭、支持脱敏与同 trace 关联）',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['AUDIT_DIFF_DEP', 'AUDIT_DIFF_CFG', 'AUDIT_DIFF_COMPOSE'],
+    anchorsExclusionPatterns: [
+      /ateng\.boot\.audit-diff\./g,
+      /ateng-boot-audit-diff/g,
+      /ateng\.solid\.ext\.audit-diff\./g,
+      /ateng-solid-ext-audit-diff/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.audit-diff.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_AUDIT_DIFF_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-audit-diff'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-audit-diff',
+          markerId: 'AUDIT_DIFF_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-audit-diff',
+          markerId: 'AUDIT_DIFF_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAuditDiffLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/SystemGovernanceAuditDiffIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtAuditDiffAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtAuditDiffEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAuditDiffContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAuditDiffRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['AuditDiffOperatorProvider', 'ExtAuditDiffProperties', 'ExtAuditDiffPropertiesTest'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'AUDIT_DIFF_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'AUDIT_DIFF_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'AUDIT_DIFF_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'AUDIT_DIFF_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'AUDIT_DIFF_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'AUDIT_DIFF_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'AUDIT_DIFF_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'AUDIT_DIFF_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'AUDIT_DIFF_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-audit-diff'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-audit-diff'],
+      extraPaths: ['tests/extensions/extAuditDiffViews.spec.ts'],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-audit-diff'],
+      extraPaths: [],
+      cspellWords: ['auditdiff'],
+    },
+    e2e: {
+      extraPaths: [],
+    },
+    compose: {
+      markerIds: ['AUDIT_DIFF_COMPOSE'],
+      envVars: ['SOLID_EXT_AUDIT_DIFF_ENABLED', 'SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS'],
+      envDefaults: {
+        SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS: '180',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;

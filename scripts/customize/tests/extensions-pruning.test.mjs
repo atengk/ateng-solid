@@ -1249,6 +1249,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_SCREEN'), false);
   assert.equal(fullNoneEnv.includes('EXT_MESSAGE'), false);
   assert.equal(fullNoneEnv.includes('EXT_TASK_CENTER'), false);
+  assert.equal(fullNoneEnv.includes('EXT_AUDIT_DIFF'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1265,6 +1266,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_SCREEN'), false);
   assert.equal(fullFileEnv.includes('EXT_MESSAGE'), false);
   assert.equal(fullFileEnv.includes('EXT_TASK_CENTER'), false);
+  assert.equal(fullFileEnv.includes('EXT_AUDIT_DIFF'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1296,6 +1298,8 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2359,10 +2363,11 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_JOB_LOCAL'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_AUTH_SOCIAL'), false);
   assert.equal(fullOtpOnlyEnv.includes('SOCIAL_BOOT'), false);
-    assert.equal(fullOtpOnlyEnv.includes('EXT_AUTH_MFA'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_AUTH_MFA'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_OPEN_PLATFORM'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_MESSAGE'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_TASK_CENTER'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -5390,6 +5395,8 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_EXT_MESSAGE_ALLOW_PLATFORM_FALLBACK=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_TASK_CENTER_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -6306,5 +6313,366 @@ test('REAL-EXT-22: real workspace 3-way file × task-center matrix passes full p
     fs.rmSync(dirFileOnlyPrunedTc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirTaskCenterOnlyPrunedFile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirAllTc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero new SHARED_FOUNDATION_ASSETS and renders full/brand compose env defaults', () => {
+  // 1. 共享底座断言：audit-diff 仅依赖 core SPI，不向 SHARED_FOUNDATION_ASSETS 新增任何条目
+  assert.deepEqual(resolvePrunedSharedAssets(['audit-diff']).map(asset => asset.id), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['file', 'audit-diff']).map(asset => asset.id), []);
+
+  // 2. audit-diff 声明式清单字段完整性校验
+  const auditDiffSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'audit-diff');
+  assert.ok(auditDiffSpec);
+  assert.deepEqual(auditDiffSpec.requiresExtensions, []);
+  assert.equal(auditDiffSpec.requiresServer, true);
+  assert.equal(auditDiffSpec.skipProdFiles, false);
+  assert.deepEqual(auditDiffSpec.anchorsExclusionMarkerIds, [
+    'AUDIT_DIFF_DEP',
+    'AUDIT_DIFF_CFG',
+    'AUDIT_DIFF_COMPOSE',
+  ]);
+  assert.deepEqual(auditDiffSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.audit-diff.enabled']);
+  assert.deepEqual(auditDiffSpec.runtimeToggleEnvVars, ['SOLID_EXT_AUDIT_DIFF_ENABLED']);
+  assert.deepEqual(auditDiffSpec.server.mavenModules, ['ateng-solid-ext-audit-diff']);
+  assert.equal(auditDiffSpec.server.hostDependencies.length, 2);
+  assert.equal(auditDiffSpec.server.extraPaths.length, 6);
+  assert.deepEqual(auditDiffSpec.server.classSuffixes, [
+    'AuditDiffOperatorProvider',
+    'ExtAuditDiffProperties',
+    'ExtAuditDiffPropertiesTest',
+  ]);
+  assert.equal(auditDiffSpec.server.yamlMarkerBlocks.length, 8);
+  assert.equal(auditDiffSpec.server.javaMarkerBlocks.length, 1);
+  assert.deepEqual(auditDiffSpec.server.gatewayRouteIds, ['solid-ext-audit-diff']);
+  assert.deepEqual(auditDiffSpec.server.gatewayExcludePaths, []);
+  assert.deepEqual(auditDiffSpec.server.securityExcludePaths, []);
+  assert.deepEqual(auditDiffSpec.adminWeb.moduleDirs, ['src/modules/ext-audit-diff']);
+  assert.deepEqual(auditDiffSpec.adminWeb.extraPaths, ['tests/extensions/extAuditDiffViews.spec.ts']);
+  assert.deepEqual(auditDiffSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-audit-diff']);
+  assert.deepEqual(auditDiffSpec.adminWebVben.cspellWords, ['auditdiff']);
+  assert.deepEqual(auditDiffSpec.e2e.extraPaths, []);
+  assert.deepEqual(auditDiffSpec.compose.markerIds, ['AUDIT_DIFF_COMPOSE']);
+  assert.deepEqual(auditDiffSpec.compose.envVars, [
+    'SOLID_EXT_AUDIT_DIFF_ENABLED',
+    'SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS',
+  ]);
+  assert.deepEqual(auditDiffSpec.compose.envDefaults, {
+    SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS: '180',
+  });
+
+  // 3. Compose Env 五态渲染与 audit-diff × task-center 正交隔离校验
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AUDIT_DIFF_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+
+  const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
+  assert.match(fullAuditDiffOnlyEnv, /^ACME_ERP_EXT_AUDIT_DIFF_ENABLED=true$/m);
+  assert.match(fullAuditDiffOnlyEnv, /^ACME_ERP_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+  assert.equal(fullAuditDiffOnlyEnv.includes('EXT_TASK_CENTER'), false);
+
+  const fullTaskCenterOnlyEnv = buildEnv('full', 'task-center');
+  assert.equal(fullTaskCenterOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
+
+  const brandAuditDiffEnv = buildEnv('brand', 'audit-diff');
+  assert.match(brandAuditDiffEnv, /^SOLID_EXT_AUDIT_DIFF_ENABLED=true$/m);
+  assert.match(brandAuditDiffEnv, /^SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+  assert.match(brandAuditDiffEnv, /^SOLID_EXT_TASK_CENTER_ENABLED=false$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+});
+
+test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, preserves Noop SPI bridges and oper-log-detail 6th slot', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-audit-diff'))) {
+    return;
+  }
+
+  const dirPrunedAuditDiff = makeTempDir('solid-real-audit-diff-pruned-');
+  const dirAuditDiffOnly = makeTempDir('solid-real-audit-diff-only-');
+  const dirAllAuditDiff = makeTempDir('solid-real-audit-diff-all-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPrunedAuditDiff);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAuditDiffOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAllAuditDiff);
+
+    const prevCwd = process.cwd();
+    let resPrunedAuditDiff;
+    let resAuditDiffOnly;
+    let resAllAuditDiff;
+    try {
+      process.chdir(dirPrunedAuditDiff);
+      resPrunedAuditDiff = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirAuditDiffOnly);
+      resAuditDiffOnly = await runCli(commonCliArgs(['--extensions', 'audit-diff', '--allow-prerelease']));
+      process.chdir(dirAllAuditDiff);
+      resAllAuditDiff = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：单裁 audit-diff（保留其余 11 个扩展、共享内核 SPI/Noop 自动装配与双轨 oper-log-detail 第 6 壳位）
+    assert.equal(resPrunedAuditDiff.exitCode, 0);
+    assert.equal(resPrunedAuditDiff.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPrunedAuditDiff.report.guardReport.residualHits, []);
+    assert.deepEqual(resPrunedAuditDiff.report.stackProfile.prunedSharedAssets, []);
+
+    const srvPrunedAd = path.join(dirPrunedAuditDiff, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvPrunedAd, 'ateng-solid-ext-audit-diff')), false);
+    assert.equal(fs.existsSync(path.join(srvPrunedAd, 'acme-erp-ext-audit-diff')), false);
+
+    const rootPomPrunedAd = fs.readFileSync(path.join(srvPrunedAd, 'pom.xml'), 'utf8');
+    assert.equal(rootPomPrunedAd.includes('ext-audit-diff'), false);
+    assert.equal(rootPomPrunedAd.includes('AUDIT_DIFF'), false);
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvPrunedAd, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-audit-diff'), false);
+      assert.equal(pomText.includes('EXT:AUDIT_DIFF_DEP'), false);
+      assert.equal(pomText.includes('ateng-boot-audit-diff'), false);
+    }
+
+    for (const removedTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtAuditDiffLifecycleAndApiIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/SystemGovernanceAuditDiffIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtAuditDiffAssemblyIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtAuditDiffEnabledIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtAuditDiffContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtAuditDiffRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPrunedAd, removedTestRel)), false);
+    }
+
+    for (const ymlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvPrunedAd, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:AUDIT_DIFF_CFG'), false);
+      assert.equal(ymlText.includes('audit-diff:'), false);
+    }
+
+    const gwContractPrunedAd = fs.readFileSync(
+      path.join(
+        srvPrunedAd,
+        'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      ),
+      'utf8',
+    );
+    assert.equal(gwContractPrunedAd.includes('EXT:AUDIT_DIFF_CFG'), false);
+    assert.equal(gwContractPrunedAd.includes('ext.audit-diff.'), false);
+
+    const prunedAdRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPrunedAd, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(prunedAdRoutes.some(r => String(r.id).includes('ext-audit-diff')), false);
+    assert.equal(prunedAdRoutes.some(r => r.id === 'acme-erp-ext-task-center'), true);
+
+    // 关键门禁：裁剪 audit-diff 后共享内核 Noop 自动装配、SPI 接口与 system 域落盘桥接完整留存
+    for (const retainedKernelRel of [
+      'acme-erp-common/src/main/java/com/acme/erp/common/autoconfigure/AuditDiffCommonAutoConfiguration.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/audit/NoopAuditDiffService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/audit/AuditDiffService.java',
+      'acme-erp-common/src/test/java/com/acme/erp/common/spi/audit/AuditDiffCommonSpiTest.java',
+      'acme-erp-system/src/main/java/com/acme/erp/system/support/SystemAuditDiffRecorder.java',
+      'acme-erp-system/src/main/java/com/acme/erp/system/support/SystemAuditDiffLabelResolver.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPrunedAd, retainedKernelRel)), true);
+    }
+
+    assert.equal(
+      fs.existsSync(path.join(dirPrunedAuditDiff, 'acme-erp-admin-web', 'src', 'modules', 'ext-audit-diff')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirPrunedAuditDiff, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuditDiffViews.spec.ts'),
+      ),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          dirPrunedAuditDiff,
+          'acme-erp-admin-web',
+          'tests',
+          'extensions',
+          'extensionArchitecture.spec.ts',
+        ),
+      ),
+      true,
+    );
+    for (const webSlotRel of [
+      'src/extensions/types.ts',
+      'src/extensions/SolidSlotOutlet.vue',
+      'src/views/system/oper-log/components/OperLogDetailDrawer.vue',
+    ]) {
+      const slotHostText = fs.readFileSync(
+        path.join(dirPrunedAuditDiff, 'acme-erp-admin-web', webSlotRel),
+        'utf8',
+      );
+      assert.equal(slotHostText.includes('oper-log-detail'), true);
+    }
+
+    assert.equal(
+      fs.existsSync(
+        path.join(dirPrunedAuditDiff, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-audit-diff'),
+      ),
+      false,
+    );
+    for (const vbenSlotRel of [
+      'apps/web-admin/src/extensions/types.ts',
+      'apps/web-admin/src/extensions/solid-slot-outlet.vue',
+      'apps/web-admin/src/views/system/oper-log/components/oper-log-detail-drawer.vue',
+    ]) {
+      const slotHostText = fs.readFileSync(
+        path.join(dirPrunedAuditDiff, 'acme-erp-admin-web-vben', vbenSlotRel),
+        'utf8',
+      );
+      assert.equal(slotHostText.includes('oper-log-detail'), true);
+    }
+    const prunedAdVbenCspell = JSON.parse(
+      fs.readFileSync(path.join(dirPrunedAuditDiff, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    assert.equal(prunedAdVbenCspell.words.includes('auditdiff'), false);
+
+    for (const envPath of [
+      path.join(dirPrunedAuditDiff, 'deploy', 'compose', '.env.example'),
+      path.join(srvPrunedAd, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:AUDIT_DIFF_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_AUDIT_DIFF_/m.test(envText), false);
+    }
+
+    // 2. 组合 2：单留 audit-diff（裁剪其余 11 个扩展）-> 完整保留 audit-diff 及关联测试/路由，且同时净除 realtime 与 sms-mail 共享底座
+    assert.equal(resAuditDiffOnly.exitCode, 0);
+    assert.equal(resAuditDiffOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAuditDiffOnly.report.guardReport.residualHits, []);
+    assert.deepEqual([...resAuditDiffOnly.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+
+    const srvOnlyAd = path.join(dirAuditDiffOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvOnlyAd, 'acme-erp-ext-audit-diff')), true);
+    assert.equal(fs.existsSync(path.join(srvOnlyAd, 'acme-erp-ext-task-center')), false);
+    assert.equal(fs.existsSync(path.join(srvOnlyAd, 'acme-erp-ext-file')), false);
+    for (const retainedJavaRel of [
+      'acme-erp-ext-audit-diff/src/main/java/com/acme/erp/ext/auditdiff/engine/AcmeErpAuditDiffOperatorProvider.java',
+      'acme-erp-ext-audit-diff/src/main/java/com/acme/erp/ext/auditdiff/properties/AcmeErpExtAuditDiffProperties.java',
+      'acme-erp-ext-audit-diff/src/test/java/com/acme/erp/ext/auditdiff/properties/AcmeErpExtAuditDiffPropertiesTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvOnlyAd, retainedJavaRel)), true);
+    }
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvOnlyAd, pomRel), 'utf8');
+      assert.equal(pomText.includes('acme-erp-ext-audit-diff'), true);
+      assert.equal(pomText.includes('EXT:AUDIT_DIFF_DEP'), true);
+      assert.equal(pomText.includes('EXT:TASK_CENTER_DEP'), false);
+    }
+
+    const bootstrapYmlOnlyAd = fs.readFileSync(
+      path.join(srvOnlyAd, 'acme-erp-bootstrap', 'src', 'main', 'resources', 'application.yml'),
+      'utf8',
+    );
+    assert.equal(bootstrapYmlOnlyAd.includes('EXT:AUDIT_DIFF_CFG'), true);
+    assert.equal(bootstrapYmlOnlyAd.includes('EXT:TASK_CENTER_CFG'), false);
+
+    const onlyAdRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvOnlyAd, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(onlyAdRoutes.some(r => r.id === 'acme-erp-ext-audit-diff'), true);
+    assert.equal(onlyAdRoutes.some(r => String(r.id).includes('ext-task-center')), false);
+
+    assert.equal(
+      fs.existsSync(path.join(dirAuditDiffOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-audit-diff')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirAuditDiffOnly, 'acme-erp-admin-web', 'tests', 'extensions', 'extAuditDiffViews.spec.ts'),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirAuditDiffOnly, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-audit-diff'),
+      ),
+      true,
+    );
+
+    for (const envPath of [
+      path.join(dirAuditDiffOnly, 'deploy', 'compose', '.env.example'),
+      path.join(srvOnlyAd, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_AUDIT_DIFF_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+    }
+
+    // 3. 组合 3：全保留（--extensions all）-> audit-diff 与其余扩展完整共存，双红线全绿
+    assert.equal(resAllAuditDiff.exitCode, 0);
+    assert.equal(resAllAuditDiff.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAllAuditDiff.report.guardReport.residualHits, []);
+    assert.deepEqual(resAllAuditDiff.report.stackProfile.prunedSharedAssets, []);
+
+    const srvAllAd = path.join(dirAllAuditDiff, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvAllAd, 'acme-erp-ext-audit-diff')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirAllAuditDiff, 'acme-erp-admin-web', 'src', 'modules', 'ext-audit-diff')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirAllAuditDiff, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-audit-diff'),
+      ),
+      true,
+    );
+    const allAdRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvAllAd, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(allAdRoutes.some(r => r.id === 'acme-erp-ext-audit-diff'), true);
+    for (const envPath of [
+      path.join(dirAllAuditDiff, 'deploy', 'compose', '.env.example'),
+      path.join(srvAllAd, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_AUDIT_DIFF_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
+    }
+  } finally {
+    fs.rmSync(dirPrunedAuditDiff, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAuditDiffOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAllAuditDiff, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
