@@ -1251,6 +1251,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_TASK_CENTER'), false);
   assert.equal(fullNoneEnv.includes('EXT_AUDIT_DIFF'), false);
   assert.equal(fullNoneEnv.includes('EXT_SSO_SERVER'), false);
+  assert.equal(fullNoneEnv.includes('EXT_WORKFLOW'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1269,6 +1270,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_TASK_CENTER'), false);
   assert.equal(fullFileEnv.includes('EXT_AUDIT_DIFF'), false);
   assert.equal(fullFileEnv.includes('EXT_SSO_SERVER'), false);
+  assert.equal(fullFileEnv.includes('EXT_WORKFLOW'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1306,6 +1308,9 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ISSUER=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2375,6 +2380,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_TASK_CENTER'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_SSO_SERVER'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_WORKFLOW'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -5408,6 +5414,9 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ISSUER=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -6398,6 +6407,7 @@ test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero ne
   assert.match(fullAuditDiffOnlyEnv, /^ACME_ERP_EXT_AUDIT_DIFF_RETENTION_DAYS=180$/m);
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_TASK_CENTER'), false);
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
+  assert.equal(fullAuditDiffOnlyEnv.includes('EXT_WORKFLOW'), false);
 
   const fullTaskCenterOnlyEnv = buildEnv('full', 'task-center');
   assert.equal(fullTaskCenterOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
@@ -6840,6 +6850,7 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(fullSsoOnlyEnv, /^ACME_ERP_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
   assert.match(fullSsoOnlyEnv, /^ACME_ERP_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
   assert.equal(fullSsoOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
+  assert.equal(fullSsoOnlyEnv.includes('EXT_WORKFLOW'), false);
 
   const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
@@ -6856,6 +6867,9 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ISSUER=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN=http:\/\/localhost:28000$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
 });
 
 test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning and preserves core SPI, OidcUserClaims, allowZeroMenuAuth and /403 dual exit', async () => {
@@ -7248,5 +7262,523 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     fs.rmSync(dirJointPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirSsoOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirAllSso, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new SHARED_FOUNDATION_ASSETS and renders full/brand compose env defaults', () => {
+  // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（NoticeSendService Noop 与 RemoteRecipientService 为常驻共享内核接缝）
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['workflow']).map(asset => asset.id).sort(),
+    ['realtime', 'sms-mail'],
+  );
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp']).map(asset => asset.id), []);
+
+  // 2. workflow 声明式清单字段完整性校验
+  const workflowSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'workflow');
+  assert.ok(workflowSpec);
+  assert.deepEqual(workflowSpec.requiresExtensions, []);
+  assert.equal(workflowSpec.requiresServer, true);
+  assert.equal(workflowSpec.skipProdFiles, false);
+  assert.deepEqual(workflowSpec.anchorsExclusionMarkerIds, [
+    'WORKFLOW_DEP',
+    'WORKFLOW_CFG',
+    'WORKFLOW_COMPOSE',
+    'WORKFLOW_CHUNK',
+  ]);
+  assert.equal(workflowSpec.anchorsExclusionPatterns.length, 5);
+  assert.deepEqual(workflowSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.workflow.enabled']);
+  assert.deepEqual(workflowSpec.runtimeToggleEnvVars, ['SOLID_EXT_WORKFLOW_ENABLED']);
+  assert.deepEqual(workflowSpec.server.mavenModules, [
+    'ateng-solid-ext-workflow-api',
+    'ateng-solid-ext-workflow',
+  ]);
+  assert.equal(workflowSpec.server.hostDependencies.length, 4);
+  assert.deepEqual(workflowSpec.server.extraPaths, [
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtWorkflowLifecycleAndApiIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteWorkflowDubboFacade.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtWorkflowContractTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtWorkflowRouteIntegrationTest.java',
+  ]);
+  assert.deepEqual(workflowSpec.server.classSuffixes, [
+    'ExtWorkflowProperties',
+    'WorkflowServiceTaskHandler',
+    'WorkflowAssigneeResolver',
+    'WorkflowAssigneeResolverTest',
+    'WorkflowOperatorProvider',
+    'WorkflowTenantProvider',
+  ]);
+  assert.equal(workflowSpec.server.yamlMarkerBlocks.length, 5);
+  assert.deepEqual(workflowSpec.server.gatewayRouteIds, ['solid-ext-workflow']);
+  assert.deepEqual(workflowSpec.server.gatewayExcludePaths, []);
+  assert.deepEqual(workflowSpec.server.securityExcludePaths, []);
+  assert.deepEqual(workflowSpec.adminWeb.moduleDirs, ['src/modules/ext-workflow']);
+  assert.deepEqual(workflowSpec.adminWeb.extraPaths, ['tests/extensions/extWorkflowViews.spec.ts']);
+  assert.deepEqual(workflowSpec.adminWeb.jsMarkerBlocks, [
+    { fileRelPath: 'vite.config.ts', markerId: 'WORKFLOW_CHUNK' },
+  ]);
+  assert.deepEqual(workflowSpec.adminWeb.packageDependencies, [
+    '@atengk/flow-vue',
+    '@atengk/form-designer-vue',
+    '@logicflow/core',
+    '@logicflow/extension',
+  ]);
+  assert.deepEqual(workflowSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-workflow']);
+  assert.deepEqual(workflowSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(workflowSpec.adminWebVben.jsMarkerBlocks, []);
+  assert.deepEqual(workflowSpec.adminWebVben.cspellWords, ['jscode', 'spel']);
+  assert.deepEqual(workflowSpec.e2e.extraPaths, [
+    'e2e/src/clients/ext-workflow-api-client.ts',
+    'e2e/src/core/ext-workflow-rules.ts',
+    'e2e/src/pages/ext-workflow-actions.ts',
+    'e2e/tests/e2e/ext-workflow.spec.ts',
+    'e2e/tests/unit/ext-workflow-rules.spec.ts',
+  ]);
+  assert.deepEqual(workflowSpec.compose.markerIds, ['WORKFLOW_COMPOSE']);
+  assert.deepEqual(workflowSpec.compose.envVars, [
+    'SOLID_EXT_WORKFLOW_ENABLED',
+    'SOLID_EXT_WORKFLOW_UPLOAD_MODE',
+    'SOLID_EXT_WORKFLOW_NOTICE_ENABLED',
+  ]);
+  assert.deepEqual(workflowSpec.compose.envDefaults, {
+    SOLID_EXT_WORKFLOW_UPLOAD_MODE: 'AUTO',
+    SOLID_EXT_WORKFLOW_NOTICE_ENABLED: 'true',
+  });
+
+  // 3. Compose Env 五态渲染与 workflow × sso-server 正交隔离校验
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_WORKFLOW_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+
+  const fullWorkflowOnlyEnv = buildEnv('full', 'workflow');
+  assert.match(fullWorkflowOnlyEnv, /^ACME_ERP_EXT_WORKFLOW_ENABLED=true$/m);
+  assert.match(fullWorkflowOnlyEnv, /^ACME_ERP_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+  assert.match(fullWorkflowOnlyEnv, /^ACME_ERP_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+  assert.equal(fullWorkflowOnlyEnv.includes('EXT_SSO_SERVER'), false);
+
+  const fullSsoOnlyEnv = buildEnv('full', 'sso-server');
+  assert.equal(fullSsoOnlyEnv.includes('EXT_WORKFLOW'), false);
+
+  const brandWorkflowEnv = buildEnv('brand', 'workflow');
+  assert.match(brandWorkflowEnv, /^SOLID_EXT_WORKFLOW_ENABLED=true$/m);
+  assert.match(brandWorkflowEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandWorkflowEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+  assert.match(brandWorkflowEnv, /^SOLID_EXT_SSO_SERVER_ENABLED=false$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+});
+
+test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, strips flow/form packages and preserves NoticeSendService Noop and RemoteRecipientService', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-workflow-api'))) {
+    return;
+  }
+
+  const dirPrunedWorkflow = makeTempDir('solid-real-workflow-pruned-');
+  const dirJointPruned = makeTempDir('solid-real-workflow-joint-pruned-');
+  const dirWorkflowOnly = makeTempDir('solid-real-workflow-only-');
+  const dirAllWorkflow = makeTempDir('solid-real-workflow-all-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPrunedWorkflow);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirJointPruned);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirWorkflowOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAllWorkflow);
+
+    const e2eWorkflowFixtures = [
+      'e2e/src/clients/ext-workflow-api-client.ts',
+      'e2e/src/core/ext-workflow-rules.ts',
+      'e2e/src/pages/ext-workflow-actions.ts',
+      'e2e/tests/e2e/ext-workflow.spec.ts',
+      'e2e/tests/unit/ext-workflow-rules.spec.ts',
+    ];
+    for (const dir of [dirPrunedWorkflow, dirJointPruned, dirWorkflowOnly, dirAllWorkflow]) {
+      for (const rel of e2eWorkflowFixtures) {
+        const abs = path.join(dir, rel);
+        if (!fs.existsSync(abs)) {
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          fs.writeFileSync(abs, '// workflow e2e placeholder\n', 'utf8');
+        }
+      }
+    }
+
+    const prevCwd = process.cwd();
+    let resPrunedWorkflow;
+    let resJointPruned;
+    let resWorkflowOnly;
+    let resAllWorkflow;
+    try {
+      process.chdir(dirPrunedWorkflow);
+      resPrunedWorkflow = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff,sso-server',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirJointPruned);
+      resJointPruned = await runCli(commonCliArgs(['--extensions', 'none', '--allow-prerelease']));
+      process.chdir(dirWorkflowOnly);
+      resWorkflowOnly = await runCli(
+        commonCliArgs(['--extensions', 'workflow', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirAllWorkflow);
+      resAllWorkflow = await runCli(commonCliArgs(['--extensions', 'all', '--allow-prerelease']));
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：单裁 workflow（保留其余 13 个扩展与 NoticeSendService Noop / RemoteRecipientService 常驻内核接缝）
+    assert.equal(resPrunedWorkflow.exitCode, 0);
+    assert.equal(resPrunedWorkflow.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPrunedWorkflow.report.guardReport.residualHits, []);
+    assert.deepEqual(resPrunedWorkflow.report.stackProfile.prunedSharedAssets, []);
+
+    const srvPrunedWf = path.join(dirPrunedWorkflow, 'acme-erp-server');
+    for (const suffix of ['-api', '']) {
+      assert.equal(fs.existsSync(path.join(srvPrunedWf, `ateng-solid-ext-workflow${suffix}`)), false);
+      assert.equal(fs.existsSync(path.join(srvPrunedWf, `acme-erp-ext-workflow${suffix}`)), false);
+    }
+
+    const rootPomPrunedWf = fs.readFileSync(path.join(srvPrunedWf, 'pom.xml'), 'utf8');
+    assert.equal(rootPomPrunedWf.includes('ext-workflow'), false);
+    assert.equal(rootPomPrunedWf.includes('WORKFLOW_DEP'), false);
+
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvPrunedWf, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-workflow'), false);
+      assert.equal(pomText.includes('EXT:WORKFLOW_DEP'), false);
+      assert.equal(pomText.includes('ateng-boot-workflow'), false);
+    }
+
+    for (const removedSrvRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtWorkflowLifecycleAndApiIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/java/com/acme/erp/cloud/system/facade/RemoteWorkflowDubboFacade.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtWorkflowContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtWorkflowRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPrunedWf, removedSrvRel)), false);
+    }
+
+    for (const ymlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvPrunedWf, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:WORKFLOW_CFG'), false);
+      assert.equal(ymlText.includes('workflow:'), false);
+      assert.equal(ymlText.includes('EXT_WORKFLOW_'), false);
+    }
+
+    const prunedWfRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPrunedWf, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(prunedWfRoutes.some(r => String(r.id).includes('ext-workflow')), false);
+    assert.equal(prunedWfRoutes.some(r => r.id === 'acme-erp-ext-sso-server-manage'), true);
+
+    // 关键门禁：裁剪 workflow 后共享内核 NoticeSendService Noop 与 RemoteRecipientService 组织汇报线扩展完整留存
+    for (const retainedKernelRel of [
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/notice/NoticeSendService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/notice/NoticeSendCommand.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/notice/NoopNoticeSendService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/autoconfigure/NoticeCommonAutoConfiguration.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPrunedWf, retainedKernelRel)), true);
+    }
+    const recipientServicePruned = fs.readFileSync(
+      path.join(
+        srvPrunedWf,
+        'acme-erp-system-api/src/main/java/com/acme/erp/system/api/service/RemoteRecipientService.java',
+      ),
+      'utf8',
+    );
+    assert.equal(recipientServicePruned.includes('resolveDeptLeaderUserId'), true);
+    assert.equal(recipientServicePruned.includes('resolveReportingLineLeaderIds'), true);
+
+    const webPrunedWf = path.join(dirPrunedWorkflow, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webPrunedWf, 'src', 'modules', 'ext-workflow')), false);
+    assert.equal(fs.existsSync(path.join(webPrunedWf, 'tests', 'extensions', 'extWorkflowViews.spec.ts')), false);
+    const vitePrunedWf = fs.readFileSync(path.join(webPrunedWf, 'vite.config.ts'), 'utf8');
+    assert.equal(vitePrunedWf.includes('EXT:WORKFLOW_CHUNK'), false);
+    assert.equal(vitePrunedWf.includes('@atengk/flow-vue'), false);
+    assert.equal(vitePrunedWf.includes('@atengk/form-designer-vue'), false);
+    assert.equal(vitePrunedWf.includes('@logicflow'), false);
+    const pkgPrunedWf = JSON.parse(fs.readFileSync(path.join(webPrunedWf, 'package.json'), 'utf8'));
+    for (const removedDep of [
+      '@atengk/flow-vue',
+      '@atengk/form-designer-vue',
+      '@logicflow/core',
+      '@logicflow/extension',
+    ]) {
+      assert.equal(Object.hasOwn(pkgPrunedWf.dependencies || {}, removedDep), false);
+    }
+    assert.equal(Object.hasOwn(pkgPrunedWf.dependencies || {}, '@atengk/core'), true);
+    assert.equal(Object.hasOwn(pkgPrunedWf.dependencies || {}, '@atengk/element-plus'), true);
+
+    const vbenPrunedWf = path.join(dirPrunedWorkflow, 'acme-erp-admin-web-vben');
+    assert.equal(
+      fs.existsSync(path.join(vbenPrunedWf, 'apps', 'web-admin', 'src', 'modules', 'ext-workflow')),
+      false,
+    );
+    const vbenPrunedWfCspell = JSON.parse(fs.readFileSync(path.join(vbenPrunedWf, 'cspell.json'), 'utf8'));
+    assert.equal(vbenPrunedWfCspell.words.includes('jscode'), false);
+    assert.equal(vbenPrunedWfCspell.words.includes('spel'), false);
+    const vbenArchTestPrunedWf = fs.readFileSync(
+      path.join(
+        vbenPrunedWf,
+        'apps',
+        'web-admin',
+        'src',
+        'extensions',
+        '__tests__',
+        'extension-architecture.spec.ts',
+      ),
+      'utf8',
+    );
+    assert.equal(vbenArchTestPrunedWf.includes('modules/ext-workflow'), false);
+
+    for (const envPath of [
+      path.join(dirPrunedWorkflow, 'deploy', 'compose', '.env.example'),
+      path.join(srvPrunedWf, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:WORKFLOW_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_WORKFLOW_/m.test(envText), false);
+    }
+    for (const rel of e2eWorkflowFixtures) {
+      assert.equal(fs.existsSync(path.join(dirPrunedWorkflow, rel)), false);
+    }
+    assert.equal(
+      fs.existsSync(path.join(dirPrunedWorkflow, 'e2e', 'tests', 'e2e', 'ext-sso-server.spec.ts')),
+      true,
+    );
+
+    // 2. 组合 2：联合裁剪全部 P0/P1 扩展（--extensions none）-> 全工作流痕迹与共享底座净除，内核接缝留存
+    assert.equal(resJointPruned.exitCode, 0);
+    assert.equal(resJointPruned.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resJointPruned.report.guardReport.residualHits, []);
+    assert.deepEqual([...resJointPruned.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+
+    const srvJoint = path.join(dirJointPruned, 'acme-erp-server');
+    for (const prunedMod of [
+      'acme-erp-ext-workflow-api',
+      'acme-erp-ext-workflow',
+      'acme-erp-ext-sso-server-api',
+      'acme-erp-ext-audit-diff',
+      'acme-erp-ext-task-center',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvJoint, prunedMod)), false);
+    }
+    assert.equal(
+      fs.existsSync(path.join(dirJointPruned, 'acme-erp-admin-web', 'src', 'modules', 'ext-workflow')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirJointPruned, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-workflow'),
+      ),
+      false,
+    );
+    const pkgJointWeb = JSON.parse(
+      fs.readFileSync(path.join(dirJointPruned, 'acme-erp-admin-web', 'package.json'), 'utf8'),
+    );
+    for (const removedDep of [
+      '@atengk/flow-vue',
+      '@atengk/form-designer-vue',
+      '@logicflow/core',
+      '@logicflow/extension',
+    ]) {
+      assert.equal(Object.hasOwn(pkgJointWeb.dependencies || {}, removedDep), false);
+    }
+    const cspellJointVben = JSON.parse(
+      fs.readFileSync(path.join(dirJointPruned, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    assert.equal(cspellJointVben.words.includes('jscode'), false);
+    assert.equal(cspellJointVben.words.includes('spel'), false);
+    for (const envPath of [
+      path.join(dirJointPruned, 'deploy', 'compose', '.env.example'),
+      path.join(srvJoint, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:WORKFLOW_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_WORKFLOW_/m.test(envText), false);
+    }
+    assert.equal(
+      fs.existsSync(
+        path.join(srvJoint, 'acme-erp-common/src/main/java/com/acme/erp/common/spi/notice/NoticeSendService.java'),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvJoint,
+          'acme-erp-common/src/main/java/com/acme/erp/common/spi/notice/NoopNoticeSendService.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs
+        .readFileSync(
+          path.join(
+            srvJoint,
+            'acme-erp-system-api/src/main/java/com/acme/erp/system/api/service/RemoteRecipientService.java',
+          ),
+          'utf8',
+        )
+        .includes('resolveReportingLineLeaderIds'),
+      true,
+    );
+
+    // 3. 组合 3：单留 workflow（裁剪其余 13 个扩展）-> 完整保留双模块、6 个重命名类、路由、拆包围栏与依赖，归零 realtime/sms-mail
+    assert.equal(resWorkflowOnly.exitCode, 0);
+    assert.equal(resWorkflowOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resWorkflowOnly.report.guardReport.residualHits, []);
+    assert.deepEqual([...resWorkflowOnly.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+
+    const srvOnlyWf = path.join(dirWorkflowOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvOnlyWf, 'acme-erp-ext-workflow-api')), true);
+    assert.equal(fs.existsSync(path.join(srvOnlyWf, 'acme-erp-ext-workflow')), true);
+    for (const retainedJavaRel of [
+      'acme-erp-ext-workflow-api/src/main/java/com/acme/erp/ext/workflow/api/properties/AcmeErpExtWorkflowProperties.java',
+      'acme-erp-ext-workflow-api/src/main/java/com/acme/erp/ext/workflow/api/spi/AcmeErpWorkflowServiceTaskHandler.java',
+      'acme-erp-ext-workflow/src/main/java/com/acme/erp/ext/workflow/resolver/AcmeErpWorkflowAssigneeResolver.java',
+      'acme-erp-ext-workflow/src/test/java/com/acme/erp/ext/workflow/resolver/AcmeErpWorkflowAssigneeResolverTest.java',
+      'acme-erp-ext-workflow/src/main/java/com/acme/erp/ext/workflow/spi/AcmeErpWorkflowOperatorProvider.java',
+      'acme-erp-ext-workflow/src/main/java/com/acme/erp/ext/workflow/spi/AcmeErpWorkflowTenantProvider.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/java/com/acme/erp/cloud/system/facade/RemoteWorkflowDubboFacade.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvOnlyWf, retainedJavaRel)), true);
+    }
+    const wfSpringFactories = fs.readFileSync(
+      path.join(srvOnlyWf, 'acme-erp-ext-workflow-api/src/main/resources/META-INF/spring.factories'),
+      'utf8',
+    );
+    assert.equal(
+      wfSpringFactories.includes('com.acme.erp.ext.workflow.api.env.ExtWorkflowEnvironmentPostProcessor'),
+      true,
+    );
+    const wfAutoConfigImports = fs.readFileSync(
+      path.join(
+        srvOnlyWf,
+        'acme-erp-ext-workflow/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+      ),
+      'utf8',
+    );
+    assert.equal(
+      wfAutoConfigImports.includes('com.acme.erp.ext.workflow.autoconfigure.ExtWorkflowAutoConfiguration'),
+      true,
+    );
+
+    const onlyWfRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvOnlyWf, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(onlyWfRoutes.some(r => r.id === 'acme-erp-ext-workflow'), true);
+    assert.equal(onlyWfRoutes.some(r => String(r.id).includes('ext-sso-server')), false);
+
+    const webOnlyWf = path.join(dirWorkflowOnly, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webOnlyWf, 'src', 'modules', 'ext-workflow')), true);
+    assert.equal(fs.readFileSync(path.join(webOnlyWf, 'vite.config.ts'), 'utf8').includes('EXT:WORKFLOW_CHUNK'), true);
+    const pkgOnlyWf = JSON.parse(fs.readFileSync(path.join(webOnlyWf, 'package.json'), 'utf8'));
+    for (const retainedDep of [
+      '@atengk/flow-vue',
+      '@atengk/form-designer-vue',
+      '@logicflow/core',
+      '@logicflow/extension',
+    ]) {
+      assert.equal(Object.hasOwn(pkgOnlyWf.dependencies || {}, retainedDep), true);
+    }
+
+    const vbenOnlyWf = path.join(dirWorkflowOnly, 'acme-erp-admin-web-vben');
+    assert.equal(
+      fs.existsSync(path.join(vbenOnlyWf, 'apps', 'web-admin', 'src', 'modules', 'ext-workflow')),
+      true,
+    );
+    const cspellOnlyWf = JSON.parse(fs.readFileSync(path.join(vbenOnlyWf, 'cspell.json'), 'utf8'));
+    assert.equal(cspellOnlyWf.words.includes('jscode'), true);
+    assert.equal(cspellOnlyWf.words.includes('spel'), true);
+
+    for (const envPath of [
+      path.join(dirWorkflowOnly, 'deploy', 'compose', '.env.example'),
+      path.join(srvOnlyWf, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_WORKFLOW_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+      assert.match(envText, /^ACME_ERP_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+    }
+    for (const rel of e2eWorkflowFixtures) {
+      assert.equal(fs.existsSync(path.join(dirWorkflowOnly, rel)), true);
+    }
+    assert.equal(
+      fs.existsSync(path.join(dirWorkflowOnly, 'e2e', 'tests', 'e2e', 'ext-sso-server.spec.ts')),
+      false,
+    );
+
+    // 4. 组合 4：全保留（--extensions all）-> workflow 与其余扩展完整共存，双红线全绿
+    assert.equal(resAllWorkflow.exitCode, 0);
+    assert.equal(resAllWorkflow.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAllWorkflow.report.guardReport.residualHits, []);
+    assert.deepEqual(resAllWorkflow.report.stackProfile.prunedSharedAssets, []);
+
+    const srvAllWf = path.join(dirAllWorkflow, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvAllWf, 'acme-erp-ext-workflow-api')), true);
+    assert.equal(fs.existsSync(path.join(srvAllWf, 'acme-erp-ext-workflow')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirAllWorkflow, 'acme-erp-admin-web', 'src', 'modules', 'ext-workflow')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirAllWorkflow, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-workflow'),
+      ),
+      true,
+    );
+    const allWfRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvAllWf, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(allWfRoutes.some(r => r.id === 'acme-erp-ext-workflow'), true);
+    for (const envPath of [
+      path.join(dirAllWorkflow, 'deploy', 'compose', '.env.example'),
+      path.join(srvAllWf, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_WORKFLOW_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
+      assert.match(envText, /^ACME_ERP_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+    }
+  } finally {
+    fs.rmSync(dirPrunedWorkflow, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirJointPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirWorkflowOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAllWorkflow, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

@@ -1582,6 +1582,119 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'workflow',
+    label: '轻量审批工作流引擎',
+    description:
+      '基于 ateng-boot-workflow 的声明式审批流程引擎、双轨规范表单、三模安全附件防嫁接、多视角 HIDDEN 仲裁与内置风险打标处理器',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['WORKFLOW_DEP', 'WORKFLOW_CFG', 'WORKFLOW_COMPOSE', 'WORKFLOW_CHUNK'],
+    anchorsExclusionPatterns: [
+      /ateng\.boot\.workflow\./g,
+      /ateng-boot-workflow/g,
+      /ateng\.solid\.ext\.workflow\./g,
+      /ateng-solid-ext-workflow(?:-api)?/g,
+      /@atengk\/(?:flow-vue|form-designer-vue)/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.workflow.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_WORKFLOW_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-workflow-api', 'ateng-solid-ext-workflow'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-workflow-api',
+          markerId: 'WORKFLOW_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-workflow',
+          markerId: 'WORKFLOW_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-workflow-api',
+          markerId: 'WORKFLOW_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-workflow',
+          markerId: 'WORKFLOW_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtWorkflowLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteWorkflowDubboFacade.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtWorkflowContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtWorkflowRouteIntegrationTest.java',
+      ],
+      classSuffixes: [
+        'ExtWorkflowProperties',
+        'WorkflowServiceTaskHandler',
+        'WorkflowAssigneeResolver',
+        'WorkflowAssigneeResolverTest',
+        'WorkflowOperatorProvider',
+        'WorkflowTenantProvider',
+      ],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'WORKFLOW_CFG' },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'WORKFLOW_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'WORKFLOW_CFG',
+        },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'WORKFLOW_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'WORKFLOW_CFG' },
+      ],
+      gatewayRouteIds: ['solid-ext-workflow'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-workflow'],
+      extraPaths: ['tests/extensions/extWorkflowViews.spec.ts'],
+      jsMarkerBlocks: [{ fileRelPath: 'vite.config.ts', markerId: 'WORKFLOW_CHUNK' }],
+      packageDependencies: [
+        '@atengk/flow-vue',
+        '@atengk/form-designer-vue',
+        '@logicflow/core',
+        '@logicflow/extension',
+      ],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-workflow'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: ['jscode', 'spel'],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-workflow-api-client.ts',
+        'e2e/src/core/ext-workflow-rules.ts',
+        'e2e/src/pages/ext-workflow-actions.ts',
+        'e2e/tests/e2e/ext-workflow.spec.ts',
+        'e2e/tests/unit/ext-workflow-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['WORKFLOW_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_WORKFLOW_ENABLED',
+        'SOLID_EXT_WORKFLOW_UPLOAD_MODE',
+        'SOLID_EXT_WORKFLOW_NOTICE_ENABLED',
+      ],
+      envDefaults: {
+        SOLID_EXT_WORKFLOW_UPLOAD_MODE: 'AUTO',
+        SOLID_EXT_WORKFLOW_NOTICE_ENABLED: 'true',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
