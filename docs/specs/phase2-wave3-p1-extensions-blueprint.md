@@ -58,7 +58,7 @@ flowchart LR
 
     subgraph Kernel["ateng-solid-server 共享内核最小接缝"]
         COMMON["ateng-solid-common SPI & Noop<br/>spi/task SolidAsyncTask* · spi/notice NoticeSendService<br/>spi/audit AuditDiffService · spi/auth AuthPostLogoutHook"]
-        SYSAPI["ateng-solid-system-api<br/>RemoteRecipientService 部门负责人/连续汇报线<br/>RecipientDeptOptionDTO.leaderUserId + 1:1 Dubbo门面"]
+        SYSAPI["ateng-solid-system-api<br/>RemotePermissionService#checkActorExecution<br/>RemoteRecipientService 部门负责人/连续汇报线<br/>RecipientDeptOptionDTO.leaderUserId + 1:1 Dubbo门面"]
         AUTH_CORE["ateng-solid-auth<br/>logout/OnlineSessionService -> AuthPostLogoutHook"]
     end
 
@@ -82,7 +82,7 @@ flowchart LR
 
 1. **`ateng-solid-common/spi/task` 异步任务 SPI 接缝（`ext-task-center`）**：
    - 新增纯 Java SPI 包 `io.github.atengk.solid.common.spi.task.*`：`SolidAsyncTaskHandler`（声明 `taskCode`/`displayName`/`taskType`/`requiredPermission`/`commitMode`、`validateParams`、`execute`）、`SolidAsyncTaskContext`（只读任务上下文、`isCancelled()`、`reportProgress(...)`、`openSourceStream()`、`writeArtifact(...)`、`setResultSummary(...)`）、`SolidAsyncTaskSubmitter`（默认 **`NoopSolidAsyncTaskSubmitter`** 零侵入退避）及领域事件 **`AsyncTaskFinishedEvent`**；
-   - `ateng-solid-system-api` **零增量改动**（直接复用既有 `RemoteTenantService`、`RemoteUserService`、`RemotePermissionService`）。
+   - `ateng-solid-system-api` 微增 1 个零密文聚合核验契约：**`RemotePermissionService#checkActorExecution(Long ownerTenantId, Long effectiveTenantId, Long userId, String requiredPermission)`**（返回 `ActorExecutionCheckDTO`，同步在 `cloud-system` `RemotePermissionDubboFacade` 1:1 透传，消除口令哈希外泄与跨租户超管/权限重复查表，且可复用于 `Spec 9D`），同时直接复用既有 `RemoteTenantService`。
 2. **`ateng-solid-common/spi/notice` 站内通知 SPI 下沉（`ext-workflow` & `ext-notice` 解耦）**：
    - 参考既成 `MessageSendService` 范式，将原耦合于 `ext-notice` 内部的轻量 `NoticeSendService` 与 `NoticeSendCommand` 提取下沉至 `ateng-solid-common/spi/notice` 并提供 `@ConditionalOnMissingBean` 的 `NoopNoticeSendService`；`ext-notice` 启用时实现该公共 SPI，实现工作流待办提醒（站内信红点 SSE + `MessageSendService` 多渠道）零跨扩展编译耦合。
 3. **`ateng-solid-system-api` 组织与汇报线最小增量（`ext-workflow`）**：
@@ -117,7 +117,7 @@ flowchart LR
   - 默认配额：单用户并发 `<= 3`、单租户并发 `<= 10`、源文件 `<= 50MB`、单任务 `<= 100,000` 行（`sys_user` 异步导出上限 `100,000` 行）；产物下载每次现签 `5m` 短链并强制 `Content-Disposition: attachment`；
   - 每日 `03:45` Redis 锁低峰批 `1000` 条清理（辅以 `[B67]` 前缀 TTL 兜底）：导入源文件终态立删（孤儿上传 `24h` 删）、导出/纠错产物默认 `7` 天删、台账保留 `30` 天归档删（后台零手工删改台账接口）；
   - `/admin/ext/task-center/my/**`（`@SaCheckLogin` 锁定提交人+工作租户，支撑顶栏 `header-right` `order: 15` 轻量抽屉）与 `/admin/ext/task-center/manage/**`（`@SaCheckPermission("ext:task-center:manage")`）；
-  - Cloud 网关新增 `solid-ext-task-center`（`/admin/ext/task-center/**`, `response-timeout: 60000`, 零白名单）并为既有 `solid-storage-local` 补齐 `response-timeout: 60000`；`2000 基础配置` 下 **`58000 异步任务中心`**（种子 **`58000 ~ 58999`**，`ext:task-center:{list,create,cancel,download,manage}`），双轨 1:1 对称；错码 **`119000 ~ 119999`**、开关 `ateng.solid.ext.task-center.enabled=false`、`prod` 缺 Redis 启动 Fail-Fast。
+  - Cloud 网关新增 `solid-ext-task-center`（`/admin/ext/task-center/**`, `response-timeout: 60000`, 零白名单）并为既有 `solid-storage-local` 补齐 `response-timeout: 60000`；`2000 基础配置` 下 **`58000 异步任务中心`**（号段 **`58000 ~ 58999`**，首期收敛为 `58000` 菜单 + `58001 ext:task-center:list` + `58002 ext:task-center:manage`；个人自服务 `/my/**` 走 `@SaCheckLogin` + 业务 `Handler` 实时权限，硬禁跨人下载他人产物），双轨 1:1 对称；错码 **`119000 ~ 119999`**、开关 `ateng.solid.ext.task-center.enabled=false`、`prod` 缺 Redis / 非法加密主密钥启动 Fail-Fast。
 
 ### 3.2 扩展 `ext-workflow`（轻量审批工作流，后端 `Spec 9D`）
 
@@ -166,7 +166,7 @@ flowchart LR
 
 | 扩展 ID / 后端模块 | Cloud 归口与桥接 | 网关路由与匿名白名单 | 表 / Flyway / 菜单种子 | 业务错码 / 底座错码 | 默认开关与裁剪/Compose 围栏 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`task-center`**<br>`ateng-solid-ext-task-center` | `cloud-system` | `solid-ext-task-center` (`/admin/ext/task-center/**`, `response-timeout: 60000`, 零白名单) + 补齐 `solid-storage-local` (`60000`) | `ext_async_task`<br>Flyway `ext_task_center` (`180`)<br>`2000` 下 **`58000 异步任务中心`** (`58000~58999`) + `header-right` (`order: 15`) | `119000 ~ 119999`<br>（无新增后端底座包） | `ateng.solid.ext.task-center.enabled=false`<br>`EXT:TASK_CENTER_COMPOSE`<br>`TASK_CENTER_{DEP,CFG}` |
+| **`task-center`**<br>`ateng-solid-ext-task-center` | `cloud-system` | `solid-ext-task-center` (`/admin/ext/task-center/**`, `response-timeout: 60000`, 零白名单) + 补齐 `solid-storage-local` (`60000`) | `ext_async_task`<br>Flyway `ext_task_center` (`180`)<br>`2000` 下 **`58000 异步任务中心`** (`58000~58002` / 号段 `58000~58999`, `/my/**` 自服务 + `manage`) + `header-right` (`order: 15`) | `119000 ~ 119999`<br>（无新增后端底座包） | `ateng.solid.ext.task-center.enabled=false`<br>`EXT:TASK_CENTER_COMPOSE`<br>`TASK_CENTER_{DEP,CFG}` |
 | **`workflow`**<br>`ateng-solid-ext-workflow-{api,workflow}` | `cloud-system`<br>（按需挂薄 `RemoteWorkflowDubboFacade`） | `solid-ext-workflow` (`/admin/ext/workflow/**`, 零白名单) | `ext_wf_{process_def,process_def_version,instance,execution_token,task,task_history,cc_record}` (`table-prefix: ext_wf_`)<br>Flyway `ext_workflow` (`190`)<br>一级 **`59000 审批中心`** (`59100`~`59400`, `59000~59999`) | `120000 ~ 120999`<br>`ateng-boot-workflow`: `65001 ~ 65999` | `ateng.solid.ext.workflow.enabled=false`<br>`EXT:WORKFLOW_COMPOSE`<br>`WORKFLOW_{DEP,CFG}`<br>`adminWeb.packageDependencies`: `@atengk/flow-vue`, `@atengk/form-designer-vue` |
 | **`audit-diff`**<br>`ateng-solid-ext-audit-diff` | `cloud-system` | `solid-ext-audit-diff` (`/admin/ext/audit-diff/**`, 零白名单) | `ext_audit_diff`<br>Flyway `ext_audit_diff` (`200`)<br>`4000` 下 **`60000 数据变更审计`** (`60000~60999`) + 第 6 壳位 `'oper-log-detail'` | `121000 ~ 121999`<br>`ateng-boot-audit-diff`: `66001 ~ 66999` | `ateng.solid.ext.audit-diff.enabled=false`<br>`EXT:AUDIT_DIFF_COMPOSE`<br>`AUDIT_DIFF_{DEP,CFG}` |
 | **`sso-server`**<br>`ateng-solid-ext-sso-server-{api,auth,storage}` | `cloud-auth` + `cloud-system`<br>（+ 2 Cloud 薄桥接） | `solid-ext-sso-server-wellknown` (`/.well-known/*`) & `-protocol` (`/oauth2/*`) ➔ `cloud-auth` (`anonymous-only-paths` + 禁 crypto/sign + 动态 CORS)<br>`-auth-admin` (`/admin/ext/sso-server/authorize/**`, `order:-10` ➔ `cloud-auth`)<br>`-manage` (`/admin/ext/sso-server/**`, `order:0` ➔ `cloud-system`) | `ext_sso_{client,jwk_key,user_consent}`<br>Flyway `ext_sso_server` (`210`)<br>`1000` 下 **`61000 统一身份源`** (`61000~61999`) + `profile-tab` + SPA `/sso/consent` | `122000 ~ 122999`<br>`ateng-boot-oauth2-server`: `67001 ~ 67999` | `ateng.solid.ext.sso-server.enabled=false`<br>`EXT:SSO_SERVER_COMPOSE`<br>`SSO_SERVER_{DEP,CFG}`（含三切片与 2 薄桥接） |
