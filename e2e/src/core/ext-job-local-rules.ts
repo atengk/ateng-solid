@@ -1,5 +1,9 @@
 import type { AdminProfileResponse } from '../clients/api-client';
-import type { CronPreviewVO, JobLogDetailVO } from '../clients/ext-job-local-api-client';
+import type {
+  CronPreviewVO,
+  JobClusterStatusVO,
+  JobLogDetailVO,
+} from '../clients/ext-job-local-api-client';
 import type { ExtCheckableMenuNode } from './extension-off-rules';
 
 /**
@@ -57,6 +61,8 @@ export interface ExtJobDbRow extends Record<string, unknown> {
   job_name: string;
   job_source: string;
   handler_code: string | null;
+  zone?: string | null;
+  cluster_lock_auto_renew?: number | string | null;
   status: string;
   last_fire_time: unknown;
   last_finish_time: unknown;
@@ -71,6 +77,8 @@ export interface ExtJobLogDbRow extends Record<string, unknown> {
   id: string | number;
   job_name: string;
   trace_id: string;
+  node_id?: string | null;
+  execution_tenant_id?: string | null;
   trigger_type: string;
   fire_time: unknown;
   finish_time: unknown;
@@ -253,19 +261,26 @@ export function assertJobLocalForbidden(
 }
 
 /**
- * 校验后端 `cron-preview` 返回指定数量、非空且时间严格递增的未来触发时刻列表。
+ * 校验后端 `cron-preview` 返回指定数量、非空且时间严格递增的未来触发时刻列表；可选校验目标时区回显。
  *
  * @param preview       Cron 预演返回值
  * @param expectedCount 预期返回条数（如 `5`）
  * @param contextLabel  报错上下文标识
+ * @param expectedZone  可选预期生效 IANA 时区 ID
  */
 export function assertCronPreviewValid(
-  preview: Pick<CronPreviewVO, 'valid' | 'nextExecutionTimes'>,
+  preview: Pick<CronPreviewVO, 'valid' | 'nextExecutionTimes' | 'zone'>,
   expectedCount: number,
   contextLabel: string,
+  expectedZone?: string,
 ): void {
   if (!preview.valid) {
     throw new Error(`${contextLabel} 返回 valid=false，预期为合法 Cron 表达式`);
+  }
+  if (expectedZone?.trim() && preview.zone !== expectedZone.trim()) {
+    throw new Error(
+      `${contextLabel} 期望返回 zone="${expectedZone.trim()}"，实际为 "${String(preview.zone)}"`,
+    );
   }
   const times = preview.nextExecutionTimes ?? [];
   if (times.length !== expectedCount) {
@@ -287,6 +302,38 @@ export function assertCronPreviewValid(
       throw new Error(`${contextLabel} 触发时间未按严格递增顺序返回: ${JSON.stringify(times)}`);
     }
     previousMs = parsedMs;
+  }
+}
+
+/**
+ * 校验 `/cluster-status` 返回的核心运行态字段完整性（节点 ID、默认时区、执行器模式及非负任务计数）。
+ *
+ * @param status       集群运行状态视图
+ * @param contextLabel 报错上下文标识
+ */
+export function assertClusterRuntimeInfoValid(
+  status: Pick<
+    JobClusterStatusVO,
+    'nodeId' | 'zone' | 'workerMode' | 'activeExecutionCount' | 'registeredJobCount'
+  >,
+  contextLabel: string,
+): void {
+  if (!status.nodeId?.trim()) {
+    throw new Error(`${contextLabel} 缺少非空 nodeId`);
+  }
+  if (!status.zone?.trim()) {
+    throw new Error(`${contextLabel} 缺少非空默认时区 zone`);
+  }
+  if (!status.workerMode?.trim()) {
+    throw new Error(`${contextLabel} 缺少非空执行器模式 workerMode`);
+  }
+  const registered = status.registeredJobCount;
+  if (registered === undefined || !Number.isFinite(registered) || registered < 0) {
+    throw new Error(`${contextLabel} registeredJobCount 非法: ${String(registered)}`);
+  }
+  const active = status.activeExecutionCount;
+  if (active === undefined || !Number.isFinite(active) || active < 0) {
+    throw new Error(`${contextLabel} activeExecutionCount 非法: ${String(active)}`);
   }
 }
 

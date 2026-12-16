@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertAdminProfileExcludesJobLocal,
   assertAdminProfileExtJobLocalOn,
+  assertClusterRuntimeInfoValid,
   assertCronPreviewValid,
   assertDemoEchoAntiSpoofingLog,
   assertDemoEchoFailureLog,
@@ -167,6 +168,85 @@ describe('ext-job-local domain assertion rules', () => {
         'unordered preview',
       ),
     ).toThrow(/严格递增/);
+
+    expect(() =>
+      assertCronPreviewValid(
+        {
+          valid: true,
+          zone: 'UTC',
+          nextExecutionTimes: [
+            '2026-12-08 13:00:00',
+            '2026-12-08 14:00:00',
+            '2026-12-08 15:00:00',
+            '2026-12-08 16:00:00',
+            '2026-12-08 17:00:00',
+          ],
+        },
+        5,
+        'utc preview',
+        'UTC',
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      assertCronPreviewValid(
+        {
+          valid: true,
+          zone: 'Asia/Shanghai',
+          nextExecutionTimes: [
+            '2026-12-08 13:00:00',
+            '2026-12-08 14:00:00',
+            '2026-12-08 15:00:00',
+            '2026-12-08 16:00:00',
+            '2026-12-08 17:00:00',
+          ],
+        },
+        5,
+        'mismatched zone preview',
+        'UTC',
+      ),
+    ).toThrow(/UTC/);
+  });
+
+  it('validates cluster runtime status fields accurately', () => {
+    expect(() =>
+      assertClusterRuntimeInfoValid(
+        {
+          nodeId: 'node-01',
+          zone: 'Asia/Shanghai',
+          workerMode: 'VIRTUAL',
+          activeExecutionCount: 1,
+          registeredJobCount: 6,
+        },
+        'cluster runtime ok',
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      assertClusterRuntimeInfoValid(
+        {
+          nodeId: 'node-01',
+          zone: '',
+          workerMode: 'PLATFORM',
+          activeExecutionCount: 0,
+          registeredJobCount: 4,
+        },
+        'missing zone',
+      ),
+    ).toThrow(/zone/);
+
+    expect(() =>
+      assertClusterRuntimeInfoValid(
+        {
+          nodeId: 'node-01',
+          zone: 'UTC',
+          workerMode: 'PLATFORM',
+          activeExecutionCount: -1,
+          registeredJobCount: 4,
+        },
+        'negative active count',
+      ),
+    ).toThrow(/activeExecutionCount/);
   });
 
   it('validates anti-spoofing echo logs, simulated failure stack, and DB snapshot consistency', () => {

@@ -11,12 +11,13 @@ import type { PageResult, ResultEnvelope, SolidApiClient } from './api-client';
 export type JobSource = 'STATIC' | 'DYNAMIC';
 export type JobRuntimeState = 'REGISTERED' | 'UNREGISTERED' | 'MISSING_HANDLER';
 export type LocalJobStatus = 'RUNNING' | 'PAUSED';
-export type EditableJobTriggerType = 'CRON' | 'FIXED_RATE' | 'FIXED_DELAY';
-export type LocalJobTriggerType = EditableJobTriggerType | 'MANUAL';
+export type EditableJobTriggerType = 'CRON' | 'FIXED_RATE' | 'FIXED_DELAY' | 'MANUAL';
+export type LocalJobTriggerType = EditableJobTriggerType;
 export type LocalJobStrategy = 'DISCARD' | 'QUEUE' | 'CONCURRENT' | 'INTERRUPT';
 export type LocalJobTenantMode = 'IGNORE' | 'PARAM' | 'ITERATE';
 export type JobLogStatus =
   | 'SUCCESS'
+  | 'PARTIAL_SUCCESS'
   | 'FAILED'
   | 'TIMEOUT'
   | 'DISCARDED'
@@ -38,13 +39,17 @@ export interface JobInfoVO {
   jobSource: JobSource;
   handlerCode?: string | null;
   handlerDisplayName?: string | null;
-  triggerType: EditableJobTriggerType;
+  triggerType: LocalJobTriggerType;
+  zone?: string | null;
+  effectiveZone?: string | null;
   cronExpression?: string | null;
   fixedRateMs?: number | null;
   fixedDelayMs?: number | null;
   status: LocalJobStatus;
   runtimeState: JobRuntimeState;
   clusterLock: boolean;
+  clusterLockAutoRenew?: boolean | null;
+  effectiveClusterLockAutoRenew?: boolean | null;
   tenantMode: LocalJobTenantMode;
   description?: string | null;
   nextExecutionTime?: string | null;
@@ -80,6 +85,7 @@ export interface JobCreateRequest {
   jobName: string;
   handlerCode: string;
   triggerType: EditableJobTriggerType;
+  zone?: string | null;
   cronExpression?: string;
   fixedRateMs?: number;
   fixedDelayMs?: number;
@@ -89,6 +95,7 @@ export interface JobCreateRequest {
   maxRetries?: number;
   retryIntervalMs?: number;
   clusterLock?: boolean;
+  clusterLockAutoRenew?: boolean | null;
   clusterLockLeaseMs?: number;
   clusterLockMinHoldMs?: number;
   tenantMode?: LocalJobTenantMode;
@@ -103,6 +110,7 @@ export interface JobUpdateRequest {
   jobName?: string;
   handlerCode?: string;
   triggerType?: EditableJobTriggerType;
+  zone?: string | null;
   cronExpression?: string;
   fixedRateMs?: number;
   fixedDelayMs?: number;
@@ -112,6 +120,8 @@ export interface JobUpdateRequest {
   maxRetries?: number;
   retryIntervalMs?: number;
   clusterLock?: boolean;
+  clusterLockAutoRenew?: boolean | null;
+  clearClusterLockAutoRenew?: boolean;
   clusterLockLeaseMs?: number;
   clusterLockMinHoldMs?: number;
   tenantMode?: LocalJobTenantMode;
@@ -143,15 +153,23 @@ export interface JobHandlerOptionVO {
 
 export interface CronPreviewVO {
   valid: boolean;
+  zone?: string;
   nextExecutionTimes: string[];
 }
 
 export interface JobClusterStatusVO {
   nodeId: string;
+  namespace?: string;
+  zone?: string;
+  clusterLockEnabled?: boolean;
   clusterLockType: string;
+  clusterLockAutoRenew?: boolean;
   clusterSyncEnabled: boolean;
   clusterSyncProvider: string;
   clusterSyncTopic: string;
+  workerMode?: string;
+  activeExecutionCount?: number;
+  registeredJobCount?: number;
   asyncLogQueueSize: number;
   asyncLogQueueCapacity: number;
   asyncLogDroppedCount: number;
@@ -164,6 +182,8 @@ export interface JobLogPageQuery {
   status?: JobLogStatus;
   triggerType?: LocalJobTriggerType;
   traceId?: string;
+  nodeId?: string;
+  executionTenantId?: string;
   fireTimeStart?: string;
   fireTimeEnd?: string;
 }
@@ -172,6 +192,8 @@ export interface JobLogVO {
   id: string;
   jobName: string;
   traceId: string;
+  nodeId?: string | null;
+  executionTenantId?: string | null;
   triggerType: LocalJobTriggerType;
   fireTime: string;
   finishTime?: string | null;
@@ -308,6 +330,29 @@ export class ExtJobLocalApiClient {
   }
 
   /**
+   * 发起切换任务状态请求并校验命中预期业务错误码（如纯手动任务禁止切换状态 `100001`）。
+   *
+   * @param id            任务主键
+   * @param status        目标运行状态
+   * @param expectedCodes 预期命中的业务错误码集合
+   * @return 完整错误信封对象
+   */
+  async updateJobStatusExpectBizError(
+    id: string,
+    status: LocalJobStatus,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'PUT',
+      `/admin/ext/job-local/${encodeURIComponent(id.trim())}/status`,
+      expectedCodes,
+      {
+        data: { status },
+      },
+    );
+  }
+
+  /**
    * 批量或单条逻辑删除动态定时任务（静默跳过空列表）。
    *
    * @param ids 待删除任务主键集合
@@ -366,24 +411,31 @@ export class ExtJobLocalApiClient {
   }
 
   /**
-   * 校验并预演 Spring 6 位 Cron 表达式未来触发时刻。
+   * 校验并预演 Spring 6 位 Cron 表达式未来触发时刻（可选指定目标时区）。
    *
    * @param cron  Cron 表达式
    * @param count 预演条数（默认 `5`）
+   * @param zone  可选目标 IANA 时区 ID
    * @return 预演结果视图
    */
-  async previewCron(cron: string, count = 5): Promise<CronPreviewVO> {
+  async previewCron(cron: string, count = 5, zone?: string): Promise<CronPreviewVO> {
+    const trimmedZone = zone?.trim();
+    const params: { cron: string; count: number; zone?: string } = { cron, count };
+    if (trimmedZone) {
+      params.zone = trimmedZone;
+    }
     const res = await this.client.call<CronPreviewVO>('GET', '/admin/ext/job-local/cron-preview', {
-      params: { cron, count },
+      params,
     });
     return {
       valid: Boolean(res?.valid),
+      zone: res?.zone,
       nextExecutionTimes: Array.isArray(res?.nextExecutionTimes) ? res.nextExecutionTimes : [],
     };
   }
 
   /**
-   * 查询当前节点集群锁类型、集群同步驱动与异步微批日志队列监控指标。
+   * 查询当前节点集群锁类型、集群同步驱动、执行器模式与异步微批日志队列监控指标。
    *
    * @return 集群运行状态快照
    */
@@ -394,7 +446,15 @@ export class ExtJobLocalApiClient {
     );
     return {
       ...raw,
+      clusterLockEnabled:
+        raw.clusterLockEnabled !== undefined ? Boolean(raw.clusterLockEnabled) : undefined,
+      clusterLockAutoRenew:
+        raw.clusterLockAutoRenew !== undefined ? Boolean(raw.clusterLockAutoRenew) : undefined,
       clusterSyncEnabled: Boolean(raw.clusterSyncEnabled),
+      activeExecutionCount:
+        raw.activeExecutionCount !== undefined ? Number(raw.activeExecutionCount) : undefined,
+      registeredJobCount:
+        raw.registeredJobCount !== undefined ? Number(raw.registeredJobCount) : undefined,
       asyncLogQueueSize: Number(raw.asyncLogQueueSize ?? 0),
       asyncLogQueueCapacity: Number(raw.asyncLogQueueCapacity ?? 0),
       asyncLogDroppedCount: Number(raw.asyncLogDroppedCount ?? 0),

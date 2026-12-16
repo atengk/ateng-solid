@@ -12,6 +12,7 @@ import { TenantGovernanceApi } from '../../src/clients/tenant-api-client';
 import { assertSameTokenRejected } from '../../src/core/cloud-parity-rules';
 import {
   assertAdminProfileExtJobLocalOn,
+  assertClusterRuntimeInfoValid,
   assertCronPreviewValid,
   assertDemoEchoAntiSpoofingLog,
   assertDemoEchoFailureLog,
@@ -94,11 +95,11 @@ async function pollLogByPredicate(
         }
         const [dbLog, dbJob] = await Promise.all([
           db.queryOne<ExtJobLogDbRow>(
-            'SELECT id, job_name, trace_id, trigger_type, fire_time, finish_time, duration_ms, status, result_msg, error_message, error_stack, logs_text FROM ext_job_log WHERE id = ?',
+            'SELECT id, job_name, trace_id, node_id, execution_tenant_id, trigger_type, fire_time, finish_time, duration_ms, status, result_msg, error_message, error_stack, logs_text FROM ext_job_log WHERE id = ?',
             [candidate.id],
           ),
           db.queryOne<ExtJobDbRow>(
-            'SELECT id, job_name, job_source, handler_code, status, last_fire_time, last_finish_time, last_duration_ms, last_status, last_trace_id, last_result_msg, deleted FROM ext_job WHERE job_name = ? AND deleted = 0',
+            'SELECT id, job_name, job_source, handler_code, zone, cluster_lock_auto_renew, status, last_fire_time, last_finish_time, last_duration_ms, last_status, last_trace_id, last_result_msg, deleted FROM ext_job WHERE job_name = ? AND deleted = 0',
             [jobName],
           ),
         ]);
@@ -180,6 +181,8 @@ test.describe('ext-job-local 全栈黑盒验收闭环 @ext-job-local', () => {
 
     const directPreview = await superJobApi.previewCron('0 0 * * * ?', 5);
     assertCronPreviewValid(directPreview, 5, '后端直调 cron-preview');
+    const utcPreview = await superJobApi.previewCron('0 0 * * * ?', 5, 'UTC');
+    assertCronPreviewValid(utcPreview, 5, '后端直调 cron-preview(UTC)', 'UTC');
 
     if (e2eConfig.serverMode === 'cloud') {
       await assertCloudInternalShellsReady(
@@ -348,6 +351,7 @@ test.describe('ext-job-local 全栈黑盒验收闭环 @ext-job-local', () => {
     expect(clusterStatus.nodeId).toBeTruthy();
     expect(clusterStatus.clusterLockType).toBeTruthy();
     expect(clusterStatus.asyncLogQueueCapacity).toBeGreaterThan(0);
+    assertClusterRuntimeInfoValid(clusterStatus, 'UI 集群运行态监控条');
 
     const builtinStaticJob = pageData.records.find(
       (row) => row.jobName === BUILTIN_CLEANUP_JOB_NAME,
@@ -405,6 +409,15 @@ test.describe('ext-job-local 全栈黑盒验收闭环 @ext-job-local', () => {
       successPoll.dbLogRow,
       `${dynamicJobName} SUCCESS DB 快照对齐`,
     );
+    const executedNodeId = String(successPoll.dbLogRow.node_id ?? '').trim();
+    expect(executedNodeId, `${dynamicJobName} 执行日志应落库 node_id`).toBeTruthy();
+    const nodeFilteredLogs = await superJobApi.pageLogs({
+      current: 1,
+      size: 10,
+      jobName: dynamicJobName,
+      nodeId: executedNodeId,
+    });
+    expect(nodeFilteredLogs.records.some((row) => row.id === successPoll.logRow.id)).toBe(true);
 
     const successUiInspect = await inspectJobLogDetailThroughUi(page, targetVariant, {
       jobName: dynamicJobName,
@@ -481,6 +494,44 @@ test.describe('ext-job-local 全栈黑盒验收闭环 @ext-job-local', () => {
     await superJobApi.deleteJobsExpectBizError([builtinStaticJob!.id], [
       EXT_JOB_LOCAL_CODES.JOB_STATIC_DELETE_FORBIDDEN,
     ]);
+
+    // 6.1 验证纯手动任务（MANUAL）、任务级时区（zone）与锁自动续期三态覆盖与清空闭环
+    const manualJobName = `e2e_manual_${suffix}`;
+    const manualJobId = await superJobApi.createJob({
+      jobName: manualJobName,
+      handlerCode: DEMO_ECHO_HANDLER_CODE,
+      triggerType: 'MANUAL',
+      zone: 'UTC',
+      clusterLock: true,
+      clusterLockAutoRenew: true,
+      description: `E2E 纯手动任务_${suffix}`,
+    });
+    createdJobIds.push(manualJobId);
+
+    const manualDetail = await superJobApi.getJobDetail(manualJobId);
+    expect(manualDetail.triggerType).toBe('MANUAL');
+    expect(manualDetail.status).toBe('RUNNING');
+    expect(manualDetail.nextExecutionTime ?? null).toBeNull();
+    expect(manualDetail.effectiveZone).toBe('UTC');
+    expect(manualDetail.effectiveClusterLockAutoRenew).toBe(true);
+
+    await superJobApi.updateJobStatusExpectBizError(manualJobId, 'PAUSED', [100001]);
+
+    await superJobApi.updateJob(manualJobId, {
+      triggerType: 'MANUAL',
+      zone: '',
+      clearClusterLockAutoRenew: true,
+      description: `E2E 纯手动清空覆写_${suffix}`,
+    });
+    const manualCleared = await superJobApi.getJobDetail(manualJobId);
+    expect(manualCleared.zone ?? null).toBeNull();
+    expect(manualCleared.clusterLockAutoRenew ?? null).toBeNull();
+
+    await superJobApi.deleteJobs([manualJobId]);
+    const manualIdx = createdJobIds.indexOf(manualJobId);
+    if (manualIdx >= 0) {
+      createdJobIds.splice(manualIdx, 1);
+    }
 
     // 删除动态任务并核验库表逻辑删除标识
     await deleteDynamicJobThroughUi(page, targetVariant, dynamicJobName);
