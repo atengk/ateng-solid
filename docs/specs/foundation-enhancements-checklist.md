@@ -33,6 +33,7 @@
 | **第二阶段 Wave 2**（`ext-auth-otp` / `ext-job-local` / `ext-auth-social`；`ext-job-snail` 与 `ext-job-xxl` 已裁出） | **B38** (`#1206`)、**B39** (`#1207`)、**B45** (`#1208`)、**B46** (`#1209`)、**B47** (`#1210`)、**B48** (`#1211`)、**B49** (`#1216`)、**B50** (`#1217`) | 🟢 **底座 dev 已全量闭环（`1.2.2-SNAPSHOT` 已刷新）** | Wave 2 架构蓝图已定稿（[`#159`](https://github.com/atengk/ateng-solid/issues/159)），`Spec 7C` 详规与 `ADR-0015` 已定稿；`B38`（`f8940d6f`）、`B39`（`60b8a425..44ae956c`）、`B45~B48`、`B49`（`119db7fd`）与 `B50`（`cb775999`）均已在 `ateng-boot dev` 闭环并刷新本地 `1.2.2-SNAPSHOT`（外部 `ateng-boot` 源码保持只读） | `Spec 7A/7B/7C` 均已具备本地 `-SNAPSHOT` 联调与编码条件；合入 `main` 前仍须待 `ateng-boot v1.2.2` 发布正式版、关闭 `#1217` 并锁回正式版本号 |
 | **第二阶段 Wave 3 (P0)**（`ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message`） | **B51~B61** (`#1218`~`#1232`)、**C14~C18** (`#215`~`#219`)、**U24~U29** (`#395`~`#400`) | 🟢 **底座 dev 已全量闭环（22 项全部落地 `-SNAPSHOT` / `yalc`）** | [Wave 3 (P0) 架构总蓝图](./phase2-wave3-p0-extensions-blueprint.md) 已定稿（[`#198`](https://github.com/atengk/ateng-solid/issues/198)）；22 项通用议题均已在三底座 `dev` 实现并关单（`ateng-boot` `3a9c1ee4`、`ateng-cloud` `519c804`（含实测暴露的 `C18` [`atengk/ateng-cloud#219`](https://github.com/atengk/ateng-cloud/issues/219)）、`ateng-ui` `c821278`，外部三仓仅在确认修复 `C18` 后提交底座自身通用修复并保持上层零专属污染）；三底座本地 Maven `1.2.2-SNAPSHOT` / `1.1.2-SNAPSHOT` 与 Yalc 均已刷新就绪 | 已全面支撑 `Spec 8A/8B` 单体与 Cloud 全链路本地联调验收；合入 `main` 发版前须待三底座发布递进正式版并锁回正式版本号 |
 | **第二阶段 Wave 3 (P1)**（`ext-task-center` / `ext-workflow` / `ext-audit-diff` / `ext-sso-server`） | **B62~B72**（`#1233`~`#1241`、`#1254`、`#1255`）、**C19~C21** (`#220`~`#222`)、**U31~U36** (`#402`~`#407`) | 🟢 **底座 dev 已全量闭环（20 项全部刷新 `-SNAPSHOT` / `yalc`，`Spec 9D` `T0` 已解锁）** | [Wave 3 (P1) 架构总蓝图](./phase2-wave3-p1-extensions-blueprint.md) 已定稿（[`#237`](https://github.com/atengk/ateng-solid/issues/237)）；三底座 20 项通用议题均已在各自 `dev` 全部实现并刷新本地：`ateng-boot` `e997c440`（`B62~B72` 均已于隔离副本无痕刷新本地 `1.2.2-SNAPSHOT`，`#1255` 随合入 `main` 关闭）、`ateng-cloud` `89db00e`（`C19~C21` 已刷新 `1.1.2-SNAPSHOT`）、`ateng-ui` `4211e10`（`U31~U34` 与 `U35~U36` 均已通过 `pnpm pack` + `yalc publish --push --replace` 推送至本地 Yalc 仓库并验真 `./viewer` / `./renderer`，外部三仓工作区均洁净） | 已全面支撑 `Spec 9A ~ 9D` 本地 `-SNAPSHOT`/`yalc` 全链路联调落地（`Spec 9D` `T0` 已解锁待按 `T1 ~ T6` 推进）；合入 `main` 发版前须待三底座发布递进正式版并锁回正式版本号 |
+| **第二阶段 Wave 3 (P2)**（`ext-ai` / `ext-document` / `ext-i18n` / `ext-pay`） | **B73~B86**（`#1257`~`#1279`）、**C22~C25** (`#223`~`#226`)、**U38~U43** (`#409`~`#414`) | 🟢 **底座 dev 已全量闭环（24 项及实测追加单全部刷新 `-SNAPSHOT` / `yalc`，`Spec 10A ~ 10D` `T0` 已解锁）** | [Wave 3 (P2) 架构总蓝图](./phase2-wave3-p2-extensions-blueprint.md) 已定稿（[`#279`](https://github.com/atengk/ateng-solid/issues/279)）；三底座通用改造均已在各自 `dev` 闭环并刷新本地：`ateng-boot` `f47b0dd3`（含新建 `ateng-boot-i18n`、`#1271~#1279`、百炼 `gte-rerank-v2` 与 `6f60a110`/`26c34bcf`，隔离副本无痕刷新本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真）、`ateng-cloud` `4dca950`（`C22~C25` 隔离副本无痕刷新本地 `1.1.2-SNAPSHOT` 并经 `javap` 验真）、`ateng-ui` `c3e5de4`（`U38~U43` 含 `StreamClientOptions.defaultHeaders` 已重建 `dist` 并经 `pnpm pack` + `yalc publish --push --replace` 刷新本地 Yalc；`@atengk/{core,vue,element-plus}` 已同步 `admin-web` 并完成 `.d.ts` 验真，`@atengk/{file-viewer-vue,print-vue,ai-chat-vue}` 已推入本地 Yalc 仓库就绪待 `10B`/`10D` 按需接入；外部三仓工作区均洁净） | 已全面支撑按 `Spec 10A (ext-pay) ➔ Spec 10B (ext-document) ➔ Spec 10C (ext-i18n) ➔ Spec 10D (ext-ai)` 顺位推进详规与本地 `-SNAPSHOT`/`yalc` 联调落地；合入 `main` 发版前须待三底座发布递进正式版并锁回正式版本号 |
 
 ---
 
@@ -674,6 +675,107 @@
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在上层把边坐标借壳写入 `START` 节点或放弃 `subform.childField` 二级列权限防篡改，且未经用户明确确认严禁直接修改外部 `ateng-boot` 仓库源码**。
 - **核实状态**：- [ ] `ateng-boot dev` 已实现（[`atengk/ateng-boot#1255`](https://github.com/atengk/ateng-boot/issues/1255)，提交 `e997c440`，`Closes #1255` 待合入 `main` 自动关闭；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `WorkflowEdge.properties`、`FieldPermissionGuard.stripHiddenFields` 及 `WorkflowTemplate.{stripHiddenFields,getTaskVisibleFormData,getInstanceVisibleFormData}`，待 `v1.2.2` 发布正式版并锁回后勾选）
 
+### [B73] 高优先级（第二阶段 Wave 3 P2 / Spec 10C 核心前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：新建纯技术动态国际化 Starter `ateng-boot-i18n`
+
+- **涉及组件 / 模块**：新建 `ateng-boot-i18n`（纳入 `ateng-boot` / `ateng-boot-bom` / `ateng-boot-all`，新增 `I18nResultCode` `68001 ~ 68999`）
+- **核心通用能力定位**：强依赖仅 `ateng-boot-core` + `spring-boot-autoconfigure`（`spring-web`/`ateng-boot-web`/`spring-data-redis`/`ateng-boot-redis`/`jakarta.validation` 可选），零 DB/业务表耦合。包含 `I18nMessageLoader` 与 `I18nScopeResolver` SPI（支持多租户回退链 `["tenantId", "0"]` 而不知晓租户概念）、`DynamicMessageSource`（L1 本地受控缓存 + 可选 Redis L2 Hash + 父级静态 `MessageSource` 回退 + ETag 摘要 + **无 Redis 或 Redis 抖动自动平滑降级**）、`AtengLocaleResolver`（标签归一化、白名单与回退链）、`I18nInvalidationBroadcaster`（含 `instanceId` 回环过滤）与 `ErrorMessageResolver` SPI。
+- **关联议题**：[`atengk/ateng-boot#1257`](https://github.com/atengk/ateng-boot/issues/1257)（拆分交付单 `#1271`~`#1274`，服务 `ext-i18n`，关联 [Wave 3 P2 蓝图](./phase2-wave3-p2-extensions-blueprint.md)）
+- **准入纪律**：**严禁在上层修改 `sys_menu`/`sys_dict_data` DDL 或在 `ateng-boot-i18n` 写死具体业务表名**。
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1257`](https://github.com/atengk/ateng-boot/issues/1257)、`#1271`~`#1274`，提交 `dc75cf5f` / `4a22356f` / `3d1a2e9f` / `1976d97f` / `de06830e`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `DynamicMessageSource`/`I18nMessageLoader`/`I18nScopeResolver`/`AtengLocaleResolver`/`DynamicErrorMessageResolver`/`I18nResultCode` 及 `ateng-boot-bom` 收录，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B74] 高优先级（第二阶段 Wave 3 P2 / Spec 10C 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-core` 补齐 `LocaleAsyncContextSnapshotProvider`、`ACCEPT_LANGUAGE` 常量与 `BusinessException` 可选 `messageKey`/`args` 载体
+
+- **源码锚点**：`AsyncContext.java#L14-L23,#L181-L241,#L266-L284`、`MessageHeaderConstants.java#L18-L43`、`BusinessException.java#L23-L40,#L90-L96,#L150-L168`、`IResultCode.java#L11-L25`
+- **期望通用改造**：① 注册 `LocaleAsyncContextSnapshotProvider` 随 `AsyncContext.wrap` 捕获/恢复 `LocaleContextHolder`；② `MessageHeaderConstants` 新增 `ACCEPT_LANGUAGE = "Accept-Language"`；③ `BusinessException` 增量携带可选 `messageKey`/`Object[] args` 与 `customMessage` 标记（100% 向后兼容）。
+- **关联议题**：[`atengk/ateng-boot#1258`](https://github.com/atengk/ateng-boot/issues/1258)（服务 `ext-i18n`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1258`](https://github.com/atengk/ateng-boot/issues/1258)，提交 `6e40bdc6`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `LocaleAsyncContextSnapshotProvider` 与 `BusinessException.{getMessageKey,getArgs,isCustomMessage}`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B75] 高优先级（第二阶段 Wave 3 P2 / Spec 10C 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-web` `GlobalExceptionHandler` 挂载可选 `ErrorMessageResolver` SPI 且 `EnumDictionaryRegistry` 支持按语种清理与刷新事件
+
+- **源码锚点**：`GlobalExceptionHandler.java#L62-L64,#L107-L165,#L198-L263,#L510`、`EnumDictionaryRegistry.java#L43-L59,#L80-L83,#L133,#L158,#L278-L347`
+- **期望通用改造**：① `GlobalExceptionHandler` 通过 `ObjectProvider<ErrorMessageResolver>` 可选翻译基于 `IResultCode`（且未传入自定义覆写文案）或显式 `i18n:` 键及 Bean Validation 异常，保留自定义动态拼接文案防误改写；② `EnumDictionaryRegistry` 暴露 `clearLocalizedCache()` / `clearLocalizedCache(Locale)` 并监听通用失效事件实现枚举热刷新。
+- **关联议题**：[`atengk/ateng-boot#1259`](https://github.com/atengk/ateng-boot/issues/1259)（服务 `ext-i18n`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1259`](https://github.com/atengk/ateng-boot/issues/1259)，提交 `34d45c00`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `ErrorMessageResolver` 与 `EnumDictionaryRegistry.clearLocalizedCache`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B76] 极高优先级 / 阻断（第二阶段 Wave 3 P2 / Spec 10A 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-pay` `NamedMerchantRegistry` 支持 `PayMerchantConfigProvider` 动态懒加载、按键热驱逐与禁默认商户回退开关
+
+- **源码锚点**：`NamedMerchantRegistry.java#L38-L247`、`WechatPayTemplate.java#L160,#L296-L299,#L3192-L3198`、`AlipayTemplate.java#L87,#L1834-L1857`、`WechatAutoCertificateManager.java#L173-L298`、`PayKeyLoader.java#L51,#L277-L309`
+- **期望通用改造**：① `NamedMerchantRegistry` 新增 `PayMerchantConfigProvider` 懒加载 SPI、`unregister`/`evict(key)` 与可选 `fallbackToDefault = false` 开关（消除缺失/停用商户回退默认商户引发的跨租户收款串账隐患）；② `WechatPayTemplate`/`AlipayTemplate`/`WechatAutoCertificateManager`/`PayKeyLoader` 支持按键热驱逐及客户端/平台证书下载任务热重建。
+- **关联议题**：[`atengk/ateng-boot#1260`](https://github.com/atengk/ateng-boot/issues/1260)（服务 `ext-pay`）
+- **准入纪律**：**严禁在上层长期绕过 `NamedMerchantRegistry` 缓存或放任未命中回退默认商户**。
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1260`](https://github.com/atengk/ateng-boot/issues/1260)，提交 `4fd3cbfb` / `502a8e72`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `PayMerchantConfigProvider` 与 `NamedMerchantRegistry.{unregister*,evict*}`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B77] 中/高优先级（第二阶段 Wave 3 P2 / Spec 10A 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-pay` 隔离回调防重锁商户维度、支持关闭无参默认回调路由、对齐 `CurrencyUtil` 金额尾零校验与补齐异步上下文透传
+
+- **源码锚点**：`PayCallbackHandler.java#L152,#L245,#L266,#L358,#L680,#L727,#L748,#L1005-L1034`、`PayWebhookController.java#L27-L83`、`CurrencyUtil.java#L109-L119`、`PayContextHolder.java#L68-L74`
+- **期望通用改造**：① `PayCallbackHandler` 防重锁拼入 `merchantKey` 并在回调结果透出命中 `merchantKey`；② `PayWebhookController` 可关闭无参数默认兜底路由；③ `CurrencyUtil.validateAmount` 对齐 `PayTemplate` 先执行 `stripTrailingZeros()` 再校验 `scale() > 2`；④ 补齐可选 `PayContextSnapshotProvider` 接入 `AsyncContext`。
+- **关联议题**：[`atengk/ateng-boot#1261`](https://github.com/atengk/ateng-boot/issues/1261)（服务 `ext-pay`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1261`](https://github.com/atengk/ateng-boot/issues/1261)，提交 `f9074193` / `502a8e72`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `PayContextSnapshotProvider`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B78] 极高优先级 / 性能缺陷（第二阶段 Wave 3 P2 / Spec 10B 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-document` 修复 `DocumentFontResolver` 单文件 `.ttf`/`.otf` 中文字体未子集嵌入缺陷并支持 `WatermarkOptions` 自定义字体路径
+
+- **源码锚点**：`DocumentFontResolver.java#L393-L437`（`loadType0Font#L401,#L404` vs `loadFromTtc#L431`）、`WatermarkOptions.java#L19-L111`、`PdfTemplate.java#L233`
+- **期望通用改造**：将单文件 `.ttf`/`.otf` 字体加载的 `embedSubset` 修复为默认 `true`（对齐 `.ttc` 分支，消除每份 PDF 嵌入 5~25MB 全量字体的膨胀缺陷），并为 `WatermarkOptions` 新增可选 `customFontPath` 透传至字体解析；实测追加 `6f60a110` 同步提供显式 `embedSubset` 重载使 AcroForm 表单中文字体立即嵌入 `FontFile2`。
+- **关联议题**：[`atengk/ateng-boot#1262`](https://github.com/atengk/ateng-boot/issues/1262)（服务 `ext-document`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1262`](https://github.com/atengk/ateng-boot/issues/1262)，提交 `e805b7d7` / `6f60a110`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `DocumentFontResolver` 显式 `embedSubset` 重载，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B79] 高优先级 / 缺陷修复（第二阶段 Wave 3 P2 / Spec 10B 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-document` 修复 `PdfTemplate` 坐标盖章与骑缝章未适配 `CropBox` 与页面旋转角度缺陷并新增关键字忽略大小写选项
+
+- **源码锚点**：`PdfTemplate.java#L610-L678,#L876-L877,#L897,#L1089-L1100`、`PdfRedactionSupport.java`、`KeywordStampOptions.java#L22-L91`
+- **期望通用改造**：① `drawStampImageOnPage` 与 `stampCrossPageSeal` 对齐视觉坐标系变换（适配 `CropBox` 与 `90°/180°/270°` `/Rotate`）；② `KeywordStampOptions` 新增 `ignoreCase` 布尔开关（默认 `false` 兼容）；实测追加 `26c34bcf` 修复 `90°/270°` 旋转页文本纵向坐标换算未使用旋转后页高缺陷。
+- **关联议题**：[`atengk/ateng-boot#1263`](https://github.com/atengk/ateng-boot/issues/1263)（服务 `ext-document`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1263`](https://github.com/atengk/ateng-boot/issues/1263)，提交 `78ab3862` / `26c34bcf`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B80] 高优先级 / 安全加固（第二阶段 Wave 3 P2 / Spec 10B 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-document` 加固 `WordTemplate` OOXML Zip 炸弹守卫、`PdfTemplate` 最大页数上限、重加密源口令与 `RedactOptions` 元数据剥离
+
+- **源码锚点**：`WordTemplate.java#L609-L747`、`PdfTemplate.java#L198-L248,#L568-L680,#L934-L978,#L2495-L2526,#L3333-L3337`、`SecurityOptions.java#L20-L98`、`RedactOptions.java`
+- **期望通用改造**：① `WordTemplate` 支持可配 `ZipSecureFile` OOXML 膨胀比与条目上限防爆；② `PdfTemplate` 的 `redact` / `addWatermark` / `stampCrossPageSeal` / `split` / `merge` 补齐最大页数上限保护；③ `SecurityOptions` 增源文档打开口令 `password` 供重加密；④ `RedactOptions` 支持剥离 Info/XMP 元数据。
+- **关联议题**：[`atengk/ateng-boot#1264`](https://github.com/atengk/ateng-boot/issues/1264)（服务 `ext-document`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1264`](https://github.com/atengk/ateng-boot/issues/1264)，提交 `e0f5d9d2` / `26c34bcf`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B81] 中优先级（第二阶段 Wave 3 P2 / Spec 10B 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-document` `DocumentConverter` 新增无异常 `isAvailable()` 探测并加固 `GotenbergDocumentConverter`
+
+- **源码锚点**：`DocumentConverter.java#L11-L30`、`DefaultDocumentConverter.java#L17-L32`、`GotenbergDocumentConverter.java#L65-L176`
+- **期望通用改造**：① `DocumentConverter` 新增 `isAvailable()` 默认方法（`DefaultDocumentConverter` 覆写返回 `false`）；② `GotenbergDocumentConverter` 校验返回 PDF `maxDocumentSize` 上限、默认 `RestClient` 禁用 HTTP 3xx 自动重定向并新增透传转换参数重载。
+- **关联议题**：[`atengk/ateng-boot#1265`](https://github.com/atengk/ateng-boot/issues/1265)（服务 `ext-document`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1265`](https://github.com/atengk/ateng-boot/issues/1265)，提交 `3740c25b`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `DocumentConverter.isAvailable` 及带 `Map` options 重载，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B82] 高优先级（第二阶段 Wave 3 P2 / Spec 10D 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-ai` 增强模型与提示词注册表动态懒加载 SPI、TTL/LRU 驱逐回收 `OkHttpClient`、多租户刷新钩子及百炼重排协议适配
+
+- **源码锚点**：`OpenAiModelFactory.java#L59-L293`、`AiModelRegistry.java#L22-L236`、`EmbeddingModelRegistry.java#L24-L161`、`PromptRegistry.java#L1-L429`
+- **期望通用改造**：① `AiModelRegistry` / `EmbeddingModelRegistry` 增加懒加载 `Provider` SPI、TTL/LRU 上限与驱逐销毁回调（释放 `OpenAiModelFactory` 创建的 `OkHttpClient` `Dispatcher`/连接池防线程泄漏）；② `OpenAiModelFactory` 增绑定 `ChatModelListener` 与 `ActiveStreamRegistry` 辅助；③ `PromptRegistry` 支持租户维键 `(tenantId, code)` 与失效刷新钩子；④ 拆分追加 `8c578951`（`#1276`）新增 `RerankProtocol` 并集成阿里百炼 `gte-rerank-v2` 原生重排协议适配。
+- **关联议题**：[`atengk/ateng-boot#1266`](https://github.com/atengk/ateng-boot/issues/1266)（含拆分子单 `#1275`~`#1278`，服务 `ext-ai`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭对应交付单（[`atengk/ateng-boot#1266`](https://github.com/atengk/ateng-boot/issues/1266)、`#1276`~`#1278`，提交 `8c578951` / `df903569` / `083393be` / `f47b0dd3`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `AiModelProvider` 与 `RerankProtocol`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B83] 高优先级 / 缺陷修复（第二阶段 Wave 3 P2 / Spec 10D 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-ai` 修复 `RedisAiQuotaChecker` 键漏拼 `modelName` 串表缺陷并扩展 `userId` 维度与动态策略/结算 SPI
+
+- **源码锚点**：`AiQuotaChecker.java#L1-L64`、`RedisAiQuotaChecker.java#L21-L133`（`buildKey#L129-L132`）、`AiRateLimiter.java#L1-L52`、`RedisAiRateLimiter.java#L29-L147`
+- **期望通用改造**：① 修复 `RedisAiQuotaChecker#buildKey` 忽略 `modelName` 导致的计数串表 Bug（可选保留兼容开关）；② `AiQuotaChecker` 与 `AiRateLimiter` 补齐 `userId` 维度与双层额度校验；③ 新增动态 `AiQuotaPolicyResolver`、`AiRateLimitRuleProvider` 与消费结算 `AiUsageSettlementListener` SPI。
+- **关联议题**：[`atengk/ateng-boot#1267`](https://github.com/atengk/ateng-boot/issues/1267)（含拆分交付单 `#1275`/`#1279`，服务 `ext-ai`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭对应交付单（[`atengk/ateng-boot#1267`](https://github.com/atengk/ateng-boot/issues/1267)、`#1279`，提交 `7ba6975c` / `f47b0dd3`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `AiQuotaPolicyResolver`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B84] 中/高优先级（第二阶段 Wave 3 P2 / Spec 10D 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-ai` 补齐流式动态路由合规护栏/语义缓存/取消结算、兼容 `delta.reasoning_content` 与 SSE 防缓冲头
+
+- **源码锚点**：`DynamicRoutingStreamingChatLanguageModel.java#L30-L194`、`DynamicRoutingChatLanguageModel.java#L40-L253`、`ReasonerTokenExtractor.java#L17-L145`、`SseTokenStreamBridge.java#L46-L608`
+- **期望通用改造**：① 流式动态路由模型补齐 `preGuardrail`、`GuardrailedTokenStream`、语义缓存与 `onError`（含客户端取消）部分 Token 结算回调 `recordUsage`；② 兼容独立 `delta.reasoning_content` 推理增量字段；③ `SseTokenStreamBridge` 支持可配 `X-Accel-Buffering: no` 与 `StreamContextHolder` 透传激活流式 `guardrail_replaced` 事件。
+- **关联议题**：[`atengk/ateng-boot#1268`](https://github.com/atengk/ateng-boot/issues/1268)（服务 `ext-ai`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1268`](https://github.com/atengk/ateng-boot/issues/1268)，提交 `fcdeb171` / `f47b0dd3`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B85] 极高优先级 / 安全缺陷（第二阶段 Wave 3 P2 / Spec 10D 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-ai` 修复 `RagIngestionTemplate` 文档查重与删除漏拼 `tenant_id` 安全缺陷并开放 `VectorStoreProvider` / BM25 分片 SPI
+
+- **源码锚点**：`RagIngestionTemplate.java#L158-L215,#L386-L402,#L636-L673`、`VectorStoreFactory.java#L57-L340`、`Bm25KeywordRetriever.java#L37-L522`
+- **期望通用改造**：① 修复 `RagIngestionTemplate#checkDocumentHashExists` 与 `#deleteDocument` 漏拼 `tenant_id` 过滤条件的跨租户串联隐患；② 增配单文档字节大小上限防 OOM；③ `VectorStoreFactory` 开放 `VectorStoreProvider` SPI；④ `Bm25KeywordRetriever` 开放分片 `loadAll` / `clearByFilter` 辅助方法。
+- **关联议题**：[`atengk/ateng-boot#1269`](https://github.com/atengk/ateng-boot/issues/1269)（服务 `ext-ai`）
+- **准入纪律**：**严禁在上层绕过或重写静态无租户隔离的检索入口**。
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1269`](https://github.com/atengk/ateng-boot/issues/1269)，提交 `e0066c6e`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `VectorStoreProvider`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+### [B86] 中/高优先级（第二阶段 Wave 3 P2 / Spec 10D 前置 · `ateng-boot dev` 已闭环 ➔ 待发版锁版）：`ateng-boot-milvus` 禁用时不抢占主 `EmbeddingStore` 与健康检查，支持 `(collectionName, dimension)` 动态多集合与原生 `tenant_id` `PartitionKey`
+
+- **源码锚点**：`AtengMilvusProperties.java#L21`、`MilvusHealthIndicator.java#L27-L62`、`MilvusLangChain4jAutoConfiguration.java#L29-L43`、`MilvusTemplate.java#L832-L855`
+- **期望通用改造**：① `enabled=false` 或 `langchain4j.enabled=false` 时绝不注册 `@Primary EmbeddingStore` 且不令健康探针报 `DOWN`；② 支持按 `(collectionName, dimension)` 动态创建缓存多集合；③ 可选支持将 `tenant_id` 建为原生静态 `PartitionKey` 字段。
+- **关联议题**：[`atengk/ateng-boot#1270`](https://github.com/atengk/ateng-boot/issues/1270)（服务 `ext-ai`）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1270`](https://github.com/atengk/ateng-boot/issues/1270)，提交 `d93e459f` / `f47b0dd3`；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `MilvusEmbeddingStoreFactory`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
 ---
 
 ## 2. `ateng-cloud`（`1.1.1` 正式锁版 · 对齐 `ateng-boot:1.2.1`）
@@ -812,6 +914,34 @@
 - **期望通用改造**：① 新增 `ReactiveCorsOriginProvider` 响应式动态路径级 CORS 来源校验 SPI（支撑 `/.well-known/*` 公开 `GET` 及按运行时白名单精确放行 `/oauth2/*` 合法客户端 Origin）；② 深化 `anonymous-only-paths` 与加解密/验签对标准表单协议端点的排除诊断与单测保障。
 - **关联议题**：[`atengk/ateng-cloud#222`](https://github.com/atengk/ateng-cloud/issues/222)（服务 `ext-sso-server`）
 - **核实状态**：- [ ] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#222`](https://github.com/atengk/ateng-cloud/issues/222)，提交 `89db00e`，已无痕刷新至本地 `1.1.2-SNAPSHOT`；待 `v1.1.2` 发版锁回后勾选）
+
+### [C22] 高优先级（第二阶段 Wave 3 P2 / Spec 10C 前置 · `ateng-cloud dev` 已闭环 ➔ 待发版锁版）：`ateng-cloud-dubbo` `DubboContextPropagationFilter` 支持双向透传 `LocaleContextHolder` 语种上下文
+
+- **源码锚点**：`DubboContextPropagationFilter.java#L45-L55,#L84-L184`、`AtengDubboContextProperties.java`
+- **期望通用改造**：新增可配 `ateng.cloud.dubbo.context.propagate-locale`（默认 `true`），在 Triple Consumer 侧写入 `Accept-Language` attachment 并在 Provider 侧恢复 `LocaleContextHolder`（`finally` 精确还原清理），保障跨服路由与异常返回准确匹配请求语种。
+- **关联议题**：[`atengk/ateng-cloud#223`](https://github.com/atengk/ateng-cloud/issues/223)（服务 `ext-i18n`）
+- **核实状态**：- [ ] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#223`](https://github.com/atengk/ateng-cloud/issues/223)，提交 `12b2c53` / `4dca950`；已于隔离副本无痕刷新至本地 `1.1.2-SNAPSHOT` 并经 `javap` 验真 `AtengDubboContextProperties.{isPropagateLocale,setPropagateLocale}`，待 `v1.1.2` 发版锁回后勾选）
+
+### [C23] 低/中优先级（第二阶段 Wave 3 P2 / Spec 10C 前置 · `ateng-cloud dev` 已闭环 ➔ 待发版锁版）：`ateng-cloud-gateway` `GatewaySignGuardFilter#shouldSkipResponseSign` 补全跳过 `304 NOT_MODIFIED` 与 `204 NO_CONTENT`
+
+- **源码锚点**：`GatewaySignGuardFilter.java#L613-L624`（对照 `GatewayCryptoFilter.java#L574-L596`）
+- **期望通用改造**：对齐 `GatewayCryptoFilter`，明确在响应签名跳过判断中放行 `304` 与 `204` 无体响应，保护 `ETag`/`If-None-Match` 条件协商协议。
+- **关联议题**：[`atengk/ateng-cloud#224`](https://github.com/atengk/ateng-cloud/issues/224)（服务 `ext-i18n`）
+- **核实状态**：- [ ] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#224`](https://github.com/atengk/ateng-cloud/issues/224)，提交 `aff48b1`；已于隔离副本无痕刷新至本地 `1.1.2-SNAPSHOT`，待 `v1.1.2` 发版锁回后勾选）
+
+### [C24] 中/高优先级（第二阶段 Wave 3 P2 / Spec 10B 前置 · `ateng-cloud dev` 已闭环 ➔ 待发版锁版）：`ateng-cloud-gateway` `GatewayMediaTypeUtils` 补充放行常见非脚本栅格图像白名单与 `application/msword`
+
+- **源码锚点**：`GatewayMediaTypeUtils.java#L36-L87`、`GatewayCryptoFilter.java#L140-L145,#L591-L596`
+- **期望通用改造**：在 `isBinaryOrStreamingContentType` 精确放行 `image/png`、`image/jpeg`、`image/gif`、`image/webp`、`image/bmp`（**严禁 `image/*` 通配及 `image/svg+xml`**）与 `application/msword`，防止 `inline` 预览图片流被缓冲加密或受 `2MB` 截断。
+- **关联议题**：[`atengk/ateng-cloud#225`](https://github.com/atengk/ateng-cloud/issues/225)（服务 `ext-document`）
+- **核实状态**：- [ ] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#225`](https://github.com/atengk/ateng-cloud/issues/225)，提交 `69e51b1` / `4dca950`；已于隔离副本无痕刷新至本地 `1.1.2-SNAPSHOT` 并经 `javap` 验真 `GatewayMediaTypeUtils.isBinaryOrStreamingContentType`，待 `v1.1.2` 发版锁回后勾选）
+
+### [C25] 中优先级（第二阶段 Wave 3 P2 / Spec 10D 前置 · `ateng-cloud dev` 已闭环 ➔ 待发版锁版）：`ateng-cloud-gateway` 为 `text/event-stream` 自动补全防缓冲头并补齐 `POST` SSE 契约测试
+
+- **源码锚点**：`GatewaySecurityHeadersFilter.java#L56-L98`、`GatewayCryptoFilter.java#L140-L146,#L232-L235,#L592-L617`
+- **期望通用改造**：网关对下游返回的 `text/event-stream` 自动补全/透传 `X-Accel-Buffering: no` 与 `Cache-Control: no-cache, no-transform` 防 Nginx 缓冲头，并补齐 `POST` SSE 流式兼容契约单测。
+- **关联议题**：[`atengk/ateng-cloud#226`](https://github.com/atengk/ateng-cloud/issues/226)（服务 `ext-ai`）
+- **核实状态**：- [ ] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#226`](https://github.com/atengk/ateng-cloud/issues/226)，提交 `edf47f7`；已于隔离副本无痕刷新至本地 `1.1.2-SNAPSHOT` 并经 `javap` 验真 `AtengGatewaySecurityHeadersProperties.{isSseAntiBufferingEnabled,setSseAntiBufferingEnabled}`，待 `v1.1.2` 发版锁回后勾选）
 
 ---
 
@@ -1144,6 +1274,48 @@
 - **关联议题**：[`atengk/ateng-ui#408`](https://github.com/atengk/ateng-ui/issues/408)（服务 `ext-sso-server` 等所有消费 `AtengCodeView` 的页面/弹窗）
 - **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-admin-web` 上层通过 `:deep()` 样式覆写或临时切换 `:word-wrap="false"` 掩盖底座缺陷**；待底座修复后经 `pnpm pack` + `yalc publish --push --replace` 本地联调验证，发版前锁回正式版本号。
 - **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#408`](https://github.com/atengk/ateng-ui/issues/408)，提交 `239f49c`，已通过 `pnpm pack` + `yalc publish --push --replace` 刷新至 `ateng-solid-admin-web` 并通过 `pnpm install --force` 与 `vite --force` 本地联调；待递进正式版发布并锁回后勾选）
+
+### [U38] 中优先级（第二阶段 Wave 3 P2 / Spec 10C 前置 · `ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/core` & `@atengk/vue` 新增 `HttpClientOptions#getLocale` 与响应式 `locale` 上下文
+
+- **源码锚点**：`packages/core/src/http/types.ts#L81-L156`、`interceptors.ts#L154-L171`、`packages/vue/src/context/context.ts#L27-L35`
+- **期望通用改造**：`HttpClientOptions` 新增可选 `getLocale` 自动注入 `Accept-Language`（显式请求头优先）；`@atengk/vue` 全局上下文支持透出可选响应式 `locale`（仅服务自研端，VBen 端已内置且严守零 `@atengk/*`）。
+- **关联议题**：[`atengk/ateng-ui#409`](https://github.com/atengk/ateng-ui/issues/409)（服务自研端 `ext-i18n`）
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#409`](https://github.com/atengk/ateng-ui/issues/409)，提交 `5598f3d`；已重建 `dist` 并经 `pnpm pack` + `yalc publish --push --replace` 刷新至 `admin-web` `.yalc` 与 `node_modules`，验真 `getLocale`/`locale` 导出且零 `workspace:*`，待递进正式版发布并锁回后勾选）
+
+### [U39] 中优先级（第二阶段 Wave 3 P2 / Spec 10C 前置 · `ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/element-plus` 新增轻量零依赖 `AtengLocaleContext` 并接入七大核心业务组件
+
+- **源码锚点**：`packages/element-plus/src/installer.ts#L1-L60`、`AtengTable.vue#L1189-L1216,#L1327-L1481`、`AtengUpload.vue#L108`、`AtengQueryForm`、`AtengExcelFeedback`、`AtengExcelExport`、`AtengDialog`、`AtengEmpty`
+- **期望通用改造**：新建零外部 `vue-i18n` 依赖的 `AtengLocaleContext` / `provideAtengLocale`（不传时 100% 保持中文默认），实测接入 `AtengEmpty`/`AtengTable`/`AtengQueryForm`/`AtengUpload`/`AtengExcelFeedback`/`AtengExcelExport`/`AtengDialog` 七大核心业务组件。
+- **关联议题**：[`atengk/ateng-ui#410`](https://github.com/atengk/ateng-ui/issues/410)（服务自研端 `ext-i18n`）
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#410`](https://github.com/atengk/ateng-ui/issues/410)，提交 `03d5536`；已重建 `dist` 并经 `pnpm pack` + `yalc publish --push --replace` 刷新至 `admin-web` `.yalc` 与 `node_modules`，验真 `AtengLocale`/`provideAtengLocale` 导出，待递进正式版发布并锁回后勾选）
+
+### [U40] 高优先级（第二阶段 Wave 3 P2 / Spec 10B 前置 · `ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/file-viewer-vue` 补齐 `sync-assets` 资源同步、流式 `maxSizeBytes` 中止与同源 `auth: 'auto'`
+
+- **源码锚点**：`packages/file-viewer-vue/scripts/sync-assets.mjs#L111-L183`、`src/utils/assets.ts#L153-L174`、`src/utils/fetcher.ts#L83-L180`、`AtengFileViewer.vue#L475-L504`
+- **期望通用改造**：① `sync-assets.mjs` 补齐 PDF 必需的 `cmaps/`、`wasm/`、`standard_fonts/`、`fonts/cjk/` 目录同步；② `fetchRemoteFileStream` 支持 `Content-Length` 与流式累加 `maxSizeBytes` 前哨 `AbortController` 中止及 `FileSizeExceededError`；③ `auth` 支持 `'auto'` 同源模式（跨源 S3 预签名自动剥离会话头防 CORS 失败）。
+- **关联议题**：[`atengk/ateng-ui#411`](https://github.com/atengk/ateng-ui/issues/411)（服务自研端 `ext-document`）
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#411`](https://github.com/atengk/ateng-ui/issues/411)，提交 `66e09ff`；已重建 `dist` 并经 `pnpm pack` 剥离 `workspace:*` 推入本地 Yalc 仓库就绪，验真 `FileSizeExceededError`/`maxSizeBytes`/`RemoteFileAuthMode` 导出，待 `Spec 10B` 按需接入；待递进正式版发布并锁回后勾选）
+
+### [U41] 中优先级（第二阶段 Wave 3 P2 / Spec 10B 前置 · `ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/print-vue` `PdfExportDriver` 与 `LodopDriver` 改为按需动态导入或拆分轻量子路径
+
+- **源码锚点**：`packages/print-vue/package.json#L9-L16`、`src/index.ts#L96-L109`、`src/composables/usePrint.ts#L12-L35`
+- **期望通用改造**：将 `usePrint.ts` 顶层静态导入及立即实例化的 `PdfExportDriver`（`jspdf` + `html2canvas`）与 `LodopDriver` 改为按需动态 `import()` 并拆分 `./pdf` / `./lodop` 轻量子路径入口，隔离重型包体量。
+- **关联议题**：[`atengk/ateng-ui#412`](https://github.com/atengk/ateng-ui/issues/412)（服务自研端 `ext-document`）
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#412`](https://github.com/atengk/ateng-ui/issues/412)，提交 `53e8c0c`；已重建 `dist` 并经 `pnpm pack` 剥离 `workspace:*` 推入本地 Yalc 仓库就绪，验真 `./pdf` 与 `./lodop` 导出及产物，待 `Spec 10B` 按需接入；待递进正式版发布并锁回后勾选）
+
+### [U42] 极高优先级 / 阻断对接（第二阶段 Wave 3 P2 / Spec 10D 前置 · `ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/ai-chat-vue` & `@atengk/core` 支持注入自定义 `StreamClient`、动态请求头工厂、修复重发与附件丢失并按命名 SSE 多路分流
+
+- **源码锚点**：`core/src/stream/{client,parser}.ts`、`useAiChat.ts#L13,#L186,#L287,#L354-L366,#L685,#L697,#L729`、`ReasoningDemuxer.ts#L186`
+- **期望通用改造**：① `@atengk/core` 新增 `StreamClientOptions.defaultHeaders` 动态请求头工厂（`7540628`），`UseAiChatOptions` 支持注入自定义 `StreamClient` 解除硬编码全局单例依赖；② 修复 `regenerate`/`editMessage` 丢失 `headers`/`extraBody` 与请求体丢弃 `attachments` 缺陷；③ `onMessage` 消费 `SseEvent.event` 按 `reasoning`/`rag_retrieved`/`citation`/`tool_call`/`guardrail_replaced`/`done`/`error` 分流（拦截 `"[DONE]"` 不混入正文）。
+- **关联议题**：[`atengk/ateng-ui#413`](https://github.com/atengk/ateng-ui/issues/413)（服务自研端 `ext-ai`）
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#413`](https://github.com/atengk/ateng-ui/issues/413)，提交 `7540628` / `da35df4` / `1c8020e`；`@atengk/core` 已刷新同步至 `admin-web` 并验真 `defaultHeaders`，`@atengk/ai-chat-vue` 已推入本地 Yalc 仓库就绪并验真 `streamClient` 导出，待 `Spec 10D` 按需接入；待递进正式版发布并锁回后勾选）
+
+### [U43] 高优先级（第二阶段 Wave 3 P2 / Spec 10D 前置 · `ateng-ui dev` 已闭环 ➔ 待发版锁版）：`@atengk/ai-chat-vue` `ChatMessage` 增补引用溯源模型与插槽并全面支持异步 `Promise` 形态 `StorageAdapter`
+
+- **源码锚点**：`packages/ai-chat-vue/src/types/index.ts#L312-L367`、`AtengAiChat.vue#L45-L59`、`AtengChatMessage.vue#L1-L295`、`useAiChat.ts#L63`、`useAiChatSessions.ts#L56`、`StorageAdapter.ts`
+- **期望通用改造**：① `ChatMessage` 增量支持 `citations` 与 `retrievedDocs`，组件补齐 `#citations` 作用域插槽与默认折叠溯源列表；② `useAiChat` / `useAiChatSessions` 全面 `async/await` 兼容 `Promise` 形态 `StorageAdapter` 以接入服务端持久化会话。
+- **关联议题**：[`atengk/ateng-ui#414`](https://github.com/atengk/ateng-ui/issues/414)（服务自研端 `ext-ai`）
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#414`](https://github.com/atengk/ateng-ui/issues/414)，提交 `e20d3ab` / `1c8020e` / `c3e5de4`；已重建 `dist` 并经 `pnpm pack` 剥离 `workspace:*` 推入本地 Yalc 仓库就绪，验真 `citations`/`retrievedDocs` 导出，待 `Spec 10D` 按需接入；待递进正式版发布并锁回后勾选）
 
 ---
 
