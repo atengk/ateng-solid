@@ -1136,6 +1136,15 @@
 - **关联议题**：[`atengk/ateng-ui#407`](https://github.com/atengk/ateng-ui/issues/407)（服务自研端 `ext-workflow`）
 - **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#407`](https://github.com/atengk/ateng-ui/issues/407)，提交 `238f043` / `4211e10`，已基于 `4211e10` 重建 `dist` 并通过 `pnpm pack` + `yalc publish --push --replace` 推送至本地 Yalc 仓库就绪，验真 `./renderer` 与 `./presets/element-plus` 入口且零 `workspace:*`，待 `Spec 9D` `T5` 接入 `admin-web`；待递进正式版发布并锁回后勾选）
 
+### [U37] 高优先级（Wave 3 人工验收实测缺陷 · 待底座修复）：`@atengk/element-plus` 修复 `AtengCodeView` 默认自动换行下固定行高导致文本重叠及行号错位缺陷
+
+- **源码锚点**：`packages/element-plus/src/components/code-view/AtengCodeView.vue#L214-L246`、`packages/element-plus/src/components/code-view/style.scss#L162-L223`
+- **底座现状与缺口**：`AtengCodeView` 默认开启 `wordWrap: true`（`white-space: pre-wrap; word-break: break-all`），但 `.at-code-view__line` 硬编码了 `height: 21px; line-height: 21px;` 且 `.at-code-view__gutter` 与 `.at-code-view__content` 为左右独立列渲染；当 JSON/代码含超长无空格字符串（如 RSA JWKS 公钥 `n` 模数、长 URL）触发折行时，后续行直接叠压在折行文本上且左侧行号错位；此外 `__content` 缺少 `min-width: 0`。
+- **期望通用改造**：移除 `.at-code-view__line` 固定 `height: 21px`（改为 `min-height: 21px; height: auto`），重构每行行号与代码行对齐结构（`wordWrap: true` 同行同步高度、`wordWrap: false` 保持行号固定且代码列 `min-width: 0` 横向滚动），并补齐 `AtengCodeView` 对应单测回归。
+- **关联议题**：[`atengk/ateng-ui#408`](https://github.com/atengk/ateng-ui/issues/408)（服务 `ext-sso-server` 等所有消费 `AtengCodeView` 的页面/弹窗）
+- **准入纪律**：遵循 [ADR-0004](../adr/0004-foundation-driven-framework-coevolution.md) 与 [底层零补丁 SOP](../agents/foundation-first-gate.md)，**严禁在 `ateng-solid-admin-web` 上层通过 `:deep()` 样式覆写或临时切换 `:word-wrap="false"` 掩盖底座缺陷**；待底座修复后经 `pnpm pack` + `yalc publish --push --replace` 本地联调验证，发版前锁回正式版本号。
+- **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#408`](https://github.com/atengk/ateng-ui/issues/408)，提交 `239f49c`，已通过 `pnpm pack` + `yalc publish --push --replace` 刷新至 `ateng-solid-admin-web` 并通过 `pnpm install --force` 与 `vite --force` 本地联调；待递进正式版发布并锁回后勾选）
+
 ---
 
 ## 4. 发版前历史弃用写法净切清理追踪（`v1.2.0` / `v1.1.0` 已全部随正式版生效）
