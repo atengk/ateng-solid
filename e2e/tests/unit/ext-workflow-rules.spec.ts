@@ -24,12 +24,15 @@ import {
  */
 
 describe('ext-workflow pure E2E rules & fixture builders', () => {
-  it('locks 25 unique error codes (120001~120025), 7 menu seeds and 8 Flyway tables', () => {
+  it('locks 25 module error codes (120001~120025), EMPTY_ASSIGNEE_FAIL_FAST (65018), 7 menu seeds and 8 Flyway tables', () => {
     const codeValues = Object.values(EXT_WORKFLOW_CODES);
-    expect(codeValues).toHaveLength(25);
-    expect(new Set(codeValues).size).toBe(25);
-    expect(Math.min(...codeValues)).toBe(120001);
-    expect(Math.max(...codeValues)).toBe(120025);
+    expect(codeValues).toHaveLength(26);
+    expect(new Set(codeValues).size).toBe(26);
+    expect(EXT_WORKFLOW_CODES.EMPTY_ASSIGNEE_FAIL_FAST).toBe(65018);
+    const moduleCodes = codeValues.filter((c) => c !== EXT_WORKFLOW_CODES.EMPTY_ASSIGNEE_FAIL_FAST);
+    expect(moduleCodes).toHaveLength(25);
+    expect(Math.min(...moduleCodes)).toBe(120001);
+    expect(Math.max(...moduleCodes)).toBe(120025);
     expect(EXT_WORKFLOW_MENU_IDS).toEqual([
       '59000',
       '59100',

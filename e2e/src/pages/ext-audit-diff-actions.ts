@@ -52,21 +52,27 @@ async function closeDrawerByContent(page: Page, contentTestId: string): Promise<
       'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " el-drawer ") or contains(concat(" ", normalize-space(@class), " "), " ant-drawer-content ") or @role="dialog"][1]',
     )
     .last();
+  const iconClose = drawerRoot
+    .locator('.el-drawer__close-btn, .ant-drawer-close, button[aria-label="Close"]')
+    .first();
+  const vbenHeaderClose = drawerRoot
+    .locator(':scope > div')
+    .first()
+    .locator('button')
+    .filter({ hasNotText: /\S/ })
+    .last();
   const closeBtn = drawerRoot
     .locator('button')
-    .filter({ hasText: /^\s*(?:关\s*闭|取\s*消|Close|Cancel)\s*$/i })
+    .filter({ hasText: /^\s*(?:关\s*闭|Close)\s*$/i })
     .first();
-  if (await closeBtn.isVisible().catch(() => false)) {
+  if (await iconClose.isVisible().catch(() => false)) {
+    await iconClose.click();
+  } else if (await vbenHeaderClose.isVisible().catch(() => false)) {
+    await vbenHeaderClose.click();
+  } else if (await closeBtn.isVisible().catch(() => false)) {
     await closeBtn.click();
   } else {
-    const iconClose = drawerRoot
-      .locator('.el-drawer__close-btn, .ant-drawer-close, button[aria-label="Close"]')
-      .first();
-    if (await iconClose.isVisible().catch(() => false)) {
-      await iconClose.click();
-    } else {
-      await page.keyboard.press('Escape');
-    }
+    await page.keyboard.press('Escape');
   }
   await expect(content).not.toBeVisible({ timeout: 10_000 });
 }
@@ -372,8 +378,19 @@ export async function verifyAuditDiffFilterAndDetailThroughUi(
     forbiddenPlaintexts: string[];
   },
 ): Promise<void> {
-  await navigateMenuOrUrl(page, '数据变更审计', '/ext/audit-diff');
-  await expect(page.getByTestId('ext-audit-diff-page').first()).toBeVisible({ timeout: 15_000 });
+  const alreadyOnAuditDiff =
+    page.url().startsWith('http') && new URL(page.url()).pathname === '/ext/audit-diff';
+  if (!alreadyOnAuditDiff) {
+    await navigateAndLoadGet<PageResult<AuditDiffSummaryVO>>(
+      page,
+      '数据变更审计',
+      '/ext/audit-diff',
+      'ext-audit-diff-page',
+      '/admin/ext/audit-diff/page',
+    );
+  } else {
+    await expect(page.getByTestId('ext-audit-diff-page').first()).toBeVisible({ timeout: 15_000 });
+  }
 
   const filtered = await filterByTestIdInput<PageResult<AuditDiffSummaryVO>>(
     page,

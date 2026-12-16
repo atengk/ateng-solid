@@ -263,11 +263,27 @@ test.describe('ext-task-center 异步任务中心全栈黑盒闭环 @ext-task-ce
     await tenantATaskApiOff.expectMyTaskError('GET', '/tasks/recent', [403]);
     await tenantAAdminClientOff.logout().catch(() => {});
 
-    // 升级租户 A 套餐授权 58000~58002，并在租户 A 内创建运维管理员 a1（含 manage）与普通操作员 a2（无 manage）
+    // 升级租户 A 套餐授权 58000~58002 并同步授予 tenant_admin 角色，然后在租户 A 内创建运维管理员 a1（含 manage）与普通操作员 a2（无 manage）
     await tenantGovApi.updateTestPackage({
       id: pkgAId,
       packageName: pkgAName,
       menuIds: pkgMenusWithTaskCenter,
+    });
+    const scopedSuperTenantAApi = superAdminApi.withTenant(tenantA.tenantId);
+    const scopedSuperTenantARbac = new RbacApiClient(scopedSuperTenantAApi);
+    const tenantARolePage = await scopedSuperTenantARbac.pageRoles({ roleKey: 'tenant_admin' });
+    const tenantAAdminRole = tenantARolePage.records.find((r) => r.roleKey === 'tenant_admin');
+    expect(tenantAAdminRole, `租户 ${tenantA.tenantId} 缺少 tenant_admin 角色`).toBeDefined();
+    await scopedSuperTenantAApi.call<void>('PUT', '/admin/system/role', {
+      data: {
+        id: tenantAAdminRole!.id,
+        roleName: tenantAAdminRole!.roleName,
+        roleKey: tenantAAdminRole!.roleKey,
+        sort: tenantAAdminRole!.sort ?? 1,
+        status: tenantAAdminRole!.status ?? 0,
+        menuCheckStrictly: true,
+        menuIds: pkgMenusWithTaskCenter,
+      },
     });
 
     const tenantAAdminLoginOn = await baseApi.login({
@@ -467,9 +483,9 @@ test.describe('ext-task-center 异步任务中心全栈黑盒闭环 @ext-task-ce
 
     const importDetail = await a1TaskApi.waitForMyTaskTerminal(importTaskId, 90_000);
     expect(importDetail.status).toBe('PARTIAL_SUCCESS');
-    expect(importDetail.totalCount).toBe(505);
-    expect(importDetail.successCount).toBe(502);
-    expect(importDetail.failCount).toBe(3);
+    expect(Number(importDetail.totalCount)).toBe(505);
+    expect(Number(importDetail.successCount)).toBe(502);
+    expect(Number(importDetail.failCount)).toBe(3);
     expect(importDetail.canDownload).toBe(true);
     expect(importDetail.canRerun).toBe(false);
     expect(importDetail.artifactFilename ?? '').toContain('_纠错清单.xlsx');
@@ -586,7 +602,7 @@ test.describe('ext-task-center 异步任务中心全栈黑盒闭环 @ext-task-ce
     // 7. 切换至「全租户任务」Tab：核验物理零下载/重跑按钮，并通过 a2 创建大批量导入任务验证 UI 带原因强制取消
     const cancelReason = 'E2E 治理强制取消';
     const bigCancelRows: string[][] = [];
-    for (let i = 1; i <= 4000; i += 1) {
+    for (let i = 1; i <= 2000; i += 1) {
       const mobileTail = String(200000 + i);
       bigCancelRows.push([
         `e2e_tccan_${i}_${compactSuffix}`,

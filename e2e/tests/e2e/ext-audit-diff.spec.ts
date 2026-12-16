@@ -284,10 +284,12 @@ test.describe('ext-audit-diff 字段级数据变更审计全栈黑盒闭环 @ext
       tenantCode: tenantACode,
     });
     const tenantAAdminOffApi = baseApi.withAuth(tenantAAdminOffLogin.tokenValue, tenantA.tenantId);
+    const tenantAOffDeptTree = await new RbacApiClient(tenantAAdminOffApi).getDeptTree();
+    const tenantAOffRootDeptId = tenantAOffDeptTree[0]?.id ?? '0';
     const pkgOffTraceId = `e2ead-pkgoff-${compactSuffix}`;
     const pkgOffDeptId = await tenantAAdminOffApi.call<string>('POST', '/admin/system/dept', {
       headers: { 'X-Trace-Id': pkgOffTraceId },
-      data: { parentId: '100', deptName: `e2e_ad_pkgoff_dept_${suffix}`, sort: 80, status: 0 },
+      data: { parentId: tenantAOffRootDeptId, deptName: `e2e_ad_pkgoff_dept_${suffix}`, sort: 80, status: 0 },
     });
     registerCleanup(async () => {
       await tenantAAdminOffApi.deleteDept(pkgOffDeptId).catch(() => {});
@@ -303,11 +305,27 @@ test.describe('ext-audit-diff 字段级数据变更审计全栈黑盒闭环 @ext
     const pkgOffRows = await pollAuditDiffRowsByTrace(db, pkgOffTraceId, 1);
     expect(String(pkgOffRows[0]!.tenant_id)).toBe(tenantA.tenantId);
 
-    // 3. 升级租户 A 套餐授予 60000~60001，并构造跨租户对照组 B 的审计记录验证 IDOR 121001 隔离
+    // 3. 升级租户 A 套餐授予 60000~60001 并同步授予 tenant_admin 角色，然后构造跨租户对照组 B 的审计记录验证 IDOR 121001 隔离
     await tenantGovApi.updateTestPackage({
       id: pkgAId,
       packageName: pkgAName,
       menuIds: pkgMenusWithAuditDiff,
+    });
+    const scopedSuperTenantAApi = superAdminApi.withTenant(tenantA.tenantId);
+    const scopedSuperTenantARbac = new RbacApiClient(scopedSuperTenantAApi);
+    const tenantARolePage = await scopedSuperTenantARbac.pageRoles({ roleKey: 'tenant_admin' });
+    const tenantAAdminRole = tenantARolePage.records.find((r) => r.roleKey === 'tenant_admin');
+    expect(tenantAAdminRole, `租户 ${tenantA.tenantId} 缺少 tenant_admin 角色`).toBeDefined();
+    await scopedSuperTenantAApi.call<void>('PUT', '/admin/system/role', {
+      data: {
+        id: tenantAAdminRole!.id,
+        roleName: tenantAAdminRole!.roleName,
+        roleKey: tenantAAdminRole!.roleKey,
+        sort: tenantAAdminRole!.sort ?? 1,
+        status: tenantAAdminRole!.status ?? 0,
+        menuCheckStrictly: true,
+        menuIds: pkgMenusWithAuditDiff,
+      },
     });
 
     const tenantBAdminLogin = await baseApi.login({
@@ -319,10 +337,12 @@ test.describe('ext-audit-diff 字段级数据变更审计全栈黑盒闭环 @ext
     registerCleanup(async () => {
       await tenantBAdminApi.logout().catch(() => {});
     });
+    const tenantBDeptTree = await new RbacApiClient(tenantBAdminApi).getDeptTree();
+    const tenantBRootDeptId = tenantBDeptTree[0]?.id ?? '0';
     const tenantBTrace = `e2ead-tb-${compactSuffix}`;
     const tenantBDeptId = await tenantBAdminApi.call<string>('POST', '/admin/system/dept', {
       headers: { 'X-Trace-Id': tenantBTrace },
-      data: { parentId: '100', deptName: `e2e_ad_b_dept_${suffix}`, sort: 90, status: 0 },
+      data: { parentId: tenantBRootDeptId, deptName: `e2e_ad_b_dept_${suffix}`, sort: 90, status: 0 },
     });
     registerCleanup(async () => {
       await tenantBAdminApi.deleteDept(tenantBDeptId);
@@ -622,11 +642,11 @@ test.describe('ext-audit-diff 字段级数据变更审计全栈黑盒闭环 @ext
     assertObservationProfileTenantZeroIsolation(obsRows, tenantA.tenantId, '个人中心观察态');
     const tenantAObsList = await tenantAAuditApi.listByTrace(obsProfileTraceId);
     expect(
-      tenantAObsList.totalCount,
+      Number(tenantAObsList.totalCount),
       '被观察租户 A 按 traceId 查询超管个人中心变更必须为 0 条',
     ).toBe(0);
     const platformObsList = await superAuditApi.listByTrace(obsProfileTraceId);
-    expect(platformObsList.totalCount).toBe(1);
+    expect(Number(platformObsList.totalCount)).toBe(1);
 
     // 4.6 场景 F：业务异常触发事务回滚 -> DB 探针核验零幻影 ext_audit_diff 记录
     const rollbackTraceId = `e2ead-rb-${compactSuffix}`;

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { AdminLoginResponse } from '../clients/api-client';
 import {
   fillTestIdInput,
@@ -23,6 +23,46 @@ const WORKFLOW_ROUTES = [
   '/ext/workflow/definition',
   '/ext/workflow/instance',
 ] as const;
+
+/**
+ * 统一关闭当前可见抽屉与遮罩（兼容 Element Plus `el-drawer` 与 VBen `Sheet` 抽屉）。
+ */
+async function closeActiveDrawer(page: Page, contentLocator?: Locator): Promise<void> {
+  const elCloseBtn = page.locator('.el-drawer__close-btn:visible').last();
+  if (await elCloseBtn.isVisible().catch(() => false)) {
+    await elCloseBtn.click();
+  } else {
+    const visibleDialog = page.locator('[role="dialog"]:visible').last();
+    if (await visibleDialog.isVisible().catch(() => false)) {
+      const ariaCloseBtn = visibleDialog
+        .locator('button[aria-label*="关闭"], button[aria-label*="Close" i]')
+        .last();
+      if (await ariaCloseBtn.isVisible().catch(() => false)) {
+        await ariaCloseBtn.click();
+      } else {
+        const headerCloseBtn = visibleDialog.locator(':scope > div:first-child button').last();
+        if (await headerCloseBtn.isVisible().catch(() => false)) {
+          await headerCloseBtn.click();
+        }
+      }
+    }
+  }
+
+  const dismissOverlay = page.locator('[data-dismissable-drawer]:visible').first();
+  if (await dismissOverlay.isVisible().catch(() => false)) {
+    await dismissOverlay.click({ position: { x: 20, y: 20 } }).catch(() => {});
+  }
+  if (await page.locator('[data-dismissable-drawer]:visible, .el-overlay.is-drawer:visible').count()) {
+    await page.keyboard.press('Escape');
+  }
+
+  if (contentLocator) {
+    await expect(contentLocator).toBeHidden({ timeout: 10_000 });
+  }
+  await expect(
+    page.locator('[data-dismissable-drawer]:visible, .el-overlay.is-drawer:visible'),
+  ).toHaveCount(0, { timeout: 10_000 });
+}
 
 /**
  * 校验 `ext=off` 纯内核模式下直访全部 4 条工作流页面路由均落入 404 且零工作流组件挂载。
@@ -152,19 +192,24 @@ export async function verifyVbenJsonImportAndSvgPreview(
 
   const saveDraftBtn = page.getByTestId('wf-json-save-btn');
   await expect(saveDraftBtn).toBeEnabled();
-  await page.keyboard.press('Escape');
+  const cancelBtn = page.getByRole('dialog').getByRole('button', { name: /取\s*消/ }).last();
+  if (await cancelBtn.isVisible().catch(() => false)) {
+    await cancelBtn.click();
+  } else {
+    await page.keyboard.press('Escape');
+  }
   await expect(page.getByTestId('wf-json-import-modal')).toHaveCount(0);
 
-  // 打开目标流程行的「版本」抽屉并验证纯 SVG 流程预览
+  // 打开目标流程行的「预览/版本」抽屉并验证纯 SVG 流程预览
   const row = page.locator('tr', { hasText: options.processKey }).first();
   if (await row.isVisible().catch(() => false)) {
-    const versionBtn = row.getByRole('button', { name: /版本/ }).first();
+    const versionBtn = row.getByRole('button', { name: /预\s*览|版\s*本/ }).first();
     if (await versionBtn.isVisible().catch(() => false)) {
       await versionBtn.click();
       await expect(page.getByTestId('wf-version-drawer')).toBeVisible();
       await expect(page.getByTestId('wf-svg-viewer')).toBeVisible();
       await expect(page.getByTestId('wf-svg-canvas')).toBeVisible();
-      await page.keyboard.press('Escape');
+      await closeActiveDrawer(page, page.getByTestId('wf-version-drawer'));
     }
   }
 }
@@ -218,10 +263,15 @@ export async function verifyNoticeBellWorkflowDeepLink(
   const bell = page.getByTestId('notice-bell-trigger');
   if (await bell.isVisible().catch(() => false)) {
     await bell.click();
+    const drawerBody = page.getByTestId('notice-bell-drawer-body');
+    await drawerBody.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
     const item = page.getByText(titleKeyword).first();
     if (await item.isVisible({ timeout: 5_000 }).catch(() => false)) {
       await item.click();
       await expect(page).toHaveURL(/\/ext\/workflow\/workbench/);
+    }
+    if (await drawerBody.isVisible().catch(() => false)) {
+      await closeActiveDrawer(page, drawerBody);
     }
   }
 }
@@ -234,6 +284,7 @@ export async function verifyWorkflowMonitorInactiveAndInterveneUi(
   variant: AdminWebVariant,
   instanceId: string,
   taskId: string,
+  instanceTitle?: string,
 ): Promise<void> {
   const pageRespPromise = page.waitForResponse(
     (resp) =>
@@ -248,20 +299,24 @@ export async function verifyWorkflowMonitorInactiveAndInterveneUi(
     const monitorBtn = page.getByTestId(`wf-instance-monitor-${instanceId}`);
     if (await monitorBtn.isVisible().catch(() => false)) {
       await monitorBtn.click();
-      await expect(page.getByTestId('wf-instance-drawer')).toBeVisible();
+      const drawer = page.getByTestId('wf-instance-drawer');
+      await expect(drawer).toBeVisible();
       await expect(page.getByTestId(`wf-monitor-pending-${taskId}`)).toBeVisible();
       await expect(page.getByTestId('wf-monitor-terminate-btn')).toBeVisible();
+      await closeActiveDrawer(page, drawer);
     }
     return;
   }
 
-  const row = page.locator('tr', { hasText: instanceId }).first();
+  const row = page.locator('tr', { hasText: instanceTitle ?? instanceId }).first();
   if (await row.isVisible().catch(() => false)) {
-    const viewBtn = row.getByRole('button', { name: /查看|监控|详情/ }).first();
+    const viewBtn = row.getByRole('button', { name: /监控干预|查看|监控|详情/ }).first();
     if (await viewBtn.isVisible().catch(() => false)) {
       await viewBtn.click();
       await expect(page.getByTestId(`inactive-assignee-badge-${taskId}`)).toBeVisible();
-      await expect(page.getByTestId('terminate-instance-btn')).toBeVisible();
+      const terminateBtn = page.getByTestId('terminate-instance-btn');
+      await expect(terminateBtn).toBeVisible();
+      await closeActiveDrawer(page, terminateBtn);
     }
   }
 }

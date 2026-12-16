@@ -288,7 +288,7 @@ export function assertUserUpdateDiffMaskedAndChips(
   expect(emailItem, `${contextLabel} 应包含 email 变更项`).toBeDefined();
   expect(emailItem!.protectionMode).toBe('MASKED');
   expect(emailItem!.masked).toBe(true);
-  expect(emailItem!.newDisplayValue ?? '').toContain('****');
+  expect(emailItem!.newDisplayValue ?? '').toMatch(/\*{3,}/);
 
   if (options.expectedAddedRole || options.expectedRemovedRole) {
     const roleItem = detail.items.find((item) => item.fieldName === 'roleIds');

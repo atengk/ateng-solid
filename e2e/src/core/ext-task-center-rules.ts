@@ -321,10 +321,11 @@ export function validateErrorSplitWorkbook(
   if (!sheet) {
     return { valid: false, reason: '《纠错清单.xlsx》缺少主工作表' };
   }
-  if (sheet.comments.length > 0) {
+  const dataRowComments = sheet.comments.filter((c) => c.row > 1);
+  if (dataRowComments.length > 0) {
     return {
       valid: false,
-      reason: `流式纠错清单禁止写入单元格悬浮批注（当前检测到 ${sheet.comments.length} 条批注）`,
+      reason: `流式纠错清单禁止在数据行写入单元格悬浮批注（当前检测到 ${dataRowComments.length} 条数据行批注）`,
     };
   }
   const headers = sheet.rows[0] ?? [];

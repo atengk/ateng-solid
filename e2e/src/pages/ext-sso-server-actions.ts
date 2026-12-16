@@ -1,4 +1,4 @@
-import { expect, type Page, type Response } from '@playwright/test';
+import { expect, type Page, type Request, type Response, type Route } from '@playwright/test';
 import type { ResultEnvelope } from '../clients/api-client';
 import {
   SSO_CONSENT_ROUTE_PATH,
@@ -27,15 +27,23 @@ import {
  * @since 2026-12-15
  */
 
-const SAFE_TOTP_REMAINING_SECONDS = 4;
+const SAFE_TOTP_REMAINING_SECONDS = 5;
 
-async function computeSafeTotpCode(secret: string, clockOffsetMs = 0): Promise<string> {
+async function computeSafeTotpCode(
+  secret: string,
+  clockOffsetMs = 0,
+  afterStep?: number,
+): Promise<string> {
   const period = 30;
   let adjustedNow = Date.now() + clockOffsetMs;
+  let step = getTotpTimeStep(adjustedNow, period);
+  if (afterStep !== undefined && step <= afterStep) {
+    step = await waitForNextTotpStep(afterStep, { period, clockOffsetMs });
+    adjustedNow = Date.now() + clockOffsetMs;
+  }
   const elapsedInStep = Math.floor(adjustedNow / 1000) % period;
   if (period - elapsedInStep <= SAFE_TOTP_REMAINING_SECONDS) {
-    const prevStep = getTotpTimeStep(adjustedNow, period);
-    await waitForNextTotpStep(prevStep, { period, clockOffsetMs });
+    await waitForNextTotpStep(step, { period, clockOffsetMs });
     adjustedNow = Date.now() + clockOffsetMs;
   }
   return generateTotp(secret, { timestampMs: adjustedNow, period });
@@ -48,7 +56,15 @@ async function fillOtpChallengeAndAwaitLogin(page: Page, code: string): Promise<
   await expect(inputs.first()).toBeVisible({ timeout: 10_000 });
   const inputCount = await inputs.count();
 
+  let requestSent = false;
   let responded = false;
+  const onRequest = (req: Request): void => {
+    if (req.url().includes('/admin/auth/login') && req.method() === 'POST') {
+      requestSent = true;
+    }
+  };
+  page.on('request', onRequest);
+
   const respPromise = page
     .waitForResponse(
       (resp) => resp.url().includes('/admin/auth/login') && resp.request().method() === 'POST',
@@ -59,22 +75,28 @@ async function fillOtpChallengeAndAwaitLogin(page: Page, code: string): Promise<
       return resp;
     });
 
-  if (inputCount === 1) {
-    await inputs.first().fill(code);
-  } else {
-    await inputs.first().click();
-    await page.keyboard.type(code, { delay: 30 });
-  }
-
-  // 双前端输入满 6 位后均会自动提交；仅在 350ms 内未自动发出时兜底点击提交按钮，防止并发重复请求
-  await page.waitForTimeout(350);
-  if (!responded) {
-    const submitBtn = page.getByTestId('mfa-challenge-submit-btn');
-    if (await submitBtn.isVisible().catch(() => false)) {
-      await submitBtn.click();
+  try {
+    if (inputCount === 1) {
+      await inputs.first().fill(code);
+    } else {
+      await inputs.first().click();
+      await page.keyboard.type(code, { delay: 30 });
     }
+
+    // 双前端输入满 6 位后均会自动提交；仅在尚未发出登录请求时点击兜底提交按钮，避免按钮禁用或已跳转后无止境等待
+    await page.waitForTimeout(400);
+    if (!requestSent && !responded) {
+      const submitBtn = page.getByTestId('mfa-challenge-submit-btn');
+      const visible = await submitBtn.isVisible().catch(() => false);
+      const enabled = visible ? await submitBtn.isEnabled().catch(() => false) : false;
+      if (visible && enabled && !requestSent && !responded) {
+        await submitBtn.click({ timeout: 5_000 }).catch(() => {});
+      }
+    }
+    return await respPromise;
+  } finally {
+    page.off('request', onRequest);
   }
-  return respPromise;
 }
 
 /**
@@ -91,15 +113,19 @@ export async function installLoopbackCallbackInterceptor(
 ): Promise<() => Promise<void>> {
   const cleanOrigin = callbackOrigin.replace(/\/+$/, '');
   const pattern = `${cleanOrigin}/**`;
-  await page.route(pattern, async (route) => {
+  const handler = async (route: Route): Promise<void> => {
     await route.fulfill({
       status: 200,
       contentType: 'text/html; charset=utf-8',
       body: '<!doctype html><html lang="zh-CN"><body><main data-testid="sso-loopback-callback">SSO Callback Landed</main></body></html>',
     });
-  });
+  };
+  await page.route(pattern, handler);
   return async () => {
-    await page.unroute(pattern);
+    if (page.isClosed()) {
+      return;
+    }
+    await page.unroute(pattern, handler).catch(() => {});
   };
 }
 
@@ -123,6 +149,7 @@ export async function loginThroughUiWithOptionalMfa(
     targetUrl?: string;
     mfaSecret?: string;
     clockOffsetMs?: number;
+    mfaAfterStep?: number;
   },
 ): Promise<void> {
   const targetUrl = options?.targetUrl ?? (variant === 'admin-web-vben' ? '/auth/login' : '/login');
@@ -157,7 +184,11 @@ export async function loginThroughUiWithOptionalMfa(
       throw new Error(`${variant} 登录触发了 MFA 挑战但测试未提供 mfaSecret`);
     }
     await expect(page.getByTestId('login-challenge-panel')).toBeVisible({ timeout: 15_000 });
-    const totpCode = await computeSafeTotpCode(options.mfaSecret, options.clockOffsetMs ?? 0);
+    const totpCode = await computeSafeTotpCode(
+      options.mfaSecret,
+      options.clockOffsetMs ?? 0,
+      options.mfaAfterStep,
+    );
     const stage2Resp = await fillOtpChallengeAndAwaitLogin(page, totpCode);
     expect(stage2Resp.status(), `${variant} UI MFA 二阶段挑战 HTTP 状态`).toBe(200);
     const stage2Body = (await stage2Resp.json()) as ResultEnvelope<{ token?: string }>;
@@ -272,7 +303,23 @@ export async function verifySsoConsoleTabsThroughUi(
     await expect(page.getByTestId('sso-integration-jwks-code')).toContainText(
       '/.well-known/jwks.json',
     );
-    await page.keyboard.press('Escape');
+    const closeBtn = page
+      .locator('[role="dialog"]')
+      .last()
+      .getByRole('button', { name: /^\s*关\s*闭\s*$/ })
+      .first();
+    if (await closeBtn.isVisible().catch(() => false)) {
+      await closeBtn.click();
+    } else {
+      const headerCloseBtn = page
+        .locator('[role="dialog"] button[aria-label="Close"], .ant-modal-close, .el-dialog__headerbtn')
+        .last();
+      if (await headerCloseBtn.isVisible().catch(() => false)) {
+        await headerCloseBtn.click();
+      } else {
+        await page.keyboard.press('Escape');
+      }
+    }
     await expect(page.getByTestId('sso-integration-dialog')).toBeHidden({ timeout: 10_000 });
   }
 
@@ -300,20 +347,28 @@ export async function verifyAndRevokePersonalGrantThroughUi(
   page: Page,
   grantId: string,
   clientName: string,
+  options?: { expectObservationHint?: boolean },
 ): Promise<void> {
-  await page.goto('/profile');
-  const tab = page.getByRole('tab', { name: '已授权应用' });
-  await expect(tab).toBeVisible({ timeout: 15_000 });
-  await tab.click();
+  await page.goto('/profile?tab=sso-grants');
+  await expect(page.getByTestId('profile-page')).toBeVisible({ timeout: 30_000 });
+  const tab = page.getByRole('tab', { name: '已授权应用' }).first();
+  await expect(tab).toBeVisible({ timeout: 25_000 });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') {
+    await tab.click();
+  }
 
   await expect(page.getByTestId('profile-sso-grants-tab')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('profile-sso-grants-observation-hint')).toBeVisible();
+  if (options?.expectObservationHint) {
+    await expect(page.getByTestId('profile-sso-grants-observation-hint')).toBeVisible();
+  } else {
+    await expect(page.getByTestId('profile-sso-grants-observation-hint')).toHaveCount(0);
+  }
   const card = page.getByTestId(`profile-sso-grant-card-${grantId}`);
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText(clientName);
 
   await page.getByTestId(`profile-sso-grant-revoke-btn-${grantId}`).click();
-  const confirmBtn = page.getByRole('button', { name: '确认撤销授权' });
+  const confirmBtn = page.getByRole('button', { name: /确\s*认\s*撤\s*销\s*授\s*权/ }).last();
   await expect(confirmBtn).toBeVisible({ timeout: 10_000 });
 
   const revokeRespPromise = page.waitForResponse(

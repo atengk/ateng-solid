@@ -101,14 +101,21 @@ function collectTenantPackageMenuIds(
   return Array.from(collected);
 }
 
-async function computeFreshTotpCode(secret: string, clockOffsetMs: number): Promise<string> {
+async function computeFreshTotpCode(
+  secret: string,
+  clockOffsetMs: number,
+): Promise<{ code: string; step: number }> {
   const period = 30;
   let adjusted = Date.now() + clockOffsetMs;
-  if (period - (Math.floor(adjusted / 1000) % period) <= 4) {
-    await waitForNextTotpStep(getTotpTimeStep(adjusted, period), { period, clockOffsetMs });
+  let step = getTotpTimeStep(adjusted, period);
+  if (period - (Math.floor(adjusted / 1000) % period) <= 5) {
+    step = await waitForNextTotpStep(step, { period, clockOffsetMs });
     adjusted = Date.now() + clockOffsetMs;
   }
-  return generateTotp(secret, { period, timestampMs: adjusted });
+  return {
+    code: generateTotp(secret, { period, timestampMs: adjusted }),
+    step,
+  };
 }
 
 test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', () => {
@@ -187,6 +194,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
 
     // 如已开启 ext-auth-mfa，则为零菜单员工绑定真实 TOTP，用于端到端验收 P0 MFA 挑战
     let mfaSecret: string | undefined;
+    let mfaAfterStep: number | undefined;
     let clockOffsetMs = 0;
     if (superProfile.enabledExtensions?.includes('auth-mfa')) {
       const serverClockBefore = await api.getServerClockMs();
@@ -197,12 +205,16 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
         'POST',
         '/admin/ext/auth-mfa/personal/bind/init',
       );
-      const totpCode = await computeFreshTotpCode(bindInit.secret, clockOffsetMs);
+      const { code: totpCode, step: bindStep } = await computeFreshTotpCode(
+        bindInit.secret,
+        clockOffsetMs,
+      );
       await preUserApi.call('POST', '/admin/ext/auth-mfa/personal/bind/confirm', {
         data: { bindToken: bindInit.bindToken, totpCode },
       });
       await preUserApi.logout();
       mfaSecret = bindInit.secret;
+      mfaAfterStep = bindStep;
     }
 
     // 创建标准机密客户端（支持 client_secret_basic / post，强制 PKCE S256，手动 Consent）
@@ -281,11 +293,12 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
       await loginThroughUiWithOptionalMfa(
         userPage,
         targetVariant,
-        { username: zeroUsername, password: zeroPassword, tenantCode: 'master' },
+        { username: zeroUsername, password: zeroPassword, tenantCode: '000000' },
         {
           targetUrl: `${landedLoginUrl.pathname}${landedLoginUrl.search}`,
           mfaSecret,
           clockOffsetMs,
+          mfaAfterStep,
         },
       );
 
@@ -327,7 +340,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
         audience: clientId,
         subject: zeroUserId,
         tenantId: '0',
-        tenantCode: 'master',
+        tenantCode: '000000',
         nonce,
         accessToken: tokenRes.body!.access_token,
       });
@@ -338,7 +351,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
       assertUserInfoStrictlyScoped(userInfoRes.body!, ['openid', 'profile', 'phone'], {
         subject: zeroUserId,
         tenantId: '0',
-        tenantCode: 'master',
+        tenantCode: '000000',
         username: zeroUsername,
         nickname: zeroNickname,
         phone: zeroPhone,
@@ -368,7 +381,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
     await loginThroughUiWithOptionalMfa(page, targetVariant, {
       username: e2eConfig.adminUsername,
       password: e2eConfig.adminPassword,
-      tenantCode: 'master',
+      tenantCode: '000000',
     });
     await verifySsoConsoleTabsThroughUi(page, targetVariant, {
       clientRecordId,
@@ -532,7 +545,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
       await loginThroughUiWithOptionalMfa(userPage, targetVariant, {
         username: pubUser,
         password: pubPwd,
-        tenantCode: 'master',
+        tenantCode: '000000',
       });
 
       await userPage.goto(`/sso/consent?auth_req_id=${encodeURIComponent(denyReqId)}`);
@@ -718,7 +731,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
       postLogoutRedirectUris: [POST_LOGOUT_URI],
       allowedScopes: ['openid', 'profile'],
       requirePkce: true,
-      autoApprove: true,
+      autoApprove: false,
       allowCrossTenant: false,
     });
     const clientRecordId = created.client.id;
@@ -761,10 +774,10 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
 
     // 辅助函数：经用户登录态 API 快速完成一轮真实授权码+PKCE 签发（模拟已授权登录）
     const userLogin = await api.login({ username, password });
-    const userApi = api.withAuth(userLogin.tokenValue, '0');
-    const userSsoApi = new ExtSsoServerApiClient(userApi, e2eConfig.apiBaseUrl);
+    let userApi = api.withAuth(userLogin.tokenValue, '0');
+    let userSsoApi = new ExtSsoServerApiClient(userApi, e2eConfig.apiBaseUrl);
     registerCleanup(async () => {
-      await userApi.logout();
+      await userApi.logout().catch(() => {});
     });
 
     const issueTokensForUser = async (currentSecret: string) => {
@@ -787,7 +800,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
           callbackUrl = new URL(inspect.redirectTo);
         } else {
           const confirm = await userSsoApi.confirmAuthorize({
-            authReqId: reqId,
+            authReqId: inspect.authReqId?.trim() || reqId,
             approved: true,
             approvedScopes: ['openid', 'profile'],
           });
@@ -826,7 +839,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
       await loginThroughUiWithOptionalMfa(userPage, targetVariant, {
         username,
         password,
-        tenantCode: 'master',
+        tenantCode: '000000',
       });
       await verifyAndRevokePersonalGrantThroughUi(userPage, myGrant!.id, clientName);
     } finally {
@@ -861,8 +874,19 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
       expect((await anonClient.fetchUserInfo(tokAdminRevoke.access_token)).status).toBe(401);
     }
 
-    // 场景 10: OIDC RP-Initiated Logout (/oauth2/logout) -> 吊销 OAuth2 令牌但保持主会话存活 (logout-primary-session=false)
+    // 场景 10: OIDC RP-Initiated Logout (/oauth2/logout) -> 未携带 id_token_hint 不联动注销主会话；携带有效 RS256 id_token_hint 联动注销 admin 主会话
     const tokRpLogout = await issueTokensForUser(secret3);
+    const noHintLogoutRes = await anonClient.initiateLogout(
+      {
+        clientId,
+        postLogoutRedirectUri: POST_LOGOUT_URI,
+        state: `st_logout_no_hint_${tag}`,
+      },
+      { 'satoken-admin': userLogin.tokenValue },
+    );
+    expect(noHintLogoutRes.status).toBeLessThan(500);
+    expect((await userApi.getAuthInfo()).userId).toBe(userId);
+
     const rpLogoutRes = await anonClient.initiateLogout({
       idTokenHint: tokRpLogout.id_token,
       clientId,
@@ -873,9 +897,17 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
     expect(rpLogoutRes.location.startsWith(POST_LOGOUT_URI)).toBe(true);
     expect(rpLogoutRes.parsedLocation?.searchParams.get('state')).toBe(`st_logout_${tag}`);
     expect((await anonClient.fetchUserInfo(tokRpLogout.access_token)).status).toBe(401);
-    expect((await userApi.getAuthInfo()).userId).toBe(userId);
+    const primaryAfterRpLogout = await userApi.fetchRaw('GET', '/admin/auth/info');
+    if (primaryAfterRpLogout.status() !== 401) {
+      expect(primaryAfterRpLogout.status()).toBe(200);
+      const env = (await primaryAfterRpLogout.json()) as { code?: number };
+      expect(env.code).toBe(401);
+    }
 
     // 场景 14: 用户状态禁用 -> 全客户端 OAuth2 访问/刷新令牌同步失效（ALL_CLIENTS）
+    const reloginForDisable = await api.login({ username, password });
+    userApi = api.withAuth(reloginForDisable.tokenValue, '0');
+    userSsoApi = new ExtSsoServerApiClient(userApi, e2eConfig.apiBaseUrl);
     const tokBeforeDisable = await issueTokensForUser(secret3);
     await superAdminApi.updateUserStatus(userId, username, 1);
     expect((await anonClient.fetchUserInfo(tokBeforeDisable.access_token)).status).toBe(401);
@@ -1010,16 +1042,23 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
       await tenantBApi.logout();
     });
 
-    // 租户管理员具备 61000~61006 但绝不能持 61007 密钥轮换权限
+    // 租户管理员具备 61000~61006 可只读查看端点与公钥摘要，但绝不能持 61007 执行密钥轮换或提前退役
     assertSsoServerEnabledInProfileAndRoutes(
       await tenantAApi.getAuthInfo(),
       await tenantAApi.getAuthRoutes(),
       `${targetVariant} 租户A管理员`,
       { expectMenuRoute: true, expectKeyRotatePerm: false },
     );
-    const tenantKeysRaw = await tenantASsoApi.getKeysOverviewRaw();
+    const tenantKeysOverview = await tenantASsoApi.getKeysOverview();
+    expect(tenantKeysOverview.keys.length).toBeGreaterThan(0);
+
+    const tenantRotateRaw = await tenantASsoApi.rotateJwkKeyRaw();
     expect([403, EXT_SSO_SERVER_ERROR_CODES.JWK_KEY_PLATFORM_ONLY]).toContain(
-      tenantKeysRaw.status === 403 ? 403 : tenantKeysRaw.envelope.code,
+      tenantRotateRaw.status === 403 ? 403 : tenantRotateRaw.envelope.code,
+    );
+    const tenantExpireRaw = await tenantASsoApi.expireJwkKeyRaw(rotatedKey.id);
+    expect([403, EXT_SSO_SERVER_ERROR_CODES.JWK_KEY_PLATFORM_ONLY]).toContain(
+      tenantExpireRaw.status === 403 ? 403 : tenantExpireRaw.envelope.code,
     );
 
     const tenantAClient = await tenantASsoApi.createClient({
@@ -1091,7 +1130,7 @@ test.describe('企业统一身份源全栈双端双态闭环 @ext-sso-server', (
     await verifyLoginOpenRedirectRejectedThroughUi(
       page,
       targetVariant,
-      { username: zeroUser, password: zeroPwd, tenantCode: 'master' },
+      { username: zeroUser, password: zeroPwd, tenantCode: '000000' },
       'https://evil.example/phishing',
     );
     await verifyZeroMenuForbiddenDualExitThroughUi(page, targetVariant);

@@ -291,6 +291,14 @@ describe('ext-sso-server-rules 离线纯规则与密码学核验', () => {
       }),
     ).not.toThrow();
 
+    const superAdminProfile = createBaseProfile({ permissions: ['*:*:*'] });
+    expect(() =>
+      assertSsoServerEnabledInProfileAndRoutes(superAdminProfile, routes, '超级管理员', {
+        expectMenuRoute: true,
+        expectKeyRotatePerm: true,
+      }),
+    ).not.toThrow();
+
     const tenantProfile = createBaseProfile({ permissions: [SSO_SERVER_PERMS.LIST] });
     expect(() =>
       assertSsoServerEnabledInProfileAndRoutes(tenantProfile, routes, '租户管理员', {

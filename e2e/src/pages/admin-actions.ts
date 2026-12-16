@@ -1297,6 +1297,8 @@ export async function verifyCoreSystemPagesThroughUi(
     await expect(templateBtn).toBeVisible();
     await expect(page.getByTestId('user-import-mode-switch')).toHaveCount(0);
     await page.keyboard.press('Escape');
+    // Element Plus 关闭存在 300ms 过渡动画，先等待消失后再判断是否需兜底点击关闭按钮
+    await templateBtn.waitFor({ state: 'hidden', timeout: 1500 }).catch(() => undefined);
     if (await templateBtn.isVisible().catch(() => false)) {
       const dialogRoot = templateBtn
         .locator(

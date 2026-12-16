@@ -199,7 +199,7 @@ test.describe('ext-workflow 轻量审批工作流全栈双端双态黑盒闭环 
     const wfRoleId = await tAdminApi.createTestRole({
       roleName: `e2e_wf_role_${suffix}`,
       roleKey: `e2e_wf_role_${suffix}`,
-      menuIds: [...EXT_WORKFLOW_MENU_IDS],
+      menuIds: ['59000', '59100', '59200'],
     });
     const starterRoleId = await tAdminApi.createTestRole({
       roleName: `e2e_wf_start_${suffix}`,
@@ -404,14 +404,20 @@ test.describe('ext-workflow 轻量审批工作流全栈双端双态黑盒闭环 
     const parentTodos = await parentLeader.wf.pageTodoTasks({ instanceId: upwardInst.id });
     expect(parentTodos.records).toHaveLength(1);
 
-    await orphanStarter.wf.expectBizError(
+    const failFastEnvelope = await orphanStarter.wf.expectBizError(
       'POST',
       '/admin/ext/workflow/instances/start',
-      [400, 500, EXT_WORKFLOW_CODES.WORKFLOW_PARAM_INVALID],
+      [
+        400,
+        500,
+        EXT_WORKFLOW_CODES.EMPTY_ASSIGNEE_FAIL_FAST,
+        EXT_WORKFLOW_CODES.WORKFLOW_PARAM_INVALID,
+      ],
       {
         data: { processKey: deptKey, title: `空负责人回滚_${suffix}`, formData: { days: 1 } },
       },
     );
+    expect(failFastEnvelope.code).toBe(EXT_WORKFLOW_CODES.EMPTY_ASSIGNEE_FAIL_FAST);
     const leakedRows = await db.queryAll<{ cnt: number }>(
       'SELECT COUNT(*) AS cnt FROM ext_wf_instance WHERE title = ?',
       [`空负责人回滚_${suffix}`],
@@ -483,7 +489,13 @@ test.describe('ext-workflow 轻量审批工作流全栈双端双态黑盒闭环 
     await verifyWorkflowStartCardVisible(page, targetVariant, expenseKey);
     await verifyWorkflowWorkbenchVisible(page, targetVariant);
     await verifyNoticeBellWorkflowDeepLink(page, `退回重提_${suffix}`);
-    await verifyWorkflowMonitorInactiveAndInterveneUi(page, targetVariant, returnInst.id, inactiveTask!.id);
+    await verifyWorkflowMonitorInactiveAndInterveneUi(
+      page,
+      targetVariant,
+      returnInst.id,
+      inactiveTask!.id,
+      `退回重提_${suffix}`,
+    );
 
     if (targetVariant === 'admin-web') {
       await verifyAdminWebDesignerHiddenSpel(page, expenseKey);
@@ -496,7 +508,7 @@ test.describe('ext-workflow 轻量审批工作流全栈双端双态黑盒闭环 
     }
 
     await tAdminWf.reassignManageTask(inactiveTask!.id, {
-      targetUserId: fin2.id,
+      targetUserId: outsider.id,
       reason: '原审批人离职停用改派',
     });
 

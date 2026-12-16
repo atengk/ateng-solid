@@ -76,20 +76,37 @@ export async function filterByTestIdInput<T>(
 ): Promise<T> {
   const wrapper = page.getByTestId(testId).first();
   if (!(await wrapper.isVisible().catch(() => false))) {
-    const expandBtn = page.getByRole('button', { name: /展开/ }).first();
+    const expandBtn = page
+      .locator('button, a, span, [role="button"]')
+      .filter({ hasText: /^\s*展\s*开\s*$/ })
+      .first();
     if (await expandBtn.isVisible().catch(() => false)) {
       await expandBtn.click();
+      await expect(wrapper).toBeVisible({ timeout: 10_000 });
     }
   }
   const input = await resolveInputLocator(page, testId);
   await input.fill(value);
+  const enclosingForm = input.locator('xpath=ancestor::form[1]');
+  const searchBtn = enclosingForm
+    .getByRole('button', { name: /^\s*(?:查\s*询|搜\s*索)\s*$/ })
+    .first();
+  const hasSearchBtn = await searchBtn.isVisible().catch(() => false);
+  if (hasSearchBtn) {
+    await expect(searchBtn).toBeEnabled({ timeout: 15_000 });
+    await expect(searchBtn).not.toHaveClass(/is-loading|ant-btn-loading/, { timeout: 15_000 });
+  }
   const respPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes(endpointFragment) &&
       resp.request().method() === 'GET' &&
       (!value || decodeURIComponent(resp.url()).includes(value)),
   );
-  await input.press('Enter');
+  if (hasSearchBtn) {
+    await searchBtn.click();
+  } else {
+    await input.press('Enter');
+  }
   return unwrapResultResponse<T>(await respPromise, `筛选 ${testId}`);
 }
 

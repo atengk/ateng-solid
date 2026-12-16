@@ -268,6 +268,8 @@ const JWK_FORBIDDEN_PRIVATE_KEYS = new Set([
   'dq',
   'qi',
   'oth',
+  'privateKey',
+  'private_key',
   'privateKeyPem',
   'private_key_pem',
 ]);
@@ -694,7 +696,8 @@ export function assertSsoServerEnabledInProfileAndRoutes(
   }
   if (options.expectKeyRotatePerm !== undefined) {
     const perms = Array.isArray(profile.permissions) ? profile.permissions : [];
-    const hasKeyPerm = perms.includes(SSO_SERVER_PERMS.ROTATE_KEY);
+    const hasKeyPerm =
+      perms.includes(SSO_SERVER_PERMS.ROTATE_KEY) || perms.includes('*:*:*');
     if (options.expectKeyRotatePerm && !hasKeyPerm) {
       throw new Error(`${contextLabel} 平台管理员应持有 ${SSO_SERVER_PERMS.ROTATE_KEY}`);
     }

@@ -6338,8 +6338,18 @@ test('REAL-EXT-22: real workspace 3-way file × task-center matrix passes full p
 
 test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero new SHARED_FOUNDATION_ASSETS and renders full/brand compose env defaults', () => {
   // 1. 共享底座断言：audit-diff 仅依赖 core SPI，不向 SHARED_FOUNDATION_ASSETS 新增任何条目
-  assert.deepEqual(resolvePrunedSharedAssets(['audit-diff']).map(asset => asset.id), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['file', 'audit-diff']).map(asset => asset.id), []);
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail'],
+  );
+  assert.deepEqual(resolvePrunedSharedAssets(['audit-diff']).map(asset => asset.id), [
+    'realtime',
+    'sms-mail',
+  ]);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'audit-diff']).map(asset => asset.id),
+    [],
+  );
 
   // 2. audit-diff 声明式清单字段完整性校验
   const auditDiffSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'audit-diff');

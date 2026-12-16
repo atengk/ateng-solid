@@ -50,21 +50,27 @@ async function closeDrawerIfOpen(page: Page, contentTestId: string): Promise<voi
       'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " el-drawer ") or contains(concat(" ", normalize-space(@class), " "), " ant-drawer-content ") or @role="dialog"][1]',
     )
     .last();
+  const iconClose = drawerRoot
+    .locator('.el-drawer__close-btn, .ant-drawer-close, button[aria-label="Close"]')
+    .first();
+  const vbenHeaderClose = drawerRoot
+    .locator(':scope > div')
+    .first()
+    .locator('button')
+    .filter({ hasNotText: /\S/ })
+    .last();
   const closeBtn = drawerRoot
     .locator('button')
-    .filter({ hasText: /^\s*(?:关\s*闭|取\s*消|Close|Cancel)\s*$/i })
+    .filter({ hasText: /^\s*(?:关\s*闭|Close)\s*$/i })
     .first();
-  if (await closeBtn.isVisible().catch(() => false)) {
+  if (await iconClose.isVisible().catch(() => false)) {
+    await iconClose.click();
+  } else if (await vbenHeaderClose.isVisible().catch(() => false)) {
+    await vbenHeaderClose.click();
+  } else if (await closeBtn.isVisible().catch(() => false)) {
     await closeBtn.click();
   } else {
-    const iconClose = drawerRoot
-      .locator('.el-drawer__close-btn, .ant-drawer-close, button[aria-label="Close"]')
-      .first();
-    if (await iconClose.isVisible().catch(() => false)) {
-      await iconClose.click();
-    } else {
-      await page.keyboard.press('Escape');
-    }
+    await page.keyboard.press('Escape');
   }
   await expect(content).not.toBeVisible({ timeout: 10_000 });
 }
@@ -79,7 +85,7 @@ async function refreshTaskDrawer(page: Page): Promise<void> {
   }
   const drawerRoot = drawerContent
     .locator(
-      'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " el-drawer ") or contains(concat(" ", normalize-space(@class), " "), " ant-drawer-content ")][1]',
+      'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " el-drawer ") or contains(concat(" ", normalize-space(@class), " "), " ant-drawer-content ") or @role="dialog"][1]',
     )
     .last();
   const refreshBtn = drawerRoot.locator('button').filter({ hasText: /刷\s*新/ }).first();
@@ -90,17 +96,22 @@ async function refreshTaskDrawer(page: Page): Promise<void> {
 async function refreshTableToolbar(page: Page, tableTestId: string): Promise<void> {
   const tableHost = page.getByTestId(tableTestId).first();
   await expect(tableHost).toBeVisible({ timeout: 10_000 });
-  const textRefresh = tableHost.locator('button').filter({ hasText: /刷\s*新/ }).first();
-  if (await textRefresh.isVisible().catch(() => false)) {
-    await textRefresh.click();
-    return;
+  const tabPanel = tableHost.locator('xpath=ancestor::*[@role="tabpanel"][1]').first();
+  const candidates = [
+    tableHost.getByRole('button', { name: /刷\s*新/ }).first(),
+    tableHost
+      .locator('.vxe-tools--wrapper button[title*="刷新"], button[aria-label*="刷新"], button[title*="刷新"]')
+      .first(),
+    tableHost.getByRole('button', { name: /^\s*(?:搜\s*索|查\s*询)\s*$/ }).first(),
+    tabPanel.getByRole('button', { name: /^\s*(?:刷\s*新|搜\s*索|查\s*询)\s*$/ }).first(),
+  ];
+  for (const trigger of candidates) {
+    if (await trigger.isVisible().catch(() => false)) {
+      await trigger.click();
+      return;
+    }
   }
-  const iconRefresh = tableHost
-    .locator('.vxe-tools--wrapper button[title*="刷新"], button[aria-label*="刷新"], button[title*="刷新"]')
-    .first();
-  if (await iconRefresh.isVisible().catch(() => false)) {
-    await iconRefresh.click();
-  }
+  throw new Error(`未在表格容器 [${tableTestId}] 内找到可见的刷新或搜索触发按钮`);
 }
 
 /**
@@ -387,6 +398,7 @@ export async function inspectImportDetailAndFeedbackThroughUi(
 
   // 关闭纠错弹窗与任务详情抽屉，保持工作台干净收口
   await page.keyboard.press('Escape');
+  await feedbackModal.waitFor({ state: 'hidden', timeout: 1500 }).catch(() => undefined);
   if (await feedbackModal.isVisible().catch(() => false)) {
     const modalRoot = feedbackModal
       .locator(
@@ -398,12 +410,13 @@ export async function inspectImportDetailAndFeedbackThroughUi(
       .filter({ hasText: /^\s*(?:关\s*闭|Close)\s*$/i })
       .first();
     if (await closeBtn.isVisible().catch(() => false)) {
-      await closeBtn.click();
+      await closeBtn.click({ timeout: 5000 }).catch(() => undefined);
     } else {
       await modalRoot
         .locator('.el-dialog__headerbtn, .ant-modal-close, button[aria-label="Close"]')
         .first()
-        .click();
+        .click({ timeout: 5000 })
+        .catch(() => undefined);
     }
   }
   await expect(feedbackModal).not.toBeVisible({ timeout: 10_000 });

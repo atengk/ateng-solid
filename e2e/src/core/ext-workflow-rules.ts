@@ -36,6 +36,8 @@ export const EXT_WORKFLOW_CODES = {
   REPORT_LINE_DEPTH_EXCEEDED: 120023,
   TASK_OPERATOR_NOT_MATCH: 120024,
   UPLOAD_SESSION_UNAVAILABLE: 120025,
+  /** 对齐底座 EmptyAssigneePolicy.FAIL_FAST 空审批人快速失败异常码（ADR-0023） */
+  EMPTY_ASSIGNEE_FAIL_FAST: 65018,
 } as const;
 
 export const EXT_WORKFLOW_MENU_IDS = [
@@ -780,7 +782,7 @@ export function buildDeptLeaderFailFastDefinition(params: {
     category: 'HR',
     policy: {
       fieldPermissionMode: 'REJECT',
-      withdrawPolicy: 'ALWAYS',
+      withdrawPolicy: 'ANYTIME_RUNNING',
     },
     formSchema: {
       version: '1.0',

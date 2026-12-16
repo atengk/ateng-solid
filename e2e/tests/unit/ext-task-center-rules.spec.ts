@@ -211,8 +211,14 @@ describe('ext-task-center pure rules', () => {
       '导入纠错清单',
     );
     const parsed = parseXlsxBuffer(xlsxBuf);
+    parsed.sheets[0]!.comments.push({ ref: 'A1', row: 1, col: 0, text: '表头填写规范提示' });
     const check = validateErrorSplitWorkbook(parsed, 2, ['e2e_bad_1', 'e2e_bad_2']);
     expect(check.valid, check.reason).toBe(true);
+
+    parsed.sheets[0]!.comments.push({ ref: 'B2', row: 2, col: 1, text: '数据行违规批注' });
+    const checkWithDataComment = validateErrorSplitWorkbook(parsed, 2, ['e2e_bad_1', 'e2e_bad_2']);
+    expect(checkWithDataComment.valid).toBe(false);
+    expect(checkWithDataComment.reason).toContain('数据行');
   });
 
   it('verifies immutable rerun chain and zero plaintext in redis entries', () => {
