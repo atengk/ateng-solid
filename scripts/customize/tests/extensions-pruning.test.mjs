@@ -17,6 +17,7 @@ import {
   pruneFrontendExtensionAssets,
   removeMavenDependencies,
   removePackageDependencies,
+  removePackageScripts,
   removeYamlExcludePaths,
   resolvePrunedSharedAssets,
   stripJsMarkerBlocks,
@@ -27,7 +28,11 @@ import { OpRecorder } from '../fs-ops.mjs';
 import { captureFoundationSnapshot, verifyFoundationIntegrity } from '../guards.mjs';
 import { promptInteractive, runCli } from '../index.mjs';
 import { validateAndNormalizeInput } from '../schema.mjs';
-import { renderRootDeployEnvExample } from '../templates/runtime-and-deploy.mjs';
+import {
+  renderRootComposeCloudYaml,
+  renderRootComposeYaml,
+  renderRootDeployEnvExample,
+} from '../templates/runtime-and-deploy.mjs';
 
 const SYNTHETIC_EXTENSIONS = [
   {
@@ -1255,6 +1260,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_SSO_SERVER'), false);
   assert.equal(fullNoneEnv.includes('EXT_WORKFLOW'), false);
   assert.equal(fullNoneEnv.includes('EXT_PAY'), false);
+  assert.equal(fullNoneEnv.includes('EXT_DOCUMENT'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1275,6 +1281,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_SSO_SERVER'), false);
   assert.equal(fullFileEnv.includes('EXT_WORKFLOW'), false);
   assert.equal(fullFileEnv.includes('EXT_PAY'), false);
+  assert.equal(fullFileEnv.includes('EXT_DOCUMENT'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1318,6 +1325,9 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2389,6 +2399,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_SSO_SERVER'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_WORKFLOW'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_PAY'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_DOCUMENT'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -4685,25 +4696,28 @@ test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, 
   assert.equal(realtimeAsset.hostDependencies.length, 2);
   assert.equal(realtimeAsset.yamlMarkerBlocks.length, 6);
 
-  // notice × screen、auth-otp × message 与 auth-mfa × pay 引用计数归零判定
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message', 'pay']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'screen', 'auth-otp', 'message', 'auth-mfa', 'pay']), []);
+  // notice × screen、auth-otp × message、auth-mfa × pay 与 ai × document 引用计数归零判定
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message', 'pay', 'ai']), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'auth-mfa']).map(a => a.id),
+    resolvePrunedSharedAssets(['notice', 'screen', 'auth-otp', 'message', 'auth-mfa', 'pay', 'document']),
+    [],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-mfa', 'document']).map(a => a.id),
     ['sms-mail'],
   );
   assert.deepEqual(
-    resolvePrunedSharedAssets(['auth-otp', 'pay']).map(a => a.id),
+    resolvePrunedSharedAssets(['auth-otp', 'pay', 'ai']).map(a => a.id),
     ['realtime'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets([]).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   assert.deepEqual(resolvePrunedSharedAssets(['alpha'], SHARED_FOUNDATION_ASSETS, { allExtensionIds: ['alpha', 'beta'] }), []);
 
@@ -4718,14 +4732,14 @@ test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, 
       yamlMarkerBlocks: [],
     },
   ];
-  assert.deepEqual(resolvePrunedSharedAssets(['auth-otp', 'screen', 'auth-mfa', 'file'], multiSharedAssets), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['auth-otp', 'screen', 'auth-mfa', 'document', 'file'], multiSharedAssets), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['screen', 'message', 'pay'], multiSharedAssets).map(a => a.id),
+    resolvePrunedSharedAssets(['screen', 'message', 'pay', 'ai'], multiSharedAssets).map(a => a.id),
     ['custom-shared'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['job-local'], multiSharedAssets).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'custom-shared'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'custom-shared'],
   );
 
   // screen 扩展声明校验
@@ -4930,7 +4944,7 @@ test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pr
     assert.equal(resScreenOnlyRt.exitCode, 0);
     assert.equal(resScreenOnlyRt.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resScreenOnlyRt.report.guardReport.residualHits, []);
-    assert.deepEqual(resScreenOnlyRt.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resScreenOnlyRt.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvScreenOnly = path.join(dirScreenOnlyRt, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvScreenOnly, 'ateng-solid-ext-notice')), false);
@@ -5057,7 +5071,7 @@ test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pr
     assert.equal(resNoticeOnlyRt.exitCode, 0);
     assert.equal(resNoticeOnlyRt.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resNoticeOnlyRt.report.guardReport.residualHits, []);
-    assert.deepEqual(resNoticeOnlyRt.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resNoticeOnlyRt.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvNoticeOnly = path.join(dirNoticeOnlyRt, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvNoticeOnly, 'ateng-solid-ext-screen')), false);
@@ -5221,7 +5235,7 @@ test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pr
     assert.equal(resZeroRt.exitCode, 0);
     assert.equal(resZeroRt.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resZeroRt.report.guardReport.residualHits, []);
-    assert.deepEqual(resZeroRt.report.stackProfile.prunedSharedAssets, ['realtime']);
+    assert.deepEqual([...resZeroRt.report.stackProfile.prunedSharedAssets].sort(), ['document', 'realtime']);
 
     const srvZeroRt = path.join(dirZeroRt, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvZeroRt, 'acme-erp-ext-notice')), false);
@@ -5303,25 +5317,25 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.equal(smsMailAsset.yamlMarkerBlocks.length, 9);
   assert.deepEqual(smsMailAsset.javaMarkerBlocks, []);
 
-  // auth-otp × message 四态引用计数归零判定（结合 realtime 与 barcode-qrcode）
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message', 'pay']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'message', 'auth-mfa']), []);
+  // auth-otp × message 四态引用计数归零判定（结合 realtime、barcode-qrcode 与 document）
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message', 'pay', 'ai']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'message', 'auth-mfa', 'document']), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'screen', 'pay']).map(a => a.id),
+    resolvePrunedSharedAssets(['notice', 'screen', 'pay', 'document']).map(a => a.id),
     ['sms-mail'],
   );
   assert.deepEqual(
-    resolvePrunedSharedAssets(['auth-otp', 'auth-mfa']).map(a => a.id),
+    resolvePrunedSharedAssets(['auth-otp', 'auth-mfa', 'document']).map(a => a.id),
     ['realtime'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets([]).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
 
   // auth-otp 独占 sms/mail 正则必须已清空
@@ -5428,6 +5442,9 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -5504,7 +5521,7 @@ test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full
     assert.equal(resMessageOnlySms.exitCode, 0);
     assert.equal(resMessageOnlySms.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resMessageOnlySms.report.guardReport.residualHits, []);
-    assert.deepEqual(resMessageOnlySms.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resMessageOnlySms.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvMessageOnly = path.join(dirMessageOnlySms, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvMessageOnly, 'ateng-solid-ext-auth-otp')), false);
@@ -5639,7 +5656,7 @@ test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full
     assert.equal(resOtpOnlySms.exitCode, 0);
     assert.equal(resOtpOnlySms.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resOtpOnlySms.report.guardReport.residualHits, []);
-    assert.deepEqual(resOtpOnlySms.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resOtpOnlySms.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvOtpOnly = path.join(dirOtpOnlySms, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvOtpOnly, 'ateng-solid-ext-message')), false);
@@ -5775,7 +5792,7 @@ test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full
     assert.equal(resZeroSms.exitCode, 0);
     assert.equal(resZeroSms.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resZeroSms.report.guardReport.residualHits, []);
-    assert.deepEqual(resZeroSms.report.stackProfile.prunedSharedAssets, ['sms-mail']);
+    assert.deepEqual([...resZeroSms.report.stackProfile.prunedSharedAssets].sort(), ['document', 'sms-mail']);
 
     const srvZeroSms = path.join(dirZeroSms, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvZeroSms, 'acme-erp-ext-auth-otp')), false);
@@ -5881,15 +5898,15 @@ test('REAL-EXT-21: OFFICIAL_EXTENSIONS registers task-center cleanly with zero n
   // 1. 严禁新增共享底座引用计数条目，与 file 100% 正交独立
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['task-center']).map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'task-center']).map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
 
   // 2. task-center 声明式清单字段完整性校验
@@ -6036,7 +6053,7 @@ test('REAL-EXT-22: real workspace 3-way file × task-center matrix passes full p
     assert.equal(resPrunedTc.exitCode, 0);
     assert.equal(resPrunedTc.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedTc.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedTc.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPrunedTc.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvPrunedTc = path.join(dirFileOnlyPrunedTc, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvPrunedTc, 'ateng-solid-ext-task-center')), false);
@@ -6174,7 +6191,7 @@ test('REAL-EXT-22: real workspace 3-way file × task-center matrix passes full p
     assert.equal(resPrunedFileKeptTc.exitCode, 0);
     assert.equal(resPrunedFileKeptTc.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedFileKeptTc.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedFileKeptTc.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPrunedFileKeptTc.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvKeptTc = path.join(dirTaskCenterOnlyPrunedFile, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvKeptTc, 'ateng-solid-ext-file')), false);
@@ -6351,15 +6368,16 @@ test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero ne
   // 1. 共享底座断言：audit-diff 仅依赖 core SPI，不向 SHARED_FOUNDATION_ASSETS 新增任何条目
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   assert.deepEqual(resolvePrunedSharedAssets(['audit-diff']).map(asset => asset.id), [
     'realtime',
     'sms-mail',
     'barcode-qrcode',
+    'document',
   ]);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'audit-diff']).map(asset => asset.id),
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'audit-diff', 'document']).map(asset => asset.id),
     [],
   );
 
@@ -6500,7 +6518,7 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
     assert.equal(resPrunedAuditDiff.exitCode, 0);
     assert.equal(resPrunedAuditDiff.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedAuditDiff.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedAuditDiff.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPrunedAuditDiff.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvPrunedAd = path.join(dirPrunedAuditDiff, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvPrunedAd, 'ateng-solid-ext-audit-diff')), false);
@@ -6647,7 +6665,7 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
     assert.deepEqual(resAuditDiffOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resAuditDiffOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
     );
 
     const srvOnlyAd = path.join(dirAuditDiffOnly, 'acme-erp-server');
@@ -6754,13 +6772,13 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（AuthPostLogoutHook / getOidcUserClaims / allowZeroMenuAuth / /403 为常驻内核）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['sso-server']).map(asset => asset.id).sort(),
-    ['barcode-qrcode', 'realtime', 'sms-mail'],
+    ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
   );
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']).map(asset => asset.id), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']).map(asset => asset.id), []);
 
   // 2. sso-server 声明式清单字段完整性校验
   const ssoSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'sso-server');
@@ -6878,6 +6896,7 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.equal(fullSsoOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_WORKFLOW'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_PAY'), false);
+  assert.equal(fullSsoOnlyEnv.includes('EXT_DOCUMENT'), false);
 
   const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
@@ -6900,6 +6919,9 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
 });
 
 test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning and preserves core SPI, OidcUserClaims, allowZeroMenuAuth and /403 dual exit', async () => {
@@ -6964,7 +6986,7 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     assert.equal(resPrunedSso.exitCode, 0);
     assert.equal(resPrunedSso.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedSso.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedSso.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPrunedSso.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvPrunedSso = path.join(dirPrunedSso, 'acme-erp-server');
     for (const slice of ['api', 'auth', 'storage']) {
@@ -7118,7 +7140,7 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     assert.equal(resJointPruned.exitCode, 0);
     assert.equal(resJointPruned.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resJointPruned.report.guardReport.residualHits, []);
-    assert.deepEqual(resJointPruned.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resJointPruned.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvJoint = path.join(dirJointPruned, 'acme-erp-server');
     for (const prunedMod of [
@@ -7154,7 +7176,7 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     assert.deepEqual(resSsoOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resSsoOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
     );
 
     const srvOnlySso = path.join(dirSsoOnly, 'acme-erp-server');
@@ -7302,13 +7324,13 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（NoticeSendService Noop 与 RemoteRecipientService 为常驻共享内核接缝）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['workflow']).map(asset => asset.id).sort(),
-    ['barcode-qrcode', 'realtime', 'sms-mail'],
+    ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
   );
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay']).map(asset => asset.id), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay', 'document']).map(asset => asset.id), []);
 
   // 2. workflow 声明式清单字段完整性校验
   const workflowSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'workflow');
@@ -7425,6 +7447,9 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
 });
 
 test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, strips flow/form packages and preserves NoticeSendService Noop and RemoteRecipientService', async () => {
@@ -7492,7 +7517,7 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
     assert.equal(resPrunedWorkflow.exitCode, 0);
     assert.equal(resPrunedWorkflow.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedWorkflow.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedWorkflow.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPrunedWorkflow.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvPrunedWf = path.join(dirPrunedWorkflow, 'acme-erp-server');
     for (const suffix of ['-api', '']) {
@@ -7622,7 +7647,7 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
     assert.deepEqual(resJointPruned.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resJointPruned.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
     );
 
     const srvJoint = path.join(dirJointPruned, 'acme-erp-server');
@@ -7703,7 +7728,7 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
     assert.deepEqual(resWorkflowOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resWorkflowOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
     );
 
     const srvOnlyWf = path.join(dirWorkflowOnly, 'acme-erp-server');
@@ -7829,7 +7854,7 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   // 1. 共享前端资产 barcode-qrcode 引用计数声明校验
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
   );
   const barcodeAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'barcode-qrcode');
   assert.ok(barcodeAsset);
@@ -7843,11 +7868,11 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   assert.deepEqual(barcodeAsset.adminWebVbenPackageDependencies, []);
 
   // auth-mfa × pay 四态引用计数归零真值表
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'pay']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'pay', 'document']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay', 'document']), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'auth-otp']).map(a => a.id),
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'document']).map(a => a.id),
     ['barcode-qrcode'],
   );
 
@@ -8001,6 +8026,9 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
 });
 
 test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×pay barcode-vue refcount, sso-server×pay gateway isolation, none pruning, pay-only and brand mode', async () => {
@@ -8101,7 +8129,7 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     assert.equal(resPruneMfaKeepPay.exitCode, 0);
     assert.equal(resPruneMfaKeepPay.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPruneMfaKeepPay.report.guardReport.residualHits, []);
-    assert.deepEqual(resPruneMfaKeepPay.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPruneMfaKeepPay.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvNoMfaKeepPay = path.join(dirPruneMfaKeepPay, 'acme-erp-server');
     for (const mfaMod of [
@@ -8164,7 +8192,7 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     assert.equal(resPruneSsoKeepPay.exitCode, 0);
     assert.equal(resPruneSsoKeepPay.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPruneSsoKeepPay.report.guardReport.residualHits, []);
-    assert.deepEqual(resPruneSsoKeepPay.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPruneSsoKeepPay.report.stackProfile.prunedSharedAssets, ['document']);
 
     const srvNoSsoKeepPay = path.join(dirPruneSsoKeepPay, 'acme-erp-server');
     for (const slice of ['api', 'auth', 'storage']) {
@@ -8224,7 +8252,7 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     assert.deepEqual(resZeroBarcodeAndAll.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resZeroBarcodeAndAll.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
     );
 
     const srvZeroAll = path.join(dirZeroBarcodeAndAll, 'acme-erp-server');
@@ -8317,7 +8345,7 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     assert.equal(resPayOnly.exitCode, 0);
     assert.equal(resPayOnly.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPayOnly.report.guardReport.residualHits, []);
-    assert.deepEqual([...resPayOnly.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+    assert.deepEqual([...resPayOnly.report.stackProfile.prunedSharedAssets].sort(), ['document', 'realtime', 'sms-mail']);
 
     const srvOnlyPay = path.join(dirPayOnly, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvOnlyPay, 'acme-erp-ext-pay')), true);
@@ -8423,5 +8451,576 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     fs.rmSync(dirZeroBarcodeAndAll, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirPayOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandPay, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL_EXTENSIONS registers document, removePackageScripts cleans predev/prebuild and Compose renders hardened gotenberg profile', () => {
+  // 1. 共享后端基础设施资产 document（owners: ['ai', 'document']）引用计数声明校验
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+  );
+  const documentAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'document');
+  assert.ok(documentAsset);
+  assert.deepEqual(documentAsset.owners, ['ai', 'document']);
+  assert.deepEqual(documentAsset.anchorsExclusionMarkerIds, ['DOCUMENT_SHARED_DEP', 'DOCUMENT_SHARED_CFG']);
+  assert.equal(documentAsset.anchorsExclusionPatterns.length, 2);
+  assert.equal(documentAsset.hostDependencies.length, 2);
+  assert.equal(documentAsset.yamlMarkerBlocks.length, 6);
+  assert.deepEqual(documentAsset.javaMarkerBlocks, []);
+  assert.deepEqual(documentAsset.adminWebPackageDependencies, []);
+  assert.deepEqual(documentAsset.adminWebVbenPackageDependencies, []);
+
+  // ai × document 四态引用计数归零真值表（单裁保留、双裁净除）
+  const officialAllIds = OFFICIAL_EXTENSIONS.map(spec => spec.id);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'ai', 'document']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'ai']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']).map(a => a.id),
+    ['document'],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa'], SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }).map(a => a.id),
+    ['document'],
+  );
+
+  // 2. document 官方扩展清单完整性校验
+  const docSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'document');
+  assert.ok(docSpec);
+  assert.deepEqual(docSpec.requiresExtensions, []);
+  assert.equal(docSpec.requiresServer, true);
+  assert.equal(docSpec.skipProdFiles, false);
+  assert.deepEqual(docSpec.anchorsExclusionMarkerIds, [
+    'DOCUMENT_DEP',
+    'DOCUMENT_CFG',
+    'DOCUMENT_COMPOSE',
+    'DOCUMENT_CHUNK',
+    'DOCUMENT_NGINX',
+  ]);
+  assert.equal(docSpec.anchorsExclusionPatterns.length, 4);
+  assert.deepEqual(docSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.document.enabled']);
+  assert.deepEqual(docSpec.runtimeToggleEnvVars, ['SOLID_EXT_DOCUMENT_ENABLED']);
+  assert.deepEqual(docSpec.server.mavenModules, ['ateng-solid-ext-document']);
+  assert.equal(docSpec.server.hostDependencies.length, 2);
+  assert.deepEqual(docSpec.server.extraPaths, [
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtDocumentTemplateAndSealIntegrationTest.java',
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtDocumentRenderGovernAndCleanupIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtDocumentDualModeIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtDocumentContractTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtDocumentRouteIntegrationTest.java',
+  ]);
+  assert.deepEqual(docSpec.server.classSuffixes, ['ExtDocumentProperties']);
+  assert.equal(docSpec.server.yamlMarkerBlocks.length, 8);
+  assert.equal(docSpec.server.javaMarkerBlocks.length, 1);
+  assert.deepEqual(docSpec.server.gatewayRouteIds, ['solid-ext-document']);
+  assert.deepEqual(docSpec.server.gatewayExcludePaths, []);
+  assert.deepEqual(docSpec.server.securityExcludePaths, []);
+  assert.deepEqual(docSpec.adminWeb.moduleDirs, ['src/modules/ext-document']);
+  assert.deepEqual(docSpec.adminWeb.extraPaths, ['tests/extensions/extDocumentViews.spec.ts', 'public/file-viewer']);
+  assert.deepEqual(docSpec.adminWeb.jsMarkerBlocks, [{ fileRelPath: 'vite.config.ts', markerId: 'DOCUMENT_CHUNK' }]);
+  assert.deepEqual(docSpec.adminWeb.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'DOCUMENT_NGINX' },
+  ]);
+  assert.deepEqual(docSpec.adminWeb.packageDependencies, ['@atengk/file-viewer-vue', '@atengk/print-vue']);
+  assert.deepEqual(docSpec.adminWeb.packageScripts, ['predev', 'prebuild']);
+  assert.deepEqual(docSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-document']);
+  assert.deepEqual(docSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(docSpec.adminWebVben.jsMarkerBlocks, []);
+  assert.deepEqual(docSpec.adminWebVben.nginxMarkerBlocks, []);
+  assert.deepEqual(docSpec.adminWebVben.cspellWords, ['acroform', 'extdoc', 'gotenberg']);
+  assert.deepEqual(docSpec.adminWebVben.packageDependencies, []);
+  assert.deepEqual(docSpec.adminWebVben.packageScripts, []);
+  assert.deepEqual(docSpec.e2e.extraPaths, [
+    'e2e/src/mocks/gotenberg-mock-server.ts',
+    'e2e/src/clients/ext-document-api-client.ts',
+    'e2e/src/core/ext-document-rules.ts',
+    'e2e/src/pages/ext-document-actions.ts',
+    'e2e/tests/e2e/ext-document.spec.ts',
+    'e2e/tests/unit/ext-document-rules.spec.ts',
+  ]);
+  assert.deepEqual(docSpec.compose.markerIds, ['DOCUMENT_COMPOSE']);
+  assert.deepEqual(docSpec.compose.envVars, [
+    'SOLID_EXT_DOCUMENT_ENABLED',
+    'SOLID_DOCUMENT_GOTENBERG_ENABLED',
+    'SOLID_DOCUMENT_GOTENBERG_URL',
+  ]);
+  assert.deepEqual(docSpec.compose.envDefaults, {
+    SOLID_DOCUMENT_GOTENBERG_ENABLED: 'false',
+    SOLID_DOCUMENT_GOTENBERG_URL: '',
+  });
+
+  // 3. removePackageScripts 与 pruneFrontendExtensionAssets 精准净除 predev/prebuild 及文档包依赖
+  const rawPkg =
+    JSON.stringify(
+      {
+        name: 'ateng-solid-admin-web',
+        scripts: {
+          predev: 'node node_modules/@atengk/file-viewer-vue/scripts/sync-assets.mjs',
+          dev: 'vite',
+          prebuild: 'node node_modules/@atengk/file-viewer-vue/scripts/sync-assets.mjs',
+          build: 'vite build',
+        },
+        dependencies: {
+          '@atengk/core': '^1.0.0',
+          '@atengk/file-viewer-vue': 'file:.yalc/@atengk/file-viewer-vue',
+          '@atengk/print-vue': 'file:.yalc/@atengk/print-vue',
+        },
+      },
+      null,
+      2,
+    ) + '\n';
+  assert.equal(removePackageScripts(rawPkg, ['nonexistent']), rawPkg);
+  const scriptsRemoved = JSON.parse(removePackageScripts(rawPkg, ['predev', 'prebuild']));
+  assert.equal(Object.hasOwn(scriptsRemoved.scripts, 'predev'), false);
+  assert.equal(Object.hasOwn(scriptsRemoved.scripts, 'prebuild'), false);
+  assert.equal(scriptsRemoved.scripts.dev, 'vite');
+  assert.equal(scriptsRemoved.scripts.build, 'vite build');
+
+  const tmpWebDir = makeTempDir('solid-document-frontend-prune-');
+  try {
+    writeFile(path.join(tmpWebDir, 'package.json'), rawPkg);
+    writeFile(path.join(tmpWebDir, 'src/modules/ext-document/index.ts'), 'export default {};\n');
+    writeFile(path.join(tmpWebDir, 'tests/extensions/extDocumentViews.spec.ts'), 'export {};\n');
+    writeFile(path.join(tmpWebDir, 'public/file-viewer/viewer.js'), 'export {};\n');
+    writeFile(
+      path.join(tmpWebDir, 'vite.config.ts'),
+      [
+        'export default {',
+        '  // === EXT:DOCUMENT_CHUNK:START ===',
+        "  chunk: '@atengk/file-viewer-vue',",
+        '  // === EXT:DOCUMENT_CHUNK:END ===',
+        '};',
+        '',
+      ].join('\n'),
+    );
+    writeFile(
+      path.join(tmpWebDir, 'deploy/docker/default.conf.template'),
+      [
+        'server {',
+        '  # === EXT:DOCUMENT_NGINX:START ===',
+        '  location ^~ /file-viewer/ { try_files $uri =404; }',
+        '  # === EXT:DOCUMENT_NGINX:END ===',
+        '  location / { try_files $uri /index.html; }',
+        '}',
+        '',
+      ].join('\n'),
+    );
+
+    const ops = new OpRecorder(tmpWebDir, false);
+    pruneFrontendExtensionAssets(tmpWebDir, [docSpec], 'adminWeb', ops, []);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'src/modules/ext-document')), false);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'tests/extensions/extDocumentViews.spec.ts')), false);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'public/file-viewer')), false);
+    assert.equal(fs.readFileSync(path.join(tmpWebDir, 'vite.config.ts'), 'utf8').includes('EXT:DOCUMENT_CHUNK'), false);
+    assert.equal(
+      fs.readFileSync(path.join(tmpWebDir, 'deploy/docker/default.conf.template'), 'utf8').includes('EXT:DOCUMENT_NGINX'),
+      false,
+    );
+    const prunedPkg = JSON.parse(fs.readFileSync(path.join(tmpWebDir, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(prunedPkg.dependencies || {}, '@atengk/file-viewer-vue'), false);
+    assert.equal(Object.hasOwn(prunedPkg.dependencies || {}, '@atengk/print-vue'), false);
+    assert.equal(prunedPkg.dependencies['@atengk/core'], '^1.0.0');
+    assert.equal(Object.hasOwn(prunedPkg.scripts || {}, 'predev'), false);
+    assert.equal(Object.hasOwn(prunedPkg.scripts || {}, 'prebuild'), false);
+    assert.equal(prunedPkg.scripts.dev, 'vite');
+    assert.equal(prunedPkg.scripts.build, 'vite build');
+  } finally {
+    fs.rmSync(tmpWebDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+
+  // 4. Compose YAML / Cloud YAML / Env 多态渲染校验（加固 Gotenberg 且严禁宿主机端口映射）
+  const derive = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return deriveIdentity(config);
+  };
+  const assertHardenedGotenbergBlock = (composeText, expectedContainerName) => {
+    const blockMatch = composeText.match(/# === EXT:DOCUMENT_COMPOSE:START ===[\s\S]*?# === EXT:DOCUMENT_COMPOSE:END ===/);
+    assert.ok(blockMatch, '缺少 EXT:DOCUMENT_COMPOSE 围栏块');
+    const block = blockMatch[0];
+    assert.equal(block.includes('gotenberg/gotenberg:8'), true);
+    assert.equal(block.includes(`container_name: ${expectedContainerName}`), true);
+    assert.equal(block.includes('profiles: ["document-convert"]'), true);
+    assert.equal(block.includes('--chromium-disable-routes=true'), true);
+    assert.equal(/\bports:/.test(block), false);
+  };
+
+  for (const [mode, ext, expectedContainer] of [
+    ['full', 'all', 'acme-erp-gotenberg'],
+    ['full', 'document', 'acme-erp-gotenberg'],
+    ['brand', 'document', 'ateng-solid-gotenberg'],
+    ['brand', 'none', 'ateng-solid-gotenberg'],
+  ]) {
+    const id = derive(mode, ext);
+    assertHardenedGotenbergBlock(renderRootComposeYaml(id), expectedContainer);
+    assertHardenedGotenbergBlock(renderRootComposeCloudYaml(id), expectedContainer);
+  }
+  for (const ext of ['pay', 'none']) {
+    const id = derive('full', ext);
+    assert.equal(renderRootComposeYaml(id).includes('EXT:DOCUMENT_COMPOSE'), false);
+    assert.equal(renderRootComposeYaml(id).includes('gotenberg'), false);
+    assert.equal(renderRootComposeCloudYaml(id).includes('EXT:DOCUMENT_COMPOSE'), false);
+    assert.equal(renderRootComposeCloudYaml(id).includes('gotenberg'), false);
+  }
+
+  const fullAllEnv = renderRootDeployEnvExample(derive('full', 'all'));
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_DOCUMENT_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_URL=$/m);
+
+  const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
+  assert.match(fullDocOnlyEnv, /^ACME_ERP_EXT_DOCUMENT_ENABLED=true$/m);
+  assert.match(fullDocOnlyEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(fullDocOnlyEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.equal(fullDocOnlyEnv.includes('EXT_PAY'), false);
+
+  const fullPayOnlyEnv = renderRootDeployEnvExample(derive('full', 'pay'));
+  assert.equal(fullPayOnlyEnv.includes('EXT_DOCUMENT'), false);
+  assert.equal(fullPayOnlyEnv.includes('GOTENBERG'), false);
+
+  const fullNoneEnv = renderRootDeployEnvExample(derive('full', 'none'));
+  assert.equal(fullNoneEnv.includes('EXT_DOCUMENT'), false);
+  assert.equal(fullNoneEnv.includes('GOTENBERG'), false);
+
+  const brandDocEnv = renderRootDeployEnvExample(derive('brand', 'document'));
+  assert.match(brandDocEnv, /^SOLID_EXT_DOCUMENT_ENABLED=true$/m);
+  assert.match(brandDocEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(brandDocEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.match(brandDocEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
+
+  const brandNoneEnv = renderRootDeployEnvExample(derive('brand', 'none'));
+  assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+});
+
+test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, none pruning, document-only retention and brand mode', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-document'))) {
+    return;
+  }
+
+  const dirPruneDoc = makeTempDir('solid-real-doc-pruned-');
+  const dirNone = makeTempDir('solid-real-doc-none-');
+  const dirDocOnly = makeTempDir('solid-real-doc-only-');
+  const dirBrandDoc = makeTempDir('solid-real-doc-brand-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPruneDoc);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNone);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirDocOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandDoc);
+
+    const e2eDocFixtures = [
+      'e2e/src/mocks/gotenberg-mock-server.ts',
+      'e2e/src/clients/ext-document-api-client.ts',
+      'e2e/src/core/ext-document-rules.ts',
+      'e2e/src/pages/ext-document-actions.ts',
+      'e2e/tests/e2e/ext-document.spec.ts',
+      'e2e/tests/unit/ext-document-rules.spec.ts',
+    ];
+    for (const dir of [dirPruneDoc, dirNone, dirDocOnly, dirBrandDoc]) {
+      for (const rel of e2eDocFixtures) {
+        const abs = path.join(dir, rel);
+        if (!fs.existsSync(abs)) {
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          fs.writeFileSync(abs, '// document e2e placeholder\n', 'utf8');
+        }
+      }
+      const viewerAsset = path.join(dir, 'ateng-solid-admin-web', 'public', 'file-viewer', 'placeholder.js');
+      if (!fs.existsSync(viewerAsset)) {
+        fs.mkdirSync(path.dirname(viewerAsset), { recursive: true });
+        fs.writeFileSync(viewerAsset, '// file-viewer placeholder\n', 'utf8');
+      }
+    }
+
+    const prevCwd = process.cwd();
+    let resPruneDoc;
+    let resNone;
+    let resDocOnly;
+    let resBrandDoc;
+    try {
+      process.chdir(dirPruneDoc);
+      resPruneDoc = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff,sso-server,workflow,pay',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirNone);
+      resNone = await runCli(
+        commonCliArgs(['--extensions', 'none', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirDocOnly);
+      resDocOnly = await runCli(
+        commonCliArgs(['--extensions', 'document', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirBrandDoc);
+      resBrandDoc = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'document',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：单裁 document（保留其余 15 个扩展）-> 因 ai 尚未落地，共享 ateng-boot-document 亦归零净除
+    assert.equal(resPruneDoc.exitCode, 0);
+    assert.equal(resPruneDoc.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPruneDoc.report.guardReport.residualHits, []);
+    assert.deepEqual(resPruneDoc.report.stackProfile.prunedSharedAssets, ['document']);
+
+    const srvPruneDoc = path.join(dirPruneDoc, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvPruneDoc, 'ateng-solid-ext-document')), false);
+    assert.equal(fs.existsSync(path.join(srvPruneDoc, 'acme-erp-ext-document')), false);
+
+    for (const removedDocTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtDocumentTemplateAndSealIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtDocumentRenderGovernAndCleanupIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtDocumentDualModeIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtDocumentContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtDocumentRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPruneDoc, removedDocTestRel)), false);
+    }
+
+    for (const pomRel of ['pom.xml', 'acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvPruneDoc, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-document'), false);
+      assert.equal(pomText.includes('EXT:DOCUMENT_DEP'), false);
+      assert.equal(pomText.includes('EXT:DOCUMENT_SHARED_DEP'), false);
+      assert.equal(pomText.includes('ateng-boot-document'), false);
+    }
+
+    for (const docYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvPruneDoc, docYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:DOCUMENT_CFG'), false);
+      assert.equal(ymlText.includes('EXT:DOCUMENT_SHARED_CFG'), false);
+      assert.equal(ymlText.includes('DOCUMENT_GOTENBERG'), false);
+    }
+
+    const gwContractPruneDoc = fs.readFileSync(
+      path.join(
+        srvPruneDoc,
+        'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      ),
+      'utf8',
+    );
+    assert.equal(gwContractPruneDoc.includes('EXT:DOCUMENT_CFG'), false);
+    assert.equal(gwContractPruneDoc.includes('ext.document.'), false);
+
+    const pruneDocRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPruneDoc, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(pruneDocRoutes.some(r => String(r.id).includes('ext-document')), false);
+
+    for (const retainedKernelRel of [
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/document/SolidDocumentService.java'.replace(
+        'SolidDocumentService',
+        'AcmeErpDocumentService',
+      ),
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/document/NoopSolidDocumentService.java'.replace(
+        'NoopSolidDocumentService',
+        'NoopAcmeErpDocumentService',
+      ),
+      'acme-erp-common/src/main/java/com/acme/erp/common/autoconfigure/DocumentCommonAutoConfiguration.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPruneDoc, retainedKernelRel)), true);
+    }
+
+    const webPruneDoc = path.join(dirPruneDoc, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webPruneDoc, 'src', 'modules', 'ext-document')), false);
+    assert.equal(fs.existsSync(path.join(webPruneDoc, 'tests', 'extensions', 'extDocumentViews.spec.ts')), false);
+    assert.equal(fs.existsSync(path.join(webPruneDoc, 'public', 'file-viewer')), false);
+    const pkgPruneDoc = JSON.parse(fs.readFileSync(path.join(webPruneDoc, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(pkgPruneDoc.dependencies || {}, '@atengk/file-viewer-vue'), false);
+    assert.equal(Object.hasOwn(pkgPruneDoc.dependencies || {}, '@atengk/print-vue'), false);
+    assert.equal(Object.hasOwn(pkgPruneDoc.scripts || {}, 'predev'), false);
+    assert.equal(Object.hasOwn(pkgPruneDoc.scripts || {}, 'prebuild'), false);
+    assert.equal(fs.readFileSync(path.join(webPruneDoc, 'vite.config.ts'), 'utf8').includes('EXT:DOCUMENT_CHUNK'), false);
+    assert.equal(
+      fs
+        .readFileSync(path.join(webPruneDoc, 'deploy', 'docker', 'default.conf.template'), 'utf8')
+        .includes('EXT:DOCUMENT_NGINX'),
+      false,
+    );
+
+    const vbenPruneDoc = path.join(dirPruneDoc, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenPruneDoc, 'apps', 'web-admin', 'src', 'modules', 'ext-document')), false);
+    const cspellPruneDoc = JSON.parse(fs.readFileSync(path.join(vbenPruneDoc, 'cspell.json'), 'utf8'));
+    for (const removedWord of ['acroform', 'extdoc', 'gotenberg']) {
+      assert.equal(cspellPruneDoc.words.includes(removedWord), false);
+    }
+
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const composeText = fs.readFileSync(path.join(dirPruneDoc, composeRel), 'utf8');
+      assert.equal(composeText.includes('EXT:DOCUMENT_COMPOSE'), false);
+      assert.equal(/gotenberg/i.test(composeText), false);
+    }
+    for (const rel of e2eDocFixtures) {
+      assert.equal(fs.existsSync(path.join(dirPruneDoc, rel)), false);
+    }
+
+    // 2. 组合 2：全裁（--extensions none）-> 四项共享资产全部归零净除
+    assert.equal(resNone.exitCode, 0);
+    assert.equal(resNone.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNone.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resNone.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    );
+
+    // 3. 组合 3：单留 document -> 完整保留模块、共享依赖、双端资产、加固 gotenberg 与 E2E Mock，并归零其余三项共享资产
+    assert.equal(resDocOnly.exitCode, 0);
+    assert.equal(resDocOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resDocOnly.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resDocOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'realtime', 'sms-mail'],
+    );
+
+    const srvDocOnly = path.join(dirDocOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvDocOnly, 'acme-erp-ext-document')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvDocOnly,
+          'acme-erp-ext-document/src/main/java/com/acme/erp/ext/document/properties/AcmeErpExtDocumentProperties.java',
+        ),
+      ),
+      true,
+    );
+    const bootPomDocOnly = fs.readFileSync(path.join(srvDocOnly, 'acme-erp-bootstrap', 'pom.xml'), 'utf8');
+    assert.equal(bootPomDocOnly.includes('ateng-boot-document'), true);
+    assert.equal(bootPomDocOnly.includes('EXT:DOCUMENT_SHARED_DEP'), true);
+    assert.equal(bootPomDocOnly.includes('EXT:DOCUMENT_DEP'), true);
+
+    const docOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvDocOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(docOnlyRoutes.some(r => r.id === 'acme-erp-ext-document'), true);
+
+    const webDocOnly = path.join(dirDocOnly, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webDocOnly, 'src', 'modules', 'ext-document')), true);
+    assert.equal(fs.existsSync(path.join(webDocOnly, 'tests', 'extensions', 'extDocumentViews.spec.ts')), true);
+    const pkgDocOnly = JSON.parse(fs.readFileSync(path.join(webDocOnly, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(pkgDocOnly.dependencies || {}, '@atengk/file-viewer-vue'), true);
+    assert.equal(Object.hasOwn(pkgDocOnly.dependencies || {}, '@atengk/print-vue'), true);
+    assert.equal(Object.hasOwn(pkgDocOnly.scripts || {}, 'predev'), true);
+    assert.equal(Object.hasOwn(pkgDocOnly.scripts || {}, 'prebuild'), true);
+    assert.equal(fs.readFileSync(path.join(webDocOnly, 'vite.config.ts'), 'utf8').includes('EXT:DOCUMENT_CHUNK'), true);
+    assert.equal(
+      fs
+        .readFileSync(path.join(webDocOnly, 'deploy', 'docker', 'default.conf.template'), 'utf8')
+        .includes('EXT:DOCUMENT_NGINX'),
+      true,
+    );
+
+    const vbenDocOnly = path.join(dirDocOnly, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenDocOnly, 'apps', 'web-admin', 'src', 'modules', 'ext-document')), true);
+    const cspellDocOnly = JSON.parse(fs.readFileSync(path.join(vbenDocOnly, 'cspell.json'), 'utf8'));
+    for (const keptWord of ['acroform', 'extdoc', 'gotenberg']) {
+      assert.equal(cspellDocOnly.words.includes(keptWord), true);
+    }
+
+    for (const composeRel of [
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const composeText = fs.readFileSync(path.join(dirDocOnly, composeRel), 'utf8');
+      const blockMatch = composeText.match(
+        /# === EXT:DOCUMENT_COMPOSE:START ===[\s\S]*?# === EXT:DOCUMENT_COMPOSE:END ===/,
+      );
+      assert.ok(blockMatch, `${composeRel} 应保留 EXT:DOCUMENT_COMPOSE 围栏`);
+      assert.equal(blockMatch[0].includes('gotenberg/gotenberg:8'), true);
+      assert.equal(blockMatch[0].includes('profiles: ["document-convert"]'), true);
+      assert.equal(blockMatch[0].includes('--chromium-disable-routes=true'), true);
+      assert.equal(/\bports:/.test(blockMatch[0]), false);
+    }
+    for (const rel of e2eDocFixtures) {
+      assert.equal(fs.existsSync(path.join(dirDocOnly, rel)), true);
+    }
+
+    // 4. 组合 4：--mode brand --extensions document -> 保留全部源码，仅启用 document 且锁死 gotenberg.enabled=false
+    assert.equal(resBrandDoc.exitCode, 0);
+    assert.equal(resBrandDoc.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandDoc.report.guardReport.residualHits, []);
+
+    const brandDocSrv = path.join(dirBrandDoc, 'ateng-solid-server');
+    assert.equal(fs.existsSync(path.join(brandDocSrv, 'ateng-solid-ext-document')), true);
+    for (const docYmlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/ateng-solid-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandDocSrv, docYmlRel), 'utf8');
+      assert.match(ymlText, /document:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_DOCUMENT_ENABLED:true\}/);
+      assert.match(ymlText, /gotenberg:\s*\r?\n\s*enabled:\s*\$\{SOLID_DOCUMENT_GOTENBERG_ENABLED:false\}/);
+      assert.match(ymlText, /pay:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_PAY_ENABLED:false\}/);
+    }
+    for (const envPath of [
+      path.join(dirBrandDoc, 'deploy', 'compose', '.env.example'),
+      path.join(brandDocSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^SOLID_EXT_DOCUMENT_ENABLED=true$/m);
+      assert.match(envText, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
+      assert.match(envText, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+      assert.match(envText, /^SOLID_EXT_PAY_ENABLED=false$/m);
+    }
+  } finally {
+    fs.rmSync(dirPruneDoc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirDocOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandDoc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

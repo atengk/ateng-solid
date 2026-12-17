@@ -125,6 +125,22 @@ services:
         max-file: "3"
     restart: unless-stopped
 
+  # === EXT:DOCUMENT_COMPOSE:START ===
+  gotenberg:
+    image: ${GOTENBERG_IMAGE:-gotenberg/gotenberg:8}
+    container_name: ateng-solid-gotenberg
+    profiles: ["document-convert"]
+    command:
+      - "gotenberg"
+      - "--chromium-disable-routes=true"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+  # === EXT:DOCUMENT_COMPOSE:END ===
+
 volumes:
   system_logs: {}
   auth_logs: {}

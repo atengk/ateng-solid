@@ -42,6 +42,7 @@ import path from 'node:path';
  * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWeb.jsMarkerBlocks] 前端 JS/TS 注释围栏块定位清单（`// === EXT:<MARKER>:START/END ===`）
  * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWeb.nginxMarkerBlocks] 前端容器 Nginx 模板 `# === EXT:<MARKER>:START/END ===` 围栏块定位清单
  * @property {string[]} [adminWeb.packageDependencies] 仅归属该扩展的自研前端可选 npm 依赖包名列表（裁剪时从 `package.json` 精准移除）
+ * @property {string[]} [adminWeb.packageScripts] 仅归属该扩展的自研前端 `package.json` `scripts` 键名列表（裁剪时精准移除）
  * @property {object} [adminWebVben] VBen 生态前端资产声明
  * @property {string[]} [adminWebVben.moduleDirs] VBen 前端模块目录列表（如 `['apps/web-solid/src/modules/ext-file']`）
  * @property {string[]} [adminWebVben.extraPaths] VBen 前端额外文件/目录列表
@@ -49,6 +50,7 @@ import path from 'node:path';
  * @property {Array<{ fileRelPath: string, markerId: string }>} [adminWebVben.nginxMarkerBlocks] VBen 前端容器 Nginx 模板 `# === EXT:<MARKER>:START/END ===` 围栏块定位清单
  * @property {string[]} [adminWebVben.cspellWords] 需从 VBen `cspell.json` 清理的扩展专有词条
  * @property {string[]} [adminWebVben.packageDependencies] 仅归属该扩展的 VBen 前端可选 npm 依赖包名列表（裁剪时从 `package.json` 与 `apps/web-solid/package.json` 精准移除）
+ * @property {string[]} [adminWebVben.packageScripts] 仅归属该扩展的 VBen 前端 `package.json` `scripts` 键名列表（裁剪时从 `package.json` 与 `apps/web-solid/package.json` 精准移除）
  * @property {object} [compose] 容器编排资产声明
  * @property {string[]} [compose.markerIds] Compose/Env 围栏标记 ID（`# === EXT:<MARKER>:START ===`）
  * @property {string[]} [compose.envVars] 需从 `.env.example` 清理的扩展专属环境变量名
@@ -198,6 +200,46 @@ export const SHARED_FOUNDATION_ASSETS = Object.freeze([
     yamlMarkerBlocks: [],
     javaMarkerBlocks: [],
     adminWebPackageDependencies: ['@atengk/barcode-vue'],
+    adminWebVbenPackageDependencies: [],
+  },
+  {
+    id: 'document',
+    label: '共享文档解析与 PDF 基础设施 (ateng-boot-document)',
+    owners: ['ai', 'document'],
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['DOCUMENT_SHARED_DEP', 'DOCUMENT_SHARED_CFG'],
+    anchorsExclusionPatterns: [/ateng\.boot\.document\./g, /ateng-boot-document/g],
+    hostDependencies: [
+      {
+        pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+        artifactId: 'ateng-boot-document',
+        markerId: 'DOCUMENT_SHARED_DEP',
+      },
+      {
+        pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+        artifactId: 'ateng-boot-document',
+        markerId: 'DOCUMENT_SHARED_DEP',
+      },
+    ],
+    yamlMarkerBlocks: [
+      { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'DOCUMENT_SHARED_CFG' },
+      {
+        fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+        markerId: 'DOCUMENT_SHARED_CFG',
+      },
+      {
+        fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+        markerId: 'DOCUMENT_SHARED_CFG',
+      },
+      {
+        fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+        markerId: 'DOCUMENT_SHARED_CFG',
+      },
+      { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'DOCUMENT_SHARED_CFG' },
+      { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'DOCUMENT_SHARED_CFG' },
+    ],
+    javaMarkerBlocks: [],
+    adminWebPackageDependencies: [],
     adminWebVbenPackageDependencies: [],
   },
 ]);
@@ -1814,6 +1856,119 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'document',
+    label: '文档模板套打与 PDF 安全治理中心',
+    description:
+      '基于 ateng-boot-document 的多租户 Word/PDF 模板安全套打、双域视觉印章、固定六步 PDF 治理管道、可选 Gotenberg 转换与三档正交归档台账',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['DOCUMENT_DEP', 'DOCUMENT_CFG', 'DOCUMENT_COMPOSE', 'DOCUMENT_CHUNK', 'DOCUMENT_NGINX'],
+    anchorsExclusionPatterns: [
+      /ateng\.solid\.ext\.document\./g,
+      /ateng-solid-ext-document/g,
+      /@atengk\/file-viewer-vue/g,
+      /@atengk\/print-vue/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.document.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_DOCUMENT_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-document'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-document',
+          markerId: 'DOCUMENT_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-document',
+          markerId: 'DOCUMENT_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtDocumentTemplateAndSealIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtDocumentRenderGovernAndCleanupIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtDocumentDualModeIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtDocumentContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtDocumentRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtDocumentProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'DOCUMENT_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'DOCUMENT_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'DOCUMENT_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'DOCUMENT_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'DOCUMENT_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'DOCUMENT_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'DOCUMENT_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'DOCUMENT_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'DOCUMENT_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-document'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-document'],
+      extraPaths: ['tests/extensions/extDocumentViews.spec.ts', 'public/file-viewer'],
+      jsMarkerBlocks: [{ fileRelPath: 'vite.config.ts', markerId: 'DOCUMENT_CHUNK' }],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'DOCUMENT_NGINX' }],
+      packageDependencies: ['@atengk/file-viewer-vue', '@atengk/print-vue'],
+      packageScripts: ['predev', 'prebuild'],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-document'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      cspellWords: ['acroform', 'extdoc', 'gotenberg'],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/mocks/gotenberg-mock-server.ts',
+        'e2e/src/clients/ext-document-api-client.ts',
+        'e2e/src/core/ext-document-rules.ts',
+        'e2e/src/pages/ext-document-actions.ts',
+        'e2e/tests/e2e/ext-document.spec.ts',
+        'e2e/tests/unit/ext-document-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['DOCUMENT_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_DOCUMENT_ENABLED',
+        'SOLID_DOCUMENT_GOTENBERG_ENABLED',
+        'SOLID_DOCUMENT_GOTENBERG_URL',
+      ],
+      envDefaults: {
+        SOLID_DOCUMENT_GOTENBERG_ENABLED: 'false',
+        SOLID_DOCUMENT_GOTENBERG_URL: '',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -1973,6 +2128,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         jsMarkerBlocks: adminWebJsMarkers,
         nginxMarkerBlocks: adminWebNginxMarkers,
         packageDependencies: toStringArray(adminWeb.packageDependencies),
+        packageScripts: toStringArray(adminWeb.packageScripts),
       },
       adminWebVben: {
         moduleDirs: toStringArray(adminWebVben.moduleDirs),
@@ -1981,6 +2137,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         nginxMarkerBlocks: adminWebVbenNginxMarkers,
         cspellWords: toStringArray(adminWebVben.cspellWords),
         packageDependencies: toStringArray(adminWebVben.packageDependencies),
+        packageScripts: toStringArray(adminWebVben.packageScripts),
       },
       e2e: {
         extraPaths: toStringArray(e2e.extraPaths),
@@ -2634,6 +2791,47 @@ export function removePackageDependencies(pkgJsonText, packageNames = []) {
 }
 
 /**
+ * 基于 `JSON.parse` 从前端 `package.json` 的 `scripts` 中精准移除未选扩展专属脚本键名。
+ *
+ * @param {string} pkgJsonText 原始 `package.json` 文本
+ * @param {string[]} [scriptNames] 待移除脚本键名列表
+ * @returns {string} 处理后 `package.json` 文本（未命中移除项时保持原文不变）
+ */
+export function removePackageScripts(pkgJsonText, scriptNames = []) {
+  if (!pkgJsonText || !String(pkgJsonText).trim() || !Array.isArray(scriptNames) || scriptNames.length === 0) {
+    return pkgJsonText;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(pkgJsonText);
+  } catch (err) {
+    throw new Error(`解析前端 package.json 失败（removePackageScripts）: ${err.message}`, { cause: err });
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return pkgJsonText;
+  }
+  const scripts = parsed.scripts;
+  if (!scripts || typeof scripts !== 'object' || Array.isArray(scripts)) {
+    return pkgJsonText;
+  }
+  const removeSet = new Set(scriptNames.map(name => String(name || '').trim()).filter(Boolean));
+  if (removeSet.size === 0) {
+    return pkgJsonText;
+  }
+  let changed = false;
+  for (const scriptName of removeSet) {
+    if (Object.hasOwn(scripts, scriptName)) {
+      delete scripts[scriptName];
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return pkgJsonText;
+  }
+  return `${JSON.stringify(parsed, null, 2)}\n`;
+}
+
+/**
  * 从 `.env.example` 中移除指定的扩展环境变量配置行。
  *
  * @param {string} envText 原始 `.env.example` 内容
@@ -2778,6 +2976,7 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
   const jsMarkersByFile = new Map();
   const nginxMarkersByFile = new Map();
   const packageDepsToRemove = [];
+  const packageScriptsToRemove = [];
   for (const spec of prunedSpecs || []) {
     const section = spec?.[targetKey];
     if (!section) continue;
@@ -2811,6 +3010,9 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
     for (const depName of section.packageDependencies || []) {
       if (depName) packageDepsToRemove.push(depName);
     }
+    for (const scriptName of section.packageScripts || []) {
+      if (scriptName) packageScriptsToRemove.push(scriptName);
+    }
   }
   for (const asset of prunedSharedAssets || []) {
     const sharedDeps =
@@ -2834,7 +3036,8 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
     ops.writeText(absFile, stripYamlMarkerBlocks(ops.readText(absFile), markerIds));
   }
   const uniquePackageDeps = Array.from(new Set(packageDepsToRemove));
-  if (uniquePackageDeps.length > 0) {
+  const uniquePackageScripts = Array.from(new Set(packageScriptsToRemove));
+  if (uniquePackageDeps.length > 0 || uniquePackageScripts.length > 0) {
     const pkgCandidates = [path.join(frontendDir, 'package.json')];
     if (targetKey === 'adminWebVben') {
       pkgCandidates.push(path.join(frontendDir, 'apps', 'web-solid', 'package.json'));
@@ -2842,7 +3045,13 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
     for (const pkgPath of pkgCandidates) {
       if (!ops.isAlive(pkgPath)) continue;
       const rawPkg = ops.readText(pkgPath);
-      const nextPkg = removePackageDependencies(rawPkg, uniquePackageDeps);
+      let nextPkg = rawPkg;
+      if (uniquePackageDeps.length > 0) {
+        nextPkg = removePackageDependencies(nextPkg, uniquePackageDeps);
+      }
+      if (uniquePackageScripts.length > 0) {
+        nextPkg = removePackageScripts(nextPkg, uniquePackageScripts);
+      }
       if (nextPkg !== rawPkg) {
         ops.writeText(pkgPath, nextPkg);
       }

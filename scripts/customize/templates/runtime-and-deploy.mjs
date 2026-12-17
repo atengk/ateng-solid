@@ -1994,7 +1994,39 @@ function renderComposeWebService(entry, dependsOnService, upstreamDefaultExpr) {
 }
 
 /**
- * 生成按架构选型裁剪后的根 deploy/compose/compose.yaml（单体 + 已选前端）。
+ * 按需生成绑定 `document-convert` profile 且关闭 Chromium 路由的加固 Gotenberg 内网服务围栏块。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置空行的 Compose 服务块（full 模式未选 `document` 时返回空串）
+ */
+function renderComposeGotenbergService(id) {
+  const isFull = id.mode === 'full';
+  const keepDocument = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('document'));
+  if (!keepDocument) {
+    return '';
+  }
+  const containerPrefix = isFull ? id.projectSlug : 'ateng-solid';
+  return `
+
+  # === EXT:DOCUMENT_COMPOSE:START ===
+  gotenberg:
+    image: \${GOTENBERG_IMAGE:-gotenberg/gotenberg:8}
+    container_name: ${containerPrefix}-gotenberg
+    profiles: ["document-convert"]
+    command:
+      - "gotenberg"
+      - "--chromium-disable-routes=true"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+  # === EXT:DOCUMENT_COMPOSE:END ===`;
+}
+
+/**
+ * 生成按架构选型裁剪后的根 deploy/compose/compose.yaml（单体后端 + 已选前端）。
  *
  * @param {object} id 派生标识对象
  * @returns {string} compose.yaml 内容
@@ -2038,7 +2070,7 @@ services:
         max-file: "3"
     restart: unless-stopped
 
-${webServices}
+${webServices}${renderComposeGotenbergService(id)}
 
 volumes:
   server_logs: {}
@@ -2151,7 +2183,7 @@ services:
         max-file: "3"
     restart: unless-stopped
 
-${webServices}
+${webServices}${renderComposeGotenbergService(id)}
 
 volumes:
   system_logs: {}
