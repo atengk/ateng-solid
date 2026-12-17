@@ -14,6 +14,7 @@ import test from 'node:test';
 import {
   OFFICIAL_EXTENSIONS,
   SHARED_FOUNDATION_ASSETS,
+  pruneFrontendExtensionAssets,
   removeMavenDependencies,
   removePackageDependencies,
   removeYamlExcludePaths,
@@ -22,6 +23,7 @@ import {
   stripYamlMarkerBlocks,
 } from '../extensions-manifest.mjs';
 import { deriveIdentity } from '../derive.mjs';
+import { OpRecorder } from '../fs-ops.mjs';
 import { captureFoundationSnapshot, verifyFoundationIntegrity } from '../guards.mjs';
 import { promptInteractive, runCli } from '../index.mjs';
 import { validateAndNormalizeInput } from '../schema.mjs';
@@ -1252,6 +1254,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_AUDIT_DIFF'), false);
   assert.equal(fullNoneEnv.includes('EXT_SSO_SERVER'), false);
   assert.equal(fullNoneEnv.includes('EXT_WORKFLOW'), false);
+  assert.equal(fullNoneEnv.includes('EXT_PAY'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1271,6 +1274,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_AUDIT_DIFF'), false);
   assert.equal(fullFileEnv.includes('EXT_SSO_SERVER'), false);
   assert.equal(fullFileEnv.includes('EXT_WORKFLOW'), false);
+  assert.equal(fullFileEnv.includes('EXT_PAY'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1311,6 +1315,9 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2381,6 +2388,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_SSO_SERVER'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_WORKFLOW'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_PAY'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -3572,7 +3580,7 @@ test('REAL-EXT-13: OFFICIAL_EXTENSIONS registers auth-mfa completely, removePack
   assert.equal(mfaSpec.requiresServer, true);
   assert.equal(mfaSpec.skipProdFiles, false);
   assert.deepEqual(mfaSpec.anchorsExclusionMarkerIds, ['AUTH_MFA_DEP', 'AUTH_MFA_CFG', 'AUTH_MFA_COMPOSE']);
-  assert.equal(mfaSpec.anchorsExclusionPatterns.length, 3);
+  assert.equal(mfaSpec.anchorsExclusionPatterns.length, 2);
   assert.deepEqual(mfaSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.auth-mfa.enabled', 'ateng.boot.mfa.enabled']);
   assert.deepEqual(mfaSpec.runtimeToggleEnvVars, ['SOLID_EXT_AUTH_MFA_ENABLED']);
   assert.deepEqual(mfaSpec.server.mavenModules, [
@@ -3589,7 +3597,7 @@ test('REAL-EXT-13: OFFICIAL_EXTENSIONS registers auth-mfa completely, removePack
   assert.deepEqual(mfaSpec.server.securityExcludePaths, ['/admin/ext/auth-mfa/setup/**']);
   assert.deepEqual(mfaSpec.adminWeb.moduleDirs, ['src/modules/ext-auth-mfa']);
   assert.deepEqual(mfaSpec.adminWeb.extraPaths, ['tests/extensions/extAuthMfaViews.spec.ts']);
-  assert.deepEqual(mfaSpec.adminWeb.packageDependencies, ['@atengk/barcode-vue']);
+  assert.deepEqual(mfaSpec.adminWeb.packageDependencies, []);
   assert.deepEqual(mfaSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-auth-mfa']);
   assert.deepEqual(mfaSpec.adminWebVben.cspellWords, ['otpauth', 'totp']);
   assert.equal(mfaSpec.e2e.extraPaths.length, 6);
@@ -4677,25 +4685,25 @@ test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, 
   assert.equal(realtimeAsset.hostDependencies.length, 2);
   assert.equal(realtimeAsset.yamlMarkerBlocks.length, 6);
 
-  // notice × screen 与 auth-otp × message 四态引用计数归零判定
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'screen', 'auth-otp', 'message']), []);
+  // notice × screen、auth-otp × message 与 auth-mfa × pay 引用计数归零判定
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message', 'pay']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'screen', 'auth-otp', 'message', 'auth-mfa', 'pay']), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice']).map(a => a.id),
+    resolvePrunedSharedAssets(['notice', 'auth-mfa']).map(a => a.id),
     ['sms-mail'],
   );
   assert.deepEqual(
-    resolvePrunedSharedAssets(['auth-otp']).map(a => a.id),
+    resolvePrunedSharedAssets(['auth-otp', 'pay']).map(a => a.id),
     ['realtime'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets([]).map(a => a.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
   assert.deepEqual(resolvePrunedSharedAssets(['alpha'], SHARED_FOUNDATION_ASSETS, { allExtensionIds: ['alpha', 'beta'] }), []);
 
@@ -4710,14 +4718,14 @@ test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, 
       yamlMarkerBlocks: [],
     },
   ];
-  assert.deepEqual(resolvePrunedSharedAssets(['auth-otp', 'screen', 'file'], multiSharedAssets), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['auth-otp', 'screen', 'auth-mfa', 'file'], multiSharedAssets), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['screen', 'message'], multiSharedAssets).map(a => a.id),
+    resolvePrunedSharedAssets(['screen', 'message', 'pay'], multiSharedAssets).map(a => a.id),
     ['custom-shared'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['job-local'], multiSharedAssets).map(a => a.id),
-    ['realtime', 'sms-mail', 'custom-shared'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'custom-shared'],
   );
 
   // screen 扩展声明校验
@@ -5295,25 +5303,25 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.equal(smsMailAsset.yamlMarkerBlocks.length, 9);
   assert.deepEqual(smsMailAsset.javaMarkerBlocks, []);
 
-  // auth-otp × message 四态引用计数归零判定（结合 realtime）
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'message']), []);
+  // auth-otp × message 四态引用计数归零判定（结合 realtime 与 barcode-qrcode）
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message', 'pay']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'message', 'auth-mfa']), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'screen']).map(a => a.id),
+    resolvePrunedSharedAssets(['notice', 'screen', 'pay']).map(a => a.id),
     ['sms-mail'],
   );
   assert.deepEqual(
-    resolvePrunedSharedAssets(['auth-otp']).map(a => a.id),
+    resolvePrunedSharedAssets(['auth-otp', 'auth-mfa']).map(a => a.id),
     ['realtime'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets([]).map(a => a.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
 
   // auth-otp 独占 sms/mail 正则必须已清空
@@ -5417,6 +5425,9 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -5870,15 +5881,15 @@ test('REAL-EXT-21: OFFICIAL_EXTENSIONS registers task-center cleanly with zero n
   // 1. 严禁新增共享底座引用计数条目，与 file 100% 正交独立
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['task-center']).map(asset => asset.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'task-center']).map(asset => asset.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
 
   // 2. task-center 声明式清单字段完整性校验
@@ -6340,14 +6351,15 @@ test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero ne
   // 1. 共享底座断言：audit-diff 仅依赖 core SPI，不向 SHARED_FOUNDATION_ASSETS 新增任何条目
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
   assert.deepEqual(resolvePrunedSharedAssets(['audit-diff']).map(asset => asset.id), [
     'realtime',
     'sms-mail',
+    'barcode-qrcode',
   ]);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'auth-otp', 'audit-diff']).map(asset => asset.id),
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'audit-diff']).map(asset => asset.id),
     [],
   );
 
@@ -6418,6 +6430,7 @@ test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero ne
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_TASK_CENTER'), false);
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_WORKFLOW'), false);
+  assert.equal(fullAuditDiffOnlyEnv.includes('EXT_PAY'), false);
 
   const fullTaskCenterOnlyEnv = buildEnv('full', 'task-center');
   assert.equal(fullTaskCenterOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
@@ -6628,11 +6641,14 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
       assert.equal(/^[A-Z0-9_]*EXT_AUDIT_DIFF_/m.test(envText), false);
     }
 
-    // 2. 组合 2：单留 audit-diff（裁剪其余 11 个扩展）-> 完整保留 audit-diff 及关联测试/路由，且同时净除 realtime 与 sms-mail 共享底座
+    // 2. 组合 2：单留 audit-diff（裁剪其余扩展）-> 完整保留 audit-diff 及关联测试/路由，且同时净除 realtime、sms-mail 与 barcode-qrcode 共享底座
     assert.equal(resAuditDiffOnly.exitCode, 0);
     assert.equal(resAuditDiffOnly.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resAuditDiffOnly.report.guardReport.residualHits, []);
-    assert.deepEqual([...resAuditDiffOnly.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+    assert.deepEqual(
+      [...resAuditDiffOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'realtime', 'sms-mail'],
+    );
 
     const srvOnlyAd = path.join(dirAuditDiffOnly, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvOnlyAd, 'acme-erp-ext-audit-diff')), true);
@@ -6738,13 +6754,13 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（AuthPostLogoutHook / getOidcUserClaims / allowZeroMenuAuth / /403 为常驻内核）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['sso-server']).map(asset => asset.id).sort(),
-    ['realtime', 'sms-mail'],
+    ['barcode-qrcode', 'realtime', 'sms-mail'],
   );
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp']).map(asset => asset.id), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']).map(asset => asset.id), []);
 
   // 2. sso-server 声明式清单字段完整性校验
   const ssoSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'sso-server');
@@ -6861,6 +6877,7 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(fullSsoOnlyEnv, /^ACME_ERP_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=false$/m);
   assert.equal(fullSsoOnlyEnv.includes('EXT_AUDIT_DIFF'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_WORKFLOW'), false);
+  assert.equal(fullSsoOnlyEnv.includes('EXT_PAY'), false);
 
   const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
@@ -6880,6 +6897,9 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
 });
 
 test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning and preserves core SPI, OidcUserClaims, allowZeroMenuAuth and /403 dual exit', async () => {
@@ -7128,11 +7148,14 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     assert.equal(vbenJointCspell.words.includes('jwks'), false);
     assert.equal(vbenJointCspell.words.includes('auditdiff'), false);
 
-    // 3. 组合 3：单留 sso-server（裁剪其余 12 个扩展）-> 完整保留三切片模块、Cloud 桥接、4 条路由与双端代理，且归零 realtime/sms-mail
+    // 3. 组合 3：单留 sso-server（裁剪其余扩展）-> 完整保留三切片模块、Cloud 桥接、4 条路由与双端代理，且归零 realtime/sms-mail/barcode-qrcode
     assert.equal(resSsoOnly.exitCode, 0);
     assert.equal(resSsoOnly.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resSsoOnly.report.guardReport.residualHits, []);
-    assert.deepEqual([...resSsoOnly.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+    assert.deepEqual(
+      [...resSsoOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'realtime', 'sms-mail'],
+    );
 
     const srvOnlySso = path.join(dirSsoOnly, 'acme-erp-server');
     for (const slice of ['api', 'auth', 'storage']) {
@@ -7279,13 +7302,13 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（NoticeSendService Noop 与 RemoteRecipientService 为常驻共享内核接缝）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail'],
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['workflow']).map(asset => asset.id).sort(),
-    ['realtime', 'sms-mail'],
+    ['barcode-qrcode', 'realtime', 'sms-mail'],
   );
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp']).map(asset => asset.id), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay']).map(asset => asset.id), []);
 
   // 2. workflow 声明式清单字段完整性校验
   const workflowSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'workflow');
@@ -7399,6 +7422,9 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
 });
 
 test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, strips flow/form packages and preserves NoticeSendService Noop and RemoteRecipientService', async () => {
@@ -7590,11 +7616,14 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
       true,
     );
 
-    // 2. 组合 2：联合裁剪全部 P0/P1 扩展（--extensions none）-> 全工作流痕迹与共享底座净除，内核接缝留存
+    // 2. 组合 2：联合裁剪全部 P0/P1/P2 扩展（--extensions none）-> 全工作流痕迹与共享底座净除，内核接缝留存
     assert.equal(resJointPruned.exitCode, 0);
     assert.equal(resJointPruned.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resJointPruned.report.guardReport.residualHits, []);
-    assert.deepEqual([...resJointPruned.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+    assert.deepEqual(
+      [...resJointPruned.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'realtime', 'sms-mail'],
+    );
 
     const srvJoint = path.join(dirJointPruned, 'acme-erp-server');
     for (const prunedMod of [
@@ -7668,11 +7697,14 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
       true,
     );
 
-    // 3. 组合 3：单留 workflow（裁剪其余 13 个扩展）-> 完整保留双模块、6 个重命名类、路由、拆包围栏与依赖，归零 realtime/sms-mail
+    // 3. 组合 3：单留 workflow（裁剪其余扩展）-> 完整保留双模块、6 个重命名类、路由、拆包围栏与依赖，归零 realtime/sms-mail/barcode-qrcode
     assert.equal(resWorkflowOnly.exitCode, 0);
     assert.equal(resWorkflowOnly.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resWorkflowOnly.report.guardReport.residualHits, []);
-    assert.deepEqual([...resWorkflowOnly.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+    assert.deepEqual(
+      [...resWorkflowOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'realtime', 'sms-mail'],
+    );
 
     const srvOnlyWf = path.join(dirWorkflowOnly, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvOnlyWf, 'acme-erp-ext-workflow-api')), true);
@@ -7790,5 +7822,606 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
     fs.rmSync(dirJointPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirWorkflowOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirAllWorkflow, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OFFICIAL_EXTENSIONS registers pay, and pruneFrontendExtensionAssets honors shared npm deps', () => {
+  // 1. 共享前端资产 barcode-qrcode 引用计数声明校验
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail', 'barcode-qrcode'],
+  );
+  const barcodeAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'barcode-qrcode');
+  assert.ok(barcodeAsset);
+  assert.deepEqual(barcodeAsset.owners, ['auth-mfa', 'pay']);
+  assert.deepEqual(barcodeAsset.anchorsExclusionMarkerIds, ['BARCODE_QRCODE_SHARED_DEP']);
+  assert.equal(barcodeAsset.anchorsExclusionPatterns.length, 1);
+  assert.deepEqual(barcodeAsset.hostDependencies, []);
+  assert.deepEqual(barcodeAsset.yamlMarkerBlocks, []);
+  assert.deepEqual(barcodeAsset.javaMarkerBlocks, []);
+  assert.deepEqual(barcodeAsset.adminWebPackageDependencies, ['@atengk/barcode-vue']);
+  assert.deepEqual(barcodeAsset.adminWebVbenPackageDependencies, []);
+
+  // auth-mfa × pay 四态引用计数归零真值表
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'pay']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay']), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp']).map(a => a.id),
+    ['barcode-qrcode'],
+  );
+
+  // 2. pruneFrontendExtensionAssets 共享前端依赖引用计数单元回归
+  const mfaSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'auth-mfa');
+  const paySpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'pay');
+  assert.ok(mfaSpec);
+  assert.ok(paySpec);
+
+  const tmpWebDir = makeTempDir('solid-shared-frontend-dep-');
+  try {
+    writeFile(
+      path.join(tmpWebDir, 'package.json'),
+      JSON.stringify(
+        {
+          name: 'ateng-solid-admin-web',
+          dependencies: {
+            '@atengk/barcode-vue': 'file:.yalc/@atengk/barcode-vue',
+            '@atengk/core': '^1.0.0',
+            '@atengk/element-plus': '^1.0.0',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+    );
+    writeFile(path.join(tmpWebDir, 'src/modules/ext-auth-mfa/index.ts'), 'export default {};\n');
+    writeFile(path.join(tmpWebDir, 'tests/extensions/extAuthMfaViews.spec.ts'), 'export {};\n');
+    writeFile(path.join(tmpWebDir, 'src/modules/ext-pay/index.ts'), 'export default {};\n');
+    writeFile(path.join(tmpWebDir, 'tests/extensions/extPayViews.spec.ts'), 'export {};\n');
+
+    // 单裁 auth-mfa 但保留 pay：prunedSharedAssets 不含 barcode-qrcode，严禁误删 @atengk/barcode-vue
+    const opsKeepBarcode = new OpRecorder(tmpWebDir, false);
+    pruneFrontendExtensionAssets(tmpWebDir, [mfaSpec], 'adminWeb', opsKeepBarcode, []);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'src/modules/ext-auth-mfa')), false);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'tests/extensions/extAuthMfaViews.spec.ts')), false);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'src/modules/ext-pay/index.ts')), true);
+    const pkgAfterMfaPruned = JSON.parse(fs.readFileSync(path.join(tmpWebDir, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(pkgAfterMfaPruned.dependencies || {}, '@atengk/barcode-vue'), true);
+
+    // 继续裁剪 pay 使 barcode-qrcode 归零：此时精准移除 @atengk/barcode-vue 并保留底座包
+    const opsZeroBarcode = new OpRecorder(tmpWebDir, false);
+    pruneFrontendExtensionAssets(tmpWebDir, [paySpec], 'adminWeb', opsZeroBarcode, [barcodeAsset]);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'src/modules/ext-pay')), false);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'tests/extensions/extPayViews.spec.ts')), false);
+    const pkgAfterZero = JSON.parse(fs.readFileSync(path.join(tmpWebDir, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(pkgAfterZero.dependencies || {}, '@atengk/barcode-vue'), false);
+    assert.equal(pkgAfterZero.dependencies['@atengk/core'], '^1.0.0');
+    assert.equal(pkgAfterZero.dependencies['@atengk/element-plus'], '^1.0.0');
+  } finally {
+    fs.rmSync(tmpWebDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+
+  // 3. pay 声明式清单字段完整性校验
+  assert.deepEqual(paySpec.requiresExtensions, []);
+  assert.equal(paySpec.requiresServer, true);
+  assert.equal(paySpec.skipProdFiles, false);
+  assert.deepEqual(paySpec.anchorsExclusionMarkerIds, ['PAY_DEP', 'PAY_CFG', 'PAY_COMPOSE']);
+  assert.equal(paySpec.anchorsExclusionPatterns.length, 4);
+  assert.deepEqual(paySpec.runtimeToggleConfigKeys, ['ateng.solid.ext.pay.enabled']);
+  assert.deepEqual(paySpec.runtimeToggleEnvVars, ['SOLID_EXT_PAY_ENABLED']);
+  assert.deepEqual(paySpec.server.mavenModules, ['ateng-solid-ext-pay']);
+  assert.equal(paySpec.server.hostDependencies.length, 2);
+  assert.deepEqual(paySpec.server.extraPaths, [
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPayMerchantLifecycleAndApiIntegrationTest.java',
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPayTradeAndNotifyIntegrationTest.java',
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPayReconcileIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtPayDualModeIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtPayContractTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtPayRouteIntegrationTest.java',
+  ]);
+  assert.deepEqual(paySpec.server.classSuffixes, ['ExtPayProperties']);
+  assert.equal(paySpec.server.yamlMarkerBlocks.length, 5);
+  assert.equal(paySpec.server.javaMarkerBlocks.length, 2);
+  assert.deepEqual(paySpec.server.gatewayRouteIds, ['solid-ext-pay-notify', 'solid-ext-pay-admin']);
+  assert.deepEqual(paySpec.server.gatewayExcludePaths, ['/public/ext/pay/notify/**']);
+  assert.deepEqual(paySpec.server.securityExcludePaths, []);
+  assert.deepEqual(paySpec.adminWeb.moduleDirs, ['src/modules/ext-pay']);
+  assert.deepEqual(paySpec.adminWeb.extraPaths, ['tests/extensions/extPayViews.spec.ts']);
+  assert.deepEqual(paySpec.adminWeb.jsMarkerBlocks, []);
+  assert.deepEqual(paySpec.adminWeb.packageDependencies, []);
+  assert.deepEqual(paySpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-pay']);
+  assert.deepEqual(paySpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(paySpec.adminWebVben.jsMarkerBlocks, []);
+  assert.deepEqual(paySpec.adminWebVben.cspellWords, [
+    'alipay',
+    'extpay',
+    'jsapi',
+    'mchid',
+    'notifytoken',
+    'wechatpay',
+  ]);
+  assert.deepEqual(paySpec.e2e.extraPaths, [
+    'e2e/src/clients/ext-pay-api-client.ts',
+    'e2e/src/core/ext-pay-rules.ts',
+    'e2e/src/pages/ext-pay-actions.ts',
+    'e2e/tests/e2e/ext-pay.spec.ts',
+    'e2e/tests/unit/ext-pay-rules.spec.ts',
+  ]);
+  assert.deepEqual(paySpec.compose.markerIds, ['PAY_COMPOSE']);
+  assert.deepEqual(paySpec.compose.envVars, [
+    'SOLID_EXT_PAY_ENABLED',
+    'SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD',
+    'SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL',
+  ]);
+  assert.deepEqual(paySpec.compose.envDefaults, {
+    SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD: 'false',
+    SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL: 'https://pay-notify.example.com',
+  });
+
+  // 4. Compose Env 五态渲染与 pay × workflow 正交隔离校验
+  const buildEnv = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return renderRootDeployEnvExample(deriveIdentity(config));
+  };
+
+  const fullAllEnv = buildEnv('full', 'all');
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_PAY_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+
+  const fullPayOnlyEnv = buildEnv('full', 'pay');
+  assert.match(fullPayOnlyEnv, /^ACME_ERP_EXT_PAY_ENABLED=true$/m);
+  assert.match(fullPayOnlyEnv, /^ACME_ERP_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(fullPayOnlyEnv, /^ACME_ERP_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+  assert.equal(fullPayOnlyEnv.includes('EXT_WORKFLOW'), false);
+  assert.equal(fullPayOnlyEnv.includes('EXT_AUTH_MFA'), false);
+
+  const fullWorkflowOnlyEnv = buildEnv('full', 'workflow');
+  assert.equal(fullWorkflowOnlyEnv.includes('EXT_PAY'), false);
+
+  const brandPayEnv = buildEnv('brand', 'pay');
+  assert.match(brandPayEnv, /^SOLID_EXT_PAY_ENABLED=true$/m);
+  assert.match(brandPayEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandPayEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+  assert.match(brandPayEnv, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
+  assert.match(brandPayEnv, /^SOLID_EXT_AUTH_MFA_ENABLED=false$/m);
+
+  const brandNoneEnv = buildEnv('brand', 'none');
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+});
+
+test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×pay barcode-vue refcount, sso-server×pay gateway isolation, none pruning, pay-only and brand mode', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-pay'))) {
+    return;
+  }
+
+  const dirPruneMfaKeepPay = makeTempDir('solid-real-pay-keep-no-mfa-');
+  const dirPruneSsoKeepPay = makeTempDir('solid-real-pay-keep-no-sso-');
+  const dirZeroBarcodeAndAll = makeTempDir('solid-real-pay-zero-none-');
+  const dirPayOnly = makeTempDir('solid-real-pay-only-');
+  const dirBrandPay = makeTempDir('solid-real-pay-brand-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPruneMfaKeepPay);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPruneSsoKeepPay);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirZeroBarcodeAndAll);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPayOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandPay);
+
+    const e2ePayFixtures = [
+      'e2e/src/clients/ext-pay-api-client.ts',
+      'e2e/src/core/ext-pay-rules.ts',
+      'e2e/src/pages/ext-pay-actions.ts',
+      'e2e/tests/e2e/ext-pay.spec.ts',
+      'e2e/tests/unit/ext-pay-rules.spec.ts',
+    ];
+    for (const dir of [dirPruneMfaKeepPay, dirPruneSsoKeepPay, dirZeroBarcodeAndAll, dirPayOnly, dirBrandPay]) {
+      for (const rel of e2ePayFixtures) {
+        const abs = path.join(dir, rel);
+        if (!fs.existsSync(abs)) {
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          fs.writeFileSync(abs, '// pay e2e placeholder\n', 'utf8');
+        }
+      }
+    }
+
+    const prevCwd = process.cwd();
+    let resPruneMfaKeepPay;
+    let resPruneSsoKeepPay;
+    let resZeroBarcodeAndAll;
+    let resPayOnly;
+    let resBrandPay;
+    try {
+      process.chdir(dirPruneMfaKeepPay);
+      resPruneMfaKeepPay = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,open-platform,screen,message,task-center,audit-diff,sso-server,workflow,pay',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirPruneSsoKeepPay);
+      resPruneSsoKeepPay = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff,workflow,pay',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirZeroBarcodeAndAll);
+      resZeroBarcodeAndAll = await runCli(
+        commonCliArgs(['--extensions', 'none', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirPayOnly);
+      resPayOnly = await runCli(
+        commonCliArgs(['--extensions', 'pay', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirBrandPay);
+      resBrandPay = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'pay',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：单裁 auth-mfa 保留 pay -> barcode-qrcode 引用计数非零，@atengk/barcode-vue 严禁误删
+    assert.equal(resPruneMfaKeepPay.exitCode, 0);
+    assert.equal(resPruneMfaKeepPay.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPruneMfaKeepPay.report.guardReport.residualHits, []);
+    assert.deepEqual(resPruneMfaKeepPay.report.stackProfile.prunedSharedAssets, []);
+
+    const srvNoMfaKeepPay = path.join(dirPruneMfaKeepPay, 'acme-erp-server');
+    for (const mfaMod of [
+      'ateng-solid-ext-auth-mfa-api',
+      'ateng-solid-ext-auth-mfa-auth',
+      'ateng-solid-ext-auth-mfa-storage',
+      'acme-erp-ext-auth-mfa-api',
+      'acme-erp-ext-auth-mfa-auth',
+      'acme-erp-ext-auth-mfa-storage',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvNoMfaKeepPay, mfaMod)), false);
+    }
+    assert.equal(fs.existsSync(path.join(srvNoMfaKeepPay, 'acme-erp-ext-pay')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvNoMfaKeepPay,
+          'acme-erp-ext-pay/src/main/java/com/acme/erp/ext/pay/properties/AcmeErpExtPayProperties.java',
+        ),
+      ),
+      true,
+    );
+
+    const webNoMfaKeepPay = path.join(dirPruneMfaKeepPay, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webNoMfaKeepPay, 'src', 'modules', 'ext-auth-mfa')), false);
+    assert.equal(fs.existsSync(path.join(webNoMfaKeepPay, 'tests', 'extensions', 'extAuthMfaViews.spec.ts')), false);
+    assert.equal(fs.existsSync(path.join(webNoMfaKeepPay, 'src', 'modules', 'ext-pay')), true);
+    assert.equal(fs.existsSync(path.join(webNoMfaKeepPay, 'tests', 'extensions', 'extPayViews.spec.ts')), true);
+    const pkgNoMfaKeepPay = JSON.parse(fs.readFileSync(path.join(webNoMfaKeepPay, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(pkgNoMfaKeepPay.dependencies || {}, '@atengk/barcode-vue'), true);
+
+    const vbenNoMfaKeepPay = path.join(dirPruneMfaKeepPay, 'acme-erp-admin-web-vben');
+    assert.equal(
+      fs.existsSync(path.join(vbenNoMfaKeepPay, 'apps', 'web-admin', 'src', 'modules', 'ext-auth-mfa')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(vbenNoMfaKeepPay, 'apps', 'web-admin', 'src', 'modules', 'ext-pay')),
+      true,
+    );
+    const cspellNoMfaKeepPay = JSON.parse(fs.readFileSync(path.join(vbenNoMfaKeepPay, 'cspell.json'), 'utf8'));
+    assert.equal(cspellNoMfaKeepPay.words.includes('otpauth'), false);
+    assert.equal(cspellNoMfaKeepPay.words.includes('totp'), false);
+    for (const payWord of ['alipay', 'extpay', 'jsapi', 'mchid', 'notifytoken', 'wechatpay']) {
+      assert.equal(cspellNoMfaKeepPay.words.includes(payWord), true);
+    }
+
+    for (const envPath of [
+      path.join(dirPruneMfaKeepPay, 'deploy', 'compose', '.env.example'),
+      path.join(srvNoMfaKeepPay, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:AUTH_MFA_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_AUTH_MFA_/m.test(envText), false);
+      assert.match(envText, /^ACME_ERP_EXT_PAY_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+    }
+
+    // 2. 组合 2：单裁 sso-server 保留 pay -> gateway crypto/sign 父键与 pay 路由/排除项完整存活，GatewayYamlBaselineTest 不因下标错位失败
+    assert.equal(resPruneSsoKeepPay.exitCode, 0);
+    assert.equal(resPruneSsoKeepPay.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPruneSsoKeepPay.report.guardReport.residualHits, []);
+    assert.deepEqual(resPruneSsoKeepPay.report.stackProfile.prunedSharedAssets, []);
+
+    const srvNoSsoKeepPay = path.join(dirPruneSsoKeepPay, 'acme-erp-server');
+    for (const slice of ['api', 'auth', 'storage']) {
+      assert.equal(fs.existsSync(path.join(srvNoSsoKeepPay, `acme-erp-ext-sso-server-${slice}`)), false);
+    }
+    assert.equal(fs.existsSync(path.join(srvNoSsoKeepPay, 'acme-erp-ext-pay')), true);
+
+    for (const gwYmlRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const gwYml = fs.readFileSync(path.join(srvNoSsoKeepPay, gwYmlRel), 'utf8');
+      assert.equal(gwYml.includes('EXT:SSO_SERVER_CFG'), false);
+      assert.equal(gwYml.includes('/.well-known/*'), false);
+      assert.equal(gwYml.includes('/oauth2/*'), false);
+      assert.equal(gwYml.includes('EXT:PAY_CFG'), true);
+      assert.match(gwYml, /^\s*crypto:\s*$/m);
+      assert.match(gwYml, /^\s*sign:\s*$/m);
+      assert.equal(gwYml.includes('/public/ext/pay/notify/**'), true);
+      assert.equal(gwYml.includes('id: acme-erp-ext-pay-notify'), true);
+      assert.equal(gwYml.includes('id: acme-erp-ext-pay-admin'), true);
+    }
+
+    const noSsoRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvNoSsoKeepPay, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(noSsoRoutes.some(r => String(r.id).includes('ext-sso-server')), false);
+    assert.equal(noSsoRoutes.some(r => r.id === 'acme-erp-ext-pay-notify'), true);
+    assert.equal(noSsoRoutes.some(r => r.id === 'acme-erp-ext-pay-admin'), true);
+
+    const gwBaselineNoSso = fs.readFileSync(
+      path.join(
+        srvNoSsoKeepPay,
+        'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+      ),
+      'utf8',
+    );
+    assert.equal(gwBaselineNoSso.includes('EXT:SSO_SERVER_CFG'), false);
+    assert.equal(gwBaselineNoSso.includes('/.well-known/*'), false);
+    assert.equal(gwBaselineNoSso.includes('/oauth2/*'), false);
+    assert.equal(gwBaselineNoSso.includes('EXT:PAY_CFG'), true);
+    assert.equal(gwBaselineNoSso.includes('/public/ext/pay/notify/**'), true);
+
+    for (const sysYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ]) {
+      const sysYml = fs.readFileSync(path.join(srvNoSsoKeepPay, sysYmlRel), 'utf8');
+      assert.equal(sysYml.includes('EXT:PAY_CFG'), true);
+      assert.equal(sysYml.includes('/public/ext/pay/notify/**'), true);
+    }
+
+    // 3. 组合 3：联裁 auth-mfa × pay 归零 + 全裁全部 P0/P1/P2 扩展（--extensions none）
+    assert.equal(resZeroBarcodeAndAll.exitCode, 0);
+    assert.equal(resZeroBarcodeAndAll.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resZeroBarcodeAndAll.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resZeroBarcodeAndAll.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'realtime', 'sms-mail'],
+    );
+
+    const srvZeroAll = path.join(dirZeroBarcodeAndAll, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvZeroAll, 'ateng-solid-ext-pay')), false);
+    assert.equal(fs.existsSync(path.join(srvZeroAll, 'acme-erp-ext-pay')), false);
+
+    for (const pomRel of ['pom.xml', 'acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvZeroAll, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-pay'), false);
+      assert.equal(pomText.includes('EXT:PAY_DEP'), false);
+      assert.equal(pomText.includes('ateng-boot-pay'), false);
+    }
+
+    for (const removedPayTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtPayMerchantLifecycleAndApiIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtPayTradeAndNotifyIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtPayReconcileIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtPayDualModeIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtPayContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtPayRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvZeroAll, removedPayTestRel)), false);
+    }
+
+    for (const payYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvZeroAll, payYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:PAY_CFG'), false);
+      assert.equal(ymlText.includes('/public/ext/pay/notify/**'), false);
+      assert.equal(ymlText.includes('ext-pay'), false);
+      assert.equal(ymlText.includes('EXT_PAY_'), false);
+    }
+
+    for (const gwJavaRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+    ]) {
+      const javaText = fs.readFileSync(path.join(srvZeroAll, gwJavaRel), 'utf8');
+      assert.equal(javaText.includes('EXT:PAY_CFG'), false);
+      assert.equal(javaText.includes('/public/ext/pay/notify/**'), false);
+    }
+
+    const zeroAllRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvZeroAll, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(zeroAllRoutes.some(r => String(r.id).includes('ext-pay')), false);
+
+    // 关键门禁：全裁后 common 常驻纯 Java PayGatewayService / NoopPayGatewayService / PayCommonAutoConfiguration 完整留存
+    for (const retainedKernelRel of [
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/pay/PayGatewayService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/pay/NoopPayGatewayService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/autoconfigure/PayCommonAutoConfiguration.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvZeroAll, retainedKernelRel)), true);
+    }
+
+    const webZeroAll = path.join(dirZeroBarcodeAndAll, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webZeroAll, 'src', 'modules', 'ext-pay')), false);
+    assert.equal(fs.existsSync(path.join(webZeroAll, 'tests', 'extensions', 'extPayViews.spec.ts')), false);
+    const pkgZeroAll = JSON.parse(fs.readFileSync(path.join(webZeroAll, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(pkgZeroAll.dependencies || {}, '@atengk/barcode-vue'), false);
+    assert.equal(Object.hasOwn(pkgZeroAll.dependencies || {}, '@atengk/core'), true);
+    assert.equal(Object.hasOwn(pkgZeroAll.dependencies || {}, '@atengk/element-plus'), true);
+
+    const vbenZeroAll = path.join(dirZeroBarcodeAndAll, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenZeroAll, 'apps', 'web-admin', 'src', 'modules', 'ext-pay')), false);
+    const cspellZeroAll = JSON.parse(fs.readFileSync(path.join(vbenZeroAll, 'cspell.json'), 'utf8'));
+    for (const removedPayWord of ['alipay', 'extpay', 'jsapi', 'mchid', 'notifytoken', 'wechatpay']) {
+      assert.equal(cspellZeroAll.words.includes(removedPayWord), false);
+    }
+
+    for (const rel of e2ePayFixtures) {
+      assert.equal(fs.existsSync(path.join(dirZeroBarcodeAndAll, rel)), false);
+    }
+    for (const envPath of [
+      path.join(dirZeroBarcodeAndAll, 'deploy', 'compose', '.env.example'),
+      path.join(srvZeroAll, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.equal(envText.includes('EXT:PAY_COMPOSE'), false);
+      assert.equal(/^[A-Z0-9_]*EXT_PAY_/m.test(envText), false);
+    }
+
+    // 4. 组合 4：单留 pay（裁剪其余 14 个扩展）-> pay 模块、@atengk/barcode-vue、路由与 E2E 保留，归零 realtime/sms-mail
+    assert.equal(resPayOnly.exitCode, 0);
+    assert.equal(resPayOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPayOnly.report.guardReport.residualHits, []);
+    assert.deepEqual([...resPayOnly.report.stackProfile.prunedSharedAssets].sort(), ['realtime', 'sms-mail']);
+
+    const srvOnlyPay = path.join(dirPayOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvOnlyPay, 'acme-erp-ext-pay')), true);
+    assert.equal(fs.existsSync(path.join(srvOnlyPay, 'acme-erp-ext-auth-mfa-api')), false);
+    assert.equal(fs.existsSync(path.join(srvOnlyPay, 'acme-erp-ext-workflow')), false);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvOnlyPay,
+          'acme-erp-ext-pay/src/main/java/com/acme/erp/ext/pay/properties/AcmeErpExtPayProperties.java',
+        ),
+      ),
+      true,
+    );
+    const paySpringFactories = fs.readFileSync(
+      path.join(srvOnlyPay, 'acme-erp-ext-pay/src/main/resources/META-INF/spring.factories'),
+      'utf8',
+    );
+    assert.equal(paySpringFactories.includes('com.acme.erp.ext.pay.env.ExtPayEnvironmentPostProcessor'), true);
+    const payAutoConfigImports = fs.readFileSync(
+      path.join(
+        srvOnlyPay,
+        'acme-erp-ext-pay/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+      ),
+      'utf8',
+    );
+    assert.equal(payAutoConfigImports.includes('com.acme.erp.ext.pay.autoconfigure.ExtPayAutoConfiguration'), true);
+
+    const onlyPayRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvOnlyPay, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(onlyPayRoutes.some(r => r.id === 'acme-erp-ext-pay-notify'), true);
+    assert.equal(onlyPayRoutes.some(r => r.id === 'acme-erp-ext-pay-admin'), true);
+    assert.equal(onlyPayRoutes.some(r => String(r.id).includes('ext-auth-mfa')), false);
+    assert.equal(onlyPayRoutes.some(r => String(r.id).includes('ext-workflow')), false);
+
+    const webOnlyPay = path.join(dirPayOnly, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webOnlyPay, 'src', 'modules', 'ext-pay')), true);
+    assert.equal(fs.existsSync(path.join(webOnlyPay, 'tests', 'extensions', 'extPayViews.spec.ts')), true);
+    const pkgOnlyPay = JSON.parse(fs.readFileSync(path.join(webOnlyPay, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(pkgOnlyPay.dependencies || {}, '@atengk/barcode-vue'), true);
+
+    const vbenOnlyPay = path.join(dirPayOnly, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenOnlyPay, 'apps', 'web-admin', 'src', 'modules', 'ext-pay')), true);
+    const cspellOnlyPay = JSON.parse(fs.readFileSync(path.join(vbenOnlyPay, 'cspell.json'), 'utf8'));
+    for (const payWord of ['alipay', 'extpay', 'jsapi', 'mchid', 'notifytoken', 'wechatpay']) {
+      assert.equal(cspellOnlyPay.words.includes(payWord), true);
+    }
+
+    for (const rel of e2ePayFixtures) {
+      assert.equal(fs.existsSync(path.join(dirPayOnly, rel)), true);
+    }
+    for (const envPath of [
+      path.join(dirPayOnly, 'deploy', 'compose', '.env.example'),
+      path.join(srvOnlyPay, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_PAY_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+      assert.match(envText, /^ACME_ERP_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+    }
+
+    // 5. 组合 5：--mode brand --extensions pay 仅开启 pay 且锁死 allow-mock-in-prod=false
+    assert.equal(resBrandPay.exitCode, 0);
+    assert.equal(resBrandPay.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandPay.report.guardReport.residualHits, []);
+
+    const brandPaySrv = path.join(dirBrandPay, 'ateng-solid-server');
+    assert.equal(fs.existsSync(path.join(brandPaySrv, 'ateng-solid-ext-pay')), true);
+    assert.equal(fs.existsSync(path.join(dirBrandPay, 'ateng-solid-admin-web', 'src', 'modules', 'ext-pay')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirBrandPay, 'ateng-solid-admin-web-vben', 'apps', 'web-solid', 'src', 'modules', 'ext-pay')),
+      true,
+    );
+
+    for (const payYmlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/ateng-solid-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandPaySrv, payYmlRel), 'utf8');
+      assert.match(
+        ymlText,
+        /pay:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_PAY_ENABLED:true\}\s*\r?\n\s*allow-mock-in-prod:\s*\$\{SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:false\}/,
+      );
+      assert.match(ymlText, /workflow:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_WORKFLOW_ENABLED:false\}/);
+    }
+
+    for (const envPath of [
+      path.join(dirBrandPay, 'deploy', 'compose', '.env.example'),
+      path.join(brandPaySrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^SOLID_EXT_PAY_ENABLED=true$/m);
+      assert.match(envText, /^SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false$/m);
+      assert.match(envText, /^SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=https:\/\/pay-notify\.example\.com$/m);
+      assert.match(envText, /^SOLID_EXT_WORKFLOW_ENABLED=false$/m);
+      assert.match(envText, /^SOLID_EXT_AUTH_MFA_ENABLED=false$/m);
+    }
+  } finally {
+    fs.rmSync(dirPruneMfaKeepPay, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirPruneSsoKeepPay, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirZeroBarcodeAndAll, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirPayOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandPay, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

@@ -285,9 +285,13 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
   const replaceAuthor = Boolean(id.options.replaceAuthor);
   const storagePrefix = isFull ? id.storagePrefix : 'solid';
 
-  // 0. full 模式下优先删除未选扩展目录及附带文件
-  if (isFull && Array.isArray(id.prunedExtensionSpecs) && id.prunedExtensionSpecs.length > 0) {
-    pruneFrontendExtensionAssets(adminWebDir, id.prunedExtensionSpecs, 'adminWeb', ops);
+  // 0. full 模式下优先删除未选扩展目录、附带文件及归零共享前端依赖
+  const prunedSharedAssets = Array.isArray(id.prunedSharedAssets) ? id.prunedSharedAssets : [];
+  if (
+    isFull &&
+    ((Array.isArray(id.prunedExtensionSpecs) && id.prunedExtensionSpecs.length > 0) || prunedSharedAssets.length > 0)
+  ) {
+    pruneFrontendExtensionAssets(adminWebDir, id.prunedExtensionSpecs || [], 'adminWeb', ops, prunedSharedAssets);
   }
 
   // 1. 自定义 Logo 与 Favicon 资产处理

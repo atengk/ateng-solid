@@ -72,6 +72,8 @@ import path from 'node:path';
  * @property {Array<{ pomRelPath: string, artifactId: string, markerId?: string }>} [hostDependencies] 归零时需移除的宿主 POM 依赖
  * @property {Array<{ fileRelPath: string, markerId: string }>} [yamlMarkerBlocks] 归零时需剥离的 YAML/配置围栏块
  * @property {Array<{ fileRelPath: string, markerId: string }>} [javaMarkerBlocks] 归零时需剥离的 Java 围栏块
+ * @property {string[]} [adminWebPackageDependencies] 归零时需从自研前端 package.json 移除的共享 npm 依赖包名列表
+ * @property {string[]} [adminWebVbenPackageDependencies] 归零时需从 VBen 前端 package.json 移除的共享 npm 依赖包名列表
  */
 
 /**
@@ -184,6 +186,19 @@ export const SHARED_FOUNDATION_ASSETS = Object.freeze([
       { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'SMS_MAIL_SHARED_CFG' },
     ],
     javaMarkerBlocks: [],
+  },
+  {
+    id: 'barcode-qrcode',
+    label: '共享前端二维码渲染依赖 (@atengk/barcode-vue)',
+    owners: ['auth-mfa', 'pay'],
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['BARCODE_QRCODE_SHARED_DEP'],
+    anchorsExclusionPatterns: [/@atengk\/barcode-vue/g],
+    hostDependencies: [],
+    yamlMarkerBlocks: [],
+    javaMarkerBlocks: [],
+    adminWebPackageDependencies: ['@atengk/barcode-vue'],
+    adminWebVbenPackageDependencies: [],
   },
 ]);
 
@@ -797,7 +812,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
     skipProdFiles: false,
     anchorsExclusionPaths: [],
     anchorsExclusionMarkerIds: ['AUTH_MFA_DEP', 'AUTH_MFA_CFG', 'AUTH_MFA_COMPOSE'],
-    anchorsExclusionPatterns: [/ateng\.boot\.mfa\./g, /ateng-boot-mfa/g, /@atengk\/barcode-vue/g],
+    anchorsExclusionPatterns: [/ateng\.boot\.mfa\./g, /ateng-boot-mfa/g],
     runtimeToggleConfigKeys: ['ateng.solid.ext.auth-mfa.enabled', 'ateng.boot.mfa.enabled'],
     runtimeToggleEnvVars: ['SOLID_EXT_AUTH_MFA_ENABLED'],
     server: {
@@ -857,7 +872,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       moduleDirs: ['src/modules/ext-auth-mfa'],
       extraPaths: ['tests/extensions/extAuthMfaViews.spec.ts'],
       jsMarkerBlocks: [],
-      packageDependencies: ['@atengk/barcode-vue'],
+      packageDependencies: [],
     },
     adminWebVben: {
       moduleDirs: ['apps/web-solid/src/modules/ext-auth-mfa'],
@@ -1695,6 +1710,110 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'pay',
+    label: '多租户统一商业支付中心',
+    description:
+      '基于 ateng-boot-pay 的多租户微信支付 V3 / 支付宝 / MOCK 沙箱统一收单、退款、防伪单入口回调、三源流式对账与差异复核闭环',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['PAY_DEP', 'PAY_CFG', 'PAY_COMPOSE'],
+    anchorsExclusionPatterns: [
+      /ateng\.boot\.pay\./g,
+      /ateng-boot-pay/g,
+      /ateng\.solid\.ext\.pay\./g,
+      /ateng-solid-ext-pay/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.pay.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_PAY_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-pay'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-pay',
+          markerId: 'PAY_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-pay',
+          markerId: 'PAY_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPayMerchantLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPayTradeAndNotifyIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPayReconcileIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtPayDualModeIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtPayContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtPayRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtPayProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'PAY_CFG' },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'PAY_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'PAY_CFG',
+        },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'PAY_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'PAY_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'PAY_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'PAY_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-pay-notify', 'solid-ext-pay-admin'],
+      gatewayExcludePaths: ['/public/ext/pay/notify/**'],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-pay'],
+      extraPaths: ['tests/extensions/extPayViews.spec.ts'],
+      jsMarkerBlocks: [],
+      packageDependencies: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-pay'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      cspellWords: ['alipay', 'extpay', 'jsapi', 'mchid', 'notifytoken', 'wechatpay'],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-pay-api-client.ts',
+        'e2e/src/core/ext-pay-rules.ts',
+        'e2e/src/pages/ext-pay-actions.ts',
+        'e2e/tests/e2e/ext-pay.spec.ts',
+        'e2e/tests/unit/ext-pay-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['PAY_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_PAY_ENABLED',
+        'SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD',
+        'SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL',
+      ],
+      envDefaults: {
+        SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD: 'false',
+        SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL: 'https://pay-notify.example.com',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -2084,6 +2203,8 @@ export function normalizeSharedFoundationAssets(assets = SHARED_FOUNDATION_ASSET
       hostDependencies,
       yamlMarkerBlocks,
       javaMarkerBlocks,
+      adminWebPackageDependencies: toStringArray(raw.adminWebPackageDependencies),
+      adminWebVbenPackageDependencies: toStringArray(raw.adminWebVbenPackageDependencies),
     });
   }
   return normalized;
@@ -2642,19 +2763,22 @@ export function buildExtensionRouteReplacements(specs = [], projectSlug = '') {
 }
 
 /**
- * 按声明式配置批量物理裁剪前端工程中未选扩展模块目录与附带路径。
+ * 按声明式配置批量物理裁剪前端工程中未选扩展模块目录、附带路径及引用计数归零的共享 npm 依赖。
  *
  * @param {string} frontendDir 前端工程根目录
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
  * @param {'adminWeb'|'adminWebVben'} targetKey 前端声明字段名
  * @param {import('./fs-ops.mjs').OpRecorder} ops 操作记录器
+ * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  */
-export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey, ops) {
-  if (!frontendDir || !Array.isArray(prunedSpecs) || prunedSpecs.length === 0) return;
+export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey, ops, prunedSharedAssets = []) {
+  const hasPrunedSpecs = Array.isArray(prunedSpecs) && prunedSpecs.length > 0;
+  const hasPrunedSharedAssets = Array.isArray(prunedSharedAssets) && prunedSharedAssets.length > 0;
+  if (!frontendDir || (!hasPrunedSpecs && !hasPrunedSharedAssets)) return;
   const jsMarkersByFile = new Map();
   const nginxMarkersByFile = new Map();
   const packageDepsToRemove = [];
-  for (const spec of prunedSpecs) {
+  for (const spec of prunedSpecs || []) {
     const section = spec?.[targetKey];
     if (!section) continue;
     for (const dirRel of section.moduleDirs || []) {
@@ -2685,6 +2809,17 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       nginxMarkersByFile.set(blk.fileRelPath, list);
     }
     for (const depName of section.packageDependencies || []) {
+      if (depName) packageDepsToRemove.push(depName);
+    }
+  }
+  for (const asset of prunedSharedAssets || []) {
+    const sharedDeps =
+      targetKey === 'adminWeb'
+        ? asset?.adminWebPackageDependencies
+        : targetKey === 'adminWebVben'
+          ? asset?.adminWebVbenPackageDependencies
+          : [];
+    for (const depName of sharedDeps || []) {
       if (depName) packageDepsToRemove.push(depName);
     }
   }

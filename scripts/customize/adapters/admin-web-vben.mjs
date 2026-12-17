@@ -187,20 +187,24 @@ export function customizeAdminWebVben(vbenDir, id, ops, warnings) {
   const oldAppDir = path.join(vbenDir, oldAppRel);
   const publicDir = path.join(oldAppDir, 'public');
 
-  // 0. full 模式下优先删除未选扩展目录并精确清理 VBen cspell 词表
-  if (isFull && Array.isArray(id.prunedExtensionSpecs) && id.prunedExtensionSpecs.length > 0) {
-    pruneFrontendExtensionAssets(vbenDir, id.prunedExtensionSpecs, 'adminWebVben', ops);
-    const keptCspellWords = new Set(
-      (id.selectedExtensionSpecs || []).flatMap(spec =>
-        (spec.adminWebVben?.cspellWords || []).map(word => String(word).toLowerCase()),
-      ),
-    );
-    const wordsToRemove = id.prunedExtensionSpecs
-      .flatMap(spec => spec.adminWebVben?.cspellWords || [])
-      .filter(word => !keptCspellWords.has(String(word).toLowerCase()));
-    const cspellPath = path.join(vbenDir, 'cspell.json');
-    if (wordsToRemove.length > 0 && ops.isAlive(cspellPath)) {
-      ops.writeText(cspellPath, removeCspellWords(ops.readText(cspellPath), wordsToRemove));
+  // 0. full 模式下优先删除未选扩展目录、归零共享前端依赖并精确清理 VBen cspell 词表
+  const prunedExtensionSpecs = Array.isArray(id.prunedExtensionSpecs) ? id.prunedExtensionSpecs : [];
+  const prunedSharedAssets = Array.isArray(id.prunedSharedAssets) ? id.prunedSharedAssets : [];
+  if (isFull && (prunedExtensionSpecs.length > 0 || prunedSharedAssets.length > 0)) {
+    pruneFrontendExtensionAssets(vbenDir, prunedExtensionSpecs, 'adminWebVben', ops, prunedSharedAssets);
+    if (prunedExtensionSpecs.length > 0) {
+      const keptCspellWords = new Set(
+        (id.selectedExtensionSpecs || []).flatMap(spec =>
+          (spec.adminWebVben?.cspellWords || []).map(word => String(word).toLowerCase()),
+        ),
+      );
+      const wordsToRemove = prunedExtensionSpecs
+        .flatMap(spec => spec.adminWebVben?.cspellWords || [])
+        .filter(word => !keptCspellWords.has(String(word).toLowerCase()));
+      const cspellPath = path.join(vbenDir, 'cspell.json');
+      if (wordsToRemove.length > 0 && ops.isAlive(cspellPath)) {
+        ops.writeText(cspellPath, removeCspellWords(ops.readText(cspellPath), wordsToRemove));
+      }
     }
   }
 
