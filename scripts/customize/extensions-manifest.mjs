@@ -1969,6 +1969,135 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'i18n',
+    label: '企业动态多语言国际化治理',
+    description:
+      '基于 ateng-boot-i18n 的双切片零库认证只读 L2、读侧拷贝翻译、多租户物理删除还原基线、强 ETag/304 公开语言包与双轨原地无刷新热切换',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['I18N_DEP', 'I18N_CFG', 'I18N_COMPOSE'],
+    anchorsExclusionPatterns: [
+      /ateng\.boot\.i18n\./g,
+      /ateng-boot-i18n/g,
+      /ateng\.solid\.ext\.i18n\./g,
+      /ateng-solid-ext-i18n(?:-runtime)?/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.i18n.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_I18N_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-i18n-runtime', 'ateng-solid-ext-i18n'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-i18n-runtime',
+          markerId: 'I18N_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-i18n',
+          markerId: 'I18N_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-boot-i18n',
+          markerId: 'I18N_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+          artifactId: 'ateng-solid-ext-i18n-runtime',
+          markerId: 'I18N_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+          artifactId: 'ateng-boot-i18n',
+          markerId: 'I18N_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-i18n-runtime',
+          markerId: 'I18N_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-i18n',
+          markerId: 'I18N_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-boot-i18n',
+          markerId: 'I18N_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtI18nLifecycleAndPublicProtocolIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtI18nMessageGovernanceAndTransferIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtI18nIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtI18nContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtI18nRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtI18nProperties', 'I18nExtensionDescriptor'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'I18N_CFG' },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+          markerId: 'I18N_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'I18N_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'I18N_CFG',
+        },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'I18N_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'I18N_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-i18n-public', 'solid-ext-i18n'],
+      gatewayExcludePaths: ['/public/ext/i18n/**'],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-i18n'],
+      extraPaths: ['tests/extensions/extI18nViews.spec.ts'],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-i18n'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      cspellWords: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-i18n-api-client.ts',
+        'e2e/src/core/ext-i18n-rules.ts',
+        'e2e/src/pages/ext-i18n-actions.ts',
+        'e2e/tests/e2e/ext-i18n.spec.ts',
+        'e2e/tests/unit/ext-i18n-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['I18N_COMPOSE'],
+      envVars: ['SOLID_EXT_I18N_ENABLED'],
+      envDefaults: {},
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;

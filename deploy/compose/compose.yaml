@@ -22,6 +22,9 @@ services:
       JAVA_TOOL_OPTIONS: ${SERVER_JAVA_OPTS:--Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError}
       SOLID_SERVER_PORT: "28100"
       SOLID_MANAGEMENT_PORT: "29100"
+      # === EXT:I18N_COMPOSE:START ===
+      SOLID_EXT_I18N_ENABLED: ${SOLID_EXT_I18N_ENABLED:-false}
+      # === EXT:I18N_COMPOSE:END ===
     logging:
       driver: "json-file"
       options:

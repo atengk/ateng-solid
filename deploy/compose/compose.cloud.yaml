@@ -24,6 +24,9 @@ services:
       SOLID_SYSTEM_PORT: "28102"
       SOLID_DUBBO_PORT: "30102"
       SOLID_SYSTEM_MANAGEMENT_PORT: "29102"
+      # === EXT:I18N_COMPOSE:START ===
+      SOLID_EXT_I18N_ENABLED: ${SOLID_EXT_I18N_ENABLED:-false}
+      # === EXT:I18N_COMPOSE:END ===
     logging:
       driver: "json-file"
       options:
@@ -49,6 +52,9 @@ services:
       JAVA_TOOL_OPTIONS: ${CLOUD_AUTH_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
       SOLID_AUTH_PORT: "28101"
       SOLID_AUTH_MANAGEMENT_PORT: "29101"
+      # === EXT:I18N_COMPOSE:START ===
+      SOLID_EXT_I18N_ENABLED: ${SOLID_EXT_I18N_ENABLED:-false}
+      # === EXT:I18N_COMPOSE:END ===
     depends_on:
       system:
         condition: service_healthy

@@ -162,6 +162,9 @@ export const TENANT_ID_STORAGE_KEY = brandStorageKey('tenant-id');
 
 /** 登录页“记住登录账号”本地持久化键 */
 export const LOGIN_REMEMBER_STORAGE_KEY = brandStorageKey('login-remember');
+
+/** 管理端当前界面语言偏好本地持久化键 */
+export const LOCALE_STORAGE_KEY = brandStorageKey('locale');
 `;
 }
 

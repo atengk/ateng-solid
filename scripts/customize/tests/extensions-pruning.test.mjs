@@ -1261,6 +1261,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_WORKFLOW'), false);
   assert.equal(fullNoneEnv.includes('EXT_PAY'), false);
   assert.equal(fullNoneEnv.includes('EXT_DOCUMENT'), false);
+  assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1282,6 +1283,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_WORKFLOW'), false);
   assert.equal(fullFileEnv.includes('EXT_PAY'), false);
   assert.equal(fullFileEnv.includes('EXT_DOCUMENT'), false);
+  assert.equal(fullFileEnv.includes('EXT_I18N'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1328,6 +1330,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2400,6 +2403,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_WORKFLOW'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_PAY'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_DOCUMENT'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_I18N'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -5445,6 +5449,7 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -6897,6 +6902,7 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.equal(fullSsoOnlyEnv.includes('EXT_WORKFLOW'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_PAY'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_DOCUMENT'), false);
+  assert.equal(fullSsoOnlyEnv.includes('EXT_I18N'), false);
 
   const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
@@ -6922,6 +6928,7 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
 });
 
 test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning and preserves core SPI, OidcUserClaims, allowZeroMenuAuth and /403 dual exit', async () => {
@@ -7450,6 +7457,7 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
 });
 
 test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, strips flow/form packages and preserves NoticeSendService Noop and RemoteRecipientService', async () => {
@@ -8029,6 +8037,7 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
 });
 
 test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×pay barcode-vue refcount, sso-server×pay gateway isolation, none pruning, pay-only and brand mode', async () => {
@@ -8680,12 +8689,14 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(fullAllEnv, /^ACME_ERP_EXT_DOCUMENT_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(fullAllEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
 
   const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
   assert.match(fullDocOnlyEnv, /^ACME_ERP_EXT_DOCUMENT_ENABLED=true$/m);
   assert.match(fullDocOnlyEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(fullDocOnlyEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_URL=$/m);
   assert.equal(fullDocOnlyEnv.includes('EXT_PAY'), false);
+  assert.equal(fullDocOnlyEnv.includes('EXT_I18N'), false);
 
   const fullPayOnlyEnv = renderRootDeployEnvExample(derive('full', 'pay'));
   assert.equal(fullPayOnlyEnv.includes('EXT_DOCUMENT'), false);
@@ -8694,6 +8705,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   const fullNoneEnv = renderRootDeployEnvExample(derive('full', 'none'));
   assert.equal(fullNoneEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullNoneEnv.includes('GOTENBERG'), false);
+  assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
 
   const brandDocEnv = renderRootDeployEnvExample(derive('brand', 'document'));
   assert.match(brandDocEnv, /^SOLID_EXT_DOCUMENT_ENABLED=true$/m);
@@ -8705,6 +8717,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(brandNoneEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
 });
 
 test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, none pruning, document-only retention and brand mode', async () => {
@@ -8757,7 +8770,7 @@ test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, n
       resPruneDoc = await runCli(
         commonCliArgs([
           '--extensions',
-          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff,sso-server,workflow,pay',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff,sso-server,workflow,pay,i18n',
           '--keep-e2e',
           '--allow-prerelease',
         ]),
@@ -9022,5 +9035,570 @@ test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, n
     fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirDocOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandDoc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-33: OFFICIAL_EXTENSIONS registers i18n with zero new SHARED_FOUNDATION_ASSETS and Compose renders EXT:I18N_COMPOSE across server, system and auth only', () => {
+  // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（ateng-boot-i18n 为 ext-i18n 专属底座，SolidI18nTranslator 为常驻内核 SPI）
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+  );
+
+  // 2. i18n 声明式清单完整性校验
+  const i18nSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'i18n');
+  assert.ok(i18nSpec);
+  assert.deepEqual(i18nSpec.requiresExtensions, []);
+  assert.equal(i18nSpec.requiresServer, true);
+  assert.equal(i18nSpec.skipProdFiles, false);
+  assert.deepEqual(i18nSpec.anchorsExclusionMarkerIds, ['I18N_DEP', 'I18N_CFG', 'I18N_COMPOSE']);
+  assert.equal(i18nSpec.anchorsExclusionPatterns.length, 4);
+  assert.deepEqual(i18nSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.i18n.enabled']);
+  assert.deepEqual(i18nSpec.runtimeToggleEnvVars, ['SOLID_EXT_I18N_ENABLED']);
+  assert.deepEqual(i18nSpec.server.mavenModules, ['ateng-solid-ext-i18n-runtime', 'ateng-solid-ext-i18n']);
+  assert.equal(i18nSpec.server.hostDependencies.length, 8);
+  assert.equal(
+    i18nSpec.server.hostDependencies.filter(d => d.artifactId === 'ateng-boot-i18n').length,
+    3,
+  );
+  assert.deepEqual(i18nSpec.server.extraPaths, [
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtI18nLifecycleAndPublicProtocolIntegrationTest.java',
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtI18nMessageGovernanceAndTransferIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtI18nIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtI18nContractTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtI18nRouteIntegrationTest.java',
+  ]);
+  assert.deepEqual(i18nSpec.server.classSuffixes, ['ExtI18nProperties', 'I18nExtensionDescriptor']);
+  assert.equal(i18nSpec.server.yamlMarkerBlocks.length, 5);
+  assert.equal(i18nSpec.server.javaMarkerBlocks.length, 1);
+  assert.deepEqual(i18nSpec.server.gatewayRouteIds, ['solid-ext-i18n-public', 'solid-ext-i18n']);
+  assert.deepEqual(i18nSpec.server.gatewayExcludePaths, ['/public/ext/i18n/**']);
+  assert.deepEqual(i18nSpec.server.securityExcludePaths, []);
+  assert.deepEqual(i18nSpec.adminWeb.moduleDirs, ['src/modules/ext-i18n']);
+  assert.deepEqual(i18nSpec.adminWeb.extraPaths, ['tests/extensions/extI18nViews.spec.ts']);
+  assert.deepEqual(i18nSpec.adminWeb.jsMarkerBlocks, []);
+  assert.deepEqual(i18nSpec.adminWeb.nginxMarkerBlocks, []);
+  assert.deepEqual(i18nSpec.adminWeb.packageDependencies, []);
+  assert.deepEqual(i18nSpec.adminWeb.packageScripts, []);
+  assert.deepEqual(i18nSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-i18n']);
+  assert.deepEqual(i18nSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(i18nSpec.adminWebVben.jsMarkerBlocks, []);
+  assert.deepEqual(i18nSpec.adminWebVben.nginxMarkerBlocks, []);
+  assert.deepEqual(i18nSpec.adminWebVben.cspellWords, []);
+  assert.deepEqual(i18nSpec.adminWebVben.packageDependencies, []);
+  assert.deepEqual(i18nSpec.adminWebVben.packageScripts, []);
+  assert.deepEqual(i18nSpec.e2e.extraPaths, [
+    'e2e/src/clients/ext-i18n-api-client.ts',
+    'e2e/src/core/ext-i18n-rules.ts',
+    'e2e/src/pages/ext-i18n-actions.ts',
+    'e2e/tests/e2e/ext-i18n.spec.ts',
+    'e2e/tests/unit/ext-i18n-rules.spec.ts',
+  ]);
+  assert.deepEqual(i18nSpec.compose.markerIds, ['I18N_COMPOSE']);
+  assert.deepEqual(i18nSpec.compose.envVars, ['SOLID_EXT_I18N_ENABLED']);
+  assert.deepEqual(i18nSpec.compose.envDefaults, {});
+
+  // 3. Compose YAML / Cloud YAML / Env 多态渲染校验（仅透传 server、system、auth，严禁入 gateway）
+  const derive = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return deriveIdentity(config);
+  };
+
+  for (const [mode, ext, expectedPrefix] of [
+    ['full', 'all', 'ACME_ERP'],
+    ['full', 'i18n', 'ACME_ERP'],
+    ['brand', 'i18n', 'SOLID'],
+    ['brand', 'none', 'SOLID'],
+  ]) {
+    const id = derive(mode, ext);
+    const monoYaml = renderRootComposeYaml(id);
+    const cloudYaml = renderRootComposeCloudYaml(id);
+    assert.equal((monoYaml.match(/# === EXT:I18N_COMPOSE:START ===/g) || []).length, 1);
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_I18N_ENABLED: \${${expectedPrefix}_EXT_I18N_ENABLED:-false}`),
+      true,
+    );
+    assert.equal((cloudYaml.match(/# === EXT:I18N_COMPOSE:START ===/g) || []).length, 2);
+    assert.equal(
+      (
+        cloudYaml.match(
+          new RegExp(`${expectedPrefix}_EXT_I18N_ENABLED: \\$\\{${expectedPrefix}_EXT_I18N_ENABLED:-false\\}`, 'g'),
+        ) || []
+      ).length,
+      2,
+    );
+    const gatewaySection = cloudYaml.match(/\n  gateway:[\s\S]*?\n  admin-web:/);
+    assert.ok(gatewaySection, '缺少 gateway 服务片段');
+    assert.equal(gatewaySection[0].includes('EXT:I18N_COMPOSE'), false);
+    assert.equal(gatewaySection[0].includes('EXT_I18N_ENABLED'), false);
+  }
+
+  for (const ext of ['document', 'none']) {
+    const id = derive('full', ext);
+    const monoYaml = renderRootComposeYaml(id);
+    const cloudYaml = renderRootComposeCloudYaml(id);
+    assert.equal(monoYaml.includes('EXT:I18N_COMPOSE'), false);
+    assert.equal(monoYaml.includes('EXT_I18N_ENABLED'), false);
+    assert.equal(cloudYaml.includes('EXT:I18N_COMPOSE'), false);
+    assert.equal(cloudYaml.includes('EXT_I18N_ENABLED'), false);
+  }
+
+  const fullAllEnv = renderRootDeployEnvExample(derive('full', 'all'));
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
+
+  const fullI18nOnlyEnv = renderRootDeployEnvExample(derive('full', 'i18n'));
+  assert.match(fullI18nOnlyEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
+  assert.equal(fullI18nOnlyEnv.includes('EXT_DOCUMENT'), false);
+
+  const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
+  assert.equal(fullDocOnlyEnv.includes('EXT_I18N'), false);
+
+  const fullNoneEnv = renderRootDeployEnvExample(derive('full', 'none'));
+  assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
+
+  const brandI18nEnv = renderRootDeployEnvExample(derive('brand', 'i18n'));
+  assert.match(brandI18nEnv, /^SOLID_EXT_I18N_ENABLED=true$/m);
+  assert.match(brandI18nEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+
+  const brandNoneEnv = renderRootDeployEnvExample(derive('brand', 'none'));
+  assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
+});
+
+test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none pruning, i18n-only retention, brand mode and retained 7th slot / locale bridge', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-i18n'))) {
+    return;
+  }
+
+  const dirPruneI18n = makeTempDir('solid-real-i18n-pruned-');
+  const dirNone = makeTempDir('solid-real-i18n-none-');
+  const dirI18nOnly = makeTempDir('solid-real-i18n-only-');
+  const dirBrandI18n = makeTempDir('solid-real-i18n-brand-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPruneI18n);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNone);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirI18nOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandI18n);
+
+    const e2eI18nFixtures = [
+      'e2e/src/clients/ext-i18n-api-client.ts',
+      'e2e/src/core/ext-i18n-rules.ts',
+      'e2e/src/pages/ext-i18n-actions.ts',
+      'e2e/tests/e2e/ext-i18n.spec.ts',
+      'e2e/tests/unit/ext-i18n-rules.spec.ts',
+    ];
+    for (const dir of [dirPruneI18n, dirNone, dirI18nOnly, dirBrandI18n]) {
+      for (const rel of e2eI18nFixtures) {
+        const abs = path.join(dir, rel);
+        if (!fs.existsSync(abs)) {
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          fs.writeFileSync(abs, '// i18n e2e placeholder\n', 'utf8');
+        }
+      }
+    }
+
+    const prevCwd = process.cwd();
+    let resPruneI18n;
+    let resNone;
+    let resI18nOnly;
+    let resBrandI18n;
+    try {
+      process.chdir(dirPruneI18n);
+      resPruneI18n = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff,sso-server,workflow,pay,document',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirNone);
+      resNone = await runCli(commonCliArgs(['--extensions', 'none', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirI18nOnly);
+      resI18nOnly = await runCli(commonCliArgs(['--extensions', 'i18n', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirBrandI18n);
+      resBrandI18n = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'i18n',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 组合 1：--mode full 单独裁出 i18n（保留其余 16 个扩展）
+    assert.equal(resPruneI18n.exitCode, 0);
+    assert.equal(resPruneI18n.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPruneI18n.report.guardReport.residualHits, []);
+    assert.deepEqual(resPruneI18n.report.stackProfile.prunedSharedAssets, []);
+
+    const srvPruneI18n = path.join(dirPruneI18n, 'acme-erp-server');
+    for (const removedMod of [
+      'ateng-solid-ext-i18n-runtime',
+      'ateng-solid-ext-i18n',
+      'acme-erp-ext-i18n-runtime',
+      'acme-erp-ext-i18n',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPruneI18n, removedMod)), false);
+    }
+
+    for (const removedI18nTestRel of [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtI18nLifecycleAndPublicProtocolIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtI18nMessageGovernanceAndTransferIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/test/java/com/acme/erp/cloud/auth/CloudAuthExtI18nIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtI18nContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtI18nRouteIntegrationTest.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPruneI18n, removedI18nTestRel)), false);
+    }
+
+    for (const pomRel of [
+      'pom.xml',
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvPruneI18n, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-i18n'), false);
+      assert.equal(pomText.includes('EXT:I18N_DEP'), false);
+      assert.equal(pomText.includes('ateng-boot-i18n'), false);
+    }
+
+    for (const i18nYmlRel of [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(srvPruneI18n, i18nYmlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:I18N_CFG'), false);
+      assert.equal(ymlText.includes('/public/ext/i18n/**'), false);
+    }
+
+    for (const gwJavaRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+    ]) {
+      const javaText = fs.readFileSync(path.join(srvPruneI18n, gwJavaRel), 'utf8');
+      assert.equal(javaText.includes('EXT:I18N_CFG'), false);
+      assert.equal(javaText.includes('/public/ext/i18n/**'), false);
+    }
+
+    const pruneI18nRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPruneI18n, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(pruneI18nRoutes.some(r => String(r.id).includes('ext-i18n')), false);
+
+    // 常驻内核 SPI 必须完整保留且包名迁移正确
+    for (const retainedKernelRel of [
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/i18n/SolidI18nTranslator.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/i18n/NoopSolidI18nTranslator.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/autoconfigure/I18nCommonAutoConfiguration.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPruneI18n, retainedKernelRel)), true);
+    }
+
+    // 自研端：删除 ext-i18n 模块与单测，保留内核薄桥 locale.ts、LOCALE_STORAGE_KEY 与第 7 壳位
+    const webPruneI18n = path.join(dirPruneI18n, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webPruneI18n, 'src', 'modules', 'ext-i18n')), false);
+    assert.equal(fs.existsSync(path.join(webPruneI18n, 'tests', 'extensions', 'extI18nViews.spec.ts')), false);
+    const webLocaleText = fs.readFileSync(path.join(webPruneI18n, 'src', 'utils', 'locale.ts'), 'utf8');
+    assert.equal(webLocaleText.includes('modules/ext-i18n'), false);
+    const webBrandText = fs.readFileSync(path.join(webPruneI18n, 'src', 'config', 'brand.ts'), 'utf8');
+    assert.equal(webBrandText.includes("export const LOCALE_STORAGE_KEY = brandStorageKey('locale');"), true);
+    const webSlotTypesText = fs.readFileSync(path.join(webPruneI18n, 'src', 'extensions', 'types.ts'), 'utf8');
+    assert.equal(webSlotTypesText.includes("'login-header-right'"), true);
+    assert.equal(webSlotTypesText.includes('modules/ext-i18n'), false);
+    const webLoginText = fs.readFileSync(path.join(webPruneI18n, 'src', 'views', 'login', 'index.vue'), 'utf8');
+    assert.equal(webLoginText.includes('login-header-right'), true);
+    assert.equal(webLoginText.includes('modules/ext-i18n'), false);
+
+    // VBen 端：删除 ext-i18n 模块，保留第 7 壳位、认证布局挂载与动态覆盖钩子且无静态引用
+    const vbenPruneI18n = path.join(dirPruneI18n, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenPruneI18n, 'apps', 'web-admin', 'src', 'modules', 'ext-i18n')), false);
+    const vbenSlotTypesText = fs.readFileSync(
+      path.join(vbenPruneI18n, 'apps', 'web-admin', 'src', 'extensions', 'types.ts'),
+      'utf8',
+    );
+    assert.equal(vbenSlotTypesText.includes("'login-header-right'"), true);
+    const vbenAuthLayoutText = fs.readFileSync(
+      path.join(vbenPruneI18n, 'apps', 'web-admin', 'src', 'layouts', 'auth.vue'),
+      'utf8',
+    );
+    assert.equal(vbenAuthLayoutText.includes('login-header-right'), true);
+    assert.equal(vbenAuthLayoutText.includes('modules/ext-i18n'), false);
+    const vbenOverlayText = fs.readFileSync(
+      path.join(vbenPruneI18n, 'apps', 'web-admin', 'src', 'locales', 'extension-locales.ts'),
+      'utf8',
+    );
+    assert.equal(vbenOverlayText.includes('registerDynamicMessageOverlay'), true);
+    assert.equal(vbenOverlayText.includes('modules/ext-i18n'), false);
+
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const composeText = fs.readFileSync(path.join(dirPruneI18n, composeRel), 'utf8');
+      assert.equal(composeText.includes('EXT:I18N_COMPOSE'), false);
+      assert.equal(composeText.includes('EXT_I18N'), false);
+    }
+    for (const rel of e2eI18nFixtures) {
+      assert.equal(fs.existsSync(path.join(dirPruneI18n, rel)), false);
+    }
+
+    // 2. 组合 2：全裁（--extensions none）-> 四项共享资产归零且双端/网关 i18n 全净除，常驻薄桥与第 7 壳位健在
+    assert.equal(resNone.exitCode, 0);
+    assert.equal(resNone.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNone.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resNone.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    );
+    const srvNone = path.join(dirNone, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-i18n-runtime')), false);
+    assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-i18n')), false);
+    assert.equal(
+      fs
+        .readFileSync(
+          path.join(srvNone, 'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml'),
+          'utf8',
+        )
+        .includes('/public/ext/i18n/**'),
+      false,
+    );
+    assert.equal(fs.existsSync(path.join(dirNone, 'acme-erp-admin-web', 'src', 'modules', 'ext-i18n')), false);
+    assert.equal(
+      fs
+        .readFileSync(path.join(dirNone, 'acme-erp-admin-web', 'src', 'config', 'brand.ts'), 'utf8')
+        .includes('LOCALE_STORAGE_KEY'),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirNone, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-i18n')),
+      false,
+    );
+
+    // 3. 组合 3：单留 i18n -> 完整保留双后端模块、类名/包名迁移、双网关路由、双端模块与 Compose 围栏
+    assert.equal(resI18nOnly.exitCode, 0);
+    assert.equal(resI18nOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resI18nOnly.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resI18nOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    );
+
+    const srvI18nOnly = path.join(dirI18nOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvI18nOnly, 'acme-erp-ext-i18n-runtime')), true);
+    assert.equal(fs.existsSync(path.join(srvI18nOnly, 'acme-erp-ext-i18n')), true);
+    assert.equal(fs.existsSync(path.join(srvI18nOnly, 'acme-erp-ext-document')), false);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvI18nOnly,
+          'acme-erp-ext-i18n-runtime/src/main/java/com/acme/erp/ext/i18n/runtime/properties/AcmeErpExtI18nProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvI18nOnly,
+          'acme-erp-ext-i18n-runtime/src/main/java/com/acme/erp/ext/i18n/runtime/descriptor/AcmeErpI18nExtensionDescriptor.java',
+        ),
+      ),
+      true,
+    );
+
+    const i18nRuntimeFactories = fs.readFileSync(
+      path.join(srvI18nOnly, 'acme-erp-ext-i18n-runtime/src/main/resources/META-INF/spring.factories'),
+      'utf8',
+    );
+    assert.equal(
+      i18nRuntimeFactories.includes('com.acme.erp.ext.i18n.runtime.env.ExtI18nEnvironmentPostProcessor'),
+      true,
+    );
+    const i18nRuntimeAutoConfig = fs.readFileSync(
+      path.join(
+        srvI18nOnly,
+        'acme-erp-ext-i18n-runtime/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+      ),
+      'utf8',
+    );
+    assert.equal(
+      i18nRuntimeAutoConfig.includes(
+        'com.acme.erp.ext.i18n.runtime.autoconfigure.ExtI18nRuntimePreAutoConfiguration',
+      ),
+      true,
+    );
+    assert.equal(
+      i18nRuntimeAutoConfig.includes('com.acme.erp.ext.i18n.runtime.autoconfigure.ExtI18nRuntimeAutoConfiguration'),
+      true,
+    );
+    const i18nAutoConfig = fs.readFileSync(
+      path.join(
+        srvI18nOnly,
+        'acme-erp-ext-i18n/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+      ),
+      'utf8',
+    );
+    assert.equal(i18nAutoConfig.includes('com.acme.erp.ext.i18n.autoconfigure.ExtI18nAutoConfiguration'), true);
+
+    for (const pomRel of [
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvI18nOnly, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-i18n'), true);
+      assert.equal(pomText.includes('EXT:I18N_DEP'), true);
+    }
+
+    const i18nOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvI18nOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(i18nOnlyRoutes.some(r => r.id === 'acme-erp-ext-i18n-public'), true);
+    assert.equal(i18nOnlyRoutes.some(r => r.id === 'acme-erp-ext-i18n'), true);
+    assert.equal(i18nOnlyRoutes.some(r => String(r.id).includes('ext-document')), false);
+
+    const webI18nOnly = path.join(dirI18nOnly, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webI18nOnly, 'src', 'modules', 'ext-i18n')), true);
+    assert.equal(fs.existsSync(path.join(webI18nOnly, 'tests', 'extensions', 'extI18nViews.spec.ts')), true);
+    assert.equal(
+      fs
+        .readFileSync(path.join(webI18nOnly, 'src', 'config', 'brand.ts'), 'utf8')
+        .includes("export const LOCALE_STORAGE_KEY = brandStorageKey('locale');"),
+      true,
+    );
+
+    const vbenI18nOnly = path.join(dirI18nOnly, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenI18nOnly, 'apps', 'web-admin', 'src', 'modules', 'ext-i18n')), true);
+    const vbenRuntimeText = fs.readFileSync(
+      path.join(
+        vbenI18nOnly,
+        'apps',
+        'web-admin',
+        'src',
+        'modules',
+        'ext-i18n',
+        'composables',
+        'use-i18n-runtime.ts',
+      ),
+      'utf8',
+    );
+    assert.equal(vbenRuntimeText.includes("'acme-erp-vben-i18n-bundle:'"), true);
+    assert.equal(vbenRuntimeText.includes("'acme-erp-vben-i18n-user-locale'"), true);
+    assert.equal(vbenRuntimeText.includes('solid-vben-'), false);
+
+    for (const envPath of [
+      path.join(dirI18nOnly, 'deploy', 'compose', '.env.example'),
+      path.join(srvI18nOnly, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
+      assert.equal(envText.includes('EXT_DOCUMENT'), false);
+    }
+
+    for (const monoComposeRel of [
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirI18nOnly, monoComposeRel), 'utf8');
+      assert.equal((text.match(/# === EXT:I18N_COMPOSE:START ===/g) || []).length, 1);
+      assert.equal(text.includes('ACME_ERP_EXT_I18N_ENABLED: ${ACME_ERP_EXT_I18N_ENABLED:-false}'), true);
+    }
+    for (const cloudComposeRel of [
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirI18nOnly, cloudComposeRel), 'utf8');
+      assert.equal((text.match(/# === EXT:I18N_COMPOSE:START ===/g) || []).length, 2);
+      assert.equal(
+        (text.match(/ACME_ERP_EXT_I18N_ENABLED: \$\{ACME_ERP_EXT_I18N_ENABLED:-false\}/g) || []).length,
+        2,
+      );
+      const gwBlock = text.match(/\n  gateway:[\s\S]*?\n(?:  admin-web:|volumes:)/);
+      assert.ok(gwBlock, `${cloudComposeRel} 应包含 gateway 服务片段`);
+      assert.equal(gwBlock[0].includes('EXT:I18N_COMPOSE'), false);
+      assert.equal(gwBlock[0].includes('EXT_I18N_ENABLED'), false);
+    }
+    for (const rel of e2eI18nFixtures) {
+      assert.equal(fs.existsSync(path.join(dirI18nOnly, rel)), true);
+    }
+
+    // 4. 组合 4：--mode brand --extensions i18n -> 保留全部源码，仅启用 i18n，保持其余扩展默认关闭
+    assert.equal(resBrandI18n.exitCode, 0);
+    assert.equal(resBrandI18n.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandI18n.report.guardReport.residualHits, []);
+
+    const brandI18nSrv = path.join(dirBrandI18n, 'ateng-solid-server');
+    assert.equal(fs.existsSync(path.join(brandI18nSrv, 'ateng-solid-ext-i18n-runtime')), true);
+    assert.equal(fs.existsSync(path.join(brandI18nSrv, 'ateng-solid-ext-i18n')), true);
+    for (const i18nYmlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandI18nSrv, i18nYmlRel), 'utf8');
+      assert.match(ymlText, /i18n:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_I18N_ENABLED:true\}/);
+      if (!i18nYmlRel.includes('cloud-auth')) {
+        assert.match(ymlText, /document:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_DOCUMENT_ENABLED:false\}/);
+      }
+    }
+    for (const envPath of [
+      path.join(dirBrandI18n, 'deploy', 'compose', '.env.example'),
+      path.join(brandI18nSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^SOLID_EXT_I18N_ENABLED=true$/m);
+      assert.match(envText, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+    }
+    for (const composeRel of [
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('ateng-solid-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('ateng-solid-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const composeText = fs.readFileSync(path.join(dirBrandI18n, composeRel), 'utf8');
+      assert.equal(composeText.includes('EXT:I18N_COMPOSE'), true);
+      assert.equal(composeText.includes('SOLID_EXT_I18N_ENABLED: ${SOLID_EXT_I18N_ENABLED:-false}'), true);
+    }
+  } finally {
+    fs.rmSync(dirPruneI18n, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirI18nOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandI18n, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

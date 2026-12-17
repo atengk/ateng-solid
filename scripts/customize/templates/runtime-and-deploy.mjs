@@ -2026,6 +2026,25 @@ function renderComposeGotenbergService(id) {
 }
 
 /**
+ * 按需生成透传至后端容器的 `EXT:I18N_COMPOSE` 环境变量围栏行（full 模式下未选 `i18n` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposeI18nEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepI18n = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('i18n'));
+  if (!keepI18n) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:I18N_COMPOSE:START ===
+      ${ep}_EXT_I18N_ENABLED: \${${ep}_EXT_I18N_ENABLED:-false}
+      # === EXT:I18N_COMPOSE:END ===`;
+}
+
+/**
  * 生成按架构选型裁剪后的根 deploy/compose/compose.yaml（单体后端 + 已选前端）。
  *
  * @param {object} id 派生标识对象
@@ -2062,7 +2081,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${SERVER_JAVA_OPTS:--Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SERVER_PORT: "28100"
-      ${ep}_MANAGEMENT_PORT: "29100"
+      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -2117,7 +2136,7 @@ services:
       JAVA_TOOL_OPTIONS: \${CLOUD_SYSTEM_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SYSTEM_PORT: "28102"
       ${ep}_DUBBO_PORT: "30102"
-      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"
+      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -2142,7 +2161,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${CLOUD_AUTH_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
       ${ep}_AUTH_PORT: "28101"
-      ${ep}_AUTH_MANAGEMENT_PORT: "29101"
+      ${ep}_AUTH_MANAGEMENT_PORT: "29101"${renderComposeI18nEnvLines(id)}
     depends_on:
       system:
         condition: service_healthy
