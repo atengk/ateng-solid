@@ -1035,6 +1035,94 @@ export async function verifyPayExtOffEndpointsRejected(
 }
 
 /**
+ * 校验文档中心扩展停用（`ext=off`）时，核心 `/admin/ext/document/**` 端点均未挂载或受控拒止（零耦合 `ext-document-*` 模块）。
+ *
+ * @param anonApi      匿名 API 客户端
+ * @param authApi      已登录超管 API 客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名拦截校验开关
+ */
+export async function verifyDocumentExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const assertInlineRejected = (
+    status: number,
+    code: number | undefined,
+    msg: string | undefined,
+    allowAnonymous401: boolean,
+    label: string,
+  ): void => {
+    const accepted =
+      status === 404 ||
+      code === 404 ||
+      (allowAnonymous401 && (status === 401 || code === 401 || status === 403 || code === 403));
+    expect(
+      accepted,
+      `${label} 在 ext=off 下预期未挂载(404)或匿名受控拦截(401/403)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
+    ).toBe(true);
+  };
+
+  for (const getPath of [
+    '/admin/ext/document/capabilities',
+    '/admin/ext/document/templates/page',
+    '/admin/ext/document/seals/page',
+    '/admin/ext/document/records/page',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', getPath);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(raw.status(), body.code, body.msg, false, `${contextLabel} GET ${getPath}`);
+  }
+
+  const uploadInitRaw = await authApi.fetchRaw('POST', '/admin/ext/document/govern/upload-init', {
+    data: { filename: 'ext-off-probe.pdf', fileSize: 128, contentType: 'application/pdf' },
+  });
+  const uploadInitBody = (await uploadInitRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertInlineRejected(
+    uploadInitRaw.status(),
+    uploadInitBody.code,
+    uploadInitBody.msg,
+    false,
+    `${contextLabel} POST /admin/ext/document/govern/upload-init`,
+  );
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwPath of [
+      '/admin/ext/document/capabilities',
+      '/admin/ext/document/templates/page',
+    ]) {
+      const anonRaw = await anonApi.fetchRaw('GET', gwPath);
+      const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+      assertInlineRejected(
+        anonRaw.status(),
+        anonBody.code,
+        anonBody.msg,
+        true,
+        `${contextLabel} 匿名直访 ${gwPath}`,
+      );
+    }
+  }
+}
+
+/**
+ * 校验 `ext=off` 纯内核模式下直访 `/ext/document` 落入 404 兜底页且零文档中心组件挂载。
+ *
+ * @param page Playwright 页面实例
+ */
+export async function verifyDocumentExtOffPagesNotFound(page: Page): Promise<void> {
+  await page.goto('/ext/document');
+  await expect(page.getByText('404 · 页面不存在')).toBeVisible();
+  await expect(
+    page.locator('[data-testid="ext-document-page"], [data-testid^="doc-"]'),
+  ).toHaveCount(0);
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例

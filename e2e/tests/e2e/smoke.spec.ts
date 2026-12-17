@@ -23,6 +23,8 @@ import {
   verifyTaskCenterExtOffEndpointsRejected,
   verifyAuditDiffExtOffEndpointsRejected,
   verifySsoServerExtOffEndpointsRejected,
+  verifyDocumentExtOffEndpointsRejected,
+  verifyDocumentExtOffPagesNotFound,
   verifyWorkflowExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
 import { verifyPayExtOffPagesNotFound } from '../../src/pages/ext-pay-actions';
@@ -257,6 +259,12 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `${targetVariant} smoke`,
     );
 
+    await verifyDocumentExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
+
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
 
@@ -385,6 +393,8 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     await verifyWorkflowExtOffPagesNotFound(page);
 
     await verifyPayExtOffPagesNotFound(page);
+
+    await verifyDocumentExtOffPagesNotFound(page);
 
     // 5. 开启独立纯净上下文以测试用户登录个人中心，验证内存真明文保存、头像上传及 Redis 令牌生命周期
     const testUserContext = await browser.newContext({

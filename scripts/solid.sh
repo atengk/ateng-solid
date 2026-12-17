@@ -15,7 +15,7 @@
 #   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
 #   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
 #   check   [all|server|admin-web|admin-web-vben] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -154,7 +154,7 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
       --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
@@ -358,9 +358,9 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay) ;;
+      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document) ;;
       *)
-        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center、ext-audit-diff、ext-sso-server、ext-workflow 或 ext-pay（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center、ext-audit-diff、ext-sso-server、ext-workflow、ext-pay 或 ext-document（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -382,7 +382,7 @@ validate_runtime_args() {
     OPT_MODE="cloud"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" ) ]]; then
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" ) ]]; then
     log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
     exit 1
   fi
@@ -1617,6 +1617,11 @@ TEST_MSG_WEBHOOK_MOCK_WINPID=""
 TEST_MSG_WEBHOOK_MOCK_READY_FILE=""
 TEST_MSG_WEBHOOK_MOCK_STARTED=false
 TEST_MSG_WEBHOOK_MOCK_URL=""
+TEST_GOTENBERG_MOCK_PID=""
+TEST_GOTENBERG_MOCK_WINPID=""
+TEST_GOTENBERG_MOCK_READY_FILE=""
+TEST_GOTENBERG_MOCK_STARTED=false
+TEST_GOTENBERG_MOCK_URL=""
 
 stop_webhook_mock_receiver() {
   local msys_pid="$TEST_WEBHOOK_MOCK_PID"
@@ -1812,6 +1817,103 @@ start_message_webhook_mock_receiver() {
   log_ok "本地可控消息中心 Webhook Mock Receiver 已就绪: $TEST_MSG_WEBHOOK_MOCK_URL"
 }
 
+stop_gotenberg_mock_server() {
+  local msys_pid="$TEST_GOTENBERG_MOCK_PID"
+  local winpid="$TEST_GOTENBERG_MOCK_WINPID"
+  local ready_file="$TEST_GOTENBERG_MOCK_READY_FILE"
+  local started="$TEST_GOTENBERG_MOCK_STARTED"
+
+  TEST_GOTENBERG_MOCK_PID=""
+  TEST_GOTENBERG_MOCK_WINPID=""
+  TEST_GOTENBERG_MOCK_READY_FILE=""
+  TEST_GOTENBERG_MOCK_STARTED=false
+
+  [[ -n "$ready_file" ]] && rm -f "$ready_file" "${ready_file}.tmp"
+  if [[ "$started" != "true" ]]; then
+    return 0
+  fi
+  unset E2E_GOTENBERG_MOCK_URL || true
+  if [[ -n "$msys_pid" ]] || [[ -n "$winpid" ]]; then
+    if is_pid_alive "$msys_pid" "$winpid"; then
+      log_info "正在停止本地 Mock Gotenberg 服务进程..."
+      stop_process_tree "$msys_pid" "$winpid" "" 5
+    fi
+  fi
+}
+
+start_gotenberg_mock_server() {
+  local e2e_dir="$1"
+
+  if [[ -n "${E2E_GOTENBERG_MOCK_URL:-}" ]]; then
+    TEST_GOTENBERG_MOCK_URL="${E2E_GOTENBERG_MOCK_URL%/}"
+    TEST_GOTENBERG_MOCK_STARTED=false
+    export E2E_GOTENBERG_MOCK_URL="$TEST_GOTENBERG_MOCK_URL"
+    log_ok "复用外部预置 Mock Gotenberg 服务: $TEST_GOTENBERG_MOCK_URL"
+    return 0
+  fi
+
+  local mock_script="$e2e_dir/src/mocks/gotenberg-mock-server.ts"
+  if [[ ! -f "$mock_script" ]]; then
+    log_err "未找到本地 Mock Gotenberg 脚本: $mock_script"
+    exit 1
+  fi
+
+  mkdir -p "$LOG_DIR" "$PID_DIR"
+  local ready_file="$PID_DIR/.gotenberg-mock-server.ready.json"
+  local mock_log="$LOG_DIR/gotenberg-mock-server.log"
+  local node_script="$mock_script"
+  local node_ready="$ready_file"
+  if is_windows && command -v cygpath >/dev/null 2>&1; then
+    node_script="$(cygpath -m "$mock_script")"
+    node_ready="$(cygpath -m "$ready_file")"
+  fi
+  rm -f "$ready_file" "${ready_file}.tmp"
+
+  register_test_cleanup_trap
+  nohup node "$node_script" \
+    --host=127.0.0.1 \
+    --port=0 \
+    --ready-file="$node_ready" \
+    > "$mock_log" 2>&1 < /dev/null &
+  TEST_GOTENBERG_MOCK_PID="$!"
+  TEST_GOTENBERG_MOCK_READY_FILE="$ready_file"
+  TEST_GOTENBERG_MOCK_STARTED=true
+  if is_windows; then
+    TEST_GOTENBERG_MOCK_WINPID="$(get_winpid_for_msys_pid "$TEST_GOTENBERG_MOCK_PID" || true)"
+  fi
+
+  local wait_i=0
+  while [[ "$wait_i" -lt 15 ]]; do
+    if [[ -s "$ready_file" ]]; then
+      break
+    fi
+    if ! is_pid_alive "$TEST_GOTENBERG_MOCK_PID" "$TEST_GOTENBERG_MOCK_WINPID"; then
+      log_err "本地 Mock Gotenberg 服务启动失败，末尾日志 ($mock_log)："
+      [[ -f "$mock_log" ]] && tail -n 20 "$mock_log" >&2 || true
+      stop_gotenberg_mock_server
+      exit 1
+    fi
+    sleep 1
+    wait_i=$((wait_i + 1))
+  done
+
+  if [[ ! -s "$ready_file" ]]; then
+    log_err "等待本地 Mock Gotenberg 服务就绪超时 (${mock_log})"
+    stop_gotenberg_mock_server
+    exit 1
+  fi
+
+  TEST_GOTENBERG_MOCK_URL="$(node -e 'const fs=require("node:fs");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));process.stdout.write((d.baseUrl||"").replace(/\/+$/,""));' "$node_ready")"
+  if [[ -z "$TEST_GOTENBERG_MOCK_URL" ]]; then
+    log_err "解析本地 Mock Gotenberg 就绪文件 baseUrl 失败: $ready_file"
+    stop_gotenberg_mock_server
+    exit 1
+  fi
+
+  export E2E_GOTENBERG_MOCK_URL="$TEST_GOTENBERG_MOCK_URL"
+  log_ok "本地可控 Mock Gotenberg 服务已就绪: $TEST_GOTENBERG_MOCK_URL"
+}
+
 stop_social_mock_idp() {
   local msys_pid="$TEST_MOCK_IDP_PID"
   local winpid="$TEST_MOCK_IDP_WINPID"
@@ -1997,6 +2099,10 @@ invoke_server_for_mode_with_flags() {
   local ext_pay_arg="${33:-}"
   local ext_pay_allow_mock_in_prod_arg="${34:-}"
   local ext_pay_public_notify_base_url_arg="${35:-}"
+  local ext_document_arg="${36:-}"
+  local ext_document_upload_mode_arg="${37:-}"
+  local ext_document_gotenberg_enabled_arg="${38:-}"
+  local ext_document_gotenberg_url_arg="${39:-}"
   local prev_mode="$OPT_MODE"
   local prev_server_args="$OPT_SERVER_ARGS"
   local prev_server_args_set="$OPT_SERVER_ARGS_SET"
@@ -2124,6 +2230,18 @@ invoke_server_for_mode_with_flags() {
   if [[ "$OPT_TEST_SUITE" == "ext-pay" && -z "$ext_pay_arg" && -z "${SOLID_EXT_PAY_ENABLED:-}" ]]; then
     ext_pay_val="true"
   fi
+  local ext_document_val="${ext_document_arg:-${SOLID_EXT_DOCUMENT_ENABLED:-false}}"
+  local ext_document_upload_mode_val="${ext_document_upload_mode_arg:-${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}}"
+  local ext_document_gotenberg_enabled_val="${ext_document_gotenberg_enabled_arg:-${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}}"
+  local ext_document_gotenberg_url_val="${ext_document_gotenberg_url_arg:-${SOLID_DOCUMENT_GOTENBERG_URL:-${TEST_GOTENBERG_MOCK_URL:-}}}"
+  if [[ "$OPT_TEST_SUITE" == "ext-document" ]]; then
+    if [[ -z "$ext_document_arg" && -z "${SOLID_EXT_DOCUMENT_ENABLED:-}" ]]; then
+      ext_document_val="true"
+    fi
+    if [[ -z "$ext_document_gotenberg_enabled_arg" && -z "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-}" ]]; then
+      ext_document_gotenberg_enabled_val="true"
+    fi
+  fi
   local shared_boot_rt_val="false"
   if [[ "$ext_notice_rt_val" == "true" || "$ext_screen_rt_val" == "true" ]]; then
     shared_boot_rt_val="true"
@@ -2243,6 +2361,20 @@ invoke_server_for_mode_with_flags() {
     fi
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.pay.public-notify-base-url="* ]]; then
       flag_args="${flag_args} --ateng.solid.ext.pay.public-notify-base-url=${ext_pay_public_notify_base_url_val}"
+    fi
+  fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.document.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.solid.ext.document.enabled=${ext_document_val}"
+  fi
+  if [[ "$ext_document_val" == "true" ]]; then
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.document.upload-mode="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.document.upload-mode=${ext_document_upload_mode_val}"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.document.gotenberg.enabled="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.document.gotenberg.enabled=${ext_document_gotenberg_enabled_val}"
+    fi
+    if [[ "$ext_document_gotenberg_enabled_val" == "true" && -n "$ext_document_gotenberg_url_val" && "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.document.gotenberg.base-url="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.document.gotenberg.base-url=${ext_document_gotenberg_url_val}"
     fi
   fi
   local sms_enabled_env="${SOLID_SMS_ENABLED:-false}"
@@ -2390,6 +2522,10 @@ invoke_server_for_mode_with_flags() {
   SOLID_EXT_PAY_ENABLED="$ext_pay_val" \
   SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD="$ext_pay_allow_mock_in_prod_val" \
   SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL="$ext_pay_public_notify_base_url_val" \
+  SOLID_EXT_DOCUMENT_ENABLED="$ext_document_val" \
+  SOLID_EXT_DOCUMENT_UPLOAD_MODE="$ext_document_upload_mode_val" \
+  SOLID_DOCUMENT_GOTENBERG_ENABLED="$ext_document_gotenberg_enabled_val" \
+  SOLID_DOCUMENT_GOTENBERG_URL="$ext_document_gotenberg_url_val" \
   SOLID_SOCIAL_ENABLED="$social_boot_enabled_env" \
   SOLID_SMS_ENABLED="$sms_enabled_env" \
   SOLID_SMS_DEFAULT_CHANNEL="$sms_default_channel_env" \
@@ -2471,7 +2607,7 @@ cleanup_test_server_state() {
     restart)
       log_info "正在还原后端开关配置并重启服务 (captcha=$TEST_RESTORE_CAPTCHA, tenant=$TEST_RESTORE_TENANT)..."
       OPT_BUILD=false
-      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" || {
+      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" || {
         log_warn "还原重启后端服务失败，请手动检查服务状态"
       }
       ;;
@@ -2481,7 +2617,7 @@ cleanup_test_server_state() {
       invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" stop "" "" || {
         log_warn "停止临时切换模式后端失败，请手动检查服务状态"
       }
-      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" || {
+      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" || {
         log_warn "还原初始后端模式 ($restore_prev_mode) 失败，请手动检查服务状态"
       }
       ;;
@@ -2489,6 +2625,7 @@ cleanup_test_server_state() {
   stop_social_mock_idp
   stop_webhook_mock_receiver
   stop_message_webhook_mock_receiver
+  stop_gotenberg_mock_server
 }
 
 run_orchestration_cli() {
@@ -2541,7 +2678,7 @@ prepare_test_server_flags() {
   local action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
   IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
 
-  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" ) ]]; then
+  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" ) ]]; then
     action="restart"
     restore_mode="restart"
     target_captcha="${desired_captcha:-${cur_captcha:-false}}"
@@ -2600,6 +2737,7 @@ prepare_test_server_flags() {
       local flag_ext_sso_server="" flag_ext_sso_server_issuer="" flag_ext_sso_server_admin_origin="" flag_ext_sso_server_allow_insecure_http=""
       local flag_ext_workflow="" flag_ext_workflow_upload_mode="" flag_ext_workflow_notice_enabled=""
       local flag_ext_pay="" flag_ext_pay_allow_mock_in_prod="" flag_ext_pay_public_notify_base_url=""
+      local flag_ext_document="" flag_ext_document_upload_mode="" flag_ext_document_gotenberg_enabled="" flag_ext_document_gotenberg_url=""
       if [[ "$OPT_TEST_SUITE" == "ext-file" ]]; then
         flag_ext_file="${SOLID_EXT_FILE_ENABLED:-true}"
       elif [[ "$OPT_TEST_SUITE" == "ext-notice" ]]; then
@@ -2656,9 +2794,14 @@ prepare_test_server_flags() {
         flag_ext_pay="${SOLID_EXT_PAY_ENABLED:-true}"
         flag_ext_pay_allow_mock_in_prod="${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}"
         flag_ext_pay_public_notify_base_url="${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}"
+      elif [[ "$OPT_TEST_SUITE" == "ext-document" ]]; then
+        flag_ext_document="${SOLID_EXT_DOCUMENT_ENABLED:-true}"
+        flag_ext_document_upload_mode="${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}"
+        flag_ext_document_gotenberg_enabled="${SOLID_DOCUMENT_GOTENBERG_ENABLED:-true}"
+        flag_ext_document_gotenberg_url="${SOLID_DOCUMENT_GOTENBERG_URL:-${TEST_GOTENBERG_MOCK_URL:-}}"
       fi
       log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
-      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy" "$flag_ext_open_platform" "$flag_ext_screen" "$flag_ext_screen_rt" "$flag_ext_screen_demo" "$flag_ext_message" "$flag_ext_task_center" "$flag_ext_task_center_upload_mode" "$flag_ext_audit_diff" "$flag_ext_audit_diff_retention_days" "$flag_ext_sso_server" "$flag_ext_sso_server_issuer" "$flag_ext_sso_server_admin_origin" "$flag_ext_sso_server_allow_insecure_http" "$flag_ext_workflow" "$flag_ext_workflow_upload_mode" "$flag_ext_workflow_notice_enabled" "$flag_ext_pay" "$flag_ext_pay_allow_mock_in_prod" "$flag_ext_pay_public_notify_base_url"
+      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy" "$flag_ext_open_platform" "$flag_ext_screen" "$flag_ext_screen_rt" "$flag_ext_screen_demo" "$flag_ext_message" "$flag_ext_task_center" "$flag_ext_task_center_upload_mode" "$flag_ext_audit_diff" "$flag_ext_audit_diff_retention_days" "$flag_ext_sso_server" "$flag_ext_sso_server_issuer" "$flag_ext_sso_server_admin_origin" "$flag_ext_sso_server_allow_insecure_http" "$flag_ext_workflow" "$flag_ext_workflow_upload_mode" "$flag_ext_workflow_notice_enabled" "$flag_ext_pay" "$flag_ext_pay_allow_mock_in_prod" "$flag_ext_pay_public_notify_base_url" "$flag_ext_document" "$flag_ext_document_upload_mode" "$flag_ext_document_gotenberg_enabled" "$flag_ext_document_gotenberg_url"
       TEST_DETECTED_CAPTCHA="${target_captcha:-true}"
       TEST_DETECTED_TENANT="${target_tenant:-false}"
       ;;
@@ -2777,12 +2920,12 @@ cmd_test() {
   local initial_desired_tenant="" initial_desired_captcha=""
   if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
     initial_desired_tenant="$OPT_TEST_TENANT"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" ]]; then
     initial_desired_tenant="true"
   fi
   if [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]]; then
     initial_desired_captcha="$OPT_TEST_CAPTCHA"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" ]]; then
     initial_desired_captcha="false"
   elif [[ "$OPT_TEST_SUITE" == "ext-auth-otp" ]]; then
     initial_desired_captcha="true"
@@ -2796,6 +2939,9 @@ cmd_test() {
   fi
   if [[ "$OPT_TEST_SUITE" == "ext-message" ]]; then
     start_message_webhook_mock_receiver "$e2e_dir"
+  fi
+  if [[ "$OPT_TEST_SUITE" == "ext-document" ]]; then
+    start_gotenberg_mock_server "$e2e_dir"
   fi
 
   if [[ "$OPT_TEST_TENANT" != "matrix" && "$OPT_TEST_CAPTCHA" != "matrix" ]]; then
@@ -2844,7 +2990,7 @@ cmd_test() {
         "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" \
         "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" \
         "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" \
-        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" || {
+        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" || {
         test_rc=$?
         break
       }

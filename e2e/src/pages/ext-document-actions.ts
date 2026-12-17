@@ -1,0 +1,275 @@
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
+import type { AdminLoginResponse } from '../clients/api-client';
+import {
+  fillTestIdInput,
+  navigateMenuOrUrl,
+  waitForLoginConfigResponse,
+  type AdminWebVariant,
+} from './admin-actions';
+import { unwrapResultResponse } from './org-ui-shared';
+
+/**
+ * `ext-document` 文档中心双端（`admin-web` 与 `admin-web-vben`）UI 动作辅助层：
+ * 覆盖四页签巡检、模板上传/套打/批量弹窗开闭、双域印章合规警示与原图回显、
+ * PDF 治理工作台与独立去密弹窗、双端差异化预览闭环（自研端 `/file-viewer/` 防 SPA 回退，
+ * VBen 端原生 `<iframe>` Blob 预览）及二次治理联动跳转。
+ *
+ * @author Ateng
+ * @since 2026-12-17
+ */
+
+async function closeActiveOverlay(page: Page, contentLocator?: Locator): Promise<void> {
+  const elDrawerClose = page.locator('.el-drawer__close-btn:visible').last();
+  const elDialogClose = page.locator('.el-dialog__headerbtn:visible').last();
+  if (await elDrawerClose.isVisible().catch(() => false)) {
+    await elDrawerClose.click();
+  } else if (await elDialogClose.isVisible().catch(() => false)) {
+    await elDialogClose.click();
+  } else {
+    const visibleDialog = page.locator('[role="dialog"]:visible').last();
+    if (await visibleDialog.isVisible().catch(() => false)) {
+      const ariaCloseBtn = visibleDialog
+        .locator('button[aria-label*="关闭"], button[aria-label*="Close" i], .ant-modal-close')
+        .last();
+      if (await ariaCloseBtn.isVisible().catch(() => false)) {
+        await ariaCloseBtn.click();
+      } else {
+        const headerCloseBtn = visibleDialog.locator(':scope > div:first-child button').last();
+        if (await headerCloseBtn.isVisible().catch(() => false)) {
+          await headerCloseBtn.click();
+        }
+      }
+    }
+  }
+
+  const dismissOverlay = page.locator('[data-dismissable-drawer]:visible').first();
+  if (await dismissOverlay.isVisible().catch(() => false)) {
+    await dismissOverlay.click({ position: { x: 20, y: 20 } }).catch(() => {});
+  }
+  if (
+    await page
+      .locator('[data-dismissable-drawer]:visible, .el-overlay.is-drawer:visible, .el-overlay-dialog:visible')
+      .count()
+  ) {
+    await page.keyboard.press('Escape');
+  }
+
+  if (contentLocator) {
+    await expect(contentLocator).toBeHidden({ timeout: 10_000 });
+  }
+  await expect(
+    page.locator('[data-dismissable-drawer]:visible, .el-overlay.is-drawer:visible'),
+  ).toHaveCount(0, { timeout: 10_000 });
+}
+
+/**
+ * 面向启用 `ext-document` 场景通过真实登录页完成认证并进入工作台（不施加 `ext=off` 断言）。
+ *
+ * @param page    Playwright 页面实例
+ * @param variant 目标管理端形态
+ * @param creds   租户编码与账号凭据
+ * @return 登录响应载荷
+ */
+export async function loginForDocumentThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  creds: { tenantCode?: string; username: string; password: string },
+): Promise<AdminLoginResponse> {
+  if (page.url() && page.url() !== 'about:blank') {
+    await page.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+  }
+  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'));
+  if (loginConfig.captchaEnabled) {
+    throw new Error('ext-document E2E 用例需在 SOLID_AUTH_CAPTCHA_ENABLED=false 下执行');
+  }
+  if (loginConfig.tenantEnabled && creds.tenantCode) {
+    await fillTestIdInput(page, 'login-tenant-input', creds.tenantCode);
+  }
+  await fillTestIdInput(page, 'login-username-input', creds.username);
+  await fillTestIdInput(page, 'login-password-input', creds.password);
+
+  const loginRespPromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/auth/login') && resp.request().method() === 'POST',
+  );
+  await page.getByTestId('login-submit-btn').click();
+  const auth = await unwrapResultResponse<AdminLoginResponse>(
+    await loginRespPromise,
+    `${variant} 文档中心场景登录`,
+  );
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
+  await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 10_000 });
+  return auth;
+}
+
+/**
+ * 导航至「文档中心」（63000 / `/ext/document`）并等待能力探测与模板分页首屏返回 200。
+ *
+ * @param page    Playwright 页面实例
+ * @param variant 目标管理端形态
+ */
+export async function openExtDocumentPage(page: Page, variant: AdminWebVariant): Promise<void> {
+  const capPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes('/admin/ext/document/capabilities') && resp.request().method() === 'GET',
+  );
+  const tplPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes('/admin/ext/document/templates/page') && resp.request().method() === 'GET',
+  );
+  await navigateMenuOrUrl(page, '文档中心', '/ext/document');
+  expect((await capPromise).status(), `${variant} capabilities 探测应返回 200`).toBe(200);
+  expect((await tplPromise).status(), `${variant} 模板列表首屏应返回 200`).toBe(200);
+  await expect(page.getByTestId('ext-document-page')).toBeVisible();
+  await expect(page.getByTestId('ext-document-tabs')).toBeVisible();
+  await expect(page.getByTestId('ext-document-gotenberg-badge')).toBeVisible();
+}
+
+/**
+ * 全量巡检文档中心四页签、抽屉弹窗开闭、印章原图预览、双端 PDF 预览及二次治理联动跳转。
+ *
+ * @param page    Playwright 页面实例
+ * @param variant 目标管理端形态
+ * @param params  待核验的模板、印章与 PDF 记录主键
+ */
+export async function verifyDocumentTabsAndUploadDrawersUi(
+  page: Page,
+  variant: AdminWebVariant,
+  params: {
+    templateId: string;
+    sealId: string;
+    pdfRecordId: string;
+  },
+): Promise<void> {
+  // 1. 核验四页签标签均渲染可见
+  for (const tabTestId of [
+    'ext-document-tab-templates',
+    'ext-document-tab-seals',
+    'ext-document-tab-govern',
+    'ext-document-tab-records',
+  ]) {
+    await expect(page.getByTestId(tabTestId)).toBeVisible();
+  }
+
+  // 2. 模板管理 Tab：表格、新增抽屉、套打与批量弹窗开闭
+  await expect(page.getByTestId('doc-tpl-table')).toBeVisible();
+  await page.getByTestId('doc-tpl-add-btn').click();
+  const tplDrawer = page.getByTestId('doc-tpl-drawer');
+  await expect(tplDrawer, `${variant} 模板新增抽屉应可见`).toBeVisible();
+  await closeActiveOverlay(page, tplDrawer);
+
+  const renderBtn = page.locator(`[data-testid="doc-tpl-render-btn-${params.templateId}"]:visible`).first();
+  if (await renderBtn.isVisible().catch(() => false)) {
+    await renderBtn.click();
+    const renderDialog = page.getByTestId('doc-render-dialog');
+    await expect(renderDialog, `${variant} 单份套打弹窗应可见`).toBeVisible();
+    await expect(page.getByTestId('doc-render-submit-btn')).toBeVisible();
+    await closeActiveOverlay(page, renderDialog);
+  }
+
+  const batchBtn = page.locator(`[data-testid="doc-tpl-batch-btn-${params.templateId}"]:visible`).first();
+  if (await batchBtn.isVisible().catch(() => false)) {
+    await batchBtn.click();
+    const batchDialog = page.getByTestId('doc-batch-dialog');
+    await expect(batchDialog, `${variant} 批量套打弹窗应可见`).toBeVisible();
+    await closeActiveOverlay(page, batchDialog);
+  }
+
+  // 3. 视觉印章库 Tab：合规警示横幅、作用域切换、原图预览与新增抽屉
+  const sealPagePromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes('/admin/ext/document/seals/page') && resp.request().method() === 'GET',
+  );
+  await page.getByTestId('ext-document-tab-seals').click();
+  expect((await sealPagePromise).status(), `${variant} 印章列表加载应返回 200`).toBe(200);
+  await expect(page.getByTestId('doc-seal-disclaimer')).toBeVisible();
+  await expect(page.getByTestId('doc-seal-scope-tabs')).toBeVisible();
+  await expect(page.getByTestId('doc-seal-table')).toBeVisible();
+  await expect(
+    page.locator(`[data-testid="doc-seal-preview-img-${params.sealId}"]:visible`).first(),
+  ).toBeVisible();
+
+  await page.getByTestId('doc-seal-add-btn').click();
+  const sealDrawer = page.getByTestId('doc-seal-drawer');
+  await expect(sealDrawer, `${variant} 印章新增抽屉应可见`).toBeVisible();
+  await closeActiveOverlay(page, sealDrawer);
+
+  // 4. PDF 治理工作台 Tab：源切换与独立去密弹窗开闭
+  await page.getByTestId('ext-document-tab-govern').click();
+  await expect(page.getByTestId('doc-govern-workbench')).toBeVisible();
+  await expect(page.getByTestId('doc-govern-source-tabs')).toBeVisible();
+  await expect(page.getByTestId('doc-govern-execute-btn')).toBeVisible();
+
+  const openDecryptBtn = page.getByTestId('doc-govern-open-decrypt-btn');
+  await expect(openDecryptBtn).toBeVisible();
+  await openDecryptBtn.click();
+  const decryptDialog = page.getByTestId('doc-govern-decrypt-dialog');
+  await expect(decryptDialog, `${variant} 独立去密弹窗应可见`).toBeVisible();
+  await closeActiveOverlay(page, decryptDialog);
+
+  // 5. 生成与治理台账 Tab：双端差异化 PDF 预览闭环与二次治理联动
+  const recordPagePromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes('/admin/ext/document/records/page') && resp.request().method() === 'GET',
+  );
+  await page.getByTestId('ext-document-tab-records').click();
+  expect((await recordPagePromise).status(), `${variant} 归档台账加载应返回 200`).toBe(200);
+  await expect(page.getByTestId('doc-record-table')).toBeVisible();
+
+  const fileViewerAssetResponses: Array<{ url: string; contentType: string }> = [];
+  const captureViewerAsset = (resp: Response): void => {
+    if (resp.url().includes('/file-viewer/')) {
+      fileViewerAssetResponses.push({
+        url: resp.url(),
+        contentType: resp.headers()['content-type'] ?? '',
+      });
+    }
+  };
+  page.on('response', captureViewerAsset);
+
+  try {
+    const previewStreamPromise = page.waitForResponse(
+      (resp) =>
+        resp.url().includes(`/admin/ext/document/records/${params.pdfRecordId}/preview`) &&
+        resp.request().method() === 'GET',
+    );
+    await page
+      .locator(`[data-testid="doc-record-preview-btn-${params.pdfRecordId}"]:visible`)
+      .first()
+      .click();
+    const previewDialog = page.getByTestId('doc-preview-dialog');
+    await expect(previewDialog, `${variant} 文档预览弹窗应可见`).toBeVisible();
+
+    const previewStreamResp = await previewStreamPromise;
+    expect(previewStreamResp.status(), `${variant} 文档同源预览流应返回 200`).toBe(200);
+
+    if (variant === 'admin-web-vben') {
+      const iframe = page.getByTestId('doc-preview-pdf-iframe');
+      await expect(iframe, 'VBen 原生 PDF iframe 应挂载').toBeVisible({ timeout: 15_000 });
+      await expect(iframe).toHaveAttribute('src', /^blob:/);
+    } else {
+      await page.waitForTimeout(800);
+      for (const asset of fileViewerAssetResponses) {
+        expect(
+          asset.contentType.toLowerCase().includes('text/html'),
+          `自研端静态资产 ${asset.url} 不得回退为 HTML (content-type=${asset.contentType})`,
+        ).toBe(false);
+      }
+    }
+
+    await closeActiveOverlay(page, previewDialog);
+  } finally {
+    page.off('response', captureViewerAsset);
+  }
+
+  // 6. 二次治理按钮联动切回治理工作台页签
+  const regovernBtn = page
+    .locator(`[data-testid="doc-record-regovern-btn-${params.pdfRecordId}"]:visible`)
+    .first();
+  if (await regovernBtn.isVisible().catch(() => false)) {
+    await regovernBtn.click();
+    await expect(page.getByTestId('doc-govern-workbench')).toBeVisible();
+  }
+}
