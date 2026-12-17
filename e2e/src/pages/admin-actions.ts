@@ -1238,6 +1238,107 @@ export async function verifyI18nExtOffPagesNotFound(page: Page): Promise<void> {
 }
 
 /**
+ * 校验 `ext=off` 纯内核模式下 AI 知识库与企业助手（`ext-ai`）核心与流式对话端点均被拒绝（已登录 `404`、匿名 `401/403/404`）。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名访问探测开关
+ */
+export async function verifyAiExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  for (const adminGetPath of [
+    '/admin/ext/ai/models/page',
+    '/admin/ext/ai/prompts/page',
+    '/admin/ext/ai/kbs/page',
+    '/admin/ext/ai/assistants/page',
+    '/admin/ext/ai/sessions/page',
+    '/admin/ext/ai/quotas/policies',
+    '/admin/ext/ai/audit/logs/page',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', adminGetPath);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertExtOffResponseRejected(
+      raw.status(),
+      body.code,
+      body.msg,
+      false,
+      `${contextLabel} GET ${adminGetPath}`,
+    );
+  }
+
+  const streamRaw = await authApi.fetchRaw('POST', '/admin/ext/ai/chat/stream', {
+    data: { message: 'ext-off-probe' },
+  });
+  const streamBody = (await streamRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertExtOffResponseRejected(
+    streamRaw.status(),
+    streamBody.code,
+    streamBody.msg,
+    false,
+    `${contextLabel} POST /admin/ext/ai/chat/stream`,
+  );
+
+  if (options.checkGatewayAnonymous) {
+    const anonModelRaw = await anonApi.fetchRaw('GET', '/admin/ext/ai/models/page');
+    const anonModelBody = (await anonModelRaw.json().catch(() => ({}))) as {
+      code?: number;
+      msg?: string;
+    };
+    assertExtOffResponseRejected(
+      anonModelRaw.status(),
+      anonModelBody.code,
+      anonModelBody.msg,
+      true,
+      `${contextLabel} 匿名直访 /admin/ext/ai/models/page`,
+    );
+
+    const anonStreamRaw = await anonApi.fetchRaw('POST', '/admin/ext/ai/chat/stream', {
+      data: { message: 'ext-off-probe' },
+    });
+    const anonStreamBody = (await anonStreamRaw.json().catch(() => ({}))) as {
+      code?: number;
+      msg?: string;
+    };
+    assertExtOffResponseRejected(
+      anonStreamRaw.status(),
+      anonStreamBody.code,
+      anonStreamBody.msg,
+      true,
+      `${contextLabel} 匿名直访 POST /admin/ext/ai/chat/stream`,
+    );
+  }
+}
+
+/**
+ * 校验 `ext=off` 纯内核模式下直访 `/ext/ai/{chat,kb,assistant,model,quota}` 全部落入 404 兜底页且零 AI 组件挂载。
+ *
+ * @param page Playwright 页面实例
+ */
+export async function verifyAiExtOffPagesNotFound(page: Page): Promise<void> {
+  for (const routePath of [
+    '/ext/ai/chat',
+    '/ext/ai/kb',
+    '/ext/ai/assistant',
+    '/ext/ai/model',
+    '/ext/ai/quota',
+  ]) {
+    await page.goto(routePath);
+    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
+    await expect(
+      page.locator('[data-testid^="ext-ai-"], [data-testid^="ai-"]'),
+    ).toHaveCount(0);
+  }
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例
