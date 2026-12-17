@@ -25,6 +25,10 @@ services:
       # === EXT:I18N_COMPOSE:START ===
       SOLID_EXT_I18N_ENABLED: ${SOLID_EXT_I18N_ENABLED:-false}
       # === EXT:I18N_COMPOSE:END ===
+      # === EXT:AI_COMPOSE:START ===
+      SOLID_EXT_AI_ENABLED: ${SOLID_EXT_AI_ENABLED:-false}
+      SOLID_EXT_AI_VECTOR_MODE: ${SOLID_EXT_AI_VECTOR_MODE:-db}
+      # === EXT:AI_COMPOSE:END ===
     logging:
       driver: "json-file"
       options:

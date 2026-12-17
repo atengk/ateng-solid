@@ -2098,6 +2098,119 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       envDefaults: {},
     },
   },
+  {
+    id: 'ai',
+    label: 'AI 知识库与企业助手',
+    description:
+      '企业级多模型加密托管、版本化提示词、双模 RAG 知识库与命名 SSE 流式企业助手扩展（默认关闭，db/milvus 双模，复用共享 ateng-boot-document 底座）',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['AI_DEP', 'AI_CFG', 'AI_COMPOSE', 'AI_PROXY', 'AI_CHUNK'],
+    anchorsExclusionPatterns: [
+      /ateng\.solid\.ext\.ai\./g,
+      /ateng-solid-ext-ai/g,
+      /ateng\.boot\.(?:ai|milvus)\./g,
+      /ateng-boot-(?:ai|milvus)/g,
+      /@atengk\/ai-chat-vue/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.ai.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_AI_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-ai'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-ai',
+          markerId: 'AI_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-ai',
+          markerId: 'AI_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAiModelAndPromptIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAiKnowledgeBaseIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAiAssistantChatQuotaAuditIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtAiDualModeIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAiContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAiRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtAiProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'AI_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'AI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'AI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'AI_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'AI_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'AI_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'AI_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'AI_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'AI_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-ai-stream', 'solid-ext-ai'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-ai'],
+      extraPaths: ['tests/extensions/extAiViews.spec.ts'],
+      jsMarkerBlocks: [
+        { fileRelPath: 'vite.config.ts', markerId: 'AI_PROXY' },
+        { fileRelPath: 'vite.config.ts', markerId: 'AI_CHUNK' },
+      ],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'AI_PROXY' }],
+      packageDependencies: ['@atengk/ai-chat-vue'],
+      packageScripts: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-ai'],
+      extraPaths: [],
+      jsMarkerBlocks: [{ fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'AI_PROXY' }],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'AI_PROXY' }],
+      cspellWords: ['dashscope', 'dompurify', 'extai', 'linkify', 'milvus', 'ollama', 'rerank', 'vllm'],
+      packageDependencies: ['markdown-it', 'dompurify'],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/mocks/openai-mock-server.ts',
+        'e2e/src/clients/ext-ai-api-client.ts',
+        'e2e/src/core/ext-ai-rules.ts',
+        'e2e/src/pages/ext-ai-actions.ts',
+        'e2e/tests/e2e/ext-ai.spec.ts',
+        'e2e/tests/unit/ext-ai-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['AI_COMPOSE'],
+      envVars: ['SOLID_EXT_AI_ENABLED', 'SOLID_EXT_AI_VECTOR_MODE'],
+      envDefaults: {
+        SOLID_EXT_AI_VECTOR_MODE: 'db',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -2961,6 +3074,52 @@ export function removePackageScripts(pkgJsonText, scriptNames = []) {
 }
 
 /**
+ * 从 VBen `pnpm-workspace.yaml` 顶层 `catalog:` 区块中精准移除指定包名条目（不影响 `overrides:` 等其他区块）。
+ *
+ * @param {string} yamlText 原始 `pnpm-workspace.yaml` 文本
+ * @param {string[]} [packageNames] 待移除依赖包名列表
+ * @returns {string} 处理后 YAML 文本（未命中移除项时保持原文不变）
+ */
+export function removePnpmCatalogDependencies(yamlText, packageNames = []) {
+  if (!yamlText || !Array.isArray(packageNames) || packageNames.length === 0) {
+    return yamlText;
+  }
+  const targetSet = new Set(packageNames.map(name => String(name || '').trim()).filter(Boolean));
+  if (targetSet.size === 0) {
+    return yamlText;
+  }
+  const useCrlf = yamlText.includes('\r\n');
+  const lines = yamlText.replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let inCatalog = false;
+  let changed = false;
+
+  for (const line of lines) {
+    if (/^catalog:\s*(?:#.*)?$/.test(line)) {
+      inCatalog = true;
+      out.push(line);
+      continue;
+    }
+    if (inCatalog && /^[^\s#]/.test(line)) {
+      inCatalog = false;
+    }
+    if (inCatalog) {
+      const entryMatch = line.match(/^[ \t]+(?:'([^']+)'|"([^"]+)"|([^:\s#]+))\s*:/);
+      const pkgName = entryMatch ? (entryMatch[1] ?? entryMatch[2] ?? entryMatch[3] ?? '').trim() : '';
+      if (pkgName && targetSet.has(pkgName)) {
+        changed = true;
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  if (!changed) {
+    return yamlText;
+  }
+  return out.join(useCrlf ? '\r\n' : '\n');
+}
+
+/**
  * 从 `.env.example` 中移除指定的扩展环境变量配置行。
  *
  * @param {string} envText 原始 `.env.example` 内容
@@ -3183,6 +3342,16 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       }
       if (nextPkg !== rawPkg) {
         ops.writeText(pkgPath, nextPkg);
+      }
+    }
+    if (targetKey === 'adminWebVben' && uniquePackageDeps.length > 0) {
+      const wsYamlPath = path.join(frontendDir, 'pnpm-workspace.yaml');
+      if (ops.isAlive(wsYamlPath)) {
+        const rawWsYaml = ops.readText(wsYamlPath);
+        const nextWsYaml = removePnpmCatalogDependencies(rawWsYaml, uniquePackageDeps);
+        if (nextWsYaml !== rawWsYaml) {
+          ops.writeText(wsYamlPath, nextWsYaml);
+        }
       }
     }
   }

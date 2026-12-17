@@ -18,6 +18,7 @@ import {
   removeMavenDependencies,
   removePackageDependencies,
   removePackageScripts,
+  removePnpmCatalogDependencies,
   removeYamlExcludePaths,
   resolvePrunedSharedAssets,
   stripJsMarkerBlocks,
@@ -1262,6 +1263,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_PAY'), false);
   assert.equal(fullNoneEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
+  assert.equal(fullNoneEnv.includes('EXT_AI'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1284,6 +1286,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_PAY'), false);
   assert.equal(fullFileEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullFileEnv.includes('EXT_I18N'), false);
+  assert.equal(fullFileEnv.includes('EXT_AI'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1331,6 +1334,8 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2404,6 +2409,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_PAY'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_I18N'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_AI'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -5450,6 +5456,8 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -6903,6 +6911,7 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.equal(fullSsoOnlyEnv.includes('EXT_PAY'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_I18N'), false);
+  assert.equal(fullSsoOnlyEnv.includes('EXT_AI'), false);
 
   const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
@@ -6929,6 +6938,8 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
 });
 
 test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning and preserves core SPI, OidcUserClaims, allowZeroMenuAuth and /403 dual exit', async () => {
@@ -7458,6 +7469,8 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
 });
 
 test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, strips flow/form packages and preserves NoticeSendService Noop and RemoteRecipientService', async () => {
@@ -8038,6 +8051,8 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
 });
 
 test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×pay barcode-vue refcount, sso-server×pay gateway isolation, none pruning, pay-only and brand mode', async () => {
@@ -8690,6 +8705,8 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(fullAllEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(fullAllEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_URL=$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_VECTOR_MODE=db$/m);
 
   const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
   assert.match(fullDocOnlyEnv, /^ACME_ERP_EXT_DOCUMENT_ENABLED=true$/m);
@@ -8697,6 +8714,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(fullDocOnlyEnv, /^ACME_ERP_DOCUMENT_GOTENBERG_URL=$/m);
   assert.equal(fullDocOnlyEnv.includes('EXT_PAY'), false);
   assert.equal(fullDocOnlyEnv.includes('EXT_I18N'), false);
+  assert.equal(fullDocOnlyEnv.includes('EXT_AI'), false);
 
   const fullPayOnlyEnv = renderRootDeployEnvExample(derive('full', 'pay'));
   assert.equal(fullPayOnlyEnv.includes('EXT_DOCUMENT'), false);
@@ -8706,6 +8724,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.equal(fullNoneEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullNoneEnv.includes('GOTENBERG'), false);
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
+  assert.equal(fullNoneEnv.includes('EXT_AI'), false);
 
   const brandDocEnv = renderRootDeployEnvExample(derive('brand', 'document'));
   assert.match(brandDocEnv, /^SOLID_EXT_DOCUMENT_ENABLED=true$/m);
@@ -8718,6 +8737,8 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_DOCUMENT_GOTENBERG_URL=$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
 });
 
 test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, none pruning, document-only retention and brand mode', async () => {
@@ -9156,16 +9177,21 @@ test('REAL-EXT-33: OFFICIAL_EXTENSIONS registers i18n with zero new SHARED_FOUND
 
   const fullAllEnv = renderRootDeployEnvExample(derive('full', 'all'));
   assert.match(fullAllEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_VECTOR_MODE=db$/m);
 
   const fullI18nOnlyEnv = renderRootDeployEnvExample(derive('full', 'i18n'));
   assert.match(fullI18nOnlyEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
   assert.equal(fullI18nOnlyEnv.includes('EXT_DOCUMENT'), false);
+  assert.equal(fullI18nOnlyEnv.includes('EXT_AI'), false);
 
   const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
   assert.equal(fullDocOnlyEnv.includes('EXT_I18N'), false);
+  assert.equal(fullDocOnlyEnv.includes('EXT_AI'), false);
 
   const fullNoneEnv = renderRootDeployEnvExample(derive('full', 'none'));
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
+  assert.equal(fullNoneEnv.includes('EXT_AI'), false);
 
   const brandI18nEnv = renderRootDeployEnvExample(derive('brand', 'i18n'));
   assert.match(brandI18nEnv, /^SOLID_EXT_I18N_ENABLED=true$/m);
@@ -9173,6 +9199,8 @@ test('REAL-EXT-33: OFFICIAL_EXTENSIONS registers i18n with zero new SHARED_FOUND
 
   const brandNoneEnv = renderRootDeployEnvExample(derive('brand', 'none'));
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
 });
 
 test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none pruning, i18n-only retention, brand mode and retained 7th slot / locale bridge', async () => {
@@ -9600,5 +9628,816 @@ test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none 
     fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirI18nOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandI18n, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcount, removePnpmCatalogDependencies cleans VBen catalog and Compose renders EXT:AI_COMPOSE across server and system only', () => {
+  // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（复用已登记的 document 共享底座引用计数）
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+  );
+  const documentAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'document');
+  assert.ok(documentAsset);
+  assert.deepEqual(documentAsset.owners, ['ai', 'document']);
+
+  // 2. ai × document 四态引用计数归零真值表
+  const officialAllIds = OFFICIAL_EXTENSIONS.map(spec => spec.id);
+  assert.equal(officialAllIds.includes('ai'), true);
+  assert.equal(officialAllIds.includes('document'), true);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'ai', 'document'], SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }),
+    [],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'ai'], SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }),
+    [],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document'], SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }),
+    [],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa'], SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }).map(a => a.id),
+    ['document'],
+  );
+
+  // 3. ai 官方扩展声明式清单完整性校验
+  const aiSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'ai');
+  assert.ok(aiSpec);
+  assert.deepEqual(aiSpec.requiresExtensions, []);
+  assert.equal(aiSpec.requiresServer, true);
+  assert.equal(aiSpec.skipProdFiles, false);
+  assert.deepEqual(aiSpec.anchorsExclusionPaths, []);
+  assert.deepEqual(aiSpec.anchorsExclusionMarkerIds, ['AI_DEP', 'AI_CFG', 'AI_COMPOSE', 'AI_PROXY', 'AI_CHUNK']);
+  assert.equal(aiSpec.anchorsExclusionPatterns.length, 5);
+  assert.deepEqual(aiSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.ai.enabled']);
+  assert.deepEqual(aiSpec.runtimeToggleEnvVars, ['SOLID_EXT_AI_ENABLED']);
+  assert.deepEqual(aiSpec.server.mavenModules, ['ateng-solid-ext-ai']);
+  assert.deepEqual(aiSpec.server.hostDependencies, [
+    {
+      pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+      artifactId: 'ateng-solid-ext-ai',
+      markerId: 'AI_DEP',
+    },
+    {
+      pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+      artifactId: 'ateng-solid-ext-ai',
+      markerId: 'AI_DEP',
+    },
+  ]);
+  assert.deepEqual(aiSpec.server.extraPaths, [
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAiModelAndPromptIntegrationTest.java',
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAiKnowledgeBaseIntegrationTest.java',
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtAiAssistantChatQuotaAuditIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtAiDualModeIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAiContractTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtAiRouteIntegrationTest.java',
+  ]);
+  assert.deepEqual(aiSpec.server.classSuffixes, ['ExtAiProperties']);
+  assert.equal(aiSpec.server.yamlMarkerBlocks.length, 8);
+  assert.equal(aiSpec.server.javaMarkerBlocks.length, 1);
+  assert.deepEqual(aiSpec.server.gatewayRouteIds, ['solid-ext-ai-stream', 'solid-ext-ai']);
+  assert.deepEqual(aiSpec.server.gatewayExcludePaths, []);
+  assert.deepEqual(aiSpec.server.securityExcludePaths, []);
+  assert.deepEqual(aiSpec.adminWeb.moduleDirs, ['src/modules/ext-ai']);
+  assert.deepEqual(aiSpec.adminWeb.extraPaths, ['tests/extensions/extAiViews.spec.ts']);
+  assert.deepEqual(aiSpec.adminWeb.jsMarkerBlocks, [
+    { fileRelPath: 'vite.config.ts', markerId: 'AI_PROXY' },
+    { fileRelPath: 'vite.config.ts', markerId: 'AI_CHUNK' },
+  ]);
+  assert.deepEqual(aiSpec.adminWeb.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'AI_PROXY' },
+  ]);
+  assert.deepEqual(aiSpec.adminWeb.packageDependencies, ['@atengk/ai-chat-vue']);
+  assert.deepEqual(aiSpec.adminWeb.packageScripts, []);
+  assert.deepEqual(aiSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-ai']);
+  assert.deepEqual(aiSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(aiSpec.adminWebVben.jsMarkerBlocks, [
+    { fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'AI_PROXY' },
+  ]);
+  assert.deepEqual(aiSpec.adminWebVben.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'AI_PROXY' },
+  ]);
+  assert.deepEqual(aiSpec.adminWebVben.cspellWords, [
+    'dashscope',
+    'dompurify',
+    'extai',
+    'linkify',
+    'milvus',
+    'ollama',
+    'rerank',
+    'vllm',
+  ]);
+  assert.deepEqual(aiSpec.adminWebVben.packageDependencies, ['markdown-it', 'dompurify']);
+  assert.deepEqual(aiSpec.adminWebVben.packageScripts, []);
+  assert.deepEqual(aiSpec.e2e.extraPaths, [
+    'e2e/src/mocks/openai-mock-server.ts',
+    'e2e/src/clients/ext-ai-api-client.ts',
+    'e2e/src/core/ext-ai-rules.ts',
+    'e2e/src/pages/ext-ai-actions.ts',
+    'e2e/tests/e2e/ext-ai.spec.ts',
+    'e2e/tests/unit/ext-ai-rules.spec.ts',
+  ]);
+  assert.deepEqual(aiSpec.compose.markerIds, ['AI_COMPOSE']);
+  assert.deepEqual(aiSpec.compose.envVars, ['SOLID_EXT_AI_ENABLED', 'SOLID_EXT_AI_VECTOR_MODE']);
+  assert.deepEqual(aiSpec.compose.envDefaults, {
+    SOLID_EXT_AI_VECTOR_MODE: 'db',
+  });
+
+  // 4. removePnpmCatalogDependencies 仅清理顶层 catalog: 区块，不误伤 overrides: 或其他条目
+  const rawWsYaml = [
+    'overrides:',
+    "  'markdown-it': ^15.1.0",
+    '  vue: catalog:',
+    'catalog:',
+    "  '@vue/shared': ^3.5.44",
+    '  dompurify: ^3.5.1',
+    '  markdown-it: ^15.1.0',
+    '  pinia: ^4.0.2',
+    'catalogs:',
+    '  dev:',
+    '    dompurify: ^3.5.1',
+    '',
+  ].join('\n');
+  assert.equal(removePnpmCatalogDependencies(rawWsYaml, ['nonexistent']), rawWsYaml);
+  const prunedWsYaml = removePnpmCatalogDependencies(rawWsYaml, ['markdown-it', 'dompurify']);
+  assert.equal(prunedWsYaml.includes('  dompurify: ^3.5.1\n'), false);
+  assert.equal(prunedWsYaml.includes('  markdown-it: ^15.1.0\n'), false);
+  assert.equal(prunedWsYaml.includes("  'markdown-it': ^15.1.0"), true);
+  assert.equal(prunedWsYaml.includes('    dompurify: ^3.5.1'), true);
+  assert.equal(prunedWsYaml.includes("  '@vue/shared': ^3.5.44"), true);
+  assert.equal(prunedWsYaml.includes('  pinia: ^4.0.2'), true);
+
+  // 5. pruneFrontendExtensionAssets 双端沙箱验证（含 VBen apps/web-solid/package.json 与 pnpm-workspace.yaml）
+  const tmpWebDir = makeTempDir('solid-ai-admin-web-prune-');
+  const tmpVbenDir = makeTempDir('solid-ai-vben-prune-');
+  try {
+    writeFile(
+      path.join(tmpWebDir, 'package.json'),
+      JSON.stringify(
+        {
+          name: 'ateng-solid-admin-web',
+          dependencies: {
+            '@atengk/core': '^1.0.0',
+            '@atengk/ai-chat-vue': 'file:.yalc/@atengk/ai-chat-vue',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+    );
+    writeFile(path.join(tmpWebDir, 'src/modules/ext-ai/index.ts'), 'export default {};\n');
+    writeFile(path.join(tmpWebDir, 'tests/extensions/extAiViews.spec.ts'), 'export {};\n');
+    writeFile(
+      path.join(tmpWebDir, 'vite.config.ts'),
+      [
+        'export default {',
+        '  // === EXT:AI_PROXY:START ===',
+        "  '/admin/ext/ai/chat/stream': {},",
+        '  // === EXT:AI_PROXY:END ===',
+        '  // === EXT:AI_CHUNK:START ===',
+        "  chunk: '@atengk/ai-chat-vue',",
+        '  // === EXT:AI_CHUNK:END ===',
+        '};',
+        '',
+      ].join('\n'),
+    );
+    writeFile(
+      path.join(tmpWebDir, 'deploy/docker/default.conf.template'),
+      [
+        'server {',
+        '  # === EXT:AI_PROXY:START ===',
+        '  location = /admin/ext/ai/chat/stream { proxy_pass ${API_UPSTREAM}; }',
+        '  # === EXT:AI_PROXY:END ===',
+        '  location / { try_files $uri /index.html; }',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    const webOps = new OpRecorder(tmpWebDir, false);
+    pruneFrontendExtensionAssets(tmpWebDir, [aiSpec], 'adminWeb', webOps, []);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'src/modules/ext-ai')), false);
+    assert.equal(fs.existsSync(path.join(tmpWebDir, 'tests/extensions/extAiViews.spec.ts')), false);
+    const webVite = fs.readFileSync(path.join(tmpWebDir, 'vite.config.ts'), 'utf8');
+    assert.equal(webVite.includes('EXT:AI_PROXY'), false);
+    assert.equal(webVite.includes('EXT:AI_CHUNK'), false);
+    assert.equal(
+      fs.readFileSync(path.join(tmpWebDir, 'deploy/docker/default.conf.template'), 'utf8').includes('EXT:AI_PROXY'),
+      false,
+    );
+    const webPkg = JSON.parse(fs.readFileSync(path.join(tmpWebDir, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(webPkg.dependencies || {}, '@atengk/ai-chat-vue'), false);
+    assert.equal(webPkg.dependencies['@atengk/core'], '^1.0.0');
+
+    writeFile(path.join(tmpVbenDir, 'package.json'), JSON.stringify({ name: 'vben-root', dependencies: {} }, null, 2) + '\n');
+    writeFile(
+      path.join(tmpVbenDir, 'apps/web-solid/package.json'),
+      JSON.stringify(
+        {
+          name: '@ateng-solid/web-solid',
+          dependencies: {
+            dompurify: 'catalog:',
+            'markdown-it': 'catalog:',
+            vue: 'catalog:',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+    );
+    writeFile(path.join(tmpVbenDir, 'pnpm-workspace.yaml'), rawWsYaml);
+    writeFile(path.join(tmpVbenDir, 'apps/web-solid/src/modules/ext-ai/index.ts'), 'export default {};\n');
+    writeFile(
+      path.join(tmpVbenDir, 'apps/web-solid/vite.config.ts'),
+      [
+        'export default {',
+        '  // === EXT:AI_PROXY:START ===',
+        "  '/admin/ext/ai/chat/stream': {},",
+        '  // === EXT:AI_PROXY:END ===',
+        '};',
+        '',
+      ].join('\n'),
+    );
+    writeFile(
+      path.join(tmpVbenDir, 'deploy/docker/default.conf.template'),
+      [
+        'server {',
+        '  # === EXT:AI_PROXY:START ===',
+        '  location = /admin/ext/ai/chat/stream { proxy_pass ${API_UPSTREAM}; }',
+        '  # === EXT:AI_PROXY:END ===',
+        '  location / { try_files $uri /index.html; }',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    const vbenOps = new OpRecorder(tmpVbenDir, false);
+    pruneFrontendExtensionAssets(tmpVbenDir, [aiSpec], 'adminWebVben', vbenOps, []);
+    assert.equal(fs.existsSync(path.join(tmpVbenDir, 'apps/web-solid/src/modules/ext-ai')), false);
+    assert.equal(
+      fs.readFileSync(path.join(tmpVbenDir, 'apps/web-solid/vite.config.ts'), 'utf8').includes('EXT:AI_PROXY'),
+      false,
+    );
+    assert.equal(
+      fs.readFileSync(path.join(tmpVbenDir, 'deploy/docker/default.conf.template'), 'utf8').includes('EXT:AI_PROXY'),
+      false,
+    );
+    const vbenPkg = JSON.parse(fs.readFileSync(path.join(tmpVbenDir, 'apps/web-solid/package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(vbenPkg.dependencies || {}, 'dompurify'), false);
+    assert.equal(Object.hasOwn(vbenPkg.dependencies || {}, 'markdown-it'), false);
+    assert.equal(vbenPkg.dependencies.vue, 'catalog:');
+    const vbenWsYaml = fs.readFileSync(path.join(tmpVbenDir, 'pnpm-workspace.yaml'), 'utf8');
+    assert.equal(vbenWsYaml.includes('  dompurify: ^3.5.1\n'), false);
+    assert.equal(vbenWsYaml.includes('  markdown-it: ^15.1.0\n'), false);
+    assert.equal(vbenWsYaml.includes('  pinia: ^4.0.2'), true);
+  } finally {
+    fs.rmSync(tmpWebDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpVbenDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+
+  // 6. Compose YAML / Cloud YAML / Env 多态渲染校验（仅透传 server 与 system，零 Milvus 容器）
+  const derive = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return deriveIdentity(config);
+  };
+
+  for (const [mode, ext, expectedPrefix] of [
+    ['full', 'all', 'ACME_ERP'],
+    ['full', 'ai', 'ACME_ERP'],
+    ['brand', 'ai', 'SOLID'],
+    ['brand', 'none', 'SOLID'],
+  ]) {
+    const id = derive(mode, ext);
+    const monoYaml = renderRootComposeYaml(id);
+    const cloudYaml = renderRootComposeCloudYaml(id);
+    assert.equal((monoYaml.match(/# === EXT:AI_COMPOSE:START ===/g) || []).length, 1);
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_AI_ENABLED: \${${expectedPrefix}_EXT_AI_ENABLED:-false}`),
+      true,
+    );
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_AI_VECTOR_MODE: \${${expectedPrefix}_EXT_AI_VECTOR_MODE:-db}`),
+      true,
+    );
+    assert.equal(/milvus/i.test(monoYaml), false);
+
+    assert.equal((cloudYaml.match(/# === EXT:AI_COMPOSE:START ===/g) || []).length, 1);
+    assert.equal(/milvus/i.test(cloudYaml), false);
+    const systemSection = cloudYaml.match(/\n  system:[\s\S]*?\n  auth:/);
+    const authSection = cloudYaml.match(/\n  auth:[\s\S]*?\n  gateway:/);
+    const gatewaySection = cloudYaml.match(/\n  gateway:[\s\S]*?\n  admin-web:/);
+    assert.ok(systemSection && authSection && gatewaySection, '缺少 Cloud 服务片段');
+    assert.equal(systemSection[0].includes('EXT:AI_COMPOSE'), true);
+    assert.equal(
+      systemSection[0].includes(`${expectedPrefix}_EXT_AI_ENABLED: \${${expectedPrefix}_EXT_AI_ENABLED:-false}`),
+      true,
+    );
+    assert.equal(
+      systemSection[0].includes(`${expectedPrefix}_EXT_AI_VECTOR_MODE: \${${expectedPrefix}_EXT_AI_VECTOR_MODE:-db}`),
+      true,
+    );
+    assert.equal(authSection[0].includes('EXT:AI_COMPOSE'), false);
+    assert.equal(authSection[0].includes('EXT_AI_'), false);
+    assert.equal(gatewaySection[0].includes('EXT:AI_COMPOSE'), false);
+    assert.equal(gatewaySection[0].includes('EXT_AI_'), false);
+  }
+
+  for (const ext of ['document', 'none']) {
+    const id = derive('full', ext);
+    const monoYaml = renderRootComposeYaml(id);
+    const cloudYaml = renderRootComposeCloudYaml(id);
+    assert.equal(monoYaml.includes('EXT:AI_COMPOSE'), false);
+    assert.equal(monoYaml.includes('EXT_AI_'), false);
+    assert.equal(cloudYaml.includes('EXT:AI_COMPOSE'), false);
+    assert.equal(cloudYaml.includes('EXT_AI_'), false);
+  }
+
+  const fullAllEnv = renderRootDeployEnvExample(derive('full', 'all'));
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_VECTOR_MODE=db$/m);
+
+  const fullAiOnlyEnv = renderRootDeployEnvExample(derive('full', 'ai'));
+  assert.match(fullAiOnlyEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
+  assert.match(fullAiOnlyEnv, /^ACME_ERP_EXT_AI_VECTOR_MODE=db$/m);
+  assert.equal(fullAiOnlyEnv.includes('EXT_DOCUMENT'), false);
+
+  const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
+  assert.equal(fullDocOnlyEnv.includes('EXT_AI'), false);
+
+  const fullNoneEnv = renderRootDeployEnvExample(derive('full', 'none'));
+  assert.equal(fullNoneEnv.includes('EXT_AI'), false);
+
+  const brandAiEnv = renderRootDeployEnvExample(derive('brand', 'ai'));
+  assert.match(brandAiEnv, /^SOLID_EXT_AI_ENABLED=true$/m);
+  assert.match(brandAiEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandAiEnv, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+
+  const brandNoneEnv = renderRootDeployEnvExample(derive('brand', 'none'));
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+});
+
+test('REAL-EXT-36: real workspace 4-way ai × document cross-pruning matrix verifies shared document refcount, VBen catalog cleanup, Compose fencing and brand mode', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-ai'))) {
+    return;
+  }
+
+  const dirAiOnly = makeTempDir('solid-real-ai-only-');
+  const dirPruneAiKeepDoc = makeTempDir('solid-real-ai-pruned-keep-doc-');
+  const dirNone = makeTempDir('solid-real-ai-none-');
+  const dirBrandAi = makeTempDir('solid-real-ai-brand-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAiOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPruneAiKeepDoc);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNone);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandAi);
+
+    const e2eAiFixtures = [
+      'e2e/src/mocks/openai-mock-server.ts',
+      'e2e/src/clients/ext-ai-api-client.ts',
+      'e2e/src/core/ext-ai-rules.ts',
+      'e2e/src/pages/ext-ai-actions.ts',
+      'e2e/tests/e2e/ext-ai.spec.ts',
+      'e2e/tests/unit/ext-ai-rules.spec.ts',
+    ];
+    for (const dir of [dirAiOnly, dirPruneAiKeepDoc, dirNone, dirBrandAi]) {
+      for (const rel of e2eAiFixtures) {
+        const abs = path.join(dir, rel);
+        if (!fs.existsSync(abs)) {
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          fs.writeFileSync(abs, '// ai e2e placeholder\n', 'utf8');
+        }
+      }
+      const viewerAsset = path.join(dir, 'ateng-solid-admin-web', 'public', 'file-viewer', 'placeholder.js');
+      if (!fs.existsSync(viewerAsset)) {
+        fs.mkdirSync(path.dirname(viewerAsset), { recursive: true });
+        fs.writeFileSync(viewerAsset, '// file-viewer placeholder\n', 'utf8');
+      }
+    }
+
+    const prevCwd = process.cwd();
+    let resAiOnly;
+    let resPruneAiKeepDoc;
+    let resNone;
+    let resBrandAi;
+    try {
+      process.chdir(dirAiOnly);
+      resAiOnly = await runCli(commonCliArgs(['--extensions', 'ai', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirPruneAiKeepDoc);
+      resPruneAiKeepDoc = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff,sso-server,workflow,pay,document,i18n',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirNone);
+      resNone = await runCli(commonCliArgs(['--extensions', 'none', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirBrandAi);
+      resBrandAi = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'ai',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    const aiTestRels = [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtAiModelAndPromptIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtAiKnowledgeBaseIntegrationTest.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtAiAssistantChatQuotaAuditIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtAiDualModeIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtAiContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtAiRouteIntegrationTest.java',
+    ];
+    const aiYamlRels = [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ];
+    const sharedDocYamlRels = [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ];
+    const aiCspellWords = ['dashscope', 'dompurify', 'extai', 'linkify', 'milvus', 'ollama', 'rerank', 'vllm'];
+
+    // 1. 组合 1：裁 document 留 ai -> 共享 ateng-boot-document 与 DOCUMENT_SHARED_* 必须保留
+    assert.equal(resAiOnly.exitCode, 0);
+    assert.equal(resAiOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAiOnly.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resAiOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'realtime', 'sms-mail'],
+    );
+
+    const srvAiOnly = path.join(dirAiOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvAiOnly, 'acme-erp-ext-ai')), true);
+    assert.equal(fs.existsSync(path.join(srvAiOnly, 'acme-erp-ext-document')), false);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvAiOnly,
+          'acme-erp-ext-ai/src/main/java/com/acme/erp/ext/ai/properties/AcmeErpExtAiProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs
+        .readFileSync(
+          path.join(
+            srvAiOnly,
+            'acme-erp-ext-ai/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports',
+          ),
+          'utf8',
+        )
+        .includes('com.acme.erp.ext.ai.autoconfigure.ExtAiAutoConfiguration'),
+      true,
+    );
+    assert.equal(
+      fs
+        .readFileSync(path.join(srvAiOnly, 'acme-erp-ext-ai/src/main/resources/META-INF/spring.factories'), 'utf8')
+        .includes('com.acme.erp.ext.ai.env.ExtAiEnvironmentPostProcessor'),
+      true,
+    );
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvAiOnly, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-document'), true);
+      assert.equal(pomText.includes('EXT:DOCUMENT_SHARED_DEP'), true);
+      assert.equal(pomText.includes('EXT:AI_DEP'), true);
+      assert.equal(pomText.includes('EXT:DOCUMENT_DEP'), false);
+    }
+    for (const ymlRel of sharedDocYamlRels) {
+      const ymlText = fs.readFileSync(path.join(srvAiOnly, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:DOCUMENT_SHARED_CFG'), true);
+      assert.equal(ymlText.includes('EXT:DOCUMENT_CFG'), false);
+    }
+    const aiOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvAiOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(aiOnlyRoutes.some(r => r.id === 'acme-erp-ext-ai-stream'), true);
+    assert.equal(aiOnlyRoutes.some(r => r.id === 'acme-erp-ext-ai'), true);
+    assert.equal(aiOnlyRoutes.some(r => String(r.id).includes('ext-document')), false);
+
+    for (const spiRel of [
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/ai/SolidAiService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/ai/NoopSolidAiService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/autoconfigure/AiCommonAutoConfiguration.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvAiOnly, spiRel)), true);
+    }
+
+    const webAiOnly = path.join(dirAiOnly, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webAiOnly, 'src', 'modules', 'ext-ai')), true);
+    assert.equal(fs.existsSync(path.join(webAiOnly, 'tests', 'extensions', 'extAiViews.spec.ts')), true);
+    const webPkgAiOnly = JSON.parse(fs.readFileSync(path.join(webAiOnly, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(webPkgAiOnly.dependencies || {}, '@atengk/ai-chat-vue'), true);
+    const webViteAiOnly = fs.readFileSync(path.join(webAiOnly, 'vite.config.ts'), 'utf8');
+    assert.equal(webViteAiOnly.includes('EXT:AI_PROXY'), true);
+    assert.equal(webViteAiOnly.includes('EXT:AI_CHUNK'), true);
+    assert.equal(
+      fs.readFileSync(path.join(webAiOnly, 'deploy', 'docker', 'default.conf.template'), 'utf8').includes('EXT:AI_PROXY'),
+      true,
+    );
+
+    const vbenAiOnly = path.join(dirAiOnly, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenAiOnly, 'apps', 'web-admin', 'src', 'modules', 'ext-ai')), true);
+    const vbenPkgAiOnly = JSON.parse(
+      fs.readFileSync(path.join(vbenAiOnly, 'apps', 'web-admin', 'package.json'), 'utf8'),
+    );
+    assert.equal(Object.hasOwn(vbenPkgAiOnly.dependencies || {}, 'markdown-it'), true);
+    assert.equal(Object.hasOwn(vbenPkgAiOnly.dependencies || {}, 'dompurify'), true);
+    const vbenWsAiOnly = fs.readFileSync(path.join(vbenAiOnly, 'pnpm-workspace.yaml'), 'utf8');
+    assert.match(vbenWsAiOnly, /^  markdown-it:/m);
+    assert.match(vbenWsAiOnly, /^  dompurify:/m);
+    const vbenCspellAiOnly = JSON.parse(fs.readFileSync(path.join(vbenAiOnly, 'cspell.json'), 'utf8'));
+    for (const word of aiCspellWords) {
+      assert.equal(vbenCspellAiOnly.words.includes(word), true);
+    }
+
+    for (const envPath of [
+      path.join(dirAiOnly, 'deploy', 'compose', '.env.example'),
+      path.join(srvAiOnly, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_AI_VECTOR_MODE=db$/m);
+      assert.equal(envText.includes('EXT_DOCUMENT'), false);
+    }
+    for (const monoComposeRel of [
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirAiOnly, monoComposeRel), 'utf8');
+      assert.equal((text.match(/# === EXT:AI_COMPOSE:START ===/g) || []).length, 1);
+      assert.equal(text.includes('ACME_ERP_EXT_AI_ENABLED: ${ACME_ERP_EXT_AI_ENABLED:-false}'), true);
+      assert.equal(text.includes('ACME_ERP_EXT_AI_VECTOR_MODE: ${ACME_ERP_EXT_AI_VECTOR_MODE:-db}'), true);
+      assert.equal(text.includes('EXT:DOCUMENT_COMPOSE'), false);
+      assert.equal(/milvus/i.test(text), false);
+      assert.equal(/gotenberg/i.test(text), false);
+    }
+    for (const cloudComposeRel of [
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirAiOnly, cloudComposeRel), 'utf8');
+      assert.equal((text.match(/# === EXT:AI_COMPOSE:START ===/g) || []).length, 1);
+      const sysBlock = text.match(/\n  system:[\s\S]*?\n  auth:/);
+      const authBlock = text.match(/\n  auth:[\s\S]*?\n  gateway:/);
+      const gwBlock = text.match(/\n  gateway:[\s\S]*?\n(?:  admin-web:|volumes:)/);
+      assert.ok(sysBlock && authBlock && gwBlock, `${cloudComposeRel} 缺少 Cloud 服务片段`);
+      assert.equal(sysBlock[0].includes('EXT:AI_COMPOSE'), true);
+      assert.equal(authBlock[0].includes('EXT:AI_COMPOSE'), false);
+      assert.equal(gwBlock[0].includes('EXT:AI_COMPOSE'), false);
+      assert.equal(text.includes('EXT:DOCUMENT_COMPOSE'), false);
+      assert.equal(/milvus/i.test(text), false);
+      assert.equal(/gotenberg/i.test(text), false);
+    }
+    for (const rel of e2eAiFixtures) {
+      assert.equal(fs.existsSync(path.join(dirAiOnly, rel)), true);
+    }
+
+    // 2. 组合 2：裁 ai 留 document -> 净除全部 AI 资产、保留共享 document 基础设施与常驻 AI SPI
+    assert.equal(resPruneAiKeepDoc.exitCode, 0);
+    assert.equal(resPruneAiKeepDoc.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPruneAiKeepDoc.report.guardReport.residualHits, []);
+    assert.deepEqual(resPruneAiKeepDoc.report.stackProfile.prunedSharedAssets, []);
+
+    const srvPruneAi = path.join(dirPruneAiKeepDoc, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvPruneAi, 'ateng-solid-ext-ai')), false);
+    assert.equal(fs.existsSync(path.join(srvPruneAi, 'acme-erp-ext-ai')), false);
+    assert.equal(fs.existsSync(path.join(srvPruneAi, 'acme-erp-ext-document')), true);
+    for (const testRel of aiTestRels) {
+      assert.equal(fs.existsSync(path.join(srvPruneAi, testRel)), false);
+    }
+    for (const pomRel of ['pom.xml', 'acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvPruneAi, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-ai'), false);
+      assert.equal(pomText.includes('EXT:AI_DEP'), false);
+      if (pomRel !== 'pom.xml') {
+        assert.equal(pomText.includes('ateng-boot-document'), true);
+        assert.equal(pomText.includes('EXT:DOCUMENT_SHARED_DEP'), true);
+      }
+    }
+    for (const ymlRel of aiYamlRels) {
+      const ymlText = fs.readFileSync(path.join(srvPruneAi, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:AI_CFG'), false);
+      if (sharedDocYamlRels.includes(ymlRel)) {
+        assert.equal(ymlText.includes('EXT:DOCUMENT_SHARED_CFG'), true);
+      }
+    }
+    assert.equal(
+      fs
+        .readFileSync(
+          path.join(
+            srvPruneAi,
+            'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          ),
+          'utf8',
+        )
+        .includes('EXT:AI_CFG'),
+      false,
+    );
+    const pruneAiRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPruneAi, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(pruneAiRoutes.some(r => String(r.id).includes('ext-ai')), false);
+    assert.equal(pruneAiRoutes.some(r => r.id === 'acme-erp-ext-document'), true);
+    assert.equal(
+      fs.existsSync(path.join(srvPruneAi, 'acme-erp-common/src/main/java/com/acme/erp/common/spi/ai/SolidAiService.java')),
+      true,
+    );
+
+    const webPruneAi = path.join(dirPruneAiKeepDoc, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webPruneAi, 'src', 'modules', 'ext-ai')), false);
+    assert.equal(fs.existsSync(path.join(webPruneAi, 'tests', 'extensions', 'extAiViews.spec.ts')), false);
+    const webPkgPruneAi = JSON.parse(fs.readFileSync(path.join(webPruneAi, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(webPkgPruneAi.dependencies || {}, '@atengk/ai-chat-vue'), false);
+    const webVitePruneAi = fs.readFileSync(path.join(webPruneAi, 'vite.config.ts'), 'utf8');
+    assert.equal(webVitePruneAi.includes('EXT:AI_PROXY'), false);
+    assert.equal(webVitePruneAi.includes('EXT:AI_CHUNK'), false);
+    assert.equal(
+      fs.readFileSync(path.join(webPruneAi, 'deploy', 'docker', 'default.conf.template'), 'utf8').includes('EXT:AI_PROXY'),
+      false,
+    );
+
+    const vbenPruneAi = path.join(dirPruneAiKeepDoc, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenPruneAi, 'apps', 'web-admin', 'src', 'modules', 'ext-ai')), false);
+    assert.equal(
+      fs.readFileSync(path.join(vbenPruneAi, 'apps', 'web-admin', 'vite.config.ts'), 'utf8').includes('EXT:AI_PROXY'),
+      false,
+    );
+    assert.equal(
+      fs.readFileSync(path.join(vbenPruneAi, 'deploy', 'docker', 'default.conf.template'), 'utf8').includes('EXT:AI_PROXY'),
+      false,
+    );
+    const vbenPkgPruneAi = JSON.parse(
+      fs.readFileSync(path.join(vbenPruneAi, 'apps', 'web-admin', 'package.json'), 'utf8'),
+    );
+    assert.equal(Object.hasOwn(vbenPkgPruneAi.dependencies || {}, 'markdown-it'), false);
+    assert.equal(Object.hasOwn(vbenPkgPruneAi.dependencies || {}, 'dompurify'), false);
+    const vbenWsPruneAi = fs.readFileSync(path.join(vbenPruneAi, 'pnpm-workspace.yaml'), 'utf8');
+    assert.equal(/^  markdown-it:/m.test(vbenWsPruneAi), false);
+    assert.equal(/^  dompurify:/m.test(vbenWsPruneAi), false);
+    const vbenCspellPruneAi = JSON.parse(fs.readFileSync(path.join(vbenPruneAi, 'cspell.json'), 'utf8'));
+    for (const word of aiCspellWords) {
+      assert.equal(vbenCspellPruneAi.words.includes(word), false);
+    }
+
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const composeText = fs.readFileSync(path.join(dirPruneAiKeepDoc, composeRel), 'utf8');
+      assert.equal(composeText.includes('EXT:AI_COMPOSE'), false);
+      assert.equal(composeText.includes('EXT_AI_'), false);
+    }
+    for (const rel of e2eAiFixtures) {
+      assert.equal(fs.existsSync(path.join(dirPruneAiKeepDoc, rel)), false);
+    }
+
+    // 3. 组合 3：双裁 ai 与 document（--extensions none）-> 共享 document 引用计数归零净除
+    assert.equal(resNone.exitCode, 0);
+    assert.equal(resNone.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNone.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resNone.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    );
+    const srvNone = path.join(dirNone, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-ai')), false);
+    assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-document')), false);
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvNone, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-document'), false);
+      assert.equal(pomText.includes('EXT:DOCUMENT_SHARED_DEP'), false);
+    }
+    for (const ymlRel of sharedDocYamlRels) {
+      assert.equal(fs.readFileSync(path.join(srvNone, ymlRel), 'utf8').includes('EXT:DOCUMENT_SHARED_CFG'), false);
+    }
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const composeText = fs.readFileSync(path.join(dirNone, composeRel), 'utf8');
+      assert.equal(composeText.includes('EXT:AI_COMPOSE'), false);
+      assert.equal(composeText.includes('EXT:DOCUMENT_COMPOSE'), false);
+    }
+    for (const spiRel of [
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/ai/SolidAiService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/ai/NoopSolidAiService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/autoconfigure/AiCommonAutoConfiguration.java',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvNone, spiRel)), true);
+    }
+    const vbenNoneWs = fs.readFileSync(path.join(dirNone, 'acme-erp-admin-web-vben', 'pnpm-workspace.yaml'), 'utf8');
+    assert.equal(/^  markdown-it:/m.test(vbenNoneWs), false);
+    assert.equal(/^  dompurify:/m.test(vbenNoneWs), false);
+
+    // 4. 组合 4：--mode brand --extensions ai -> 保留全部源码，仅启用 ai 且维持 vector-store.mode=db 与 document 关闭
+    assert.equal(resBrandAi.exitCode, 0);
+    assert.equal(resBrandAi.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandAi.report.guardReport.residualHits, []);
+
+    const brandAiSrv = path.join(dirBrandAi, 'ateng-solid-server');
+    assert.equal(fs.existsSync(path.join(brandAiSrv, 'ateng-solid-ext-ai')), true);
+    assert.equal(fs.existsSync(path.join(brandAiSrv, 'ateng-solid-ext-document')), true);
+    for (const aiYmlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+      'deploy/nacos/ateng-solid-cloud-system.yaml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandAiSrv, aiYmlRel), 'utf8');
+      assert.match(ymlText, /ai:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_AI_ENABLED:true\}/);
+      assert.match(ymlText, /vector-store:\s*\r?\n\s*mode:\s*\$\{SOLID_EXT_AI_VECTOR_MODE:db\}/);
+      assert.match(ymlText, /document:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_DOCUMENT_ENABLED:false\}/);
+    }
+    for (const envPath of [
+      path.join(dirBrandAi, 'deploy', 'compose', '.env.example'),
+      path.join(brandAiSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^SOLID_EXT_AI_ENABLED=true$/m);
+      assert.match(envText, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+      assert.match(envText, /^SOLID_EXT_DOCUMENT_ENABLED=false$/m);
+    }
+    for (const composeRel of [
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('ateng-solid-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('ateng-solid-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const composeText = fs.readFileSync(path.join(dirBrandAi, composeRel), 'utf8');
+      assert.equal(composeText.includes('EXT:AI_COMPOSE'), true);
+      assert.equal(composeText.includes('SOLID_EXT_AI_ENABLED: ${SOLID_EXT_AI_ENABLED:-false}'), true);
+      assert.equal(composeText.includes('SOLID_EXT_AI_VECTOR_MODE: ${SOLID_EXT_AI_VECTOR_MODE:-db}'), true);
+      if (composeRel.endsWith('compose.cloud.yaml')) {
+        const authBlock = composeText.match(/\n  auth:[\s\S]*?\n  gateway:/);
+        const gwBlock = composeText.match(/\n  gateway:[\s\S]*?\n(?:  admin-web:|volumes:)/);
+        assert.ok(authBlock && gwBlock);
+        assert.equal(authBlock[0].includes('EXT:AI_COMPOSE'), false);
+        assert.equal(gwBlock[0].includes('EXT:AI_COMPOSE'), false);
+      }
+    }
+  } finally {
+    fs.rmSync(dirAiOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirPruneAiKeepDoc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandAi, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
