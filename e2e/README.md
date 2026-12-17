@@ -31,7 +31,8 @@
 | 可插拔扩展：`ext-audit-diff` 数据变更审计 | `@ext-audit-diff` | Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、套餐门控 `60000~60001` 与未授套餐 `403`、`ext=off` 纯内核无 `/ext/audit-diff` 与操作日志抽屉零请求/零面板、休眠扩展菜单零回流与上下文标签校验、用户建改删及脱敏/改密 `***[ENCRYPTED_CHANGED]`、敏感配置 `***[PROTECTED]`、个人中心跨壳 `ownerTenantId=0` 观察隔离、异常回滚零幻影落库探针、`'oper-log-detail'` 插槽与 `/ext/audit-diff` ⇄ `/system/oper-log` `?traceId=` 双向跳转、写请求 `405` 拒止 | `ext-audit-diff-api-client.ts` · `ext-audit-diff-actions.ts` · `ext-audit-diff-rules.ts` | [`ext-audit-diff.spec.ts`](./tests/e2e/ext-audit-diff.spec.ts) |
 | 可插拔扩展：`ext-sso-server` 企业统一身份源 | `@ext-sso-server` | Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` 双端下线与协议 7 端点拒止、零菜单+MFA 登录过 `/sso/consent` Scope 裁剪与 PKCE `S256`、`RS256` JWKS/`at_hash`/方案 A 严谨验证、Public 客户端刷新轮转、Discovery/JWKS 与动态白名单 CORS + Redis `solid:ext:sso-server:cors:origins`、客户端密钥宽限期双活与吊销、管理台三页签及个人中心「已授权应用」撤权、RP 登出（`logout-primary-session=false`）与 JWK 轮换及多租户隔离与 `/403`/Open Redirect 守卫 | `ext-sso-server-api-client.ts` · `ext-sso-server-actions.ts` · `ext-sso-server-rules.ts` | [`ext-sso-server.spec.ts`](./tests/e2e/ext-sso-server.spec.ts) |
 | 可插拔扩展：`ext-workflow` 轻量审批工作流 | `@ext-workflow` | Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` 双端路由 404 与 40 端点拒止、雪花 ID 全字符串精度、双态预设发布（自研设计器禁裸 SpEL / VBen JSON 导入与 SVG 预览）、双租户隔离、`DRAFT->BOUND` 附件跨实例防嫁接、条件+并行 Fork/Join + `workflow_amount_risk_tag` 服务节点 + 退回/转办/加签/抄送 + `HIDDEN` 读侧仲裁、`ext-notice` 铃铛深链、`FAIL_FAST` 空审批人与离职高亮/强改派/强终止、`120001~120025` 业务校验 | `ext-workflow-api-client.ts` · `ext-workflow-actions.ts` · `ext-workflow-rules.ts` | [`ext-workflow.spec.ts`](./tests/e2e/ext-workflow.spec.ts) |
-| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 14 个扩展纯规则/RFC 6238/Mock IdP/Webhook Receiver/OIDC IdP 协议断言（23 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `totp.ts` · `ext-*-rules.ts` · `oidc-mock-idp.ts` · `webhook-mock-receiver.ts` · `message-webhook-mock-receiver.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
+| 可插拔扩展：`ext-pay` 统一商业支付中心 | `@ext-pay` | 离线零密钥双态双端全闭环：Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` 双端 `/ext/pay` 404 与 `/admin/ext/pay/**` + `/public/ext/pay/notify/**` 拒止、套餐门控（`65000~65011`）、PKCS#1/PEM 强校验 `126005` 与双列写后只读及模式切换自动擦除、轮换与有单禁删 `126004`、停用阻新 `126003` 保在途回调及并发防超退 `126012` / `PARTIAL->FULL`、`MOCK` HMAC-SHA256 验签防重放/篡改/未知及停用租户 `REJECTED`、三源对账（`CSV`/`ZIP`/`GZIP` + `MOCK_GENERATE` `AUTO_FIXED`/`HANDLED` + 重跑 `is_latest=0`）、网关 `application/x-www-form-urlencoded` 与 `Wechatpay-*` 零篡改透传、双端 `<svg>` 二维码沙箱弹窗 | `ext-pay-api-client.ts` · `ext-pay-actions.ts` · `ext-pay-rules.ts` | [`ext-pay.spec.ts`](./tests/e2e/ext-pay.spec.ts) |
+| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 15 个扩展纯规则/RFC 6238/Mock IdP/Webhook Receiver/OIDC IdP/离线支付夹具协议断言（24 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `totp.ts` · `ext-*-rules.ts` · `oidc-mock-idp.ts` · `webhook-mock-receiver.ts` · `message-webhook-mock-receiver.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
 
 ---
 
@@ -80,8 +81,8 @@ flowchart LR
 | [`src/clients/`](./src/clients/api-client.ts) | 强类型 `/admin/**` 客户端群与 Cloud 内部壳直击零信任探针 | 统一校验 `Result<T>` 信封，写删接口内建 `e2e_` 前缀与超管保护校验 |
 | [`src/pages/`](./src/pages/admin-actions.ts) | 双端界面动作适配器（Element Plus 与 Antdv-Next / VxeGrid 选择器与防重等待收口） | 不跨业务仓抽取源码，双前端并行复用统一动作接口 |
 | [`src/fixtures/test-fixtures.ts`](./src/fixtures/test-fixtures.ts) | 自动注入 `e2eConfig`、`targetVariant`、`invariants`、`db`、`redis`、`api`、`registerCleanup` | 每条用例结束自动执行 LIFO 逆序清理并断言零 `pageerror`/`console.error`/`5xx` |
-| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 23 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
-| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 30 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
+| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 24 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
+| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 32 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
 
 ---
 
@@ -117,11 +118,11 @@ bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --te
 bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
 ```
 
-3. **分层切片路由表（`--suite` 全量 19 档）**：
+3. **分层切片路由表（`--suite` 全量 20 档）**：
 
 | `--suite` 值 | 对应标签过滤 (`grep` / `grepInvert`) | 默认开关约定 | 备注与约束 |
 | :--- | :--- | :--- | :--- |
-| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`、`@ext-auth-otp`、`@ext-job-local`、`@ext-auth-social`、`@ext-auth-mfa`、`@ext-open-platform`、`@ext-screen`、`@screen-degraded`、`@ext-message`、`@ext-task-center`、`@ext-audit-diff`、`@ext-sso-server`、`@ext-workflow`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
+| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`、`@ext-auth-otp`、`@ext-job-local`、`@ext-auth-social`、`@ext-auth-mfa`、`@ext-open-platform`、`@ext-screen`、`@screen-degraded`、`@ext-message`、`@ext-task-center`、`@ext-audit-diff`、`@ext-sso-server`、`@ext-workflow`、`@ext-pay`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
 | `smoke` | `--grep @smoke`（等价 `--smoke`） | 要求 `captcha=false` | 快速核验双端登录、纯内核路由菜单与 `e2e_` 基础 CRUD |
 | `tenant` | `@tenant-off` / `@tenant-on` | 要求 `captcha=false`；支持 `--tenant matrix` | 全生命周期验证多租户关闭/开启双态 |
 | `auth` | `@captcha-on` / `@auth-security` | 支持 `--captcha matrix`（先开后关） | 覆盖图形验证码开启态与防枚举/锁定/改密强退安全态 |
@@ -140,6 +141,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 | `ext-audit-diff` | `--grep @ext-audit-diff` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_AUDIT_DIFF_ENABLED=true`、`SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=180` | 拒绝组合 `--captcha true`；零外部 Mock 进程，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
 | `ext-sso-server` | `--grep @ext-sso-server` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_SSO_SERVER_ENABLED=true`、`SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=true` 并按需激活 `auth-mfa`（`OPTIONAL`） | 拒绝组合 `--captcha true`；环回回调在浏览器路由无害截获，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
 | `ext-workflow` | `--grep @ext-workflow` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_WORKFLOW_ENABLED=true`、`SOLID_EXT_WORKFLOW_UPLOAD_MODE=AUTO`、`SOLID_EXT_WORKFLOW_NOTICE_ENABLED=true` 并联动开启 `ext-notice` | 拒绝组合 `--captcha true`；零外部 Mock 进程，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
+| `ext-pay` | `--grep @ext-pay` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_PAY_ENABLED=true`、`SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false`、`SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=http://127.0.0.1:28100` | 拒绝组合 `--captcha true`；离线零真实密钥，支持 `--mode monolith \| cloud` 双端双态黑盒闭环验收 |
 
 4. **边界与防御**：
    - `orchestration.ts` 对 `monolith` 全量默认排除 `@cloud`（`grepInvert` 追加 `@cloud`），防止误连接未启动的 `28101`/`28102` 内部端口；`--suite cloud` 与 `--mode monolith` 显式组合时脚本前置拒绝；
@@ -149,7 +151,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 
 1. **专属配置**：依赖后端单测/联调种子菜单与字典，批量业务用例在 `SOLID_AUTH_CAPTCHA_ENABLED=false` 下执行（对应 `--captcha false`）。
 2. **真实断言切片**（[`smoke.spec.ts`](./tests/e2e/smoke.spec.ts) · [`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts)）：
-   - `ext=off` 纯内核零回归门禁：登录前置校验 `GET /admin/auth/login-config` 仅返回 4 项最小能力字段（`enabledGrantTypes: ["password"]`、`loginExtensions: []`）且与 `/admin/auth/captcha` 一致，免验证码态浏览器零冗余 `/captcha` 请求；拒绝 `POST /admin/ext/auth-otp/send`（匿名 `401/404`、已登录 `404`；Cloud 网关非白名单子路径 `/admin/ext/auth-otp/status` 拦截 `401`）与 `sms`/`email` 授权请求（`100001`）；拒绝 `POST /admin/ext/auth-social/{authorize,callback}`、`GET`/`DELETE /admin/ext/auth-social/bindings`（匿名 `401/404`、已登录 `404`；Cloud 网关匿名 `/bindings` 拦截 `401`）与 `social` 授权请求（`100001`）；拒绝 `/admin/ext/job-local/{page,cluster-status,handlers,logs/page}`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/job-local` 路由落入 404 页；拒绝 `/open/v1/ping`（匿名 `404`/`401`/`116001`）与 `/admin/ext/open-platform/{apps/page,webhooks/page,scopes,event-types,call-logs/page,webhook-logs/page}`（已登录 `404`/`116001`；Cloud 网关匿名 `401`）；拒绝 `/public/ext/screen/shares/*/meta`（匿名 `404`/`401`/`117001`）与 `/admin/ext/screen/{page,metrics,templates/default,ws-ticket}`（已登录 `404`/`117001`；Cloud 网关匿名 `401`）并校验 `/ext/screen` 路由落入 404 页；拒绝 `/admin/ext/task-center/{my/tasks/{recent,page},my/handlers,manage/tasks/page}` 与 `POST /admin/ext/task-center/my/{tasks,upload/init}`（已登录 `404`；Cloud 网关匿名 `401`）并校验顶栏零 `task-center-header-trigger` 与用户管理页零 `user-import-mode-switch`/`user-export-async-*` 注入；拒绝 `/admin/ext/audit-diff/{page,biz-types,by-trace,1}`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/audit-diff` 路由落入 404 页及 `/system/oper-log` 详情抽屉零 `/admin/ext/audit-diff` 请求与零 `audit-diff-oper-log-panel` 面板；登录后核验 `AdminProfileVO.enabledExtensions: []`、`/admin/auth/routes` 与系统/角色授权菜单树零 `/ext`、`ext`、`ext:` 三前缀及零空 `M` 目录；登录页 `login-tab` / `login-extra`、顶栏 `header-right`、双端真实侧栏与个人中心 2 页签零扩展注入残留；
+   - `ext=off` 纯内核零回归门禁：登录前置校验 `GET /admin/auth/login-config` 仅返回 4 项最小能力字段（`enabledGrantTypes: ["password"]`、`loginExtensions: []`）且与 `/admin/auth/captcha` 一致，免验证码态浏览器零冗余 `/captcha` 请求；拒绝 `POST /admin/ext/auth-otp/send`（匿名 `401/404`、已登录 `404`；Cloud 网关非白名单子路径 `/admin/ext/auth-otp/status` 拦截 `401`）与 `sms`/`email` 授权请求（`100001`）；拒绝 `POST /admin/ext/auth-social/{authorize,callback}`、`GET`/`DELETE /admin/ext/auth-social/bindings`（匿名 `401/404`、已登录 `404`；Cloud 网关匿名 `/bindings` 拦截 `401`）与 `social` 授权请求（`100001`）；拒绝 `/admin/ext/job-local/{page,cluster-status,handlers,logs/page}`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/job-local` 路由落入 404 页；拒绝 `/open/v1/ping`（匿名 `404`/`401`/`116001`）与 `/admin/ext/open-platform/{apps/page,webhooks/page,scopes,event-types,call-logs/page,webhook-logs/page}`（已登录 `404`/`116001`；Cloud 网关匿名 `401`）；拒绝 `/public/ext/screen/shares/*/meta`（匿名 `404`/`401`/`117001`）与 `/admin/ext/screen/{page,metrics,templates/default,ws-ticket}`（已登录 `404`/`117001`；Cloud 网关匿名 `401`）并校验 `/ext/screen` 路由落入 404 页；拒绝 `/admin/ext/task-center/{my/tasks/{recent,page},my/handlers,manage/tasks/page}` 与 `POST /admin/ext/task-center/my/{tasks,upload/init}`（已登录 `404`；Cloud 网关匿名 `401`）并校验顶栏零 `task-center-header-trigger` 与用户管理页零 `user-import-mode-switch`/`user-export-async-*` 注入；拒绝 `/admin/ext/audit-diff/{page,biz-types,by-trace,1}`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/audit-diff` 路由落入 404 页及 `/system/oper-log` 详情抽屉零 `/admin/ext/audit-diff` 请求与零 `audit-diff-oper-log-panel` 面板；拒绝 `/admin/ext/workflow/**` 与 `/public/ext/pay/notify/**` / `/admin/ext/pay/**`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/workflow/*` 与 `/ext/pay` 路由落入 404 页；登录后核验 `AdminProfileVO.enabledExtensions: []`、`/admin/auth/routes` 与系统/角色授权菜单树零 `/ext`、`ext`、`ext:` 三前缀及零空 `M` 目录；登录页 `login-tab` / `login-extra`、顶栏 `header-right`、双端真实侧栏与个人中心 2 页签零扩展注入残留；
    - 组织与 RBAC：[`org-dept-post-menu.spec.ts`](./tests/e2e/org-dept-post-menu.spec.ts) 验证部门 `ancestors` 随父节点迁移重算与岗位 `@Idempotent` `40003`；[`rbac-roles.spec.ts`](./tests/e2e/rbac-roles.spec.ts) 与 [`rbac-datascope.spec.ts`](./tests/e2e/rbac-datascope.spec.ts) 核验 `102004`/`102007`/`403` 及 `DataScopeType` `1~5` 与多角色权限并集；
    - 用户与 Excel：[`user-crypto-query.spec.ts`](./tests/e2e/user-crypto-query.spec.ts) 校验数据库盲索引与 `@FieldEncrypt` 密文（非明文存储）、列表 `****` 脱敏及编辑真明文；[`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts) 通过 [`xlsx-codec.ts`](./src/core/xlsx-codec.ts) 生成合法与错误 `.xlsx`，核验整批原子回退、批注工作簿标红与 `feedbackToken` 跨人越权 `403`/过期 `404`。
 3. **边界与防御**：
@@ -194,7 +196,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 3. **边界与防御**：
    - 若直接调用 Playwright 跑 `@cloud` 而内部壳未就绪，[`assertCloudInternalShellsReady`](./src/clients/cloud-probe-client.ts) 先行探测 `/actuator/health/readiness` 并立即报错提示标准启动命令，避免误报晦涩连接异常。
 
-### 3.6 可插拔扩展十四域验收闭环 (`ext-file` / `ext-notice` / `ext-openapi` / `ext-auth-otp` / `ext-job-local` / `ext-auth-social` / `ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message` / `ext-task-center` / `ext-audit-diff` / `ext-sso-server` / `ext-workflow`)
+### 3.6 可插拔扩展十五域验收闭环 (`ext-file` / `ext-notice` / `ext-openapi` / `ext-auth-otp` / `ext-job-local` / `ext-auth-social` / `ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message` / `ext-task-center` / `ext-audit-diff` / `ext-sso-server` / `ext-workflow` / `ext-pay`)
 
 1. **专属配置**（通过 `scripts/solid.sh` 自动切配并测后还原，或通过环境变量注入）：
    - 当执行 `--suite ext-file`、`--suite ext-notice`、`--suite ext-openapi` 或 `--suite ext-job-local` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`，并自动开启对应扩展开关（`SOLID_EXT_FILE_ENABLED` / `SOLID_EXT_NOTICE_ENABLED` + `SOLID_EXT_NOTICE_REALTIME_ENABLED` / `SOLID_EXT_OPENAPI_ENABLED` / `SOLID_EXT_JOB_LOCAL_ENABLED` + `SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED`），测后自动恢复初始状态；
@@ -208,6 +210,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
    - 当执行 `--suite ext-audit-diff` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_AUDIT_DIFF_ENABLED=true` 与 `SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS=${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}`（无额外外部 Mock 进程依赖），测后自动还原服务状态。
    - 当执行 `--suite ext-sso-server` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_SSO_SERVER_ENABLED=true`、`SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP=true` 并联动开启 `SOLID_EXT_AUTH_MFA_ENABLED=true`（`OPTIONAL`），环回回调由 Playwright 浏览器路由无害截获，测后自动还原服务状态。
    - 当执行 `--suite ext-workflow` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_WORKFLOW_ENABLED=true`、`SOLID_EXT_WORKFLOW_UPLOAD_MODE=${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}`、`SOLID_EXT_WORKFLOW_NOTICE_ENABLED=${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}` 并联动开启 `SOLID_EXT_NOTICE_ENABLED=true`（以验证站内铃铛审批深链），测后自动还原服务状态。
+   - 当执行 `--suite ext-pay` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_PAY_ENABLED=true`、`SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD=false` 与 `SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL=http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}`（离线零真实密钥、零公网访问），测后自动还原服务状态。
 2. **真实调用与断言切片**：
 
 ```bash
@@ -278,6 +281,10 @@ bash scripts/solid.sh test all --mode cloud --suite ext-sso-server
 # 16. ext-workflow 轻量审批工作流（双端双态 7 场景 + Cloud 零信任与 ext-notice 铃铛深链闭环）
 bash scripts/solid.sh test all --suite ext-workflow
 bash scripts/solid.sh test all --mode cloud --suite ext-workflow
+
+# 17. ext-pay 统一商业支付中心（离线零密钥五场景 + 三源对账 + 网关透传 + 双端 SVG 沙箱闭环）
+bash scripts/solid.sh test all --suite ext-pay
+bash scripts/solid.sh test all --mode cloud --suite ext-pay
 ```
 
    - **`ext-file`**：校验未购套餐菜单隐藏与 `403` 拦截、个人中心头像 `<=2MB` 图片防线 `100004`、`SERVER_PROXY`/`AUTO` 上传、8KB 魔数安全闸、公开/预签名外链与 XSS 转义预览，以及 [`ext-file-longtail.spec.ts`](./tests/e2e/ext-file-longtail.spec.ts) 中的实时取消 `abort`/重试、上传中途切租户中止与 `uploadToken` 篡改 `110004`、PDF `iframe` 预览及选中超 50 条禁止发起 `DELETE`；
@@ -294,6 +301,7 @@ bash scripts/solid.sh test all --mode cloud --suite ext-workflow
    - **`ext-audit-diff`**：在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳直击 `/admin/ext/audit-diff/**` 缺 `SA-SAME-TOKEN` `403` 与 `POST / DELETE / PUT / PATCH` `405` 拒止、套餐 `60000~60001` 门控显隐与 `403` 拦截、休眠扩展菜单零回流与上下文关联标签解析、用户建改删（`CREATE`/`UPDATE`/`DELETE`）及 PII `MASKED` / 改密 `***[ENCRYPTED_CHANGED]`、敏感配置 `***[PROTECTED]` 遮罩、`@OperateLog` 跨库 `ext_audit_diff.trace_id` 实时直落（含个人中心个人资料修改 `ownerTenantId=0` 平台观测隔离）、异常事务回滚零幻影落库探针、操作日志 `'oper-log-detail'` 扩展面板与 `/ext/audit-diff` ⇄ `/system/oper-log` `?traceId=` 双向跳转及跨租户 `121001` 防枚举隔离。
    - **`ext-sso-server`**：在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳直击 `/.well-known/openid-configuration`、`/oauth2/**` 与 `/admin/ext/sso-server/**` 缺 `SA-SAME-TOKEN` `403` 拦截、零菜单+MFA 员工经 `/sso/consent` Scope 裁剪与 PKCE `S256` 换票、`RS256` JWKS 零私钥及 `id_token` / `at_hash` / 方案 A 裁剪断言、Public 客户端刷新轮转、Discovery/JWKS 与动态白名单 CORS + Redis `solid:ext:sso-server:cors:origins` 投影、密钥宽限期双活与吊销、`ext=off` 双端下线、个人中心「已授权应用」与管理台三页签联动撤权、RP-Initiated Logout（`logout-primary-session=false`）及 JWK 密钥轮换与多租户隔离。
    - **`ext-workflow`**：在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳直击 `/admin/ext/workflow/**` 缺 `SA-SAME-TOKEN` `403`、`ext=off` 双端 4 路由 404 与全端点拒止、雪花 ID 全字符串精度、双态预设发布（自研设计器禁裸 SpEL / VBen JSON 导入与 SVG 预览）、双租户隔离、`DRAFT->BOUND` 附件上传下载与跨实例盗链阻断（`120015`）、条件网关 + 并行 Fork/Join + `workflow_amount_risk_tag` 服务节点 + 退回/转办/加签/抄送 + `HIDDEN` 读侧字段仲裁、`ext-notice` 站内铃铛审批深链、`FAIL_FAST` 空审批人阻断及离职受派人高亮/强改派/强终止干预闭环。
+   - **`ext-pay`**：在单体与 Cloud 三壳双态、自研与 VBen 双端、离线零真实密钥与零公网下贯通校验 Cloud 内部壳直击 `/admin/ext/pay/**` 与 `/public/ext/pay/notify/**` 缺 `SA-SAME-TOKEN` `403`、`ext=off` `/ext/pay` 404 与全端点拒止、租户套餐 `65000~65011` 门控、PKCS#1/非 32 字节 APIv3Key/非法 PEM `126005` 拦截与写后只读及模式切换自动擦除、轮换令牌与有单禁删 `126004`、停用阻新 `126003` 保在途回调与并发防超退（`126012` / `PARTIAL -> FULL`）、`MOCK` HMAC-SHA256 验签防重放/篡改/未知及停用租户 `REJECTED`、三源对账（`CSV`/`ZIP`/`GZIP` + `MOCK_GENERATE` 差异注入 + `AUTO_FIXED`/`HANDLED` + `is_latest=0`）、网关 `application/x-www-form-urlencoded` 表单体与 `Wechatpay-*` 请求头零篡改透传，以及双端五页签与 `<svg>` 二维码沙箱收银弹窗演练。
 3. **边界与防御**：
    - `ext-openapi` 仅在非 `prod` Profile 下生效；当服务处于 `realtime=false` 时，`@notice-degraded` 与 `@screen-degraded` 须分别通过 `-- --grep @notice-degraded` / `-- --grep @screen-degraded` 单独触发，避免与实时流断言混淆。
 
@@ -337,13 +345,14 @@ bash scripts/solid.sh test all --mode cloud --suite ext-workflow
 | `SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS` | `180` | 数据变更审计保留天数 | 可选覆盖 `--suite ext-audit-diff` 自动启用扩展时的 `ateng.solid.ext.audit-diff.retention-days` 注入值 |
 | `SOLID_EXT_SSO_SERVER_ISSUER` / `ADMIN_ORIGIN` / `ALLOW_INSECURE_HTTP` | `http://127.0.0.1:28100` / `http://localhost:28000` / `true` | 企业统一身份源测试参数 | 可选覆盖 `--suite ext-sso-server` 自动启用扩展时的 `ateng.solid.ext.sso-server.*` 注入值 |
 | `SOLID_EXT_WORKFLOW_UPLOAD_MODE` / `NOTICE_ENABLED` | `AUTO` / `true` | 轻量审批工作流测试参数 | 可选覆盖 `--suite ext-workflow` 自动启用扩展时的 `ateng.solid.ext.workflow.{attachment.upload-mode,notify.notice-enabled}` 注入值 |
+| `SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD` / `PUBLIC_NOTIFY_BASE_URL` | `false` / `http://127.0.0.1:28100` | 统一商业支付中心测试参数 | 可选覆盖 `--suite ext-pay` 自动启用扩展时的 `ateng.solid.ext.pay.{allow-mock-in-prod,public-notify-base-url}` 注入值 |
 
 ### 5.2 包级脚本、透传调试与排查常用指令
 
 ```bash
 # 1. 包级脚本 (e2e/package.json)
 pnpm --dir e2e run typecheck          # tsc --noEmit 静态类型检查
-pnpm --dir e2e run test:unit          # Vitest 运行全部 23 个离线单测套件
+pnpm --dir e2e run test:unit          # Vitest 运行全部 24 个离线单测套件
 pnpm --dir e2e run test:smoke         # 仅运行 @smoke 用例
 pnpm --dir e2e run test:tenant        # 仅运行 @tenant 用例
 pnpm --dir e2e run test:tenant:off    # 仅运行 @tenant-off 用例
@@ -370,6 +379,7 @@ bash scripts/solid.sh test all --suite ext-task-center            # 扩展：异
 bash scripts/solid.sh test all --suite ext-audit-diff             # 扩展：数据变更审计双端双态验收
 bash scripts/solid.sh test all --suite ext-sso-server             # 扩展：企业统一身份源双端双态验收
 bash scripts/solid.sh test all --suite ext-workflow               # 扩展：轻量审批工作流双端双态验收
+bash scripts/solid.sh test all --suite ext-pay                    # 扩展：统一商业支付中心离线零密钥双端双态验收
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 
 # 3. 尾随 -- 透传 Playwright 调试参数（单文件、有头浏览器、指定单 Project）

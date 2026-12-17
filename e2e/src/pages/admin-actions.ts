@@ -945,6 +945,96 @@ export async function verifyWorkflowExtOffEndpointsRejected(
 }
 
 /**
+ * 校验统一商业支付中心扩展停用（`ext=off`）时，核心 `/admin/ext/pay/**` 与 `/public/ext/pay/notify/**` 均未挂载或受控拒止。
+ *
+ * @param anonApi      匿名 API 客户端
+ * @param authApi      已登录超管 API 客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名拦截校验开关
+ */
+export async function verifyPayExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  const assertInlineRejected = (
+    status: number,
+    code: number | undefined,
+    msg: string | undefined,
+    allowAnonymous401: boolean,
+    label: string,
+  ): void => {
+    const accepted =
+      status === 404 ||
+      code === 404 ||
+      (allowAnonymous401 && (status === 401 || code === 401 || status === 403 || code === 403));
+    expect(
+      accepted,
+      `${label} 在 ext=off 下预期未挂载(404)或匿名受控拦截(401/403)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
+    ).toBe(true);
+  };
+
+  for (const getPath of [
+    '/admin/ext/pay/merchants/page',
+    '/admin/ext/pay/orders/page',
+    '/admin/ext/pay/refunds/page',
+    '/admin/ext/pay/notify-logs/page',
+    '/admin/ext/pay/reconcile/batches/page',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', getPath);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertInlineRejected(raw.status(), body.code, body.msg, false, `${contextLabel} GET ${getPath}`);
+  }
+
+  const sandboxRaw = await authApi.fetchRaw('POST', '/admin/ext/pay/sandbox/create-order', {
+    data: { merchantId: '1', tradeScene: 'NATIVE', amount: '0.01' },
+  });
+  const sandboxBody = (await sandboxRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+  assertInlineRejected(
+    sandboxRaw.status(),
+    sandboxBody.code,
+    sandboxBody.msg,
+    false,
+    `${contextLabel} POST /admin/ext/pay/sandbox/create-order`,
+  );
+
+  const anonNotifyRaw = await anonApi.fetchRaw(
+    'POST',
+    '/public/ext/pay/notify/mock/ext-off-probe-token-0000',
+    { data: { eventType: 'PAYMENT', payOrderNo: 'PO_OFF' } },
+  );
+  const anonNotifyBody = (await anonNotifyRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertInlineRejected(
+    anonNotifyRaw.status(),
+    anonNotifyBody.code,
+    anonNotifyBody.msg,
+    true,
+    `${contextLabel} POST /public/ext/pay/notify/mock/ext-off-probe-token-0000`,
+  );
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwPath of [
+      '/admin/ext/pay/merchants/page',
+      '/admin/ext/pay/orders/page',
+    ]) {
+      const anonRaw = await anonApi.fetchRaw('GET', gwPath);
+      const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+      assertInlineRejected(
+        anonRaw.status(),
+        anonBody.code,
+        anonBody.msg,
+        true,
+        `${contextLabel} 匿名直访 ${gwPath}`,
+      );
+    }
+  }
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例
