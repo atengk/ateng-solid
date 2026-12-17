@@ -25,6 +25,8 @@ import {
   verifySsoServerExtOffEndpointsRejected,
   verifyDocumentExtOffEndpointsRejected,
   verifyDocumentExtOffPagesNotFound,
+  verifyI18nExtOffEndpointsRejected,
+  verifyI18nExtOffPagesNotFound,
   verifyWorkflowExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
 import { verifyPayExtOffPagesNotFound } from '../../src/pages/ext-pay-actions';
@@ -99,12 +101,27 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     ]);
     assertLoginConfigExtOff(preLoginConfig, { captchaProbe: preCaptcha });
 
+    const observedExtOffI18nRequests: string[] = [];
+    const trackExtOffI18nRequest = (req: { url(): string }) => {
+      if (req.url().includes('/public/ext/i18n/') || req.url().includes('/admin/ext/i18n/')) {
+        observedExtOffI18nRequests.push(req.url());
+      }
+    };
+    page.on('request', trackExtOffI18nRequest);
+    registerCleanup(async () => {
+      page.off('request', trackExtOffI18nRequest);
+    });
+
     // 1. 超级管理员通过真实 UI 登录并校验特定令牌写入 Redis 与登录审计异步落库
     const adminLogin = await loginThroughUi(page, targetVariant, {
       username: e2eConfig.adminUsername,
       password: e2eConfig.adminPassword,
       tenantCode: '000000',
     });
+    expect(
+      observedExtOffI18nRequests,
+      `${targetVariant} smoke 在 ext=off 下登录与挂载工作台期间不应发起 ext-i18n 浏览器请求`,
+    ).toHaveLength(0);
     const adminApi = api.withAuth(adminLogin.tokenValue, adminLogin.tenantId || '0');
     registerCleanup(async () => {
       try {
@@ -265,6 +282,12 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `${targetVariant} smoke`,
     );
 
+    await verifyI18nExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
+
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
 
@@ -395,6 +418,13 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     await verifyPayExtOffPagesNotFound(page);
 
     await verifyDocumentExtOffPagesNotFound(page);
+
+    await verifyI18nExtOffPagesNotFound(page);
+    expect(
+      observedExtOffI18nRequests,
+      `${targetVariant} smoke 在 ext=off 下访问常规及扩展兜底路由期间不应发起 ext-i18n 浏览器请求`,
+    ).toHaveLength(0);
+    page.off('request', trackExtOffI18nRequest);
 
     // 5. 开启独立纯净上下文以测试用户登录个人中心，验证内存真明文保存、头像上传及 Redis 令牌生命周期
     const testUserContext = await browser.newContext({

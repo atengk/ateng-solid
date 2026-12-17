@@ -121,6 +121,8 @@ export async function waitForLoginConfigResponse(
  */
 export async function assertLoginExtOffUiClean(page: Page): Promise<void> {
   await expect(page.getByTestId('login-submit-btn')).toBeVisible();
+  await expect(page.getByTestId('extension-slot-login-header-right')).toHaveCount(0);
+  await expect(page.getByTestId('i18n-locale-switcher')).toHaveCount(0);
   await expect(page.getByTestId('extension-slot-login-extra')).toHaveCount(0);
   await expect(page.getByTestId('login-tabs')).toHaveCount(0);
   await expect(page.locator('[role="tablist"][aria-label="登录方式"]')).toHaveCount(0);
@@ -1042,29 +1044,37 @@ export async function verifyPayExtOffEndpointsRejected(
  * @param contextLabel 报错上下文标识
  * @param options      可选 Cloud 网关匿名拦截校验开关
  */
+function assertExtOffResponseRejected(
+  status: number,
+  code: number | undefined,
+  msg: string | undefined,
+  allowAnonymous401: boolean,
+  label: string,
+): void {
+  const accepted =
+    status === 404 ||
+    code === 404 ||
+    (allowAnonymous401 && (status === 401 || code === 401 || status === 403 || code === 403));
+  expect(
+    accepted,
+    `${label} 在 ext=off 下预期未挂载(404)或匿名受控拦截(401/403)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
+  ).toBe(true);
+}
+
+/**
+ * 校验 `ext=off` 纯内核模式下文档中心（`ext-document`）核心与上传初始化端点均被拒绝（已登录 `404`、匿名 `401/403/404`）。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名访问探测开关
+ */
 export async function verifyDocumentExtOffEndpointsRejected(
   anonApi: SolidApiClient,
   authApi: SolidApiClient,
   contextLabel: string,
   options: { checkGatewayAnonymous?: boolean } = {},
 ): Promise<void> {
-  const assertInlineRejected = (
-    status: number,
-    code: number | undefined,
-    msg: string | undefined,
-    allowAnonymous401: boolean,
-    label: string,
-  ): void => {
-    const accepted =
-      status === 404 ||
-      code === 404 ||
-      (allowAnonymous401 && (status === 401 || code === 401 || status === 403 || code === 403));
-    expect(
-      accepted,
-      `${label} 在 ext=off 下预期未挂载(404)或匿名受控拦截(401/403)，实际 status=${status}, code=${String(code)}, msg=${String(msg)}`,
-    ).toBe(true);
-  };
-
   for (const getPath of [
     '/admin/ext/document/capabilities',
     '/admin/ext/document/templates/page',
@@ -1073,7 +1083,13 @@ export async function verifyDocumentExtOffEndpointsRejected(
   ]) {
     const raw = await authApi.fetchRaw('GET', getPath);
     const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
-    assertInlineRejected(raw.status(), body.code, body.msg, false, `${contextLabel} GET ${getPath}`);
+    assertExtOffResponseRejected(
+      raw.status(),
+      body.code,
+      body.msg,
+      false,
+      `${contextLabel} GET ${getPath}`,
+    );
   }
 
   const uploadInitRaw = await authApi.fetchRaw('POST', '/admin/ext/document/govern/upload-init', {
@@ -1083,7 +1099,7 @@ export async function verifyDocumentExtOffEndpointsRejected(
     code?: number;
     msg?: string;
   };
-  assertInlineRejected(
+  assertExtOffResponseRejected(
     uploadInitRaw.status(),
     uploadInitBody.code,
     uploadInitBody.msg,
@@ -1098,7 +1114,7 @@ export async function verifyDocumentExtOffEndpointsRejected(
     ]) {
       const anonRaw = await anonApi.fetchRaw('GET', gwPath);
       const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
-      assertInlineRejected(
+      assertExtOffResponseRejected(
         anonRaw.status(),
         anonBody.code,
         anonBody.msg,
@@ -1123,6 +1139,105 @@ export async function verifyDocumentExtOffPagesNotFound(page: Page): Promise<voi
 }
 
 /**
+ * 校验 `ext=off` 纯内核模式下动态多语言中心（`ext-i18n`）公开匿名与后台管理端点均被拒绝（已登录 `404`、匿名 `401/403/404`）。
+ *
+ * @param anonApi      匿名无会话客户端
+ * @param authApi      已登录会话客户端
+ * @param contextLabel 报错上下文标识
+ * @param options      可选 Cloud 网关匿名访问探测开关
+ */
+export async function verifyI18nExtOffEndpointsRejected(
+  anonApi: SolidApiClient,
+  authApi: SolidApiClient,
+  contextLabel: string,
+  options: { checkGatewayAnonymous?: boolean } = {},
+): Promise<void> {
+  for (const publicPath of ['/public/ext/i18n/languages', '/public/ext/i18n/bundle?locale=zh-CN']) {
+    const anonRaw = await anonApi.fetchRaw('GET', publicPath);
+    const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertExtOffResponseRejected(
+      anonRaw.status(),
+      anonBody.code,
+      anonBody.msg,
+      true,
+      `${contextLabel} 匿名 GET ${publicPath}`,
+    );
+
+    const authRaw = await authApi.fetchRaw('GET', publicPath);
+    const authBody = (await authRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertExtOffResponseRejected(
+      authRaw.status(),
+      authBody.code,
+      authBody.msg,
+      false,
+      `${contextLabel} 已登录 GET ${publicPath}`,
+    );
+  }
+
+  for (const adminGetPath of [
+    '/admin/ext/i18n/languages',
+    '/admin/ext/i18n/messages/page',
+    '/admin/ext/i18n/messages/missing-summary?localeCode=en-US',
+    '/admin/ext/i18n/messages/export/json?localeCode=zh-CN&format=FLAT',
+    '/admin/ext/i18n/messages/export/excel?localeCode=zh-CN',
+  ]) {
+    const raw = await authApi.fetchRaw('GET', adminGetPath);
+    const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
+    assertExtOffResponseRejected(
+      raw.status(),
+      body.code,
+      body.msg,
+      false,
+      `${contextLabel} GET ${adminGetPath}`,
+    );
+  }
+
+  const refreshRaw = await authApi.fetchRaw('POST', '/admin/ext/i18n/cache/refresh');
+  const refreshBody = (await refreshRaw.json().catch(() => ({}))) as {
+    code?: number;
+    msg?: string;
+  };
+  assertExtOffResponseRejected(
+    refreshRaw.status(),
+    refreshBody.code,
+    refreshBody.msg,
+    false,
+    `${contextLabel} POST /admin/ext/i18n/cache/refresh`,
+  );
+
+  if (options.checkGatewayAnonymous) {
+    for (const gwPath of [
+      '/admin/ext/i18n/languages',
+      '/admin/ext/i18n/messages/page',
+      '/public/ext/i18n/languages',
+    ]) {
+      const anonRaw = await anonApi.fetchRaw('GET', gwPath);
+      const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
+      assertExtOffResponseRejected(
+        anonRaw.status(),
+        anonBody.code,
+        anonBody.msg,
+        true,
+        `${contextLabel} 匿名直访 ${gwPath}`,
+      );
+    }
+  }
+}
+
+/**
+ * 校验 `ext=off` 纯内核模式下直访 `/ext/i18n` 落入 404 兜底页且零多语言模块组件挂载。
+ *
+ * @param page Playwright 页面实例
+ */
+export async function verifyI18nExtOffPagesNotFound(page: Page): Promise<void> {
+  await page.goto('/ext/i18n');
+  await expect(page.getByText('404 · 页面不存在')).toBeVisible();
+  await expect(page.locator('[data-testid="ext-i18n-page"], [data-testid^="i18n-"]')).toHaveCount(
+    0,
+  );
+}
+
+/**
  * 校验 `ext=off` 模式下管理端顶栏右侧未渲染扩展插槽，且双端真实侧栏导航均不含 `/ext` 路径入口。
  *
  * @param page Playwright 页面实例
@@ -1130,6 +1245,7 @@ export async function verifyDocumentExtOffPagesNotFound(page: Page): Promise<voi
 export async function assertWorkspaceHeaderExtOffUiClean(page: Page): Promise<void> {
   await expect(page.getByTestId('extension-slot-header-right')).toHaveCount(0);
   await expect(page.getByTestId('task-center-header-trigger')).toHaveCount(0);
+  await expect(page.getByTestId('i18n-locale-switcher')).toHaveCount(0);
   const sidebar = page.locator('aside, nav[aria-label="主导航"], [role="menu"]');
   await expect(sidebar.first()).toBeVisible();
   await expect(
@@ -1172,12 +1288,17 @@ export async function loginThroughUi(
 ): Promise<AdminLoginResponse> {
   // 1. 打开登录页并捕获前置最小能力接口，校验 ext=off 白名单、免码时不发 /captcha 且无登录页扩展插槽
   const observedCaptchaUrls: string[] = [];
-  const captureCaptchaRequest = (req: Request) => {
-    if (req.url().includes('/admin/auth/captcha') && req.method() === 'GET') {
-      observedCaptchaUrls.push(req.url());
+  const observedI18nPublicUrls: string[] = [];
+  const captureLoginGuardRequest = (req: Request) => {
+    const reqUrl = req.url();
+    if (reqUrl.includes('/admin/auth/captcha') && req.method() === 'GET') {
+      observedCaptchaUrls.push(reqUrl);
+    }
+    if (reqUrl.includes('/public/ext/i18n/')) {
+      observedI18nPublicUrls.push(reqUrl);
     }
   };
-  page.on('request', captureCaptchaRequest);
+  page.on('request', captureLoginGuardRequest);
 
   let loginConfig: LoginConfigResponse;
   try {
@@ -1193,8 +1314,12 @@ export async function loginThroughUi(
       observedCaptchaUrls,
       `${variant} 在 captchaEnabled=false 时不应发送冗余 GET /admin/auth/captcha 请求`,
     ).toHaveLength(0);
+    expect(
+      observedI18nPublicUrls,
+      `${variant} 在 ext=off 下打开登录页不应发起 /public/ext/i18n/** 请求`,
+    ).toHaveLength(0);
   } finally {
-    page.off('request', captureCaptchaRequest);
+    page.off('request', captureLoginGuardRequest);
   }
 
   // 2. 多租户开启时填写租户编码，随后录入账号与密码并点击提交

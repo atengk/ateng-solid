@@ -46,6 +46,8 @@ import {
   verifyAuditDiffExtOffEndpointsRejected,
   verifySsoServerExtOffEndpointsRejected,
   verifyDocumentExtOffEndpointsRejected,
+  verifyI18nExtOffEndpointsRejected,
+  verifyI18nExtOffPagesNotFound,
   verifyWorkflowExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
 import {
@@ -270,6 +272,7 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
     );
     await expect(page.getByTestId('openapi-header-trigger')).toHaveCount(0);
     await expect(page.getByTestId('task-center-header-trigger')).toHaveCount(0);
+    await expect(page.getByTestId('i18n-locale-switcher')).toHaveCount(0);
     for (const gwDocOffPath of ['/swagger-ui/index.html', '/v3/api-docs']) {
       const gwDocOffRaw = await probeAdminApi.fetchRaw('GET', gwDocOffPath);
       const gwDocOffBody = (await gwDocOffRaw.json().catch(() => ({}))) as { code?: number };
@@ -364,6 +367,13 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       { checkGatewayAnonymous: true },
     );
 
+    await verifyI18nExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
+
     await verifyCoreSystemPagesThroughUi(page, {
       deptName,
       roleName,
@@ -372,6 +382,8 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       maskedPhonePrefix: phone.slice(0, 3),
       maskedPhoneSuffix: phone.slice(-4),
     });
+
+    await verifyI18nExtOffPagesNotFound(page);
 
     // 2. 绕过网关直击 cloud-auth (28101) 与 cloud-system (28102)，校验缺 SA-SAME-TOKEN 返 403 零信任拦截
     await verifyDirectShellSameTokenZeroTrust(directCtx, {
