@@ -9770,8 +9770,8 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
   ].join('\n');
   assert.equal(removePnpmCatalogDependencies(rawWsYaml, ['nonexistent']), rawWsYaml);
   const prunedWsYaml = removePnpmCatalogDependencies(rawWsYaml, ['markdown-it', 'dompurify']);
-  assert.equal(prunedWsYaml.includes('  dompurify: ^3.5.1\n'), false);
-  assert.equal(prunedWsYaml.includes('  markdown-it: ^15.1.0\n'), false);
+  assert.equal(prunedWsYaml.includes('\n  dompurify: ^3.5.1\n'), false);
+  assert.equal(prunedWsYaml.includes('\n  markdown-it: ^15.1.0\n'), false);
   assert.equal(prunedWsYaml.includes("  'markdown-it': ^15.1.0"), true);
   assert.equal(prunedWsYaml.includes('    dompurify: ^3.5.1'), true);
   assert.equal(prunedWsYaml.includes("  '@vue/shared': ^3.5.44"), true);
@@ -9895,8 +9895,8 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
     assert.equal(Object.hasOwn(vbenPkg.dependencies || {}, 'markdown-it'), false);
     assert.equal(vbenPkg.dependencies.vue, 'catalog:');
     const vbenWsYaml = fs.readFileSync(path.join(tmpVbenDir, 'pnpm-workspace.yaml'), 'utf8');
-    assert.equal(vbenWsYaml.includes('  dompurify: ^3.5.1\n'), false);
-    assert.equal(vbenWsYaml.includes('  markdown-it: ^15.1.0\n'), false);
+    assert.equal(vbenWsYaml.includes('\n  dompurify: ^3.5.1\n'), false);
+    assert.equal(vbenWsYaml.includes('\n  markdown-it: ^15.1.0\n'), false);
     assert.equal(vbenWsYaml.includes('  pinia: ^4.0.2'), true);
   } finally {
     fs.rmSync(tmpWebDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
