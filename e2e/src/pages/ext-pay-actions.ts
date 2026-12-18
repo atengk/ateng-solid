@@ -18,14 +18,16 @@ import { unwrapResultResponse } from './org-ui-shared';
  */
 
 async function closeActiveDrawer(page: Page, contentLocator?: Locator): Promise<void> {
-  const elCloseBtn = page.locator('.el-drawer__close-btn:visible').last();
+  const elCloseBtn = page
+    .locator('.el-drawer__close-btn:visible, .at-drawer__close-btn:visible, .el-dialog__headerbtn:visible, .at-dialog__close-btn:visible')
+    .last();
   if (await elCloseBtn.isVisible().catch(() => false)) {
     await elCloseBtn.click();
   } else {
     const visibleDialog = page.locator('[role="dialog"]:visible').last();
     if (await visibleDialog.isVisible().catch(() => false)) {
       const ariaCloseBtn = visibleDialog
-        .locator('button[aria-label*="关闭"], button[aria-label*="Close" i]')
+        .locator('button[aria-label*="关闭"], button[aria-label*="Close" i], button[title="关闭"], button[title*="Close" i]')
         .last();
       if (await ariaCloseBtn.isVisible().catch(() => false)) {
         await ariaCloseBtn.click();

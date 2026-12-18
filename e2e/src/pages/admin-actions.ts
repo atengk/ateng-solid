@@ -1562,25 +1562,26 @@ export async function verifyAndUpdateProfileThroughUi(
  * 优先点击侧栏导航菜单项进入目标视图；菜单不可见时回退直接导航路由。
  *
  * @param page      Playwright 页面实例
- * @param menuLabel 目标菜单显示文本
+ * @param menuLabel 目标菜单显示文本或匹配正则
  * @param routePath 兜底直达路由路径
  */
 export async function navigateMenuOrUrl(
   page: Page,
-  menuLabel: string,
+  menuLabel: string | RegExp,
   routePath: string,
 ): Promise<void> {
-  const menuItem = page.getByRole('menuitem', { name: menuLabel, exact: true }).first();
+  const nameOpts = typeof menuLabel === 'string' ? { name: menuLabel, exact: true } : { name: menuLabel };
+  const menuItem = page.getByRole('menuitem', nameOpts).first();
   if (await menuItem.isVisible().catch(() => false)) {
-    await menuItem.click();
+    await menuItem.click({ timeout: 10_000 });
     return;
   }
   const navButton = page
     .locator('aside, nav[aria-label="主导航"], [role="menu"]')
-    .getByRole('button', { name: menuLabel, exact: true })
+    .getByRole('button', nameOpts)
     .first();
   if (await navButton.isVisible().catch(() => false)) {
-    await navButton.click();
+    await navButton.click({ timeout: 10_000 });
     return;
   }
   await page.goto(routePath);

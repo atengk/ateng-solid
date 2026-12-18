@@ -19,7 +19,7 @@
 - **基础状态码（`CommonResultCode`）**：`200` 成功、`400` 参数/请求非法、`401` 未登录或令牌失效、`403` 无权限、`404` 不存在、`409` 唯一键或乐观锁冲突、`429` 限流、`500` 系统繁忙（严禁透传 SQL 或 Java 堆栈）。
 - **前端解包**：`@atengk/core` `http` 默认解包直接返回 `Promise<T>`；遇 `401` 自动清空凭据并触发 `onUnauthorized`；非 `200` 转译为带 `code`、`msg`、`traceId` 的 `BusinessException`。
 
-### 2.2 6 位分段业务错误码（避开底座 `200~503`、`40003`、`50000~62999`、`63001~` `ateng-boot-mfa`、`64001~` `ateng-boot-webhook`、`65001~` `ateng-boot-workflow`、`66001~` `ateng-boot-audit-diff`、`67001~` `ateng-boot-oauth2-server`、`68001~` `ateng-boot-i18n`）
+### 2.2 6 位分段业务错误码（避开底座 `200~503`、`40003`、`50000~62999`、`63001~` `ateng-boot-mfa`、`64001~` `ateng-boot-webhook`、`65001~` `ateng-boot-workflow`、`66001~` `ateng-boot-audit-diff`、`67001~` `ateng-boot-oauth2-server`、`68001~` `ateng-boot-i18n`、`69001~` `ateng-boot-milvus`）
 - `100000 ~ 100999`：`common`（通用校验、幂等、限流、数据权限、文件处理）
 - `101000 ~ 101999`：`auth`（登录认证、验证码、防爆破锁定、会话治理）
 - `102000 ~ 102999`：`system`（租户/套餐、用户、角色、菜单、部门、岗位、字典、参数）

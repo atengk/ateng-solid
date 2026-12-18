@@ -1,7 +1,6 @@
 import { request as playwrightRequest } from '@playwright/test';
 import { SolidApiClient, type RouteMenuResponse } from '../../src/clients/api-client';
 import { assertCloudInternalShellsReady } from '../../src/clients/cloud-probe-client';
-import { DictConfigAuditApiClient } from '../../src/clients/dict-config-audit-api-client';
 import { ExtI18nApiClient } from '../../src/clients/ext-i18n-api-client';
 import { RbacApiClient, type MenuTreeNode } from '../../src/clients/rbac-api-client';
 import { TenantGovernanceApi } from '../../src/clients/tenant-api-client';
@@ -99,7 +98,11 @@ test.describe('ext-i18n 动态多语言治理离线双态双端黑盒闭环 @ext
     }
 
     const reqCtx = await playwrightRequest.newContext();
-    registerCleanup(async () => reqCtx.dispose());
+    const anonReqCtx = await playwrightRequest.newContext();
+    registerCleanup(async () => {
+      await anonReqCtx.dispose();
+      await reqCtx.dispose();
+    });
 
     const baseApi = new SolidApiClient(reqCtx, e2eConfig.apiBaseUrl);
     const [captchaProbe, loginConfig] = await Promise.all([
@@ -177,9 +180,9 @@ test.describe('ext-i18n 动态多语言治理离线双态双端黑盒闭环 @ext
     expect(Number(langManageMenu?.platform_only ?? 0), '64002 必须为 platform_only=1').toBe(1);
 
     // 场景 2：触发一次冷读取前/后扫描共享 Redis L2 桶，严禁存在 __ATENG_I18N_EMPTY__ 空哨兵
-    const anonI18n = new ExtI18nApiClient(baseApi, reqCtx, e2eConfig.apiBaseUrl, { tenantId: '0' });
+    const anonI18n = new ExtI18nApiClient(baseApi, anonReqCtx, e2eConfig.apiBaseUrl, { tenantId: '0' });
     await anonI18n.getPublicBundle({ lang: 'en-US' });
-    const i18nRedisKeys = await redis.scanKeys('i18n:*', 200);
+    const i18nRedisKeys = await redis.scanKeys('i18n:0:*', 200);
     const scannedRedisEntries: Array<{ key: string; value: string }> = [];
     for (const fullKey of i18nRedisKeys) {
       if (fullKey.includes('excel:feedback:')) {
@@ -203,7 +206,7 @@ test.describe('ext-i18n 动态多语言治理离线双态双端黑盒闭环 @ext
     assertPublicI18nCacheHeaders(langNeg.headers, 'en-US', 'GET /public/ext/i18n/languages');
 
     // 匿名请求故意伪造 X-Tenant-Id: 999999，后端与网关必须锁定 tenantId=0
-    const forgedClient = new ExtI18nApiClient(baseApi, reqCtx, e2eConfig.apiBaseUrl, {
+    const forgedClient = new ExtI18nApiClient(baseApi, anonReqCtx, e2eConfig.apiBaseUrl, {
       tenantId: '999999',
     });
     const anonBundle = await forgedClient.getPublicBundle({ lang: 'en-US' });
@@ -458,7 +461,6 @@ test.describe('ext-i18n 动态多语言治理离线双态双端黑盒闭环 @ext
       await superI18n.refreshCache('en-US').catch(() => {});
     });
 
-    const superDictClient = new DictConfigAuditApiClient(superApi);
     await superI18n.updateMessage(enumMsgId, { messageValue: 'Active_E2E', status: 0 });
     await expect
       .poll(
@@ -474,11 +476,14 @@ test.describe('ext-i18n 动态多语言治理离线双态双端黑盒闭环 @ext
       )
       .toBe('Active_E2E');
     await superI18n.updateMessage(enumMsgId, { messageValue: originalEnumVal, status: 0 });
-    const restoredEnums = superDictClient.withAuth(superLogin.tokenValue, '0');
     await expect
       .poll(
         async () => {
-          const items = await restoredEnums.withAuth(superLogin.tokenValue, '0').getEnumByName('commonStatus');
+          const items = await superApi.call<Array<{ code: string | number; label: string }>>(
+            'GET',
+            '/admin/system/enums/commonStatus',
+            { headers: { 'X-Locale': 'en-US' } },
+          );
           return items.find((opt) => String(opt.code) === '0')?.label ?? '';
         },
         { timeout: 10_000, intervals: [200, 500, 1000], message: '等待静态枚举恢复为原值' },
@@ -511,15 +516,12 @@ test.describe('ext-i18n 动态多语言治理离线双态双端黑盒闭环 @ext
     const obsBundle = await obsSuperI18n.getPublicBundle({ lang: 'en-US' });
     expect(String(obsBundle.data?.tenantId)).toBe(tenantB.tenantId);
     expect(obsBundle.data?.messages['ui.login.title']).toBe(tenantOverrideVal1);
-    await obsSuperI18n.createMessageExpectError(
-      {
-        localeCode: 'en-US',
-        category: 'UI',
-        messageKey: 'ui.login.subtitle',
-        messageValue: 'Blocked Obs',
-      },
+    await obsSuperI18n.updateMessageExpectError(
+      '64500',
+      { messageValue: 'Blocked Obs' },
       [EXT_I18N_CODES.PLATFORM_MESSAGE_PROTECTED],
     );
+    await obsSuperI18n.deleteMessagesExpectError(['64500'], [EXT_I18N_CODES.PLATFORM_MESSAGE_PROTECTED]);
 
     // 匿名未认证仍读平台基线
     const stillBaselineBundle = await anonI18n.getPublicBundle({ lang: 'en-US' });
@@ -644,8 +646,7 @@ test.describe('ext-i18n 动态多语言治理离线双态双端黑盒闭环 @ext
     const feedbackWorkbook = parseXlsxBuffer(Buffer.from(await ownFeedbackResp.body()));
     expect(feedbackWorkbook.sheets.length).toBeGreaterThanOrEqual(1);
 
-    const stolenFeedbackResp = await superI18n.downloadFeedbackRaw(badExcelRes.feedbackToken!);
-    expect(stolenFeedbackResp.status(), '跨人越权下载 feedbackToken 必须返回 403').toBe(403);
+    await superI18n.downloadFeedbackExpectError(badExcelRes.feedbackToken!, [403]);
 
     // 验证 MISSING_TEMPLATE 导出表头契约 1:1 对齐 7 列
     const missingExportResp = await superI18n.exportExcelRaw({

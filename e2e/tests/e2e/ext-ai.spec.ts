@@ -452,12 +452,12 @@ test.describe('ext-ai AI 知识库与企业助手离线多协议 Mock 双态双�
 
     // 校验 VO 掩码与 DB 密文落库
     assertNoSecretLeakage(JSON.stringify(chatModel), [tenantChatSecret], 'AiModelDetailVO');
-    const dbModelRow = await db.queryOne<{ api_key: string }>(
-      'SELECT api_key FROM ext_ai_model WHERE id = ? AND deleted = 0',
+    const dbModelRow = await db.queryOne<{ api_key_encrypted: string }>(
+      'SELECT api_key_encrypted FROM ext_ai_model WHERE id = ? AND deleted = 0',
       [chatModel.id],
     );
-    expect(dbModelRow?.api_key).toBeTruthy();
-    expect(dbModelRow?.api_key).not.toBe(tenantChatSecret);
+    expect(dbModelRow?.api_key_encrypted).toBeTruthy();
+    expect(dbModelRow?.api_key_encrypted).not.toBe(tenantChatSecret);
 
     // 留空 apiKey 更新名称后再次探活仍必须成功（掩码保留原密文）
     const updatedChatModel = await tBAi.updateModel(chatModel.id, {
@@ -628,33 +628,16 @@ test.describe('ext-ai AI 知识库与企业助手离线多协议 Mock 双态双�
     });
 
     // 伪装魔数拦截（123014）与同库重复内容拦截（123013）
-    const fakePdfInit = await tBAi.uploadInitDoc(kb1.id, {
-      filename: `disguised-${suffix}.pdf`,
-      fileSize: createDisguisedFakePdfBytes().length,
-    });
-    if (fakePdfInit.uploadMode === 'SERVER_PROXY') {
-      await tBAi.uploadDocPart(fakePdfInit.uploadToken, 1, createDisguisedFakePdfBytes());
-    }
-    await tBAi.expectError(
-      'POST',
-      `/admin/ext/ai/kbs/${kb1.id}/docs/upload-commit`,
+    await tBAi.uploadKbDocumentExpectCommitError(
+      kb1.id,
+      `disguised-${suffix}.pdf`,
+      createDisguisedFakePdfBytes(),
       [EXT_AI_RESULT_CODES.AI_KB_DOC_FORMAT_INVALID],
-      { uploadToken: fakePdfInit.uploadToken },
     );
 
-    const dupInit = await tBAi.uploadInitDoc(kb1.id, {
-      filename: `dup-${docMdName}`,
-      fileSize: mdBytes.length,
-    });
-    if (dupInit.uploadMode === 'SERVER_PROXY') {
-      await tBAi.uploadDocPart(dupInit.uploadToken, 1, mdBytes);
-    }
-    await tBAi.expectError(
-      'POST',
-      `/admin/ext/ai/kbs/${kb1.id}/docs/upload-commit`,
-      [EXT_AI_RESULT_CODES.AI_KB_DOC_DUPLICATE],
-      { uploadToken: dupInit.uploadToken },
-    );
+    await tBAi.uploadKbDocumentExpectCommitError(kb1.id, `dup-${docMdName}`, mdBytes, [
+      EXT_AI_RESULT_CODES.AI_KB_DOC_DUPLICATE,
+    ]);
 
     await Promise.all([
       tBAi.waitForKbDocStatus(kb1.id, mdDoc.id, 'READY'),
@@ -904,11 +887,12 @@ test.describe('ext-ai AI 知识库与企业助手离线多协议 Mock 双态双�
 
     // 动态读取当前已用次数，设为 used + 1：验证放行 1 次后第 2 次拦截 123023
     const summaryBeforeLimit = await u1Ai.getMyQuotaSummary();
+    const usedBeforeLimit = Number(summaryBeforeLimit.userDailyRequestsUsed ?? 0);
     await tBAi.upsertQuotaPolicy({
       scopeType: 'USER_OVERRIDE',
       targetUserId: u1UserId,
       modelId: '0',
-      dailyRequestLimit: summaryBeforeLimit.userDailyRequestsUsed + 1,
+      dailyRequestLimit: usedBeforeLimit + 1,
       remark: 'E2E精准+1限流阈值',
     });
     const allowedTurn = await u1Ai.streamChat({
@@ -917,6 +901,13 @@ test.describe('ext-ai AI 知识库与企业助手离线多协议 Mock 双态双�
     });
     expect(allowedTurn.isSse).toBe(true);
     assertNamedSseLifecycle(allowedTurn.events);
+
+    await expect
+      .poll(
+        async () => Number((await u1Ai.getMyQuotaSummary()).userDailyRequestsUsed ?? 0),
+        { timeout: 10_000, intervals: [150, 300, 500], message: '等待异步配额记账增量落账' },
+      )
+      .toBeGreaterThanOrEqual(usedBeforeLimit + 1);
 
     const exceededTurn = await u1Ai.streamChat({
       assistantId: ragAssistant.id,
@@ -975,9 +966,15 @@ test.describe('ext-ai AI 知识库与企业助手离线多协议 Mock 双态双�
       }
     }
 
-    // 审计接口写请求返回 405
+    // 审计接口写请求返回 405（HTTP 405 或统一异常信封 code=405）
     const auditWriteRaw = await tBApi.fetchRaw('POST', '/admin/ext/ai/audit/logs/page', { data: {} });
-    expect([405, 404]).toContain(auditWriteRaw.status());
+    if ([405, 404].includes(auditWriteRaw.status())) {
+      expect([405, 404]).toContain(auditWriteRaw.status());
+    } else {
+      expect(auditWriteRaw.status()).toBe(200);
+      const auditWriteEnv = (await auditWriteRaw.json()) as { code?: number };
+      expect([405, 404]).toContain(auditWriteEnv.code);
+    }
 
     // 在 UI 访问配额与审计双页签
     await openExtAiQuotaPage(page);

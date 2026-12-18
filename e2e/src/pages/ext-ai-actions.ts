@@ -19,24 +19,26 @@ import { selectDropdownOption, unwrapResultResponse } from './org-ui-shared';
  */
 
 async function closeActiveOverlay(page: Page, contentLocator?: Locator): Promise<void> {
-  const elDrawerClose = page.locator('.el-drawer__close-btn:visible').last();
-  const elDialogClose = page.locator('.el-dialog__headerbtn:visible').last();
+  const elDrawerClose = page.locator('.el-drawer__close-btn:visible, .at-drawer__close-btn:visible').last();
+  const elDialogClose = page.locator('.el-dialog__headerbtn:visible, .at-dialog__close-btn:visible').last();
   if (await elDrawerClose.isVisible().catch(() => false)) {
-    await elDrawerClose.click();
+    await elDrawerClose.click({ timeout: 10_000 });
   } else if (await elDialogClose.isVisible().catch(() => false)) {
-    await elDialogClose.click();
+    await elDialogClose.click({ timeout: 10_000 });
   } else {
     const visibleDialog = page.locator('[role="dialog"]:visible').last();
     if (await visibleDialog.isVisible().catch(() => false)) {
       const ariaCloseBtn = visibleDialog
-        .locator('button[aria-label*="关闭"], button[aria-label*="Close" i], .ant-modal-close, .ant-drawer-close')
+        .locator(
+          'button[aria-label*="关闭"], button[aria-label*="Close" i], button[title="关闭"], button[title*="Close" i], .ant-modal-close, .ant-drawer-close',
+        )
         .last();
       if (await ariaCloseBtn.isVisible().catch(() => false)) {
-        await ariaCloseBtn.click();
+        await ariaCloseBtn.click({ timeout: 10_000 });
       } else {
         const headerCloseBtn = visibleDialog.locator(':scope > div:first-child button').last();
         if (await headerCloseBtn.isVisible().catch(() => false)) {
-          await headerCloseBtn.click();
+          await headerCloseBtn.click({ timeout: 10_000 });
         }
       }
     }
@@ -111,6 +113,7 @@ export async function openExtAiChatPage(page: Page): Promise<void> {
   const availPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes('/admin/ext/ai/assistants/available') && resp.request().method() === 'GET',
+    { timeout: 15_000 },
   );
   await navigateMenuOrUrl(page, '智能对话', '/ext/ai/chat');
   await expect(page.getByTestId('ext-ai-chat-page')).toBeVisible({ timeout: 15_000 });
@@ -126,6 +129,7 @@ export async function openExtAiChatPage(page: Page): Promise<void> {
 export async function openExtAiKbPage(page: Page): Promise<void> {
   const kbPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/ai/kbs/page') && resp.request().method() === 'GET',
+    { timeout: 15_000 },
   );
   await navigateMenuOrUrl(page, '知识库', '/ext/ai/kb');
   await expect(page.getByTestId('ext-ai-kb-page')).toBeVisible({ timeout: 15_000 });
@@ -140,6 +144,7 @@ export async function openExtAiAssistantPage(page: Page): Promise<void> {
   const assistantPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes('/admin/ext/ai/assistants/page') && resp.request().method() === 'GET',
+    { timeout: 15_000 },
   );
   await navigateMenuOrUrl(page, '助手与提示词', '/ext/ai/assistant');
   await expect(page.getByTestId('ext-ai-assistant-page')).toBeVisible({ timeout: 15_000 });
@@ -157,6 +162,7 @@ export async function openExtAiModelPage(
 ): Promise<void> {
   const modelPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/ai/models/page') && resp.request().method() === 'GET',
+    { timeout: 15_000 },
   );
   await navigateMenuOrUrl(page, '模型管理', '/ext/ai/model');
   await expect(page.getByTestId('ext-ai-model-page')).toBeVisible({ timeout: 15_000 });
@@ -181,6 +187,7 @@ export async function openExtAiQuotaPage(page: Page): Promise<void> {
   const quotaPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes('/admin/ext/ai/quotas/policies') && resp.request().method() === 'GET',
+    { timeout: 15_000 },
   );
   await navigateMenuOrUrl(page, '配额与审计', '/ext/ai/quota');
   await expect(page.getByTestId('ext-ai-quota-page')).toBeVisible({ timeout: 15_000 });
@@ -200,12 +207,13 @@ export async function switchAssistantPageTab(
     const promptPromise = page.waitForResponse(
       (resp) =>
         resp.url().includes('/admin/ext/ai/prompts/page') && resp.request().method() === 'GET',
+      { timeout: 15_000 },
     );
-    await root.getByRole('tab', { name: /版本化提示词/ }).click();
+    await root.getByRole('tab', { name: /版本化提示词/ }).click({ timeout: 10_000 });
     await unwrapResultResponse(await promptPromise, '切换至版本化提示词页签');
     await expect(page.getByTestId('ai-prompt-table')).toBeVisible({ timeout: 10_000 });
   } else {
-    await root.getByRole('tab', { name: /企业助手/ }).click();
+    await root.getByRole('tab', { name: /企业助手/ }).click({ timeout: 10_000 });
     await expect(page.getByTestId('ai-assistant-table')).toBeVisible({ timeout: 10_000 });
   }
 }
@@ -222,12 +230,14 @@ export async function switchQuotaPageTab(
     const summaryPromise = page.waitForResponse(
       (resp) =>
         resp.url().includes('/admin/ext/ai/audit/summary') && resp.request().method() === 'GET',
+      { timeout: 15_000 },
     );
     const logsPromise = page.waitForResponse(
       (resp) =>
         resp.url().includes('/admin/ext/ai/audit/logs/page') && resp.request().method() === 'GET',
+      { timeout: 15_000 },
     );
-    await root.getByRole('tab', { name: /只读.*审计/ }).click();
+    await root.getByRole('tab', { name: /只读.*审计/ }).click({ timeout: 10_000 });
     await Promise.all([
       unwrapResultResponse(await summaryPromise, '加载 AI 审计汇总'),
       unwrapResultResponse(await logsPromise, '加载 AI 审计台账'),
@@ -235,7 +245,7 @@ export async function switchQuotaPageTab(
     await expect(page.getByTestId('ai-audit-summary-cards')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('ai-audit-table')).toBeVisible({ timeout: 10_000 });
   } else {
-    await root.getByRole('tab', { name: /双层配额策略/ }).click();
+    await root.getByRole('tab', { name: /双层配额策略/ }).click({ timeout: 10_000 });
     await expect(page.getByTestId('ai-quota-policy-table')).toBeVisible({ timeout: 10_000 });
   }
 }
@@ -253,22 +263,38 @@ export async function inspectKbDrawerSearchThroughUi(
   await expect(page.getByTestId('ai-kb-table')).toContainText(kbName, { timeout: 10_000 });
   const row = page.locator('[data-testid="ai-kb-table"] tr').filter({ hasText: kbName }).first();
   const detailBtnName = variant === 'admin-web-vben' ? '详情' : '管理内容';
+  let detailBtn = row.getByRole('button', { name: detailBtnName });
+  if ((await detailBtn.count()) === 0) {
+    const rowId = await row.getAttribute('rowid');
+    if (rowId) {
+      detailBtn = page
+        .locator(`[data-testid="ai-kb-table"] .vxe-table--fixed-right-wrapper tr[rowid="${rowId}"]`)
+        .getByRole('button', { name: detailBtnName });
+    } else {
+      detailBtn = page
+        .locator('[data-testid="ai-kb-table"]')
+        .getByRole('button', { name: detailBtnName })
+        .first();
+    }
+  }
   const docsPromise = page.waitForResponse(
     (resp) => resp.url().includes('/docs/page') && resp.request().method() === 'GET',
+    { timeout: 15_000 },
   );
-  await row.getByRole('button', { name: detailBtnName }).click();
+  await detailBtn.click({ timeout: 10_000 });
   const drawer = page.getByTestId('ai-kb-detail-drawer');
   await expect(drawer).toBeVisible({ timeout: 10_000 });
   await unwrapResultResponse(await docsPromise, '加载知识库文档列表');
   await expect(drawer.getByTestId('ai-kb-doc-table')).toBeVisible({ timeout: 10_000 });
 
-  await drawer.getByRole('tab', { name: '召回命中测试' }).click();
+  await drawer.getByRole('tab', { name: '召回命中测试' }).click({ timeout: 10_000 });
   await expect(drawer.getByTestId('ai-kb-search-test-input')).toBeVisible({ timeout: 10_000 });
   await drawer.getByTestId('ai-kb-search-test-input').fill(searchQuery);
   const searchRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/search-test') && resp.request().method() === 'POST',
+    { timeout: 15_000 },
   );
-  await drawer.getByTestId('ai-kb-search-test-btn').click();
+  await drawer.getByTestId('ai-kb-search-test-btn').click({ timeout: 10_000 });
   await unwrapResultResponse(await searchRespPromise, '知识库界面召回测试');
   await expect(drawer).toContainText(expectedHitSnippet, { timeout: 10_000 });
 
@@ -288,13 +314,18 @@ export async function verifyChatStreamAndCitationThroughUi(
     expectedSnippetFragment: string;
   },
 ): Promise<{ sessionId: string; assistantMessageId: string }> {
-  const newSessionBtn = page.getByTestId('ai-chat-new-session-btn');
-  await expect(newSessionBtn).toBeVisible({ timeout: 10_000 });
-  await newSessionBtn.click();
-
   if (options.assistantName) {
     await selectDropdownOption(page, variant, 'ai-chat-assistant-select', options.assistantName);
   }
+
+  const newSessionBtn = page.getByTestId('ai-chat-new-session-btn');
+  await expect(newSessionBtn).toBeVisible({ timeout: 10_000 });
+  const createSessionPromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/ext/ai/sessions') && resp.request().method() === 'POST',
+    { timeout: 15_000 },
+  );
+  await newSessionBtn.click({ timeout: 10_000 });
+  await unwrapResultResponse(await createSessionPromise, '新建 AI 对话会话');
 
   const input = page.getByTestId('ai-chat-input');
   await expect(input).toBeVisible({ timeout: 10_000 });
@@ -302,8 +333,9 @@ export async function verifyChatStreamAndCitationThroughUi(
 
   const streamRespPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/ai/chat/stream') && resp.request().method() === 'POST',
+    { timeout: 30_000 },
   );
-  await page.getByTestId('ai-chat-send-btn').click();
+  await page.getByTestId('ai-chat-send-btn').click({ timeout: 10_000 });
   const streamResp = await streamRespPromise;
   expect(streamResp.status(), '对话流式接口应返回 HTTP 200').toBe(200);
   const headers = streamResp.headers();
@@ -323,7 +355,7 @@ export async function verifyChatStreamAndCitationThroughUi(
   // 校验思考链折叠按钮存在并可点击切换
   const reasoningToggle = page.locator('[data-testid^="ai-chat-reasoning-toggle-"]').last();
   await expect(reasoningToggle).toBeVisible({ timeout: 10_000 });
-  await reasoningToggle.click();
+  await reasoningToggle.click({ timeout: 10_000 });
 
   // 校验引文面板与点击 `[1]` / 引文按钮弹出溯源抽屉
   const citationsPanel = page.locator('[data-testid^="ai-chat-citations-panel-"]').last();
@@ -331,7 +363,7 @@ export async function verifyChatStreamAndCitationThroughUi(
   const panelTestId = (await citationsPanel.getAttribute('data-testid')) ?? '';
   const assistantMessageId = panelTestId.replace('ai-chat-citations-panel-', '');
   await expect(citationsPanel).toContainText(options.expectedCitationDocName);
-  await citationsPanel.locator('button').first().click();
+  await citationsPanel.locator('button').first().click({ timeout: 10_000 });
 
   const citationDrawerBody = page.getByTestId('ai-citation-drawer-body');
   await expect(citationDrawerBody).toBeVisible({ timeout: 10_000 });
@@ -345,8 +377,9 @@ export async function verifyChatStreamAndCitationThroughUi(
   await expect(regenBtn).toBeVisible({ timeout: 10_000 });
   const regenPromise = page.waitForResponse(
     (resp) => resp.url().includes('/admin/ext/ai/chat/stream') && resp.request().method() === 'POST',
+    { timeout: 30_000 },
   );
-  await regenBtn.click();
+  await regenBtn.click({ timeout: 10_000 });
   expect((await regenPromise).status()).toBe(200);
   await expect(page.getByTestId('ai-chat-send-btn')).toBeVisible({ timeout: 30_000 });
   await expect(messagesBox).toContainText('根据知识库', { timeout: 15_000 });
@@ -355,11 +388,12 @@ export async function verifyChatStreamAndCitationThroughUi(
   await page.reload();
   await expect(page.getByTestId('ext-ai-chat-page')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('ai-chat-session-list')).toBeVisible({ timeout: 10_000 });
-  const sessionItem = page
-    .locator('[data-testid="ai-chat-session-list"] li button, [data-testid="ai-chat-session-list"] li')
-    .first();
+  const sessionItem =
+    variant === 'admin-web-vben'
+      ? page.locator('[data-testid="ai-chat-session-list"] li').first()
+      : page.locator('[data-testid="ai-chat-session-list"] li button').first();
   await expect(sessionItem).toBeVisible({ timeout: 10_000 });
-  await sessionItem.click();
+  await sessionItem.click({ timeout: 10_000 });
   await expect(page.getByTestId('ai-chat-messages')).toContainText('根据知识库', {
     timeout: 15_000,
   });

@@ -912,22 +912,20 @@ export class ExtAiApiClient {
     );
   }
 
-  /**
-   * 完整执行知识库文档三模自适应上传（`upload-init` ➔ 直传/分片 ➔ `upload-commit`）。
-   */
-  async uploadKbDocument(
-    kbId: string,
-    filename: string,
-    content: Buffer,
-    docName?: string,
-  ): Promise<AiKbDocVO> {
-    const initVo = await this.uploadInitDoc(kbId, { filename, fileSize: content.length });
+  private async uploadPayloadByInit(initVo: AiKbUploadInitVO, content: Buffer): Promise<void> {
     if (initVo.uploadMode === 'PRESIGNED_SINGLE') {
       if (!initVo.uploadUrl) {
         throw new Error('PRESIGNED_SINGLE 缺少 uploadUrl');
       }
       const headers = new Headers(initVo.uploadHeaders ?? {});
-      for (const forbidden of ['authorization', 'cookie', 'host', 'content-length', 'satoken-admin', 'x-tenant-id']) {
+      for (const forbidden of [
+        'authorization',
+        'cookie',
+        'host',
+        'content-length',
+        'satoken-admin',
+        'x-tenant-id',
+      ]) {
         headers.delete(forbidden);
       }
       const putResp = await fetch(initVo.uploadUrl, {
@@ -938,7 +936,9 @@ export class ExtAiApiClient {
         signal: AbortSignal.timeout(45_000),
       });
       expect(putResp.ok, `预签名直传失败: HTTP ${putResp.status}`).toBe(true);
-    } else if (initVo.uploadMode === 'PRESIGNED_MULTIPART') {
+      return;
+    }
+    if (initVo.uploadMode === 'PRESIGNED_MULTIPART') {
       const partSize = initVo.partSize > 0 ? initVo.partSize : 4 * 1024 * 1024;
       const parts = initVo.partUrls ?? [];
       for (const partMeta of parts) {
@@ -950,21 +950,55 @@ export class ExtAiApiClient {
           credentials: 'omit',
           signal: AbortSignal.timeout(45_000),
         });
-        expect(putResp.ok, `预签名分片 ${partMeta.partNumber} 上传失败: HTTP ${putResp.status}`).toBe(true);
+        expect(putResp.ok, `预签名分片 ${partMeta.partNumber} 上传失败: HTTP ${putResp.status}`).toBe(
+          true,
+        );
       }
-    } else {
-      const partSize = initVo.partSize > 0 ? initVo.partSize : 4 * 1024 * 1024;
-      const totalParts = Math.max(1, initVo.totalParts || Math.ceil(content.length / partSize));
-      for (let partNumber = 1; partNumber <= totalParts; partNumber += 1) {
-        const start = (partNumber - 1) * partSize;
-        const end = Math.min(content.length, start + partSize);
-        await this.uploadDocPart(initVo.uploadToken, partNumber, content.subarray(start, end));
-      }
+      return;
     }
+    const partSize = initVo.partSize > 0 ? initVo.partSize : 4 * 1024 * 1024;
+    const totalParts = Math.max(1, initVo.totalParts || Math.ceil(content.length / partSize));
+    for (let partNumber = 1; partNumber <= totalParts; partNumber += 1) {
+      const start = (partNumber - 1) * partSize;
+      const end = Math.min(content.length, start + partSize);
+      await this.uploadDocPart(initVo.uploadToken, partNumber, content.subarray(start, end));
+    }
+  }
+
+  /**
+   * 完整执行知识库文档三模自适应上传（`upload-init` ➔ 直传/分片 ➔ `upload-commit`）。
+   */
+  async uploadKbDocument(
+    kbId: string,
+    filename: string,
+    content: Buffer,
+    docName?: string,
+  ): Promise<AiKbDocVO> {
+    const initVo = await this.uploadInitDoc(kbId, { filename, fileSize: content.length });
+    await this.uploadPayloadByInit(initVo, content);
     return this.uploadCommitDoc(kbId, {
       uploadToken: initVo.uploadToken,
       docName: docName ?? filename,
     });
+  }
+
+  /**
+   * 完成三模暂存传输后提交 `upload-commit` 并校验服务端返回预期业务错误码（如 123013 / 123014）。
+   */
+  async uploadKbDocumentExpectCommitError(
+    kbId: string,
+    filename: string,
+    content: Buffer,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    const initVo = await this.uploadInitDoc(kbId, { filename, fileSize: content.length });
+    await this.uploadPayloadByInit(initVo, content);
+    return this.expectError(
+      'POST',
+      `/admin/ext/ai/kbs/${encodeURIComponent(kbId)}/docs/upload-commit`,
+      expectedCodes,
+      { uploadToken: initVo.uploadToken, docName: filename },
+    );
   }
 
   async createManualDoc(

@@ -778,6 +778,35 @@
 
 ---
 
+### [B87] 高优先级 / 缺陷修复（第二阶段 Wave 3 P2 / Spec 10A 对账实测追加）：`ateng-boot-pay` 修复 `PayBillParser` 留空 `defaultCharset` 未自适应 UTF-8 / GBK（CSV/GZIP/ZIP 混编乱码）
+
+- **源码锚点**：`PayBillParser.java#L45-L185`（`parseCsvStream` / `parseGzipStream` / `parseZipStream`）
+- **期望通用改造**：① 显式传入 `defaultCharset != null` 时保持严格按调用方指定字符集解析；② `defaultCharset == null` 时以 `O(1)` 内存窗口（`BufferedInputStream` 预读固定字节后 `reset()` + 严格 UTF-8 `CharsetDecoder` 探测及 BOM 识别）对裸 CSV、GZIP 解压流及 ZIP 内各 `.csv` 条目流自适应识别 UTF-8 / GBK；③ ZIP 条目名兼容官方 GBK 归档与 UTF-8 归档。
+- **关联议题**：[`atengk/ateng-boot#1280`](https://github.com/atengk/ateng-boot/issues/1280)（服务 `ext-pay` 手工对账上传场景）
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1280`](https://github.com/atengk/ateng-boot/issues/1280)，提交 `72c0272a`，`ateng-boot-pay` 232 项全量单测及上层 `ext-pay` 双态双端 E2E 通过；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `detectCsvCharset`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+---
+
+### [B88] 高优先级 / 缺陷修复（第二阶段 Wave 3 P2 / 全量门禁实测追加）：`ateng-boot-milvus` 将 `MilvusResultCode` 全部 9 个状态码统一迁至 `69001~69009` 独立号段
+
+- **源码锚点**：`MilvusResultCode.java#L18-L58`
+- **现状与缺口**：`MilvusResultCode` 原定义的 `40011`（`COLLECTION_ALREADY_EXISTS`）、`40012`（`COLLECTION_NOT_LOADED`）、`40013`（`VECTOR_DIMENSION_MISMATCH`）与已发版 `StorageResultCode` 冲突，其余 `40310`、`40410`、`40411`、`50010~50012` 亦未落入独立模块号段，导致全应用 `ResultCodeSegmentTest.shouldHaveZeroCollisionAcrossSolidAndBoot` 失败。
+- **期望通用改造**：将 `MilvusResultCode` 全部 9 个枚举项统一迁移至空闲专属号段 `69001~69009`（`CLIENT_INIT_FAILED` ➔ `69001` 至 `OPERATION_FAILED` ➔ `69009`），并同步更新单元测试。
+- **关联议题**：[`atengk/ateng-boot#1281`](https://github.com/atengk/ateng-boot/issues/1281)
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1281`](https://github.com/atengk/ateng-boot/issues/1281)，提交 `cf032a79`，`ateng-boot-milvus` 137 项单测全过；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `69001~69009`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+---
+
+### [B89] 高优先级 / 缺陷修复（第二阶段 Wave 3 P2 / 全量门禁实测追加）：`ateng-boot-excel` 修复 `BatchValidationListener` 静态缓存已关闭 Spring 上下文 `Validator`
+
+- **源码锚点**：`BatchValidationListener.java#L57-L681`
+- **现状与缺口**：`BatchValidationListener` 将优先从 `SpringUtil.getBean(Validator.class)` 获取的容器绑定 `Validator`（持有 `SpringConstraintValidatorFactory`）永久写入 `static volatile Validator defaultValidator`；当单 JVM 跑完多个 Spring 上下文导致早期容器被缓存驱逐关闭后，后续 Excel 校验仍沿用已销毁容器，抛出 `NoSuchBeanDefinitionException: ConfigurationClassPostProcessor.importRegistry` 导致业务接口返回 `100005`。
+- **期望通用改造**：仅静态缓存与容器无关的纯 JSR-303 兜底 `Validator`；当 `SpringUtil.isInitialized()` 且目标上下文处于活跃态时每次动态从容器获取 `Validator`（已关闭或未注册时平滑降级到兜底校验器），并补充容器关闭/切换回归单测。
+- **关联议题**：[`atengk/ateng-boot#1282`](https://github.com/atengk/ateng-boot/issues/1282)
+- **核实状态**：- [ ] `ateng-boot dev` 已实现并关闭 Issue（[`atengk/ateng-boot#1282`](https://github.com/atengk/ateng-boot/issues/1282)，提交 `cf032a79`，`ateng-boot-excel` 211 项单测全过；已于隔离副本无痕刷新至本地 `1.2.2-SNAPSHOT` 并经 `javap` 验真 `resolveDefaultValidator`/`fallbackValidator`，待 `v1.2.2` 发布正式版并锁回后勾选）
+
+---
+
 ## 2. `ateng-cloud`（`1.1.1` 正式锁版 · 对齐 `ateng-boot:1.2.1`）
 
 > 经核查，`ateng-cloud` 已于 `2026-11-23` 发布 `v1.1.0`（`a8b9fe4`）至 Maven Central 并完成以下基础 8 项，随后已发布 **`v1.1.1`**（`d8d98c5`，对齐 `<ateng-boot.version>1.2.1</ateng-boot.version>`）收口全部 **`C7` ~ `C12`**，`ateng-solid-server` 已正式锁版 `1.1.1`：

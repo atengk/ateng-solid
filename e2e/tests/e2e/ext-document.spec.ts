@@ -346,6 +346,18 @@ test.describe('ext-document 文档中心离线 Mock Gotenberg 双态双端黑盒
     });
     expect(clonedTpl.isShared).toBe(false);
     expect(clonedTpl.canManage).toBe(true);
+    await tBDoc.updateTemplate(clonedTpl.id, {
+      templateName: clonedTpl.templateName,
+      category: clonedTpl.category ?? undefined,
+      description: clonedTpl.description ?? undefined,
+      defaultRetentionPolicy: clonedTpl.defaultRetentionPolicy,
+      fieldSchema: clonedTpl.fieldSchema.map((field) =>
+        field.name === 'seal'
+          ? { ...field, label: field.label || '公章', renderKind: 'FLOATING_SEAL' }
+          : field,
+      ),
+      version: clonedTpl.version,
+    });
     expect((await tCDoc.pageTemplates({ templateCode: clonedTplCode })).records).toHaveLength(0);
 
     // 印章防伪（伪装 SVG -> 124011）与个人隐私隔离（124010）

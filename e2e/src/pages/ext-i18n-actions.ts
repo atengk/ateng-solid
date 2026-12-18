@@ -54,6 +54,7 @@ export async function switchLocaleThroughUi(page: Page, targetLocale: string): P
     timeout: 10_000,
   });
 
+  const isLoggedInWorkspace = !page.url().includes('/login');
   const bundlePromise = page
     .waitForResponse(
       (resp) =>
@@ -63,14 +64,23 @@ export async function switchLocaleThroughUi(page: Page, targetLocale: string): P
       { timeout: 15_000 },
     )
     .catch(() => null);
+  // 已登录工作台切换语种后还会重建动态路由并递增 localeRevision，必须等 /admin/auth/routes 完成后再进入下一步交互
+  const routesPromise = isLoggedInWorkspace
+    ? page
+        .waitForResponse(
+          (resp) => resp.url().includes('/admin/auth/routes') && resp.request().method() === 'GET',
+          { timeout: 15_000 },
+        )
+        .catch(() => null)
+    : Promise.resolve(null);
 
-  await switcher.click();
+  await switcher.click({ timeout: 10_000 });
   const option = page.getByTestId(`i18n-locale-option-${targetLocale}`).last();
   await expect(option, `语言切换菜单未呈现语种选项 ${targetLocale}`).toBeVisible({
     timeout: 8_000,
   });
-  await option.click();
-  await bundlePromise;
+  await option.click({ timeout: 10_000 });
+  await Promise.all([bundlePromise, routesPromise]);
 
   await expect
     .poll(
@@ -78,6 +88,11 @@ export async function switchLocaleThroughUi(page: Page, targetLocale: string): P
       { timeout: 10_000, message: `等待 html[lang] 切换至 ${targetLocale}` },
     )
     .toBe(targetLocale);
+
+  if (isLoggedInWorkspace) {
+    // 预留路由重建与 localeRevision 重挂载的微任务/渲染收敛窗口
+    await page.waitForTimeout(150);
+  }
 }
 
 /**
@@ -158,12 +173,32 @@ export async function loginPreservingLocaleThroughUi(
  * @param variant 目标管理端形态
  */
 export async function openExtI18nPage(page: Page, variant: AdminWebVariant): Promise<void> {
+  const targetLabel = /^(多语言管理|Multilingual)$/;
+  const hasVisibleMenu =
+    (await page.getByRole('menuitem', { name: targetLabel }).first().isVisible().catch(() => false)) ||
+    (await page
+      .locator('aside, nav[aria-label="主导航"], [role="menu"]')
+      .getByRole('button', { name: targetLabel })
+      .first()
+      .isVisible()
+      .catch(() => false));
+  if (!hasVisibleMenu) {
+    const dirLabel = /^(基础配置|系统设置|System Settings)$/;
+    const dirItem = page
+      .locator('aside, nav[aria-label="主导航"], [role="menu"]')
+      .getByText(dirLabel)
+      .first();
+    if (await dirItem.isVisible().catch(() => false)) {
+      await dirItem.click({ timeout: 5_000 }).catch(() => {});
+    }
+  }
+
   const langRespPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes('/admin/ext/i18n/languages') && resp.request().method() === 'GET',
     { timeout: 15_000 },
   );
-  await navigateMenuOrUrl(page, '多语言管理', '/ext/i18n');
+  await navigateMenuOrUrl(page, targetLabel, '/ext/i18n');
   expect((await langRespPromise).status(), `${variant} 多语言管理语种首屏应返回 200`).toBe(200);
   await expect(page.getByTestId('i18n-page')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId('i18n-tabs')).toBeVisible();
@@ -181,13 +216,15 @@ async function selectTargetLocaleInMessageTab(
   const selectHost = page.getByTestId('i18n-target-locale-select').first();
   await expect(selectHost).toBeVisible({ timeout: 10_000 });
 
-  const msgPagePromise = page.waitForResponse(
-    (resp) =>
-      resp.url().includes('/admin/ext/i18n/messages/page') && resp.request().method() === 'GET',
-    { timeout: 15_000 },
-  );
+  const msgPagePromise = page
+    .waitForResponse(
+      (resp) =>
+        resp.url().includes('/admin/ext/i18n/messages/page') && resp.request().method() === 'GET',
+      { timeout: 15_000 },
+    )
+    .catch(() => null);
 
-  await selectHost.click();
+  await selectHost.click({ timeout: 10_000 });
   const optionSelector =
     variant === 'admin-web-vben'
       ? '.ant-select-dropdown:visible .ant-select-item-option'
@@ -196,8 +233,9 @@ async function selectTargetLocaleInMessageTab(
   await expect(option, `${variant} 目标语种下拉应包含 ${targetLocale}`).toBeVisible({
     timeout: 8_000,
   });
-  await option.click();
-  expect((await msgPagePromise).status(), `${variant} 切换目标语种分页应返回 200`).toBe(200);
+  await option.click({ timeout: 10_000 });
+  const msgResp = await msgPagePromise;
+  expect(msgResp?.status(), `${variant} 切换目标语种分页应返回 200`).toBe(200);
 }
 
 /**
@@ -221,7 +259,7 @@ export async function verifyMissingFilterAndInlineFillUi(
       resp.url().includes('/admin/ext/i18n/messages/page') && resp.request().method() === 'GET',
     { timeout: 15_000 },
   );
-  await page.getByTestId('i18n-tab-messages').click();
+  await page.getByTestId('i18n-tab-messages').click({ timeout: 10_000 });
   expect((await initialMsgPromise).status(), `${variant} 词条页签首屏应返回 200`).toBe(200);
   await expect(page.getByTestId('i18n-msg-table')).toBeVisible({ timeout: 10_000 });
 
@@ -233,7 +271,7 @@ export async function verifyMissingFilterAndInlineFillUi(
       resp.url().includes('/admin/ext/i18n/messages/page') && resp.request().method() === 'GET',
     { timeout: 15_000 },
   );
-  await page.getByTestId('i18n-missing-only-switch').first().click();
+  await page.getByTestId('i18n-missing-only-switch').first().click({ timeout: 10_000 });
   expect((await missingRespPromise).status(), `${variant} 仅看缺失切换应返回 200`).toBe(200);
 
   // 精确搜索目标键名并等待列表刷新

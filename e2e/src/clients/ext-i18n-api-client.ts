@@ -592,6 +592,18 @@ export class ExtI18nApiClient {
     );
   }
 
+  async downloadFeedbackExpectError(
+    token: string,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'GET',
+      `${ADMIN_I18N_BASE}/messages/import/feedback/${encodeURIComponent(token.trim())}`,
+      expectedCodes,
+      { timeoutMs: HTTP_TIMEOUT_MS },
+    );
+  }
+
   async refreshCache(localeCode?: string): Promise<I18nCacheRefreshVO> {
     const trimmed = localeCode?.trim();
     return this.client.call<I18nCacheRefreshVO>('POST', `${ADMIN_I18N_BASE}/cache/refresh`, {

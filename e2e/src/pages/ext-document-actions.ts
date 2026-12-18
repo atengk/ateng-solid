@@ -19,8 +19,8 @@ import { unwrapResultResponse } from './org-ui-shared';
  */
 
 async function closeActiveOverlay(page: Page, contentLocator?: Locator): Promise<void> {
-  const elDrawerClose = page.locator('.el-drawer__close-btn:visible').last();
-  const elDialogClose = page.locator('.el-dialog__headerbtn:visible').last();
+  const elDrawerClose = page.locator('.el-drawer__close-btn:visible, .at-drawer__close-btn:visible').last();
+  const elDialogClose = page.locator('.el-dialog__headerbtn:visible, .at-dialog__close-btn:visible').last();
   if (await elDrawerClose.isVisible().catch(() => false)) {
     await elDrawerClose.click();
   } else if (await elDialogClose.isVisible().catch(() => false)) {
@@ -29,7 +29,9 @@ async function closeActiveOverlay(page: Page, contentLocator?: Locator): Promise
     const visibleDialog = page.locator('[role="dialog"]:visible').last();
     if (await visibleDialog.isVisible().catch(() => false)) {
       const ariaCloseBtn = visibleDialog
-        .locator('button[aria-label*="关闭"], button[aria-label*="Close" i], .ant-modal-close')
+        .locator(
+          'button[aria-label*="关闭"], button[aria-label*="Close" i], button[title="关闭"], button[title*="Close" i], .ant-modal-close',
+        )
         .last();
       if (await ariaCloseBtn.isVisible().catch(() => false)) {
         await ariaCloseBtn.click();
