@@ -1360,6 +1360,27 @@
 - **关联议题**：[`atengk/ateng-ui#416`](https://github.com/atengk/ateng-ui/issues/416)（服务自研端 `ext-document` 离线资产 `--strict` 闭环）
 - **核实状态**：- [ ] `ateng-ui dev` 已实现并关闭 Issue（[`atengk/ateng-ui#416`](https://github.com/atengk/ateng-ui/issues/416)，提交 `74e3e4d`，单包 `typecheck`/`lint`（0 error / 0 warning）/`test`（14 文件 117 项）/`build` 通过，经 `pnpm pack` 解压验真并 `yalc publish --push --replace` 刷新至 `ateng-solid-admin-web` 后实测 `sync-assets.mjs --strict` 退出码 `0`（`pptRuntimeMode: "ts-v1"`、`7/7` 核心文件与 `4/4` 目录全绿且旧占位文件已清理）；待递进正式版发布并锁回后勾选）
 
+### [U46] 高优先级（Wave 3 P2 走查根治 · 已提 Issue，本地 Yalc 联调通过 ➔ 待合底座 `dev` 发版锁版）：`@atengk/file-viewer-vue` 外置 `@file-viewer/core` 与 `@file-viewer/renderer-text`
+
+- **源码锚点**：`packages/file-viewer-vue/vite.config.ts#L34-L42`
+- **通用修复内容**：`rollupOptions.external` 补齐 `'@file-viewer/core'` 与 `'@file-viewer/renderer-text'`，构建产物从 60+ 内联 chunk（含裸 `require("../api")`）收敛为单入口 `dist/index.{js,cjs}` + `dist/index.css`，消除消费侧 Vite `optimizeDeps` 临时特判。
+- **关联议题**：[`atengk/ateng-ui#417`](https://github.com/atengk/ateng-ui/issues/417)
+- **核实状态**：- [ ] `ateng-ui dev` 已修复并提交（提交 `2827558`，已关闭 [`atengk/ateng-ui#417`](https://github.com/atengk/ateng-ui/issues/417)），已通过 `pnpm pack` + Yalc 推送联调验证（`admin-web` 已移除 `optimizeDeps` 特判，`.docx` 预览正常）；待正式发版并锁回版本号后勾选
+
+### [U47] 中优先级（Wave 3 P2 走查根治 · 已提 Issue，本地 Yalc 联调通过 ➔ 待合底座 `dev` 发版锁版）：`@atengk/element-plus` `AtengDrawer` 新增 `showFooter` 属性
+
+- **源码锚点**：`packages/element-plus/src/components/drawer/{types.ts,AtengDrawer.vue}`、`packages/element-plus/test/AtengDrawer.test.ts`
+- **通用修复内容**：新增可选属性 `showFooter?: boolean`（默认 `true`，100% 向后兼容）；`AtengDrawer.vue` 为 `<template #footer>` 增加 `v-if="showFooter"`，支持只读详情抽屉彻底隐藏底部操作栏；补充 `showFooter: false` 单元测试。
+- **关联议题**：[`atengk/ateng-ui#418`](https://github.com/atengk/ateng-ui/issues/418)
+- **核实状态**：- [ ] `ateng-ui dev` 已修复并提交（提交 `2827558`，已关闭 [`atengk/ateng-ui#418`](https://github.com/atengk/ateng-ui/issues/418)，`AtengDrawer.test.ts` 17/17 通过），经彻底清旧 Yalc store 后重推联调验证（`admin-web` 抽屉头部关闭图标与只读无底部按钮均已截图复核）；待正式发版并锁回版本号后勾选
+
+### [U48] 高优先级（Wave 3 P2 走查根治 · 已提 Issue，本地 Yalc 联调通过 ➔ 待合底座 `dev` 发版锁版）：`@atengk/ai-chat-vue` 修复流式写入非响应式对象与气泡末尾多余换行
+
+- **源码锚点**：`packages/ai-chat-vue/src/composables/useAiChat.ts#L345-L355`、`packages/ai-chat-vue/src/styles/index.css#L270-L275`
+- **通用修复内容**：① `useAiChat.ts` 在 `messages.value.push(rawAssistantMessage)` 后取回数组内 Vue reactive Proxy 引用再写入流式增量，修复流式输出无法实时逐字刷新缺陷；② `styles/index.css` 将 `.at-ai-chat__bubble` 的 `white-space: pre-wrap` 改为 `normal`，消除 Markdown `<p>...</p>\n` 末尾换行撑高气泡问题。
+- **关联议题**：[`atengk/ateng-ui#419`](https://github.com/atengk/ateng-ui/issues/419)
+- **核实状态**：- [ ] `ateng-ui dev` 已修复并提交（提交 `2827558`，已关闭 [`atengk/ateng-ui#419`](https://github.com/atengk/ateng-ui/issues/419)，`useAiChat.test.ts` 13/13 通过），经彻底清旧 Yalc store 后重推联调验证（`admin-web` 真流式逐字刷新、思考链折叠与气泡紧凑排版均已复核）；待正式发版并锁回版本号后勾选
+
 ---
 
 ## 4. 发版前历史弃用写法净切清理追踪（`v1.2.0` / `v1.1.0` 已全部随正式版生效）
