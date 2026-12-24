@@ -252,7 +252,7 @@ flowchart LR
 - **单源描述符**：仅在本模块注册 `SolidExtensionDescriptor` Bean（`getExtensionId() = "member"`、`exposeBeforeLogin() = false`、`isMonolithOnlyForFrontend() = false`、`isTenantPackageGated() = true`），防止单体壳同时装配 `auth` 与 `storage` 时触发重复扩展 ID 启动报错。
 - **动态微信配置提供器 `DbWechatMpConfigProvider`**：
   - 实现 `WechatMpConfigProvider`（`findByKey` / `findByAppId` / `evict` / `evictAll`）；
-  - 逻辑应用键规范：`**extmember:t{tenantId}:{appId}**`（对齐 `ext-pay` 的 `extpay:t{tenantId}:{merchantCode}` 范式）；
+  - 逻辑应用键规范：`**extmember_t{tenantId}_{appId}**`（因 `ateng-boot-wechat-mp` 的 `WechatMpAppConfig` 禁止 `appKey` 含冒号 `:`，故以纯数字 `tenantId` + 首个下划线无歧义分隔）；
   - 仅加载 `channel_type = 'WECHAT_MP'` 且未删除记录；跨租户读取严格通过 `TenantContextHolder.runWithoutTenant` 按 `(channel_type, app_id)` 全局唯一检索；
   - 新增/编辑/启停/删除事务提交后（`afterCommit`），调用 `WechatMpTemplate#evictConfig(appKey, true)` 自动清空 `stable_token` 并通过底座 `WechatMpConfigEvictBroadcaster` 广播全集群节点热驱逐。
 - **独立头像存储 `MemberAvatarStorageHelper`**：

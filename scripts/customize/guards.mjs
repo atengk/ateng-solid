@@ -402,7 +402,7 @@ function shouldScanTextFile(filePath, keepCustomizer, mode = 'full') {
   if (mode === 'brand' && posix.includes('/docs/')) {
     return false;
   }
-  if (posix.includes('/docs/upstream-reference/') || posix.includes('/scripts/customize/') || posix.includes('/.agents/skills/project-customize/') || posix.endsWith('/scripts/customize.sh')) {
+  if (posix.includes('/docs/upstream-reference/') || posix.includes('/scripts/customize/') || posix.includes('/.agents/skills/project-customize/') || posix.endsWith('/scripts/customize.sh') || posix.includes('/public/file-viewer/')) {
     return false;
   }
   if (keepCustomizer && posix.includes('/scripts/customize')) {

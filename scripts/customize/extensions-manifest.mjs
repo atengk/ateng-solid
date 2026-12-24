@@ -2276,6 +2276,10 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       yamlMarkerBlocks: [
         { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'MEMBER_CFG' },
         {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'MEMBER_CFG',
+        },
+        {
           fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
           markerId: 'MEMBER_CFG',
         },

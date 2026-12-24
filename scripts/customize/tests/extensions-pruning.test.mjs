@@ -10578,7 +10578,7 @@ test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount,
     'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMemberRouteIntegrationTest.java',
   ]);
   assert.deepEqual(memberSpec.server.classSuffixes, ['ExtMemberProperties']);
-  assert.equal(memberSpec.server.yamlMarkerBlocks.length, 10);
+  assert.equal(memberSpec.server.yamlMarkerBlocks.length, 11);
   assert.equal(memberSpec.server.javaMarkerBlocks.length, 2);
   assert.deepEqual(memberSpec.server.gatewayRouteIds, [
     'solid-ext-member-app-auth',
@@ -10780,6 +10780,7 @@ test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-prun
     ];
     const memberYamlRels = [
       'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
       'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
       'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-local.example.yml',
       'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
