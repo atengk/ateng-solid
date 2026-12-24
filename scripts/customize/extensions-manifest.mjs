@@ -125,7 +125,7 @@ export const SHARED_FOUNDATION_ASSETS = Object.freeze([
   {
     id: 'sms-mail',
     label: '共享短信与邮件发送基础设施 (ateng-boot-sms / ateng-boot-mail)',
-    owners: ['auth-otp', 'message'],
+    owners: ['auth-otp', 'message', 'member'],
     anchorsExclusionPaths: [],
     anchorsExclusionMarkerIds: ['SMS_MAIL_SHARED_DEP', 'SMS_MAIL_SHARED_CFG'],
     anchorsExclusionPatterns: [/ateng\.boot\.(?:sms|mail)\./g, /ateng-boot-(?:sms|mail)/g],
@@ -2208,6 +2208,159 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       envVars: ['SOLID_EXT_AI_ENABLED', 'SOLID_EXT_AI_VECTOR_MODE'],
       envDefaults: {
         SOLID_EXT_AI_VECTOR_MODE: 'db',
+      },
+    },
+  },
+  {
+    id: 'member',
+    label: 'C 端会员底座与多端认证',
+    description:
+      '面向小程序与多端 C 端消费者的行业中立会员底座（ext-member-{api,auth,storage} 三切片零密钥、微信小程序/短信/模拟登录、独立与平台聚合租户路由、个人中心与双轨管理台，共享 sms-mail 基础设施）',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['MEMBER_DEP', 'MEMBER_CFG', 'MEMBER_COMPOSE'],
+    anchorsExclusionPatterns: [
+      /ateng\.boot\.wechat\.mp\./g,
+      /ateng-boot-wechat-mp/g,
+      /ateng\.solid\.ext\.member\./g,
+      /ateng-solid-ext-member(?:-(?:api|auth|storage))?/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.member.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_MEMBER_ENABLED'],
+    server: {
+      mavenModules: [
+        'ateng-solid-ext-member-api',
+        'ateng-solid-ext-member-auth',
+        'ateng-solid-ext-member-storage',
+      ],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-member-api',
+          markerId: 'MEMBER_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-member-auth',
+          markerId: 'MEMBER_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-member-storage',
+          markerId: 'MEMBER_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+          artifactId: 'ateng-solid-ext-member-auth',
+          markerId: 'MEMBER_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-member-storage',
+          markerId: 'MEMBER_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/java/io/github/atengk/solid/cloud/auth/config/ExtMemberDubboReferenceConfiguration.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteMemberAuthDubboFacade.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteMemberDubboFacade.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtMemberMonolithIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtMemberIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/RemoteMemberDubboFacadesTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMemberContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMemberRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtMemberProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'MEMBER_CFG' },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+          markerId: 'MEMBER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application-local.example.yml',
+          markerId: 'MEMBER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'MEMBER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'MEMBER_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'MEMBER_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'MEMBER_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'MEMBER_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'MEMBER_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'MEMBER_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'MEMBER_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'MEMBER_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-member-app-auth', 'solid-ext-member-app', 'solid-ext-member-admin'],
+      gatewayExcludePaths: [
+        '/app/auth/boot-config',
+        '/app/auth/tenants',
+        '/app/auth/wx-mp/login',
+        '/app/auth/sms/send',
+        '/app/auth/sms/login',
+        '/app/auth/mock/login',
+      ],
+      securityExcludePaths: [
+        '/app/auth/boot-config',
+        '/app/auth/tenants',
+        '/app/auth/wx-mp/login',
+        '/app/auth/sms/send',
+        '/app/auth/sms/login',
+        '/app/auth/mock/login',
+        '/app/auth/logout',
+      ],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-member'],
+      extraPaths: ['tests/extensions/extMemberViews.spec.ts'],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-member'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      cspellWords: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [],
+    },
+    compose: {
+      markerIds: ['MEMBER_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_MEMBER_ENABLED',
+        'SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED',
+        'SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD',
+      ],
+      envDefaults: {
+        SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED: 'false',
+        SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD: 'false',
       },
     },
   },

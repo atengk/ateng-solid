@@ -1264,6 +1264,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
   assert.equal(fullNoneEnv.includes('EXT_AI'), false);
+  assert.equal(fullNoneEnv.includes('EXT_MEMBER'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1287,6 +1288,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullFileEnv.includes('EXT_I18N'), false);
   assert.equal(fullFileEnv.includes('EXT_AI'), false);
+  assert.equal(fullFileEnv.includes('EXT_MEMBER'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1336,6 +1338,9 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2410,6 +2415,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_I18N'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_AI'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_MEMBER'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -5320,7 +5326,7 @@ test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pr
 test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest, and compose env rendering work cleanly', () => {
   const smsMailAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'sms-mail');
   assert.ok(smsMailAsset);
-  assert.deepEqual(smsMailAsset.owners, ['auth-otp', 'message']);
+  assert.deepEqual(smsMailAsset.owners, ['auth-otp', 'message', 'member']);
   assert.deepEqual(smsMailAsset.anchorsExclusionMarkerIds, ['SMS_MAIL_SHARED_DEP', 'SMS_MAIL_SHARED_CFG']);
   assert.equal(smsMailAsset.anchorsExclusionPatterns.length, 2);
   assert.equal(smsMailAsset.hostDependencies.length, 6);
@@ -5458,6 +5464,9 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -6912,6 +6921,7 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.equal(fullSsoOnlyEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_I18N'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_AI'), false);
+  assert.equal(fullSsoOnlyEnv.includes('EXT_MEMBER'), false);
 
   const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
@@ -6940,6 +6950,9 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning and preserves core SPI, OidcUserClaims, allowZeroMenuAuth and /403 dual exit', async () => {
@@ -7471,6 +7484,9 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, strips flow/form packages and preserves NoticeSendService Noop and RemoteRecipientService', async () => {
@@ -8053,6 +8069,9 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×pay barcode-vue refcount, sso-server×pay gateway isolation, none pruning, pay-only and brand mode', async () => {
@@ -8707,6 +8726,9 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(fullAllEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 
   const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
   assert.match(fullDocOnlyEnv, /^ACME_ERP_EXT_DOCUMENT_ENABLED=true$/m);
@@ -8715,6 +8737,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.equal(fullDocOnlyEnv.includes('EXT_PAY'), false);
   assert.equal(fullDocOnlyEnv.includes('EXT_I18N'), false);
   assert.equal(fullDocOnlyEnv.includes('EXT_AI'), false);
+  assert.equal(fullDocOnlyEnv.includes('EXT_MEMBER'), false);
 
   const fullPayOnlyEnv = renderRootDeployEnvExample(derive('full', 'pay'));
   assert.equal(fullPayOnlyEnv.includes('EXT_DOCUMENT'), false);
@@ -8725,6 +8748,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.equal(fullNoneEnv.includes('GOTENBERG'), false);
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
   assert.equal(fullNoneEnv.includes('EXT_AI'), false);
+  assert.equal(fullNoneEnv.includes('EXT_MEMBER'), false);
 
   const brandDocEnv = renderRootDeployEnvExample(derive('brand', 'document'));
   assert.match(brandDocEnv, /^SOLID_EXT_DOCUMENT_ENABLED=true$/m);
@@ -8739,6 +8763,9 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, none pruning, document-only retention and brand mode', async () => {
@@ -9179,19 +9206,25 @@ test('REAL-EXT-33: OFFICIAL_EXTENSIONS registers i18n with zero new SHARED_FOUND
   assert.match(fullAllEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 
   const fullI18nOnlyEnv = renderRootDeployEnvExample(derive('full', 'i18n'));
   assert.match(fullI18nOnlyEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
   assert.equal(fullI18nOnlyEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullI18nOnlyEnv.includes('EXT_AI'), false);
+  assert.equal(fullI18nOnlyEnv.includes('EXT_MEMBER'), false);
 
   const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
   assert.equal(fullDocOnlyEnv.includes('EXT_I18N'), false);
   assert.equal(fullDocOnlyEnv.includes('EXT_AI'), false);
+  assert.equal(fullDocOnlyEnv.includes('EXT_MEMBER'), false);
 
   const fullNoneEnv = renderRootDeployEnvExample(derive('full', 'none'));
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
   assert.equal(fullNoneEnv.includes('EXT_AI'), false);
+  assert.equal(fullNoneEnv.includes('EXT_MEMBER'), false);
 
   const brandI18nEnv = renderRootDeployEnvExample(derive('brand', 'i18n'));
   assert.match(brandI18nEnv, /^SOLID_EXT_I18N_ENABLED=true$/m);
@@ -9201,6 +9234,9 @@ test('REAL-EXT-33: OFFICIAL_EXTENSIONS registers i18n with zero new SHARED_FOUND
   assert.match(brandNoneEnv, /^SOLID_EXT_I18N_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none pruning, i18n-only retention, brand mode and retained 7th slot / locale bridge', async () => {
@@ -9974,6 +10010,9 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
   const fullAllEnv = renderRootDeployEnvExample(derive('full', 'all'));
   assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 
   const fullAiOnlyEnv = renderRootDeployEnvExample(derive('full', 'ai'));
   assert.match(fullAiOnlyEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
@@ -9994,6 +10033,9 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
   const brandNoneEnv = renderRootDeployEnvExample(derive('brand', 'none'));
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_AI_VECTOR_MODE=db$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-36: real workspace 4-way ai × document cross-pruning matrix verifies shared document refcount, VBen catalog cleanup, Compose fencing and brand mode', async () => {
@@ -10439,5 +10481,581 @@ test('REAL-EXT-36: real workspace 4-way ai × document cross-pruning matrix veri
     fs.rmSync(dirPruneAiKeepDoc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandAi, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount, registers member manifest, and renders EXT:MEMBER_COMPOSE across server, system and auth only', () => {
+  // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（复用既有 sms-mail 资产并升级为三方 owners）
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+  );
+  const smsMailAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'sms-mail');
+  assert.ok(smsMailAsset);
+  assert.deepEqual(smsMailAsset.owners, ['auth-otp', 'message', 'member']);
+
+  // 2. auth-otp × message × member 三方 8 态引用计数归零真值表
+  const officialAllIds = OFFICIAL_EXTENSIONS.map(spec => spec.id);
+  assert.equal(officialAllIds.includes('auth-otp'), true);
+  assert.equal(officialAllIds.includes('message'), true);
+  assert.equal(officialAllIds.includes('member'), true);
+  const baseKeep = ['notice', 'auth-mfa', 'document'];
+  for (const combo of [
+    ['auth-otp', 'message', 'member'],
+    ['auth-otp', 'message'],
+    ['auth-otp', 'member'],
+    ['message', 'member'],
+    ['auth-otp'],
+    ['message'],
+    ['member'],
+  ]) {
+    assert.deepEqual(
+      resolvePrunedSharedAssets([...baseKeep, ...combo], SHARED_FOUNDATION_ASSETS, {
+        allExtensionIds: officialAllIds,
+      }),
+      [],
+      `保留 ${combo.join(',')} 时严禁裁剪 sms-mail 共享底座`,
+    );
+  }
+  assert.deepEqual(
+    resolvePrunedSharedAssets(baseKeep, SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }).map(a => a.id),
+    ['sms-mail'],
+  );
+
+  // 3. member 官方扩展声明式清单完整性校验
+  const memberSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'member');
+  assert.ok(memberSpec);
+  assert.deepEqual(memberSpec.requiresExtensions, []);
+  assert.equal(memberSpec.requiresServer, true);
+  assert.equal(memberSpec.skipProdFiles, false);
+  assert.deepEqual(memberSpec.anchorsExclusionPaths, []);
+  assert.deepEqual(memberSpec.anchorsExclusionMarkerIds, ['MEMBER_DEP', 'MEMBER_CFG', 'MEMBER_COMPOSE']);
+  assert.equal(memberSpec.anchorsExclusionPatterns.length, 4);
+  assert.deepEqual(memberSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.member.enabled']);
+  assert.deepEqual(memberSpec.runtimeToggleEnvVars, ['SOLID_EXT_MEMBER_ENABLED']);
+  assert.deepEqual(memberSpec.server.mavenModules, [
+    'ateng-solid-ext-member-api',
+    'ateng-solid-ext-member-auth',
+    'ateng-solid-ext-member-storage',
+  ]);
+  assert.deepEqual(memberSpec.server.hostDependencies, [
+    {
+      pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+      artifactId: 'ateng-solid-ext-member-api',
+      markerId: 'MEMBER_DEP',
+    },
+    {
+      pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+      artifactId: 'ateng-solid-ext-member-auth',
+      markerId: 'MEMBER_DEP',
+    },
+    {
+      pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+      artifactId: 'ateng-solid-ext-member-storage',
+      markerId: 'MEMBER_DEP',
+    },
+    {
+      pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/pom.xml',
+      artifactId: 'ateng-solid-ext-member-auth',
+      markerId: 'MEMBER_DEP',
+    },
+    {
+      pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+      artifactId: 'ateng-solid-ext-member-storage',
+      markerId: 'MEMBER_DEP',
+    },
+  ]);
+  assert.deepEqual(memberSpec.server.extraPaths, [
+    'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/java/io/github/atengk/solid/cloud/auth/config/ExtMemberDubboReferenceConfiguration.java',
+    'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteMemberAuthDubboFacade.java',
+    'ateng-solid-cloud/ateng-solid-cloud-system/src/main/java/io/github/atengk/solid/cloud/system/facade/RemoteMemberDubboFacade.java',
+    'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtMemberMonolithIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-auth/src/test/java/io/github/atengk/solid/cloud/auth/CloudAuthExtMemberIntegrationTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/RemoteMemberDubboFacadesTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMemberContractTest.java',
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMemberRouteIntegrationTest.java',
+  ]);
+  assert.deepEqual(memberSpec.server.classSuffixes, ['ExtMemberProperties']);
+  assert.equal(memberSpec.server.yamlMarkerBlocks.length, 10);
+  assert.equal(memberSpec.server.javaMarkerBlocks.length, 2);
+  assert.deepEqual(memberSpec.server.gatewayRouteIds, [
+    'solid-ext-member-app-auth',
+    'solid-ext-member-app',
+    'solid-ext-member-admin',
+  ]);
+  assert.deepEqual(memberSpec.server.gatewayExcludePaths, [
+    '/app/auth/boot-config',
+    '/app/auth/tenants',
+    '/app/auth/wx-mp/login',
+    '/app/auth/sms/send',
+    '/app/auth/sms/login',
+    '/app/auth/mock/login',
+  ]);
+  assert.deepEqual(memberSpec.server.securityExcludePaths, [
+    '/app/auth/boot-config',
+    '/app/auth/tenants',
+    '/app/auth/wx-mp/login',
+    '/app/auth/sms/send',
+    '/app/auth/sms/login',
+    '/app/auth/mock/login',
+    '/app/auth/logout',
+  ]);
+  assert.deepEqual(memberSpec.adminWeb.moduleDirs, ['src/modules/ext-member']);
+  assert.deepEqual(memberSpec.adminWeb.extraPaths, ['tests/extensions/extMemberViews.spec.ts']);
+  assert.deepEqual(memberSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-member']);
+  assert.deepEqual(memberSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(memberSpec.adminWebVben.cspellWords, []);
+  assert.deepEqual(memberSpec.e2e.extraPaths, []);
+  assert.deepEqual(memberSpec.compose.markerIds, ['MEMBER_COMPOSE']);
+  assert.deepEqual(memberSpec.compose.envVars, [
+    'SOLID_EXT_MEMBER_ENABLED',
+    'SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED',
+    'SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD',
+  ]);
+  assert.deepEqual(memberSpec.compose.envDefaults, {
+    SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED: 'false',
+    SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD: 'false',
+  });
+
+  // 4. Compose YAML / Cloud YAML / Env 多态渲染校验（仅透传 server、system 与 auth，严禁入 gateway）
+  const derive = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return deriveIdentity(config);
+  };
+
+  for (const [mode, ext, expectedPrefix] of [
+    ['full', 'all', 'ACME_ERP'],
+    ['full', 'member', 'ACME_ERP'],
+    ['brand', 'member', 'SOLID'],
+    ['brand', 'none', 'SOLID'],
+  ]) {
+    const id = derive(mode, ext);
+    const monoYaml = renderRootComposeYaml(id);
+    const cloudYaml = renderRootComposeCloudYaml(id);
+    assert.equal((monoYaml.match(/# === EXT:MEMBER_COMPOSE:START ===/g) || []).length, 1);
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_MEMBER_ENABLED: \${${expectedPrefix}_EXT_MEMBER_ENABLED:-false}`),
+      true,
+    );
+    assert.equal(
+      monoYaml.includes(
+        `${expectedPrefix}_EXT_MEMBER_MOCK_LOGIN_ENABLED: \${${expectedPrefix}_EXT_MEMBER_MOCK_LOGIN_ENABLED:-false}`,
+      ),
+      true,
+    );
+    assert.equal(
+      monoYaml.includes(
+        `${expectedPrefix}_EXT_MEMBER_ALLOW_MOCK_IN_PROD: \${${expectedPrefix}_EXT_MEMBER_ALLOW_MOCK_IN_PROD:-false}`,
+      ),
+      true,
+    );
+
+    assert.equal((cloudYaml.match(/# === EXT:MEMBER_COMPOSE:START ===/g) || []).length, 2);
+    const systemSection = cloudYaml.match(/\n  system:[\s\S]*?\n  auth:/);
+    const authSection = cloudYaml.match(/\n  auth:[\s\S]*?\n  gateway:/);
+    const gatewaySection = cloudYaml.match(/\n  gateway:[\s\S]*?\n  admin-web:/);
+    assert.ok(systemSection && authSection && gatewaySection, '缺少 Cloud 服务片段');
+    assert.equal(systemSection[0].includes('EXT:MEMBER_COMPOSE'), true);
+    assert.equal(authSection[0].includes('EXT:MEMBER_COMPOSE'), true);
+    assert.equal(gatewaySection[0].includes('EXT:MEMBER_COMPOSE'), false);
+    assert.equal(gatewaySection[0].includes('EXT_MEMBER_'), false);
+  }
+
+  for (const ext of ['auth-otp', 'message', 'none']) {
+    const id = derive('full', ext);
+    const monoYaml = renderRootComposeYaml(id);
+    const cloudYaml = renderRootComposeCloudYaml(id);
+    assert.equal(monoYaml.includes('EXT:MEMBER_COMPOSE'), false);
+    assert.equal(monoYaml.includes('EXT_MEMBER_'), false);
+    assert.equal(cloudYaml.includes('EXT:MEMBER_COMPOSE'), false);
+    assert.equal(cloudYaml.includes('EXT_MEMBER_'), false);
+  }
+
+  const fullAllEnv = renderRootDeployEnvExample(derive('full', 'all'));
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+
+  const fullMemberOnlyEnv = renderRootDeployEnvExample(derive('full', 'member'));
+  assert.match(fullMemberOnlyEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
+  assert.match(fullMemberOnlyEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(fullMemberOnlyEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.equal(fullMemberOnlyEnv.includes('EXT_AUTH_OTP'), false);
+  assert.equal(fullMemberOnlyEnv.includes('EXT_MESSAGE'), false);
+
+  const brandMemberEnv = renderRootDeployEnvExample(derive('brand', 'member'));
+  assert.match(brandMemberEnv, /^SOLID_EXT_MEMBER_ENABLED=true$/m);
+  assert.match(brandMemberEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandMemberEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+
+  const brandNoneEnv = renderRootDeployEnvExample(derive('brand', 'none'));
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+});
+
+test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-pruning matrix verifies sms-mail 3-way refcount, clean member removal and brand mode', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-member-api'))) {
+    return;
+  }
+
+  const dirMemberOnly = makeTempDir('solid-real-member-only-');
+  const dirPruneMember = makeTempDir('solid-real-member-pruned-');
+  const dirNone = makeTempDir('solid-real-member-none-');
+  const dirBrandMember = makeTempDir('solid-real-member-brand-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirMemberOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPruneMember);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNone);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandMember);
+
+    const prevCwd = process.cwd();
+    let resMemberOnly;
+    let resPruneMember;
+    let resNone;
+    let resBrandMember;
+    try {
+      process.chdir(dirMemberOnly);
+      resMemberOnly = await runCli(commonCliArgs(['--extensions', 'member', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirPruneMember);
+      resPruneMember = await runCli(
+        commonCliArgs([
+          '--extensions',
+          'file,notice,openapi,auth-otp,job-local,auth-social,auth-mfa,open-platform,screen,message,task-center,audit-diff,sso-server,workflow,pay,document,i18n,ai',
+          '--keep-e2e',
+          '--allow-prerelease',
+        ]),
+      );
+      process.chdir(dirNone);
+      resNone = await runCli(commonCliArgs(['--extensions', 'none', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirBrandMember);
+      resBrandMember = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'member',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    const memberExtraPaths = [
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/java/com/acme/erp/cloud/auth/config/ExtMemberDubboReferenceConfiguration.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/java/com/acme/erp/cloud/system/facade/RemoteMemberAuthDubboFacade.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/java/com/acme/erp/cloud/system/facade/RemoteMemberDubboFacade.java',
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtMemberMonolithIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/test/java/com/acme/erp/cloud/auth/CloudAuthExtMemberIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/RemoteMemberDubboFacadesTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtMemberContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtMemberRouteIntegrationTest.java',
+    ];
+    const memberYamlRels = [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ];
+    const sharedSmsYamlRels = [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-auth/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-auth.yaml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+    ];
+
+    // 1. 组合 1：单留 member（裁剪 auth-otp、message 等其余扩展）-> sms-mail 引用计数未归零必须保留
+    assert.equal(resMemberOnly.exitCode, 0);
+    assert.equal(resMemberOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resMemberOnly.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resMemberOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime'],
+    );
+
+    const srvMemberOnly = path.join(dirMemberOnly, 'acme-erp-server');
+    for (const modName of ['acme-erp-ext-member-api', 'acme-erp-ext-member-auth', 'acme-erp-ext-member-storage']) {
+      assert.equal(fs.existsSync(path.join(srvMemberOnly, modName)), true);
+    }
+    assert.equal(fs.existsSync(path.join(srvMemberOnly, 'acme-erp-ext-auth-otp')), false);
+    assert.equal(fs.existsSync(path.join(srvMemberOnly, 'acme-erp-ext-message')), false);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvMemberOnly,
+          'acme-erp-ext-member-api/src/main/java/com/acme/erp/ext/member/api/properties/AcmeErpExtMemberProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs
+        .readFileSync(
+          path.join(srvMemberOnly, 'acme-erp-ext-member-api/src/main/resources/META-INF/spring.factories'),
+          'utf8',
+        )
+        .includes('com.acme.erp.ext.member.api.env.ExtMemberEnvironmentPostProcessor'),
+      true,
+    );
+    for (const pomRel of [
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvMemberOnly, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-sms'), true);
+      assert.equal(pomText.includes('ateng-boot-mail'), true);
+      assert.equal(pomText.includes('EXT:SMS_MAIL_SHARED_DEP'), true);
+      assert.equal(pomText.includes('EXT:MEMBER_DEP'), true);
+    }
+    for (const ymlRel of sharedSmsYamlRels) {
+      const ymlText = fs.readFileSync(path.join(srvMemberOnly, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:SMS_MAIL_SHARED_CFG'), true);
+    }
+    const memberOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvMemberOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    for (const rid of ['acme-erp-ext-member-app-auth', 'acme-erp-ext-member-app', 'acme-erp-ext-member-admin']) {
+      assert.equal(memberOnlyRoutes.some(r => r.id === rid), true);
+    }
+    assert.equal(
+      fs.existsSync(path.join(dirMemberOnly, 'acme-erp-admin-web', 'src', 'modules', 'ext-member')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirMemberOnly, 'acme-erp-admin-web', 'tests', 'extensions', 'extMemberViews.spec.ts')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirMemberOnly, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-member'),
+      ),
+      true,
+    );
+    for (const envPath of [
+      path.join(dirMemberOnly, 'deploy', 'compose', '.env.example'),
+      path.join(srvMemberOnly, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+      assert.match(envText, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+    }
+    for (const cloudComposeRel of [
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirMemberOnly, cloudComposeRel), 'utf8');
+      assert.equal((text.match(/# === EXT:MEMBER_COMPOSE:START ===/g) || []).length, 2);
+      const sysBlock = text.match(/\n  system:[\s\S]*?\n  auth:/);
+      const authBlock = text.match(/\n  auth:[\s\S]*?\n  gateway:/);
+      const gwBlock = text.match(/\n  gateway:[\s\S]*?\n(?:  admin-web:|volumes:)/);
+      assert.ok(sysBlock && authBlock && gwBlock);
+      assert.equal(sysBlock[0].includes('EXT:MEMBER_COMPOSE'), true);
+      assert.equal(authBlock[0].includes('EXT:MEMBER_COMPOSE'), true);
+      assert.equal(gwBlock[0].includes('EXT:MEMBER_COMPOSE'), false);
+    }
+
+    // 2. 组合 2：单裁 member（保留 auth-otp 与 message 等其余扩展）-> 全链路净除 member 且保留 sms-mail
+    assert.equal(resPruneMember.exitCode, 0);
+    assert.equal(resPruneMember.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPruneMember.report.guardReport.residualHits, []);
+    assert.deepEqual(resPruneMember.report.stackProfile.prunedSharedAssets, []);
+
+    const srvPruneMember = path.join(dirPruneMember, 'acme-erp-server');
+    for (const modName of [
+      'ateng-solid-ext-member-api',
+      'ateng-solid-ext-member-auth',
+      'ateng-solid-ext-member-storage',
+      'acme-erp-ext-member-api',
+      'acme-erp-ext-member-auth',
+      'acme-erp-ext-member-storage',
+    ]) {
+      assert.equal(fs.existsSync(path.join(srvPruneMember, modName)), false);
+    }
+    for (const rel of memberExtraPaths) {
+      assert.equal(fs.existsSync(path.join(srvPruneMember, rel)), false);
+    }
+    for (const pomRel of [
+      'pom.xml',
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvPruneMember, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-member'), false);
+      assert.equal(pomText.includes('EXT:MEMBER_DEP'), false);
+      if (pomRel !== 'pom.xml') {
+        assert.equal(pomText.includes('ateng-boot-sms'), true);
+        assert.equal(pomText.includes('EXT:SMS_MAIL_SHARED_DEP'), true);
+      }
+    }
+    for (const ymlRel of memberYamlRels) {
+      const ymlText = fs.readFileSync(path.join(srvPruneMember, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:MEMBER_CFG'), false);
+    }
+    for (const gwTestRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+    ]) {
+      const javaText = fs.readFileSync(path.join(srvPruneMember, gwTestRel), 'utf8');
+      assert.equal(javaText.includes('EXT:MEMBER_CFG'), false);
+      assert.equal(javaText.includes('/app/auth/boot-config'), false);
+      assert.equal(javaText.includes('/app/auth/mock/login'), false);
+      assert.equal(/,([ \t]*\r?\n[ \t]*\))/.test(javaText), false, `${gwTestRel} 不得残留非法尾逗号`);
+    }
+    for (const secRel of [
+      'acme-erp-security/src/main/java/com/acme/erp/security/AcmeErpSecurityWebMvcConfigurer.java',
+      'acme-erp-security/src/test/java/com/acme/erp/security/AcmeErpSecuritySpiTest.java',
+    ]) {
+      const secText = fs.readFileSync(path.join(srvPruneMember, secRel), 'utf8');
+      assert.equal(secText.includes('"/app/**"'), true);
+      assert.equal(secText.includes('/app/auth/boot-config'), false);
+      assert.equal(secText.includes('/app/auth/logout'), false);
+    }
+    const pruneMemberRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPruneMember, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(pruneMemberRoutes.some(r => String(r.id).includes('ext-member')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirPruneMember, 'acme-erp-admin-web', 'src', 'modules', 'ext-member')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruneMember, 'acme-erp-admin-web', 'tests', 'extensions', 'extMemberViews.spec.ts')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirPruneMember, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-member'),
+      ),
+      false,
+    );
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirPruneMember, composeRel), 'utf8');
+      assert.equal(text.includes('EXT:MEMBER_COMPOSE'), false);
+      assert.equal(text.includes('EXT_MEMBER_'), false);
+    }
+
+    // 3. 组合 3：三者全裁（--extensions none）-> sms-mail 引用计数归零彻底净除
+    assert.equal(resNone.exitCode, 0);
+    assert.equal(resNone.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNone.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resNone.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    );
+    const srvNone = path.join(dirNone, 'acme-erp-server');
+    for (const pomRel of [
+      'acme-erp-bootstrap/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-auth/pom.xml',
+      'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
+    ]) {
+      const pomText = fs.readFileSync(path.join(srvNone, pomRel), 'utf8');
+      assert.equal(pomText.includes('ateng-boot-sms'), false);
+      assert.equal(pomText.includes('ateng-boot-mail'), false);
+      assert.equal(pomText.includes('EXT:SMS_MAIL_SHARED_DEP'), false);
+      assert.equal(pomText.includes('EXT:MEMBER_DEP'), false);
+    }
+    for (const ymlRel of sharedSmsYamlRels) {
+      const ymlText = fs.readFileSync(path.join(srvNone, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:SMS_MAIL_SHARED_CFG'), false);
+      assert.equal(ymlText.includes('EXT:MEMBER_CFG'), false);
+    }
+
+    // 4. 组合 4：--mode brand --extensions member -> 保留全量文件，仅默认开启 enabled，mock 双锁死 false
+    assert.equal(resBrandMember.exitCode, 0);
+    assert.equal(resBrandMember.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandMember.report.guardReport.residualHits, []);
+
+    const brandSrv = path.join(dirBrandMember, 'ateng-solid-server');
+    for (const modName of [
+      'ateng-solid-ext-member-api',
+      'ateng-solid-ext-member-auth',
+      'ateng-solid-ext-member-storage',
+    ]) {
+      assert.equal(fs.existsSync(path.join(brandSrv, modName)), true);
+    }
+    for (const ymlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandSrv, ymlRel), 'utf8');
+      assert.match(ymlText, /member:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_MEMBER_ENABLED:true\}/);
+    }
+    for (const envPath of [
+      path.join(dirBrandMember, 'deploy', 'compose', '.env.example'),
+      path.join(brandSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^SOLID_EXT_MEMBER_ENABLED=true$/m);
+      assert.match(envText, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
+      assert.match(envText, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+    }
+    for (const composeRel of [
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('ateng-solid-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('ateng-solid-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const composeText = fs.readFileSync(path.join(dirBrandMember, composeRel), 'utf8');
+      assert.equal(composeText.includes('EXT:MEMBER_COMPOSE'), true);
+      if (composeRel.endsWith('compose.cloud.yaml')) {
+        const gwBlock = composeText.match(/\n  gateway:[\s\S]*?\n(?:  admin-web:|volumes:)/);
+        assert.ok(gwBlock);
+        assert.equal(gwBlock[0].includes('EXT:MEMBER_COMPOSE'), false);
+      }
+    }
+  } finally {
+    fs.rmSync(dirMemberOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirPruneMember, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandMember, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

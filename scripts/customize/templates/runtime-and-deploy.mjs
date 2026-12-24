@@ -2065,6 +2065,27 @@ function renderComposeAiEnvLines(id) {
 }
 
 /**
+ * 按需生成透传至单体 `server` 与 Cloud `system` / `auth` 容器的 `EXT:MEMBER_COMPOSE` 环境变量围栏行（full 模式下未选 `member` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposeMemberEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepMember = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('member'));
+  if (!keepMember) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:MEMBER_COMPOSE:START ===
+      ${ep}_EXT_MEMBER_ENABLED: \${${ep}_EXT_MEMBER_ENABLED:-false}
+      ${ep}_EXT_MEMBER_MOCK_LOGIN_ENABLED: \${${ep}_EXT_MEMBER_MOCK_LOGIN_ENABLED:-false}
+      ${ep}_EXT_MEMBER_ALLOW_MOCK_IN_PROD: \${${ep}_EXT_MEMBER_ALLOW_MOCK_IN_PROD:-false}
+      # === EXT:MEMBER_COMPOSE:END ===`;
+}
+
+/**
  * 生成按架构选型裁剪后的根 deploy/compose/compose.yaml（单体后端 + 已选前端）。
  *
  * @param {object} id 派生标识对象
@@ -2101,7 +2122,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${SERVER_JAVA_OPTS:--Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SERVER_PORT: "28100"
-      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}
+      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -2156,7 +2177,7 @@ services:
       JAVA_TOOL_OPTIONS: \${CLOUD_SYSTEM_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SYSTEM_PORT: "28102"
       ${ep}_DUBBO_PORT: "30102"
-      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}
+      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -2181,7 +2202,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${CLOUD_AUTH_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
       ${ep}_AUTH_PORT: "28101"
-      ${ep}_AUTH_MANAGEMENT_PORT: "29101"${renderComposeI18nEnvLines(id)}
+      ${ep}_AUTH_MANAGEMENT_PORT: "29101"${renderComposeI18nEnvLines(id)}${renderComposeMemberEnvLines(id)}
     depends_on:
       system:
         condition: service_healthy
