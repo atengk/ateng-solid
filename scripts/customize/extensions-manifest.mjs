@@ -2368,6 +2368,103 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'mall',
+    label: '精简示范精品商城',
+    description:
+      '面向 C 端小程序/H5 与双轨管理台的精简示范精品商城单模块（单多规格 SPU/SKU、纯结构化详情块、直购/购物车结算与并发原子扣库、弱耦合 PayGatewayService SPI 支付回调、三合一 60s 扫表、整单仅退款/退货退款与双层独立媒体存储）',
+    requiresExtensions: ['member'],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['MALL_DEP', 'MALL_CFG', 'MALL_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.solid\.ext\.mall\./g, /ateng-solid-ext-mall/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.mall.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_MALL_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-mall'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-mall',
+          markerId: 'MALL_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-mall',
+          markerId: 'MALL_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMallContractAndRouteTest.java',
+      ],
+      classSuffixes: ['ExtMallProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'MALL_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'MALL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'MALL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'MALL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'MALL_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'MALL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'MALL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'MALL_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'MALL_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-mall-public', 'solid-ext-mall-app', 'solid-ext-mall-admin'],
+      gatewayExcludePaths: ['/app/mall/public/**'],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-mall'],
+      extraPaths: ['tests/extensions/extMallViews.spec.ts'],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-mall'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      cspellWords: ['skus'],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [],
+    },
+    compose: {
+      markerIds: ['MALL_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_MALL_ENABLED',
+        'SOLID_EXT_MALL_MOCK_PAY_ENABLED',
+        'SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD',
+      ],
+      envDefaults: {
+        SOLID_EXT_MALL_MOCK_PAY_ENABLED: 'false',
+        SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD: 'false',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;

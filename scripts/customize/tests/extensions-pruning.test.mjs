@@ -14,6 +14,7 @@ import test from 'node:test';
 import {
   OFFICIAL_EXTENSIONS,
   SHARED_FOUNDATION_ASSETS,
+  parseExtensionSelection,
   pruneFrontendExtensionAssets,
   removeMavenDependencies,
   removePackageDependencies,
@@ -1265,6 +1266,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
   assert.equal(fullNoneEnv.includes('EXT_AI'), false);
   assert.equal(fullNoneEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullNoneEnv.includes('EXT_MALL'), false);
 
   const fullFileEnv = buildEnv('full', 'file');
   assert.match(fullFileEnv, /^ACME_ERP_S3_PRESIGN_ENDPOINT=$/m);
@@ -1289,6 +1291,7 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.equal(fullFileEnv.includes('EXT_I18N'), false);
   assert.equal(fullFileEnv.includes('EXT_AI'), false);
   assert.equal(fullFileEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullFileEnv.includes('EXT_MALL'), false);
 
   const brandNoneEnv = buildEnv('brand', 'none');
   assert.match(brandNoneEnv, /^SOLID_S3_PRESIGN_ENDPOINT=$/m);
@@ -1341,6 +1344,9 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual switches across full and brand compose env', () => {
@@ -2416,6 +2422,7 @@ test('REAL-EXT-7: OFFICIAL_EXTENSIONS registers auth-otp cleanly and toggles tri
   assert.equal(fullOtpOnlyEnv.includes('EXT_I18N'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_AI'), false);
   assert.equal(fullOtpOnlyEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullOtpOnlyEnv.includes('EXT_MALL'), false);
 
   const brandOtpEnv = buildEnv('brand', 'auth-otp');
   assert.match(brandOtpEnv, /^SOLID_EXT_FILE_ENABLED=false$/m);
@@ -5467,6 +5474,9 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full pruning and SHARED_FOUNDATION_ASSETS sms-mail refcount guards', async () => {
@@ -6922,6 +6932,7 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.equal(fullSsoOnlyEnv.includes('EXT_I18N'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_AI'), false);
   assert.equal(fullSsoOnlyEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullSsoOnlyEnv.includes('EXT_MALL'), false);
 
   const fullAuditDiffOnlyEnv = buildEnv('full', 'audit-diff');
   assert.equal(fullAuditDiffOnlyEnv.includes('EXT_SSO_SERVER'), false);
@@ -6953,6 +6964,9 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning and preserves core SPI, OidcUserClaims, allowZeroMenuAuth and /403 dual exit', async () => {
@@ -7487,6 +7501,9 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, strips flow/form packages and preserves NoticeSendService Noop and RemoteRecipientService', async () => {
@@ -8072,6 +8089,9 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×pay barcode-vue refcount, sso-server×pay gateway isolation, none pruning, pay-only and brand mode', async () => {
@@ -8729,6 +8749,9 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 
   const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
   assert.match(fullDocOnlyEnv, /^ACME_ERP_EXT_DOCUMENT_ENABLED=true$/m);
@@ -8738,6 +8761,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.equal(fullDocOnlyEnv.includes('EXT_I18N'), false);
   assert.equal(fullDocOnlyEnv.includes('EXT_AI'), false);
   assert.equal(fullDocOnlyEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullDocOnlyEnv.includes('EXT_MALL'), false);
 
   const fullPayOnlyEnv = renderRootDeployEnvExample(derive('full', 'pay'));
   assert.equal(fullPayOnlyEnv.includes('EXT_DOCUMENT'), false);
@@ -8749,6 +8773,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
   assert.equal(fullNoneEnv.includes('EXT_AI'), false);
   assert.equal(fullNoneEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullNoneEnv.includes('EXT_MALL'), false);
 
   const brandDocEnv = renderRootDeployEnvExample(derive('brand', 'document'));
   assert.match(brandDocEnv, /^SOLID_EXT_DOCUMENT_ENABLED=true$/m);
@@ -8766,6 +8791,9 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, none pruning, document-only retention and brand mode', async () => {
@@ -9209,22 +9237,28 @@ test('REAL-EXT-33: OFFICIAL_EXTENSIONS registers i18n with zero new SHARED_FOUND
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 
   const fullI18nOnlyEnv = renderRootDeployEnvExample(derive('full', 'i18n'));
   assert.match(fullI18nOnlyEnv, /^ACME_ERP_EXT_I18N_ENABLED=true$/m);
   assert.equal(fullI18nOnlyEnv.includes('EXT_DOCUMENT'), false);
   assert.equal(fullI18nOnlyEnv.includes('EXT_AI'), false);
   assert.equal(fullI18nOnlyEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullI18nOnlyEnv.includes('EXT_MALL'), false);
 
   const fullDocOnlyEnv = renderRootDeployEnvExample(derive('full', 'document'));
   assert.equal(fullDocOnlyEnv.includes('EXT_I18N'), false);
   assert.equal(fullDocOnlyEnv.includes('EXT_AI'), false);
   assert.equal(fullDocOnlyEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullDocOnlyEnv.includes('EXT_MALL'), false);
 
   const fullNoneEnv = renderRootDeployEnvExample(derive('full', 'none'));
   assert.equal(fullNoneEnv.includes('EXT_I18N'), false);
   assert.equal(fullNoneEnv.includes('EXT_AI'), false);
   assert.equal(fullNoneEnv.includes('EXT_MEMBER'), false);
+  assert.equal(fullNoneEnv.includes('EXT_MALL'), false);
 
   const brandI18nEnv = renderRootDeployEnvExample(derive('brand', 'i18n'));
   assert.match(brandI18nEnv, /^SOLID_EXT_I18N_ENABLED=true$/m);
@@ -9237,6 +9271,9 @@ test('REAL-EXT-33: OFFICIAL_EXTENSIONS registers i18n with zero new SHARED_FOUND
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none pruning, i18n-only retention, brand mode and retained 7th slot / locale bridge', async () => {
@@ -10013,6 +10050,9 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 
   const fullAiOnlyEnv = renderRootDeployEnvExample(derive('full', 'ai'));
   assert.match(fullAiOnlyEnv, /^ACME_ERP_EXT_AI_ENABLED=true$/m);
@@ -10036,6 +10076,9 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-36: real workspace 4-way ai × document cross-pruning matrix verifies shared document refcount, VBen catalog cleanup, Compose fencing and brand mode', async () => {
@@ -10688,6 +10731,9 @@ test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount,
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(fullAllEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 
   const fullMemberOnlyEnv = renderRootDeployEnvExample(derive('full', 'member'));
   assert.match(fullMemberOnlyEnv, /^ACME_ERP_EXT_MEMBER_ENABLED=true$/m);
@@ -10695,6 +10741,7 @@ test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount,
   assert.match(fullMemberOnlyEnv, /^ACME_ERP_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
   assert.equal(fullMemberOnlyEnv.includes('EXT_AUTH_OTP'), false);
   assert.equal(fullMemberOnlyEnv.includes('EXT_MESSAGE'), false);
+  assert.equal(fullMemberOnlyEnv.includes('EXT_MALL'), false);
 
   const brandMemberEnv = renderRootDeployEnvExample(derive('brand', 'member'));
   assert.match(brandMemberEnv, /^SOLID_EXT_MEMBER_ENABLED=true$/m);
@@ -10705,6 +10752,9 @@ test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount,
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED=false$/m);
   assert.match(brandNoneEnv, /^SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
 });
 
 test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-pruning matrix verifies sms-mail 3-way refcount, clean member removal and brand mode', async () => {
@@ -11058,5 +11108,438 @@ test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-prun
     fs.rmSync(dirPruneMember, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandMember, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-39: OFFICIAL_EXTENSIONS registers mall with requiresExtensions member, keeps mock pay locked false, and renders EXT:MALL_COMPOSE across server and system only', () => {
+  const mallSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'mall');
+  assert.ok(mallSpec);
+  assert.deepEqual(mallSpec.requiresExtensions, ['member']);
+  assert.equal(mallSpec.requiresServer, true);
+  assert.equal(mallSpec.skipProdFiles, false);
+  assert.deepEqual(mallSpec.anchorsExclusionPaths, []);
+  assert.deepEqual(mallSpec.anchorsExclusionMarkerIds, ['MALL_DEP', 'MALL_CFG', 'MALL_COMPOSE']);
+  assert.equal(mallSpec.anchorsExclusionPatterns.length, 2);
+  assert.deepEqual(mallSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.mall.enabled']);
+  assert.deepEqual(mallSpec.runtimeToggleEnvVars, ['SOLID_EXT_MALL_ENABLED']);
+  assert.deepEqual(mallSpec.server.mavenModules, ['ateng-solid-ext-mall']);
+  assert.deepEqual(mallSpec.server.hostDependencies, [
+    {
+      pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+      artifactId: 'ateng-solid-ext-mall',
+      markerId: 'MALL_DEP',
+    },
+    {
+      pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+      artifactId: 'ateng-solid-ext-mall',
+      markerId: 'MALL_DEP',
+    },
+  ]);
+  assert.deepEqual(mallSpec.server.extraPaths, [
+    'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtMallContractAndRouteTest.java',
+  ]);
+  assert.deepEqual(mallSpec.server.classSuffixes, ['ExtMallProperties']);
+  assert.equal(mallSpec.server.yamlMarkerBlocks.length, 8);
+  assert.equal(mallSpec.server.javaMarkerBlocks.length, 1);
+  assert.deepEqual(mallSpec.server.gatewayRouteIds, [
+    'solid-ext-mall-public',
+    'solid-ext-mall-app',
+    'solid-ext-mall-admin',
+  ]);
+  assert.deepEqual(mallSpec.server.gatewayExcludePaths, ['/app/mall/public/**']);
+  assert.deepEqual(mallSpec.server.securityExcludePaths, []);
+  assert.deepEqual(mallSpec.adminWeb.moduleDirs, ['src/modules/ext-mall']);
+  assert.deepEqual(mallSpec.adminWeb.extraPaths, ['tests/extensions/extMallViews.spec.ts']);
+  assert.deepEqual(mallSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-mall']);
+  assert.deepEqual(mallSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(mallSpec.adminWebVben.cspellWords, ['skus']);
+  assert.deepEqual(mallSpec.e2e.extraPaths, []);
+  assert.deepEqual(mallSpec.compose.markerIds, ['MALL_COMPOSE']);
+  assert.deepEqual(mallSpec.compose.envVars, [
+    'SOLID_EXT_MALL_ENABLED',
+    'SOLID_EXT_MALL_MOCK_PAY_ENABLED',
+    'SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD',
+  ]);
+  assert.deepEqual(mallSpec.compose.envDefaults, {
+    SOLID_EXT_MALL_MOCK_PAY_ENABLED: 'false',
+    SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD: 'false',
+  });
+
+  // 强依赖校验：仅选 mall 必须报错提示 member，同时选 member,mall 放行
+  const missingDep = parseExtensionSelection('mall');
+  assert.equal(missingDep.valid, false);
+  assert.equal(
+    missingDep.errors.some(msg => msg.includes('mall') && msg.includes('member')),
+    true,
+  );
+  const inputCheck = validateAndNormalizeInput({
+    mode: 'full',
+    topology: 'polyrepo',
+    serverMode: 'both',
+    adminWebVariant: 'both',
+    extensions: 'mall',
+    projectSlug: 'acme-erp',
+    javaPackage: 'com.acme.erp',
+    brandShortName: 'Acme ERP',
+    appTitle: '星辰后台',
+  });
+  assert.equal(inputCheck.valid, false);
+  assert.equal(
+    inputCheck.errors.some(msg => msg.includes('member')),
+    true,
+  );
+  assert.equal(parseExtensionSelection('member,mall').valid, true);
+
+  // Compose 渲染校验：仅透传至 server 与 system，严禁透传至 auth / gateway
+  const derive = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return deriveIdentity(config);
+  };
+
+  for (const [mode, ext, expectedPrefix] of [
+    ['full', 'all', 'ACME_ERP'],
+    ['full', 'member,mall', 'ACME_ERP'],
+    ['brand', 'member,mall', 'SOLID'],
+    ['brand', 'none', 'SOLID'],
+  ]) {
+    const id = derive(mode, ext);
+    const monoYaml = renderRootComposeYaml(id);
+    const cloudYaml = renderRootComposeCloudYaml(id);
+    assert.equal((monoYaml.match(/# === EXT:MALL_COMPOSE:START ===/g) || []).length, 1);
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_MALL_ENABLED: \${${expectedPrefix}_EXT_MALL_ENABLED:-false}`),
+      true,
+    );
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_MALL_MOCK_PAY_ENABLED: \${${expectedPrefix}_EXT_MALL_MOCK_PAY_ENABLED:-false}`),
+      true,
+    );
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_MALL_ALLOW_MOCK_IN_PROD: \${${expectedPrefix}_EXT_MALL_ALLOW_MOCK_IN_PROD:-false}`),
+      true,
+    );
+
+    assert.equal((cloudYaml.match(/# === EXT:MALL_COMPOSE:START ===/g) || []).length, 1);
+    const systemSection = cloudYaml.match(/\n  system:[\s\S]*?\n  auth:/);
+    const authSection = cloudYaml.match(/\n  auth:[\s\S]*?\n  gateway:/);
+    const gatewaySection = cloudYaml.match(/\n  gateway:[\s\S]*?\n  admin-web:/);
+    assert.ok(systemSection && authSection && gatewaySection, '缺少 Cloud 服务片段');
+    assert.equal(systemSection[0].includes('EXT:MALL_COMPOSE'), true);
+    assert.equal(authSection[0].includes('EXT:MALL_COMPOSE'), false);
+    assert.equal(authSection[0].includes('EXT_MALL_'), false);
+    assert.equal(gatewaySection[0].includes('EXT:MALL_COMPOSE'), false);
+    assert.equal(gatewaySection[0].includes('EXT_MALL_'), false);
+  }
+
+  for (const ext of ['member', 'none']) {
+    const id = derive('full', ext);
+    assert.equal(renderRootComposeYaml(id).includes('EXT:MALL_COMPOSE'), false);
+    assert.equal(renderRootComposeYaml(id).includes('EXT_MALL_'), false);
+    assert.equal(renderRootComposeCloudYaml(id).includes('EXT:MALL_COMPOSE'), false);
+    assert.equal(renderRootComposeCloudYaml(id).includes('EXT_MALL_'), false);
+  }
+
+  const fullAllEnv = renderRootDeployEnvExample(derive('full', 'all'));
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ENABLED=true$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(fullAllEnv, /^ACME_ERP_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
+
+  const fullMemberMallEnv = renderRootDeployEnvExample(derive('full', 'member,mall'));
+  assert.match(fullMemberMallEnv, /^ACME_ERP_EXT_MALL_ENABLED=true$/m);
+  assert.match(fullMemberMallEnv, /^ACME_ERP_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(fullMemberMallEnv, /^ACME_ERP_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
+
+  const fullMemberEnv = renderRootDeployEnvExample(derive('full', 'member'));
+  assert.equal(fullMemberEnv.includes('EXT_MALL'), false);
+
+  const brandMemberMallEnv = renderRootDeployEnvExample(derive('brand', 'member,mall'));
+  assert.match(brandMemberMallEnv, /^SOLID_EXT_MALL_ENABLED=true$/m);
+  assert.match(brandMemberMallEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandMemberMallEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
+
+  const brandNoneEnv = renderRootDeployEnvExample(derive('brand', 'none'));
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
+});
+
+test('REAL-EXT-40: real workspace 5-way member × mall cross-pruning matrix verifies dependency enforcement, mall-only removal preserving member/wechat/sms, full removal and brand mode', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-mall'))) {
+    return;
+  }
+
+  const dirMissingDep = makeTempDir('solid-real-mall-missing-dep-');
+  const dirKeepBoth = makeTempDir('solid-real-mall-both-');
+  const dirPruneMall = makeTempDir('solid-real-mall-pruned-');
+  const dirNone = makeTempDir('solid-real-mall-none-');
+  const dirBrandBoth = makeTempDir('solid-real-mall-brand-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirMissingDep);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirKeepBoth);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPruneMall);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNone);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandBoth);
+
+    const prevCwd = process.cwd();
+    let resMissingDep;
+    let resKeepBoth;
+    let resPruneMall;
+    let resNone;
+    let resBrandBoth;
+    try {
+      process.chdir(dirMissingDep);
+      resMissingDep = await runCli(commonCliArgs(['--extensions', 'mall', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirKeepBoth);
+      resKeepBoth = await runCli(commonCliArgs(['--extensions', 'member,mall', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirPruneMall);
+      resPruneMall = await runCli(commonCliArgs(['--extensions', 'member', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirNone);
+      resNone = await runCli(commonCliArgs(['--extensions', 'none', '--keep-e2e', '--allow-prerelease']));
+      process.chdir(dirBrandBoth);
+      resBrandBoth = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'member,mall',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    const mallYamlRels = [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ];
+    const mallGatewayTestRel =
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtMallContractAndRouteTest.java';
+
+    // 1. 缺前置依赖 member -> 非零退出并报错
+    assert.notEqual(resMissingDep.exitCode, 0);
+    assert.equal(JSON.stringify(resMissingDep).includes('member'), true);
+
+    // 2. 同时保留 member,mall
+    assert.equal(resKeepBoth.exitCode, 0);
+    assert.equal(resKeepBoth.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resKeepBoth.report.guardReport.residualHits, []);
+    const srvBoth = path.join(dirKeepBoth, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvBoth, 'acme-erp-ext-mall')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvBoth,
+          'acme-erp-ext-mall/src/main/java/com/acme/erp/ext/mall/properties/AcmeErpExtMallProperties.java',
+        ),
+      ),
+      true,
+    );
+    for (const pomRel of ['acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      assert.equal(fs.readFileSync(path.join(srvBoth, pomRel), 'utf8').includes('EXT:MALL_DEP'), true);
+    }
+    for (const ymlRel of mallYamlRels) {
+      assert.equal(fs.readFileSync(path.join(srvBoth, ymlRel), 'utf8').includes('EXT:MALL_CFG'), true);
+    }
+    const bothRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvBoth, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    for (const rid of ['acme-erp-ext-mall-public', 'acme-erp-ext-mall-app', 'acme-erp-ext-mall-admin']) {
+      assert.equal(bothRoutes.some(r => r.id === rid), true);
+    }
+    assert.equal(fs.existsSync(path.join(dirKeepBoth, 'acme-erp-admin-web', 'src', 'modules', 'ext-mall')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirKeepBoth, 'acme-erp-admin-web', 'tests', 'extensions', 'extMallViews.spec.ts')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirKeepBoth, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-mall')),
+      true,
+    );
+    const keepCspell = JSON.parse(
+      fs.readFileSync(path.join(dirKeepBoth, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    assert.equal(keepCspell.words.includes('skus'), true);
+    for (const envPath of [
+      path.join(dirKeepBoth, 'deploy', 'compose', '.env.example'),
+      path.join(srvBoth, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_MALL_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+      assert.match(envText, /^ACME_ERP_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
+    }
+    for (const cloudRel of [
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirKeepBoth, cloudRel), 'utf8');
+      assert.equal((text.match(/# === EXT:MALL_COMPOSE:START ===/g) || []).length, 1);
+      const sysBlock = text.match(/\n  system:[\s\S]*?\n  auth:/);
+      const authBlock = text.match(/\n  auth:[\s\S]*?\n  gateway:/);
+      const gwBlock = text.match(/\n  gateway:[\s\S]*?\n(?:  admin-web:|volumes:)/);
+      assert.ok(sysBlock && authBlock && gwBlock);
+      assert.equal(sysBlock[0].includes('EXT:MALL_COMPOSE'), true);
+      assert.equal(authBlock[0].includes('EXT:MALL_COMPOSE'), false);
+      assert.equal(gwBlock[0].includes('EXT:MALL_COMPOSE'), false);
+    }
+
+    // 3. 单裁 mall 保留 member：商城全链路零残留，会员/微信/短信底座完好无损
+    assert.equal(resPruneMall.exitCode, 0);
+    assert.equal(resPruneMall.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPruneMall.report.guardReport.residualHits, []);
+    const srvPruneMall = path.join(dirPruneMall, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvPruneMall, 'ateng-solid-ext-mall')), false);
+    assert.equal(fs.existsSync(path.join(srvPruneMall, 'acme-erp-ext-mall')), false);
+    assert.equal(fs.existsSync(path.join(srvPruneMall, mallGatewayTestRel)), false);
+    for (const pomRel of ['pom.xml', 'acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvPruneMall, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-mall'), false);
+      assert.equal(pomText.includes('EXT:MALL_DEP'), false);
+      if (pomRel !== 'pom.xml') {
+        assert.equal(pomText.includes('EXT:MEMBER_DEP'), true);
+        assert.equal(pomText.includes('ateng-boot-sms'), true);
+        assert.equal(pomText.includes('ateng-boot-mail'), true);
+        assert.equal(pomText.includes('EXT:SMS_MAIL_SHARED_DEP'), true);
+      }
+    }
+    for (const ymlRel of mallYamlRels) {
+      const ymlText = fs.readFileSync(path.join(srvPruneMall, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:MALL_CFG'), false);
+      if (ymlRel.includes('gateway')) {
+        assert.equal(ymlText.includes('/app/mall/public/**'), false);
+      }
+    }
+    for (const gwTestRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+    ]) {
+      const javaText = fs.readFileSync(path.join(srvPruneMall, gwTestRel), 'utf8');
+      assert.equal(javaText.includes('EXT:MALL_CFG'), false);
+      assert.equal(javaText.includes('/app/mall/public/**'), false);
+      assert.equal(/,([ \t]*\r?\n[ \t]*\))/.test(javaText), false, `${gwTestRel} 不得残留非法尾逗号`);
+    }
+    const pruneMallRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPruneMall, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(pruneMallRoutes.some(r => String(r.id).includes('ext-mall')), false);
+    assert.equal(pruneMallRoutes.some(r => String(r.id).includes('ext-member')), true);
+    for (const modName of ['acme-erp-ext-member-api', 'acme-erp-ext-member-auth', 'acme-erp-ext-member-storage']) {
+      assert.equal(fs.existsSync(path.join(srvPruneMall, modName)), true);
+    }
+    assert.equal(
+      fs.readFileSync(path.join(srvPruneMall, 'acme-erp-ext-member-storage', 'pom.xml'), 'utf8').includes('ateng-boot-wechat-mp'),
+      true,
+    );
+    assert.equal(fs.existsSync(path.join(dirPruneMall, 'acme-erp-admin-web', 'src', 'modules', 'ext-mall')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirPruneMall, 'acme-erp-admin-web', 'tests', 'extensions', 'extMallViews.spec.ts')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.join(dirPruneMall, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-mall')),
+      false,
+    );
+    const prunedCspell = JSON.parse(
+      fs.readFileSync(path.join(dirPruneMall, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    assert.equal(prunedCspell.words.includes('skus'), false);
+    assert.equal(prunedCspell.words.includes('webp'), true);
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirPruneMall, composeRel), 'utf8');
+      assert.equal(text.includes('EXT:MALL_COMPOSE'), false);
+      assert.equal(text.includes('EXT_MALL_'), false);
+    }
+
+    // 4. 全裁 member + mall（--extensions none）
+    assert.equal(resNone.exitCode, 0);
+    assert.equal(resNone.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNone.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resNone.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    );
+    const srvNone = path.join(dirNone, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-mall')), false);
+    assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-member-api')), false);
+
+    // 5. --mode brand --extensions member,mall
+    assert.equal(resBrandBoth.exitCode, 0);
+    assert.equal(resBrandBoth.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandBoth.report.guardReport.residualHits, []);
+    const brandSrv = path.join(dirBrandBoth, 'ateng-solid-server');
+    assert.equal(fs.existsSync(path.join(brandSrv, 'ateng-solid-ext-mall')), true);
+    for (const ymlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandSrv, ymlRel), 'utf8');
+      assert.match(ymlText, /mall:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_MALL_ENABLED:true\}/);
+    }
+    for (const envPath of [
+      path.join(dirBrandBoth, 'deploy', 'compose', '.env.example'),
+      path.join(brandSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^SOLID_EXT_MALL_ENABLED=true$/m);
+      assert.match(envText, /^SOLID_EXT_MALL_MOCK_PAY_ENABLED=false$/m);
+      assert.match(envText, /^SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD=false$/m);
+    }
+    for (const cloudRel of [
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('ateng-solid-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirBrandBoth, cloudRel), 'utf8');
+      const sysBlock = text.match(/\n  system:[\s\S]*?\n  auth:/);
+      const authBlock = text.match(/\n  auth:[\s\S]*?\n  gateway:/);
+      const gwBlock = text.match(/\n  gateway:[\s\S]*?\n(?:  admin-web:|volumes:)/);
+      assert.ok(sysBlock && authBlock && gwBlock);
+      assert.equal(sysBlock[0].includes('EXT:MALL_COMPOSE'), true);
+      assert.equal(authBlock[0].includes('EXT:MALL_COMPOSE'), false);
+      assert.equal(gwBlock[0].includes('EXT:MALL_COMPOSE'), false);
+    }
+  } finally {
+    fs.rmSync(dirMissingDep, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirKeepBoth, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirPruneMall, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandBoth, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

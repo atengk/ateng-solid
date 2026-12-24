@@ -1,6 +1,6 @@
 # 第三阶段详细实施规格 — Spec 11B：精简示范精品商城 (`ext-mall`) 与支付弱耦合交易闭环
 
-> **文档状态**：`已定稿 · 前置 Spec 11A (ext-member) 已完成全栈闭环交付，可按 T0 ~ T6 依次推进实现（合入 main 前仍须锁回底座正式版）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。
+> **文档状态**：`已完成 T0 ~ T6 全栈实现、裁剪清册与全仓文档收口（按 /implement-fast 尚待补跑全量离线测试；合入 main 前仍须锁回底座正式版，已解锁 Spec 11C 建仓）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。
 >
 > **上游蓝图与决策真源**：[第三阶段总蓝图](./phase3-mobile-mini-program-blueprint.md) · [`Spec 11A`（安全接缝与会员底座）](./phase3-spec11a-security-seam-and-member.md) · [`ADR-0013`（移动端小程序与 C 端双层扩展架构）](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0002`（多租户 BIGINT 模型）](../adr/0002-multi-tenant-bigint-and-package-model.md) · [`ADR-0004`（底座零补丁演进）](../adr/0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`（可插拔扩展模型）](../adr/0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`（脚手架脱壳与引用计数裁剪）](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0010`（双轨管理端架构）](../adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0024`（统一商业支付中心架构）](../../ateng-solid-server/docs/adr/0024-ext-pay-multi-tenant-gateway-and-reconcile-architecture.md) · [`ADR-0028`（C 端会员底座架构）](../../ateng-solid-server/docs/adr/0028-ext-member-architecture.md) · [`ADR-0029`（精简示范商城架构）](../../ateng-solid-server/docs/adr/0029-ext-mall-architecture.md) · [`contracts.md`](../agents/contracts.md)
 
