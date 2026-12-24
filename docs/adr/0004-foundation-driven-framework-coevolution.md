@@ -1,7 +1,7 @@
 # ADR-0004: “独立通用底座 + 零补丁上层框架”双生演进模型与双阶门禁
 
-- **状态**：`Accepted`（`2026-11-26` 修订：废除“未发版禁编码/禁提交 `dev`”，确立“`dev` 本地协同放行 + `main`/发版锁版硬门禁”；`2026-11-29` 演进注记：见 [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) 对纯 VBen 平行管理端 `ateng-solid-admin-web-vben` 的 `ateng-ui` 门禁豁免边界）
-- **日期**：2026-11-20（修订：`2026-11-26`；演进注记：`2026-11-29`）
+- **状态**：`Accepted`（`2026-11-26` 修订：废除“未发版禁编码/禁提交 `dev`”，确立“`dev` 本地协同放行 + `main`/发版锁版硬门禁”；`2026-11-29` 演进注记：见 [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) 对纯 VBen 平行管理端 `ateng-solid-admin-web-vben` 的 `ateng-ui` 门禁豁免边界；`2026-12-24` 演进注记：见 [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) 对 `ateng-solid-mp` 小程序端的前端 `ateng-ui` 门禁豁免与后端 `ateng-boot-wechat-mp` 下沉边界）
+- **日期**：2026-11-20（修订：`2026-11-26`；演进注记：`2026-11-29`、`2026-12-24`）
 - **作者**：Ateng
 - **影响范围**：`ateng-solid` 全工作区、子工程定位及与 `ateng-boot` / `ateng-cloud` / `ateng-ui` 的协同研发流程
 
@@ -18,6 +18,8 @@
 > **2026-11-26 演进修订说明**：早期版本同时要求“底座未发正式版前禁止编码且禁止向 `dev` 提交 `-SNAPSHOT`/`yalc`”。在多包底座高频协同实战中，每次微小修复都强行切正式版受制于外部仓库发版频次与周期，反而造成上层本地改动和 Issue 大量积压。故保留“零补丁下沉”与“底座独立性”红线不变，将“正式版锁版门禁”从 `dev` 研发期后移至 **`main` 合入与 Release 发版阶段**。
 >
 > **2026-11-29 平行端豁免注记（[`ADR-0010`](./0010-dual-admin-web-vben-architecture.md)）**：新增的 VBen 生态版管理后台 `ateng-solid-admin-web-vben` 彻底脱离 `@atengk/{core,vue,element-plus}` 并采用纯 VBen v5 + `antdv-next` 技术栈，因此**显式豁免本文确立的 `ateng-ui` 试金石与 `yalc` 门禁**（仍严格遵循后端 `/admin/**` 跨端契约与工作区编码/文档规范）；既有 `ateng-solid-admin-web` 与后端 `ateng-solid-server` 的底层零补丁与双阶锁版门禁 100% 保持不变。
+>
+> **2026-12-24 小程序端豁免注记（[`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md)）**：规划建设的移动端小程序仓 `ateng-solid-mp` 基于 UniApp（`unibest` Detach 仅留 `mp-weixin + h5` + `Wot UI v2` + `UnoCSS`）运行于非 DOM 小程序生态，**显式豁免前端 `ateng-ui` 试金石与 `yalc` 门禁**；但其后端微信小程序协议能力仍严格受本 ADR 约束，通用协议下沉至 `ateng-boot`（规划 `ateng-boot-wechat-mp`）并在 `main`/Release 阶段执行正式版锁版验收。
 
 ---
 

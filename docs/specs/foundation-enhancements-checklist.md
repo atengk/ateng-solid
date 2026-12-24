@@ -36,6 +36,7 @@
 | **第二阶段 Wave 3 (P0)**（`ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message`） | **B51~B61** (`#1218`~`#1232`)、**C14~C18** (`#215`~`#219`)、**U24~U29** (`#395`~`#400`) | 🟢 **已正式锁版** | [Wave 3 (P0) 架构总蓝图](./phase2-wave3-p0-extensions-blueprint.md) 已定稿（[`#198`](https://github.com/atengk/ateng-solid/issues/198)）；22 项通用议题均已随三底座正式版发布并关单 | `ateng-boot v1.2.2` / `ateng-cloud v1.2.0` / `ateng-ui v1.2.0` 已发布并完成上层正式锁版 |
 | **第二阶段 Wave 3 (P1)**（`ext-task-center` / `ext-workflow` / `ext-audit-diff` / `ext-sso-server`） | **B62~B72**（`#1233`~`#1241`、`#1254`、`#1255`）、**C19~C21** (`#220`~`#222`)、**U31~U36** (`#402`~`#407`) | 🟢 **已正式锁版** | [Wave 3 (P1) 架构总蓝图](./phase2-wave3-p1-extensions-blueprint.md) 已定稿（[`#237`](https://github.com/atengk/ateng-solid/issues/237)）；20 项通用议题（含 `#1255`）均已随三底座正式版发布并关单 | `ateng-boot v1.2.2` / `ateng-cloud v1.2.0` / `ateng-ui v1.2.0` 已发布并完成上层正式锁版 |
 | **第二阶段 Wave 3 (P2)**（`ext-ai` / `ext-document` / `ext-i18n` / `ext-pay`） | **B73~B86**（`#1257`~`#1279`）、**C22~C25** (`#223`~`#226`)、**U38~U45** (`#409`~`#416`) | 🟢 **已正式锁版** | [Wave 3 (P2) 架构总蓝图](./phase2-wave3-p2-extensions-blueprint.md) 已定稿（[`#279`](https://github.com/atengk/ateng-solid/issues/279)）；三底座通用改造（含 `#417~#419`）均已随正式版发布并关单 | `ateng-boot v1.2.2` / `ateng-cloud v1.2.0` / `ateng-ui v1.2.0` 已发布并完成上层正式锁版 |
+| **第三阶段（移动端小程序 `ateng-solid-mp` + `ext-member` / `ext-mall`）** | **B90** (`#1285`)、**B91** (`#1286`)、**C26** (`#227`)（`ateng-ui` 零改造） | 🟢 **本地 `-SNAPSHOT` 验真就绪 · 解锁 `Spec 11A`** | [第三阶段小程序与 C 端扩展架构蓝图](./phase3-mobile-mini-program-blueprint.md) 与 [`ADR-0013`](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) 已审定定稿；双底座均已于隔离副本无痕安装本地 `1.2.3-SNAPSHOT` / `1.2.1-SNAPSHOT` 并经 `javap` 验真，已全面解锁 `Spec 11A` 详规与 `dev` 编码联调 | `ateng-boot` / `ateng-cloud` 递进正式发布并完成上层正式锁版 |
 
 ---
 
@@ -809,6 +810,26 @@
 
 ---
 
+### [B90] 高优先级 / 新建轻量模块（第三阶段 / `Spec 11A` 前置 · `ateng-boot dev` 已闭环并刷新本地 `1.2.3-SNAPSHOT` 就绪）：新建纯 Spring `RestClient` 零重依赖微信小程序协议 Starter `ateng-boot-wechat-mp`
+
+- **目标模块与号段**：`io.github.atengk:ateng-boot-wechat-mp`（不纳入 `ateng-boot-all`，纳入根 POM 与 `ateng-boot-bom`，配套 `ateng-boot-sample-wechat-mp`）；独占非冲突状态码号段 **`WechatMpResultCode`（`70001 ~ 70999`）**。
+- **已落地通用能力（一手核实）**：① `WechatMpConfigProvider` SPI + 动静隔离 `WechatMpConfigRegistry`（有界 LRU+TTL 正负缓存、64 分片 Single-Flight `ReentrantLock`、按键/按 `appId` 路由与热驱逐、`fallback-to-default=false` 防串号、`toString()` 永久掩码）+ 内置 `WechatMpConfigEvictBroadcaster`（有 Redis 自动装配 Pub/Sub 集群热驱逐并发布 `WechatMpConfigEvictedEvent`）；② `WechatMpAccessTokenProvider` / `WechatMpAccessTokenStore` 优先接入微信 `POST /cgi-bin/stable_token`，支持 64 分片 `ReentrantLock` + 可选 `StringRedisTemplate` 分布式 Lua 锁与 `force-refresh-cooldown` 冷却保护 + 遇 `40001`/`40014`/`42001` 自动 CAS 代际重刷重试 1 次；③ 22 方法对称门面 `WechatMpTemplate` 涵盖 `code2Session`、`getPhoneNumber`（强校 `watermark.appid`）、`getUnlimitedQrCode`（流式限额 + JSON 双嗅探）、`sendSubscribeMessage` 与受管逃生舱（`postJsonWithAccessToken` / `getWithAccessToken`）；④ JDK `HttpClient` `Redirect.NEVER`、`prod` 非 HTTPS 启动阻断与低基数 Micrometer 指标 `WechatMpMetrics`。
+- **关联议题**：[`atengk/ateng-boot#1285`](https://github.com/atengk/ateng-boot/issues/1285)（服务 `ext-member` 与 `ateng-solid-mp`）
+- **准入纪律**：**严禁在上层引入 `WxJava` 全家桶或手写临时微信协议补丁**。
+- **核实状态**：- [x] `ateng-boot dev` 已闭环实现并关闭 Issue（[`atengk/ateng-boot#1285`](https://github.com/atengk/ateng-boot/issues/1285)，提交 `efcd3673` / `dbb00be6` / `76741a2f` / `07044a85`；已于隔离副本无痕刷新至本地 `1.2.3-SNAPSHOT` 并经 `javap` 验真 `WechatMpTemplate`/`WechatMpConfigProvider`，合入 `main` 前待发正式版锁版）
+
+---
+
+### [B91] 高优先级 / 通用增强（第三阶段 / `Spec 11A` 前置 · `ateng-boot dev` 已闭环并刷新本地 `1.2.3-SNAPSHOT` 就绪）：`ateng-boot-satoken` `SaTokenProperties.TenantProperties` 新增路径级匿名租户头白名单 `allowAnonymousHeaderPaths`
+
+- **源码锚点**：`SaTokenProperties.java`、`AtengSaTokenInterceptor.java`、`AtengSaTokenAutoConfiguration.java`
+- **已落地通用改造（一手核实）**：① `SaTokenProperties.TenantProperties` 新增 `List<String> allowAnonymousHeaderPaths`（与 `allowAnonymousHeader` 保持 OR 增量放行，并存时启动期输出 `WARN`）；② `AtengSaTokenInterceptor` 升级匿名租户头路径判定并叠加原始 URI 与 `lookupPath` 路径遍历风险段 Fail-Closed 防卫，在白名单与非白名单匿名分支对称生效，完整保留 `hasAnyActiveLoginSession()` 防绕过、`isValidTenantIdFormat` 与 `TenantHeaderSwitchValidator` 校验；③ 已补齐单测与 `SampleSaTokenAnonymousTenantPathIntegrationTest` 集成测试。
+- **关联议题**：[`atengk/ateng-boot#1286`](https://github.com/atengk/ateng-boot/issues/1286)（服务 `/app/**` C 端游客多租户无感路由）
+- **准入纪律**：**严禁通过全局开启 `allow-anonymous-header=true` 放宽 `/admin/**` 安全防线，亦严禁在上层自写低优先级拦截器覆写 `TenantContextHolder`**。
+- **核实状态**：- [x] `ateng-boot dev` 已闭环实现并关闭 Issue（[`atengk/ateng-boot#1286`](https://github.com/atengk/ateng-boot/issues/1286)，提交 `211b1f8f`；已于隔离副本无痕刷新至本地 `1.2.3-SNAPSHOT` 并经 `javap` 验真 `getAllowAnonymousHeaderPaths`/`setAllowAnonymousHeaderPaths`，合入 `main` 前待发正式版锁版）
+
+---
+
 ## 2. `ateng-cloud`（`1.2.0` 正式锁版 · 对齐 `ateng-boot:1.2.2`）
 
 > 经核查，`ateng-cloud` 已于 `2026-11-23` 发布 `v1.1.0`（`a8b9fe4`）、随后发布 `v1.1.1`（`d8d98c5`，对齐 `ateng-boot:1.2.1`），并已于本轮正式发布 **`v1.2.0`**（对齐 `<ateng-boot.version>1.2.2</ateng-boot.version>`，非原预估 `1.1.2`）收口全部 **`C13` ~ `C25`**；`ateng-solid-server` 已正式锁版 `1.2.0`：
@@ -973,6 +994,14 @@
 - **期望通用改造**：网关对下游返回的 `text/event-stream` 自动补全/透传 `X-Accel-Buffering: no` 与 `Cache-Control: no-cache, no-transform` 防 Nginx 缓冲头，并补齐 `POST` SSE 流式兼容契约单测。
 - **关联议题**：[`atengk/ateng-cloud#226`](https://github.com/atengk/ateng-cloud/issues/226)（服务 `ext-ai`）
 - **核实状态**：- [x] `ateng-cloud dev` 已实现并关闭 Issue（[`atengk/ateng-cloud#226`](https://github.com/atengk/ateng-cloud/issues/226)，提交 `edf47f7`；已于隔离副本无痕刷新至本地 `1.1.2-SNAPSHOT` 并经 `javap` 验真 `AtengGatewaySecurityHeadersProperties.{isSseAntiBufferingEnabled,setSseAntiBufferingEnabled}`，已随 `v1.2.0`（实际发版非 `1.1.2`）正式发布并锁版 `1.2.0`）
+
+### [C26] 高优先级 / 通用增强（第三阶段 / `Spec 11A` 前置 · `ateng-cloud dev` 已闭环并刷新本地 `1.2.1-SNAPSHOT` 就绪）：`ateng-cloud-gateway` `GatewayTenantFilter` 支持路径级匿名租户头放行 `allowHeaderPaths` 并补齐格式校验
+
+- **源码锚点**：`AtengGatewayTenantProperties.java`、`GatewayHeaderSanitizeFilter.java`、`GatewayTenantFilter.java`
+- **已落地通用改造（一手核实）**：① `AtengGatewayTenantProperties` 新增 `List<String> allowHeaderPaths`（默认空列表、null 兜底，与 `allowHeader` 取并集）；② `GatewayHeaderSanitizeFilter` 与 `GatewayTenantFilter` 共享基于 `rawPath` 与区分大小写 `AntPathMatcher` 的路径匹配，`allowHeaderPaths` 仅在 `tenant.enabled=true` 时联动免剥离；③ `GatewayTenantFilter` 匿名放行分支补齐控制字符拦截、纯空白剥离、多值冲突 `400` Fail-Fast、格式校验、日志脱敏与单值双写回属性和出站头；④ 已补齐单测与 `GatewayTenantAllowHeaderPathsIntegrationTest` 集成测试。
+- **关联议题**：[`atengk/ateng-cloud#227`](https://github.com/atengk/ateng-cloud/issues/227)（服务 Cloud 网关 `/app/**` C 端游客多租户无感路由）
+- **准入纪律**：**严禁全局开启 `ateng.cloud.gateway.tenant.allow-header=true` 暴露管理端匿名入口**。
+- **核实状态**：- [x] `ateng-cloud dev` 已闭环实现并关闭 Issue（[`atengk/ateng-cloud#227`](https://github.com/atengk/ateng-cloud/issues/227)，提交 `80794a8`；已于隔离副本无痕刷新至本地 `1.2.1-SNAPSHOT`（对齐 `ateng-boot:1.2.3-SNAPSHOT`）并经 `javap` 验真 `getAllowHeaderPaths`/`setAllowHeaderPaths`，合入 `main` 前待发正式版锁版）
 
 ---
 
