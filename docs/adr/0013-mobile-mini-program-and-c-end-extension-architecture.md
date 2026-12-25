@@ -1,6 +1,6 @@
 # ADR-0013: 移动端小程序架构 (`ateng-solid-mp`)、C 端双层扩展分层与前端底座豁免决策
 
-- **状态**：`Accepted`（架构蓝图 [`phase3-mobile-mini-program-blueprint.md`](../specs/phase3-mobile-mini-program-blueprint.md) 已审定定稿，上游底座 `B90`/`B91`/`C26` 已建单登记，后续经 `Spec 11A ~ 11D` 推进落地）
+- **状态**：`Accepted`（架构蓝图 [`phase3-mobile-mini-program-blueprint.md`](../specs/phase3-mobile-mini-program-blueprint.md) 已审定定稿，上游底座 `B90`/`B91`/`C26` 已于 `dev` 闭环刷新 `-SNAPSHOT`；`Spec 11A ~ 11C` 已完成工程交付与文档收口，下游 [`Spec 11D`](../specs/phase3-spec11d-e2e-and-customize.md) 全栈双态 E2E 验收与脚手架 `v1.3` 裁剪收口详规已定稿就绪）
 - **日期**：`2026-12-24`
 - **作者**：`Ateng`
 - **关联模块**：`ateng-solid` 根工作区、`ateng-solid-mp`（规划新建独立子仓）、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/README.md)、[`e2e`](../../e2e/README.md)（[`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0002`](./0002-multi-tenant-bigint-and-package-model.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](./0009-unified-low-conflict-port-scheme.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md)）

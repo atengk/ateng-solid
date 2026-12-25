@@ -1,9 +1,9 @@
 # ADR-0011: 根工作区独立双驱动 E2E 结合测试架构
 
-- **状态**：`Accepted`
-- **日期**：`2026-12-01`
+- **状态**：`Accepted`（`2026-12-25` 增量修订：扩展支持 `ateng-solid-mp` 消费端 H5 手机视口 `390×844` 全端协同验证、本地回环离线协议替身及商城非 `prod` 受控秒级超时覆写，坚守数据库观测探针只读边界与 `prod` 物理熔断）
+- **日期**：`2026-12-01`（修订：`2026-12-25`）
 - **作者**：`Ateng`
-- **关联模块**：`ateng-solid` 根工作区、`e2e/`（[`e2e/CONTEXT.md`](../../e2e/CONTEXT.md)）、[`scripts/solid.sh`](../../scripts/solid.sh)、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/CONTEXT.md)（[`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0003`](./0003-tenant-toggle-auth-boundary-and-seed-strategy.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md)）
+- **关联模块**：`ateng-solid` 根工作区、`e2e/`（[`e2e/CONTEXT.md`](../../e2e/CONTEXT.md)）、[`scripts/solid.sh`](../../scripts/solid.sh)、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/CONTEXT.md)、[`ateng-solid-mp`](../../ateng-solid-mp/CONTEXT.md)（[`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0003`](./0003-tenant-toggle-auth-boundary-and-seed-strategy.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`Spec 11D`](../specs/phase3-spec11d-e2e-and-customize.md)）
 
 ---
 
@@ -30,6 +30,10 @@
 4. **双轨编排与按需矩阵门禁**：
    - `e2e/` 支持直连当前已运行服务秒跑单矩阵；同时扩展 [`scripts/solid.sh`](../../scripts/solid.sh) `test` 子命令按需自动切换单体/微服务及多租户开关并在测后还原现场；
    - 严格遵循 `AGENTS.md` 日常开发不强制跑耗时全量门禁红线，全矩阵结合测试定位为按需/发布前回归验证，而非每次改动强制阻塞。
+5. **移动端全端协同验证、离线协议替身与非 `prod` 秒级超时覆写（`2026-12-25` 新增）**：
+   - 保持 `playwright.config.ts` 双管理端 Project，在测试夹具按需派生 `390×844` 手机视口上下文直连 `ateng-solid-mp` H5（`28002`），在同一用例内串联后台运营配置与前端消费闭环；
+   - 通过本地回环零依赖离线协议替身（微信开放接口等，经 `api-base-url` 注入）实现零公网与零真实商户密钥的全链路验收，严禁在业务代码开设绕过协议的后门；
+   - 为在严守数据库探针只读边界下真实黑盒验收订单超时自动关单回库，延续验证码开关同构范式，在 `ext-mall` 增设默认关闭且 `prod` 启动期物理熔断的秒级超时覆写配置（`order-expire-seconds-override`），长周期 `7 天自动确认收货` 仍交由后端 `Clock` 离线单测守卫。
 
 ---
 

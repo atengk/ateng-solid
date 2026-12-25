@@ -1,9 +1,9 @@
 # ADR-0008: 脚手架脱壳定制双轨模型、架构形态裁剪与 AI Agent 二开交接治理
 
-- **状态**：`Accepted`（`2026-12-02` 增量修订：补齐 `serverMode` × `adminWebVariant` 架构形态裁剪、Cloud 三壳与 VBen 脱壳边界、容器基础运行镜像只读保护，以及 `SCHEMA_VERSION = '1.2'` 声明式扩展模块裁剪 `extensions-manifest.mjs` 与底座快照防误杀守卫；`2026-12-03` 补充 `--extensions` 非交互/交互默认策略及 `gatewayRouteIds` 联动裁剪口径；`2026-12-12` 增量修订：升级 `SHARED_FOUNDATION_ASSETS` 共享底座引用计数裁剪模型，解决多扩展共用底座单裁误杀问题）
-- **日期**：`2026-11-29`（修订：`2026-12-12`）
+- **状态**：`Accepted`（`2026-12-02` 增量修订：补齐 `serverMode` × `adminWebVariant` 架构形态裁剪、Cloud 三壳与 VBen 脱壳边界、容器基础运行镜像只读保护，以及 `SCHEMA_VERSION = '1.2'` 声明式扩展模块裁剪 `extensions-manifest.mjs` 与底座快照防误杀守卫；`2026-12-03` 补充 `--extensions` 非交互/交互默认策略及 `gatewayRouteIds` 联动裁剪口径；`2026-12-12` 增量修订：升级 `SHARED_FOUNDATION_ASSETS` 共享底座引用计数裁剪模型，解决多扩展共用底座单裁误杀问题；`2026-12-25` 增量修订：升级至 `SCHEMA_VERSION = '1.3'`，新增 `mpVariant`（`mp`/`none`）形态裁剪与 `single-mp` 单仓独立脱壳、`adapters/mp.mjs`（含 `mpAppTitle` 智能派生、无图首字母徽标降级、`--mp-appid` 仅写 `.env.local` 零凭据边界、单裁 `mall` 保留纯会员壳）、显式 `--mp mp` 强校 `member` 与隐式旧清单自动收敛兼容，以及 `MP_ANCHORS` 底座快照与 `solid-mp` 残留守卫）
+- **日期**：`2026-11-29`（修订：`2026-12-25`）
 - **作者**：`Ateng`
-- **关联模块**：`ateng-solid` 根工作区、`ateng-solid-server`（含 `security` 与 `cloud` 三壳）、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`deploy/`、`e2e/`、未来多端扩展仓（[`scaffold-customization-spec.md`](../specs/scaffold-customization-spec.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ateng-solid-admin-web/CONTEXT.md`](../../ateng-solid-admin-web/CONTEXT.md)）
+- **关联模块**：`ateng-solid` 根工作区、`ateng-solid-server`（含 `security` 与 `cloud` 三壳）、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`ateng-solid-mp`、`deploy/`、`e2e/`、未来多端扩展仓（[`scaffold-customization-spec.md`](../specs/scaffold-customization-spec.md) · [`phase3-spec11d-e2e-and-customize.md`](../specs/phase3-spec11d-e2e-and-customize.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ateng-solid-admin-web/CONTEXT.md`](../../ateng-solid-admin-web/CONTEXT.md) · [`ateng-solid-mp/CONTEXT.md`](../../ateng-solid-mp/CONTEXT.md)）
 
 ---
 
@@ -49,6 +49,7 @@
 | | **`single`**（单仓独立改造） | 支持仅克隆 `ateng-solid-server`（支持 `--server-mode monolith\|cloud\|both`）、`ateng-solid-admin-web` 或 `ateng-solid-admin-web-vben` 时就地完成独立脱壳 |
 | **后端形态**（`serverMode`） | **`monolith` / `cloud` / `both` / `none`** | 非交互 CLI / 清单缺省为 `both`（兼容既有调用防误删）；`--interactive` 与 `project-customize` Skill 必问并默认推荐 `monolith`（禁止 `none + none`） |
 | **管理端形态**（`adminWebVariant`） | **`admin-web` / `admin-web-vben` / `both` / `none`** | 非交互 CLI / 清单缺省为 `both`；交互向导与 AI Skill 必问并默认推荐 `admin-web`。单选 `admin-web-vben` 时目录与仓名收敛为 `<slug>-admin-web`（保留端口 `28001`） |
+| **移动端小程序形态**（`mpVariant`，`v1.3` 新增） | **`mp` / `none`** | 交互向导、`--init-config` 与 AI Skill 必问且默认推荐 `none`；显式 `--mp mp` 且保留后端时强校选中 `member`；未显式传入且消费 `1.0~1.2` 旧清单时，若存在仓且后端未显式排除 `member` 则默认 `mp` 防误删，显式排除 `member` 则自动收敛为 `none` 并告警；支持 `single-mp` 单仓独立脱壳（优先于 `single-admin-web` 探测）与 `--mp-appid` 仅写入 `.env.local` 零凭据边界 |
 
 **架构形态裁剪核心边界**：
 1. **纯单体（`monolith`）**：保留 `common`/`system-api`/`security`/`system`/`auth`/`bootstrap` 6 模块与 17 条 ArchUnit 守卫；彻底删除 `ateng-solid-cloud/`、`pom.xml` 中 `ateng-cloud-bom` 与 `<ateng-cloud.version>`、`scripts/cloud.sh`、`deploy/nacos/`、`deploy/compose/compose.cloud.yaml`，同步将 `Dockerfile` 与 `release.yml` 收口为单体 1 枚制品/镜像。
@@ -106,4 +107,4 @@
 - **后端（`ateng-solid-server`）**：剥离种子口令与测试夹具中的品牌硬编码，覆盖 `security` 共享护栏、`cloud` 三壳、`deploy/` 及 `bootstrap` ➔ `<slug>-core-tests` 形态裁剪，通过同步分发的单仓脚本独立脱壳并通过全部 ArchUnit 守卫。
 - **自研前端（`ateng-solid-admin-web`）**：重构建立实例品牌单一真源，所有页面、HTML 入口、浏览器存储键与组件单测统一切换消费配置真源，彻底消除分散硬编码，并补齐 `deploy/` 脱壳。
 - **VBen 生态端（`ateng-solid-admin-web-vben`）**：纳入 `workspace.sh sync-tools/check-tools` 分发矩阵；严格保护 `@vben/*`、`packages/`、`internal/`、`scripts/vsh/`、`NOTICE` 不变，对 `apps/web-solid` ➔ `apps/web-admin`、包名、`pnpm-lock.yaml` importer 键、透明自适应 `favicon.svg`、命名空间与安全键、AI 文档及 `deploy/` 执行独立脱壳。
-- **远期多端扩展（`mp`、`app`、`desktop`、`portal-web`）**：任何新增端仓库接入工作区时，必须在根仓定制引擎注册对应端适配器、形态裁剪规则与双态 AI 上下文模板，并纳入 `workspace.sh` 同步防漂移矩阵。
+- **移动端小程序（`ateng-solid-mp`）与远期多端扩展（`app`、`desktop`、`portal-web`）**：`ateng-solid-mp` 按 `SCHEMA_VERSION = '1.3'` 纳入 `adapters/mp.mjs`、`MP_ANCHORS` 底座快照、`solid-mp` 残留守卫、`workspace.sh sync-tools/check-tools` 分发与 `mall` 单裁纯会员壳（`Spec 11D`）；后续新增任何端仓库接入工作区时，继续按同样范式注册端适配器、形态裁剪规则与双态 AI 上下文模板，并纳入 `workspace.sh` 同步防漂移矩阵。
