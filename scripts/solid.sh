@@ -6,15 +6,16 @@
 #   - server         支持单体 (monolith -> server.sh) 与微服务 (cloud -> cloud.sh) 双模式
 #   - admin-web      统筹管理 ateng-solid-admin-web（Vite dev / preview / build）
 #   - admin-web-vben 统筹管理 ateng-solid-admin-web-vben（VBen v5 Monorepo dev / preview / build）
+#   - mp             统筹管理 ateng-solid-mp（UniApp 微信小程序 / H5 预览与构建）
 #
 # 支持子命令：
-#   start   [all|server|admin-web|admin-web-vben] [选项] [-- <单端运行参数...>]
-#   stop    [all|server|admin-web|admin-web-vben] [--force]
-#   restart [all|server|admin-web|admin-web-vben] [选项] [-- <单端运行参数...>]
-#   status  [all|server|admin-web|admin-web-vben]
-#   logs    [all|server|admin-web|admin-web-vben] [-f|--follow] [-n|--lines 100] [--error]
-#   build   [all|server|admin-web|admin-web-vben] [--clean] [--with-tests]
-#   check   [all|server|admin-web|admin-web-vben] [选项]
+#   start   [all|server|admin-web|admin-web-vben|mp] [选项] [-- <单端运行参数...>]
+#   stop    [all|server|admin-web|admin-web-vben|mp] [--force]
+#   restart [all|server|admin-web|admin-web-vben|mp] [选项] [-- <单端运行参数...>]
+#   status  [all|server|admin-web|admin-web-vben|mp]
+#   logs    [all|server|admin-web|admin-web-vben|mp] [-f|--follow] [-n|--lines 100] [--error]
+#   build   [all|server|admin-web|admin-web-vben|mp] [--clean] [--with-tests]
+#   check   [all|server|admin-web|admin-web-vben|mp] [选项]
 #   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
@@ -32,6 +33,7 @@ SERVER_SCRIPT="$SERVER_DIR/scripts/server.sh"
 CLOUD_SCRIPT="$SERVER_DIR/scripts/cloud.sh"
 ADMIN_WEB_DIR="$ROOT_DIR/ateng-solid-admin-web"
 ADMIN_WEB_VBEN_DIR="$ROOT_DIR/ateng-solid-admin-web-vben"
+MP_DIR="$ROOT_DIR/ateng-solid-mp"
 
 LOG_DIR="${SOLID_LOG_DIR:-$ROOT_DIR/logs}"
 PID_DIR="${SOLID_PID_DIR:-$ROOT_DIR/tmp/run}"
@@ -108,7 +110,7 @@ log_err() { printf "%b[ERROR]%b %s\n" "${C_RED}" "${C_RESET}" "$1" >&2; }
 
 show_help() {
   cat <<'EOF'
-用法: bash scripts/solid.sh [子命令] [目标: all|server|admin-web|admin-web-vben] [选项] [-- <单端运行参数...>]
+用法: bash scripts/solid.sh [子命令] [目标: all|server|admin-web|admin-web-vben|mp] [选项] [-- <单端运行参数...>]
 
 无子命令时默认显示本帮助说明（查询状态请显式执行 status）。
 
@@ -128,6 +130,7 @@ show_help() {
   server            ateng-solid-server 后端服务
   admin-web         ateng-solid-admin-web 自研管理后台（兼容别名: web, admin）
   admin-web-vben    ateng-solid-admin-web-vben VBen 生态版后台（兼容别名: vben, web-vben）
+  mp                ateng-solid-mp 移动端小程序/H5（兼容别名: mini-program，默认端口 28002）
 
 常用选项（所有带值选项均同时支持 --opt val 与 --opt=val 写法）:
   -m, --mode <monolith|cloud> 后端运行模式（默认: monolith 单体；cloud 为微服务三壳，兼容 SOLID_SERVER_MODE）
@@ -453,14 +456,14 @@ validate_runtime_args() {
 
   # 2. 解析并校验前端 Vite 参数
   RESOLVED_WEB_ARGS_ARR=()
-  if [[ "$TARGET" == "all" || "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" ]]; then
+  if [[ "$TARGET" == "all" || "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" || "$TARGET" == "mp" ]]; then
     if [[ -n "$OPT_WEB_ARGS" ]]; then
       split_cli_args "$OPT_WEB_ARGS"
       if [[ "${#SPLIT_ARGS_RESULT[@]}" -gt 0 ]]; then
         RESOLVED_WEB_ARGS_ARR=("${SPLIT_ARGS_RESULT[@]}")
       fi
     fi
-    if [[ ( "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" ) && "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    if [[ ( "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" || "$TARGET" == "mp" ) && "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
       RESOLVED_WEB_ARGS_ARR+=("${TRAILING_ARGS[@]}")
     fi
     if [[ "${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
@@ -698,6 +701,7 @@ active_server_script() {
 web_dir_for() {
   case "${1:-admin-web}" in
     admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR" ;;
+    mp) printf '%s' "$MP_DIR" ;;
     *) printf '%s' "$ADMIN_WEB_DIR" ;;
   esac
 }
@@ -705,6 +709,7 @@ web_dir_for() {
 web_repo_name_for() {
   case "${1:-admin-web}" in
     admin-web-vben) printf '%s' "ateng-solid-admin-web-vben" ;;
+    mp) printf '%s' "ateng-solid-mp" ;;
     *) printf '%s' "ateng-solid-admin-web" ;;
   esac
 }
@@ -712,6 +717,7 @@ web_repo_name_for() {
 web_env_dir_for() {
   case "${1:-admin-web}" in
     admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR/apps/web-solid" ;;
+    mp) printf '%s' "$MP_DIR" ;;
     *) printf '%s' "$ADMIN_WEB_DIR" ;;
   esac
 }
@@ -719,6 +725,7 @@ web_env_dir_for() {
 web_dist_dir_for() {
   case "${1:-admin-web}" in
     admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR/apps/web-solid/dist" ;;
+    mp) printf '%s' "$MP_DIR/dist/build/h5" ;;
     *) printf '%s' "$ADMIN_WEB_DIR/dist" ;;
   esac
 }
@@ -726,6 +733,7 @@ web_dist_dir_for() {
 web_default_port_for() {
   case "${1:-admin-web}" in
     admin-web-vben) printf '28001' ;;
+    mp) printf '28002' ;;
     *) printf '28000' ;;
   esac
 }
@@ -733,6 +741,7 @@ web_default_port_for() {
 web_state_key_for() {
   case "${1:-admin-web}" in
     admin-web-vben) printf 'admin-web-vben' ;;
+    mp) printf 'mp' ;;
     *) printf 'admin-web' ;;
   esac
 }
@@ -965,7 +974,11 @@ web_build() {
 
   cd "$web_dir" || exit 1
   if [[ "$OPT_WITH_TESTS" == "true" ]]; then
-    log_info "正在执行 $variant 四合一质量门禁与构建 (typecheck + lint + test + build)..."
+    if [[ "$variant" == "mp" ]]; then
+      log_info "正在执行 $variant 五步质量门禁、双端构建与主包体积校验 (typecheck + lint + test + build)..."
+    else
+      log_info "正在执行 $variant 四合一质量门禁与构建 (typecheck + lint + test + build)..."
+    fi
     pnpm typecheck && pnpm lint && pnpm test && pnpm build
   else
     log_info "正在构建 $variant 生产产物 (pnpm build)..."
@@ -1074,6 +1087,12 @@ web_start() {
       cmd_args=("pnpm" "-F" "@ateng-solid/web-solid" "run" "preview" "--host" "--port" "$web_port")
     else
       cmd_args=("pnpm" "-F" "@ateng-solid/web-solid" "run" "dev" "--port" "$web_port")
+    fi
+  elif [[ "$variant" == "mp" ]]; then
+    if [[ "$run_mode" == "preview" ]]; then
+      cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
+    else
+      cmd_args=("env" "VITE_PORT=$web_port" "pnpm" "run" "dev")
     fi
   else
     if [[ "$run_mode" == "preview" ]]; then
@@ -1368,6 +1387,13 @@ cmd_logs_all() {
     available_colors+=("${C_GREEN}")
   fi
 
+  local mp_log="$LOG_DIR/mp.log"
+  if [[ -f "$mp_log" ]]; then
+    available_tags+=("mp")
+    available_files+=("$mp_log")
+    available_colors+=("${C_GREEN}")
+  fi
+
   if [[ "${#available_files[@]}" -eq 0 ]]; then
     if [[ "$OPT_MODE" == "cloud" ]]; then
       log_warn "暂未找到任何微服务全栈日志文件（期望路径: $LOG_DIR/{cloud-{system,auth,gateway},admin-web}.log）"
@@ -1442,7 +1468,7 @@ warn_proxy_port_mismatch() {
 
 cmd_start() {
   if [[ "$OPT_FG" == "true" && "$TARGET" == "all" ]]; then
-    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web 或 admin-web-vben"
+    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web、admin-web-vben 或 mp"
     exit 1
   fi
 
@@ -1464,7 +1490,7 @@ cmd_start() {
     server)
       invoke_server start
       ;;
-    admin-web|admin-web-vben)
+    admin-web|admin-web-vben|mp)
       web_start "$TARGET"
       ;;
   esac
@@ -1479,6 +1505,9 @@ cmd_stop() {
       if [[ -d "$ADMIN_WEB_VBEN_DIR" ]] || [[ -f "$PID_DIR/admin-web-vben.pid" ]]; then
         web_stop "admin-web-vben"
       fi
+      if [[ -f "$PID_DIR/mp.pid" ]]; then
+        web_stop "mp"
+      fi
       if [[ -f "$(active_server_script)" ]]; then
         invoke_server stop
       fi
@@ -1486,7 +1515,7 @@ cmd_stop() {
     server)
       invoke_server stop
       ;;
-    admin-web|admin-web-vben)
+    admin-web|admin-web-vben|mp)
       web_stop "$TARGET"
       ;;
   esac
@@ -1494,7 +1523,7 @@ cmd_stop() {
 
 cmd_restart() {
   if [[ "$OPT_FG" == "true" && "$TARGET" == "all" ]]; then
-    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web 或 admin-web-vben"
+    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web、admin-web-vben 或 mp"
     exit 1
   fi
 
@@ -1518,11 +1547,14 @@ cmd_status() {
       if [[ -d "$ADMIN_WEB_VBEN_DIR" ]]; then
         web_status "admin-web-vben"
       fi
+      if [[ -d "$MP_DIR" ]]; then
+        web_status "mp"
+      fi
       ;;
     server)
       invoke_server status
       ;;
-    admin-web|admin-web-vben)
+    admin-web|admin-web-vben|mp)
       web_status "$TARGET"
       ;;
   esac
@@ -1536,7 +1568,7 @@ cmd_logs() {
     server)
       invoke_server logs
       ;;
-    admin-web|admin-web-vben)
+    admin-web|admin-web-vben|mp)
       web_logs "$TARGET"
       ;;
   esac
@@ -1551,7 +1583,7 @@ cmd_build() {
     server)
       invoke_server build
       ;;
-    admin-web|admin-web-vben)
+    admin-web|admin-web-vben|mp)
       web_build "$TARGET"
       ;;
   esac
@@ -1575,6 +1607,9 @@ cmd_check() {
       if [[ -d "$ADMIN_WEB_VBEN_DIR" ]]; then
         web_check "admin-web-vben" || web_ok=false
       fi
+      if [[ -d "$MP_DIR" ]]; then
+        web_check "mp" || web_ok=false
+      fi
       if [[ "$srv_ok" != "true" || "$web_ok" != "true" ]]; then
         exit 1
       fi
@@ -1582,7 +1617,7 @@ cmd_check() {
     server)
       invoke_server check
       ;;
-    admin-web|admin-web-vben)
+    admin-web|admin-web-vben|mp)
       web_check "$TARGET"
       ;;
   esac
@@ -3179,6 +3214,7 @@ normalize_target() {
     server|srv|backend) printf 'server' ;;
     admin-web|web|admin|frontend) printf 'admin-web' ;;
     admin-web-vben|vben|web-vben) printf 'admin-web-vben' ;;
+    mp|mini-program) printf 'mp' ;;
     *) return 1 ;;
   esac
 }
@@ -3234,7 +3270,7 @@ parse_args() {
           exit 1
         fi
         ;;
-      all|server|srv|backend|admin-web|web|admin|frontend|admin-web-vben|vben|web-vben)
+      all|server|srv|backend|admin-web|web|admin|frontend|admin-web-vben|vben|web-vben|mp|mini-program)
         if [[ -z "$TARGET" ]]; then
           TARGET="$(normalize_target "$1")"
           shift

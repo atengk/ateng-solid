@@ -7,6 +7,7 @@
 >   - `[server]`：代码落地于独立仓库 `ateng-solid-server`；
 >   - `[admin-web]`：代码落地于独立仓库 `ateng-solid-admin-web`；
 >   - `[admin-web-vben]`：代码落地于独立仓库 `ateng-solid-admin-web-vben`；
+>   - `[mp]`：代码落地于独立仓库 `ateng-solid-mp`；
 >   - `[fullstack]`：跨仓联调冒烟、发版锁版或根仓治理任务；
 > - **源码独立提交**：代码开发、本地测试、Git 提交与推送仍严格在各自独立子仓执行，严禁将子仓源码提交到根仓；
 > - **上游底座缺口例外**：发现 `ateng-boot`、`ateng-cloud`、`ateng-ui` 基础设施缺失或缺陷时，按 [`foundation-first-gate.md`](./foundation-first-gate.md) 直接提至对应上游底座仓库（`atengk/ateng-boot` / `atengk/ateng-cloud` / `atengk/ateng-ui`）。
@@ -15,7 +16,7 @@
 
 ## 1. `gh` CLI 常用操作约定
 
-> 在子仓库目录（如 `ateng-solid-server/`、`ateng-solid-admin-web/`、`ateng-solid-admin-web-vben/`）执行工单读写时，**必须显式附加 `-R atengk/ateng-solid`**，避免误建或查错目标仓库。
+> 在子仓库目录（如 `ateng-solid-server/`、`ateng-solid-admin-web/`、`ateng-solid-admin-web-vben/`、`ateng-solid-mp/`）执行工单读写时，**必须显式附加 `-R atengk/ateng-solid`**，避免误建或查错目标仓库。
 
 - **创建工单**：`gh issue create -R atengk/ateng-solid --title "<标题>" --label "<标签>" -F <body-file>`（长文本强制使用 `-F <file>`）
 - **查看工单**：`gh issue view <number> -R atengk/ateng-solid --json number,title,body,labels,comments`
