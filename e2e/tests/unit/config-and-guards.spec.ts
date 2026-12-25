@@ -126,4 +126,45 @@ describe('e2e config loader and safety guards', () => {
       }),
     ).toThrow(/E2E_ALLOW_REMOTE/);
   });
+
+  it('loads mpWebUrl and wechatMpMockUrl defaults, overrides, and enforces local safety guards', () => {
+    const defaults = loadE2eConfig({
+      env: {},
+      dotEnvContent: '',
+      localYamlContent: '',
+    });
+    expect(defaults.mpWebUrl).toBe('http://localhost:28002');
+    expect(defaults.wechatMpMockUrl).toBe('');
+
+    const overridden = loadE2eConfig({
+      env: {
+        E2E_MP_WEB_URL: 'http://127.0.0.1:28202/',
+        E2E_WECHAT_MP_MOCK_URL: 'http://127.0.0.1:29500/',
+      },
+      dotEnvContent: '',
+      localYamlContent: '',
+    });
+    expect(overridden.mpWebUrl).toBe('http://127.0.0.1:28202');
+    expect(overridden.wechatMpMockUrl).toBe('http://127.0.0.1:29500');
+
+    expect(() =>
+      loadE2eConfig({
+        env: {
+          E2E_MP_WEB_URL: 'https://mp.prod.example.com',
+        },
+        dotEnvContent: '',
+        localYamlContent: '',
+      }),
+    ).toThrow(/E2E_ALLOW_REMOTE/);
+
+    expect(() =>
+      loadE2eConfig({
+        env: {
+          E2E_WECHAT_MP_MOCK_URL: 'https://api.weixin.qq.com',
+        },
+        dotEnvContent: '',
+        localYamlContent: '',
+      }),
+    ).toThrow(/E2E_ALLOW_REMOTE/);
+  });
 });

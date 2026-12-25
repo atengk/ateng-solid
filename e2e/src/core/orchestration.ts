@@ -32,7 +32,10 @@ export type TestSuiteTier =
   | 'ext-pay'
   | 'ext-document'
   | 'ext-i18n'
-  | 'ext-ai';
+  | 'ext-ai'
+  | 'ext-member'
+  | 'ext-mall'
+  | 'mp';
 export type TenantMatrixOption = 'true' | 'false' | 'matrix';
 export type CaptchaMatrixOption = 'true' | 'false' | 'matrix';
 export type ServerMode = 'monolith' | 'cloud';
@@ -191,13 +194,13 @@ function buildAllCaptchaOffSteps(
     serverMode === 'monolith' ? '|@cloud' : serverMode === 'cloud' ? '|@cloud-tenant' : '';
   const tenantOffInvert =
     (withCaptchaFlag
-      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai'
-      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai') +
+      ? '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall'
+      : '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall') +
     cloudExcludeSuffix;
   const tenantOnInvert =
     (withCaptchaFlag
-      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai'
-      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai') +
+      ? '@tenant-off|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall'
+      : '@tenant-off|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall') +
     (serverMode === 'monolith' ? '|@cloud' : '');
   const tenantOnMatrixGrep = serverMode === 'cloud' ? '@tenant-on|@cloud' : '@tenant-on';
 
@@ -545,6 +548,46 @@ export function resolveSuiteExecutionSteps(
         {
           label: serverMode === 'cloud' ? 'ext-ai (cloud)' : 'ext-ai (monolith)',
           grep: '@ext-ai',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+      ];
+    }
+    case 'ext-member': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      return [
+        {
+          label: serverMode === 'cloud' ? 'ext-member (cloud)' : 'ext-member (monolith)',
+          grep: '@ext-member',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+      ];
+    }
+    case 'ext-mall': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      return [
+        {
+          label: serverMode === 'cloud' ? 'ext-mall (cloud)' : 'ext-mall (monolith)',
+          grep: '@ext-mall',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+      ];
+    }
+    case 'mp': {
+      const captchaField = hasCaptchaContext ? { requireCaptchaEnabled: false } : {};
+      const modeSuffix = serverMode === 'cloud' ? ' (cloud)' : ' (monolith)';
+      return [
+        {
+          label: `ext-member${modeSuffix}`,
+          grep: '@ext-member',
+          requireTenantEnabled: true,
+          ...captchaField,
+        },
+        {
+          label: `ext-mall${modeSuffix}`,
+          grep: '@ext-mall',
           requireTenantEnabled: true,
           ...captchaField,
         },
