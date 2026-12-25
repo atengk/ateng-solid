@@ -61,6 +61,12 @@ import {
   updateConfigValueThroughUi,
 } from '../../src/pages/dict-config-audit-actions';
 import {
+  verifyMallExtOffEndpointsRejected,
+  verifyMallExtOffPagesNotFound,
+  verifyMemberExtOffEndpointsRejected,
+  verifyMemberExtOffPagesNotFound,
+} from '../../src/pages/ext-member-actions';
+import {
   collectAuditOperatorMenuIds,
   initSuperAdminOrgContext,
 } from '../../src/pages/org-ui-shared';
@@ -383,6 +389,20 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       { checkGatewayAnonymous: true },
     );
 
+    await verifyMemberExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
+
+    await verifyMallExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
+
     await verifyCoreSystemPagesThroughUi(page, {
       deptName,
       roleName,
@@ -395,6 +415,10 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
     await verifyI18nExtOffPagesNotFound(page);
 
     await verifyAiExtOffPagesNotFound(page);
+
+    await verifyMemberExtOffPagesNotFound(page);
+
+    await verifyMallExtOffPagesNotFound(page);
 
     // 2. 绕过网关直击 cloud-auth (28101) 与 cloud-system (28102)，校验缺 SA-SAME-TOKEN 返 403 零信任拦截
     await verifyDirectShellSameTokenZeroTrust(directCtx, {

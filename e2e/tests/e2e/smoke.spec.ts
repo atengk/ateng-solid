@@ -32,6 +32,12 @@ import {
   verifyWorkflowExtOffEndpointsRejected,
 } from '../../src/pages/admin-actions';
 import { verifyPayExtOffPagesNotFound } from '../../src/pages/ext-pay-actions';
+import {
+  verifyMallExtOffEndpointsRejected,
+  verifyMallExtOffPagesNotFound,
+  verifyMemberExtOffEndpointsRejected,
+  verifyMemberExtOffPagesNotFound,
+} from '../../src/pages/ext-member-actions';
 import { verifyWorkflowExtOffPagesNotFound } from '../../src/pages/ext-workflow-actions';
 import type { DbProbe } from '../../src/probes/db-probe';
 
@@ -296,6 +302,18 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `${targetVariant} smoke`,
     );
 
+    await verifyMemberExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
+
+    await verifyMallExtOffEndpointsRejected(
+      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
+      adminApi,
+      `${targetVariant} smoke`,
+    );
+
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);
 
@@ -430,6 +448,10 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     await verifyI18nExtOffPagesNotFound(page);
 
     await verifyAiExtOffPagesNotFound(page);
+
+    await verifyMemberExtOffPagesNotFound(page);
+
+    await verifyMallExtOffPagesNotFound(page);
     expect(
       observedExtOffI18nRequests,
       `${targetVariant} smoke 在 ext=off 下访问常规及扩展兜底路由期间不应发起 ext-i18n 浏览器请求`,
