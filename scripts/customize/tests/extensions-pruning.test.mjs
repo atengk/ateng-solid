@@ -6,6 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -1209,7 +1210,7 @@ test('E2E-EXT-7: promptInteractive defaults extensions selection to none when us
     { mode: 'workspace' },
     { input, output, extensionsManifest: SYNTHETIC_EXTENSIONS },
   );
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 13; i += 1) {
     await new Promise(resolve => setImmediate(resolve));
     input.write('\n');
   }
@@ -1219,6 +1220,7 @@ test('E2E-EXT-7: promptInteractive defaults extensions selection to none when us
   assert.equal(collected.extensions, 'none');
   assert.equal(collected.serverMode, 'monolith');
   assert.equal(collected.adminWebVariant, 'admin-web');
+  assert.equal(collected.mpVariant, 'none');
 });
 
 test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID_S3_PRESIGN_ENDPOINT across full/brand env templates', () => {
@@ -10648,7 +10650,11 @@ test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount,
   assert.deepEqual(memberSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-member']);
   assert.deepEqual(memberSpec.adminWebVben.extraPaths, []);
   assert.deepEqual(memberSpec.adminWebVben.cspellWords, []);
-  assert.deepEqual(memberSpec.e2e.extraPaths, []);
+  assert.deepEqual(memberSpec.e2e.extraPaths, MEMBER_E2E_EXTRA_PATHS);
+  const realRootForMember = path.resolve(import.meta.dirname, '..', '..', '..');
+  for (const rel of MEMBER_E2E_EXTRA_PATHS) {
+    assert.equal(fs.existsSync(path.join(realRootForMember, rel)), true, `真实工作区缺少 member e2e 文件: ${rel}`);
+  }
   assert.deepEqual(memberSpec.compose.markerIds, ['MEMBER_COMPOSE']);
   assert.deepEqual(memberSpec.compose.envVars, [
     'SOLID_EXT_MEMBER_ENABLED',
@@ -10942,6 +10948,9 @@ test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-prun
       assert.equal(authBlock[0].includes('EXT:MEMBER_COMPOSE'), true);
       assert.equal(gwBlock[0].includes('EXT:MEMBER_COMPOSE'), false);
     }
+    for (const rel of MEMBER_E2E_EXTRA_PATHS) {
+      assert.equal(fs.existsSync(path.join(dirMemberOnly, rel)), true, `保留 member 时应保留 ${rel}`);
+    }
 
     // 2. 组合 2：单裁 member（保留 auth-otp 与 message 等其余扩展）-> 全链路净除 member 且保留 sms-mail
     assert.equal(resPruneMember.exitCode, 0);
@@ -11030,6 +11039,9 @@ test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-prun
       assert.equal(text.includes('EXT:MEMBER_COMPOSE'), false);
       assert.equal(text.includes('EXT_MEMBER_'), false);
     }
+    for (const rel of MEMBER_E2E_EXTRA_PATHS) {
+      assert.equal(fs.existsSync(path.join(dirPruneMember, rel)), false, `裁剪 member 时应删除 ${rel}`);
+    }
 
     // 3. 组合 3：三者全裁（--extensions none）-> sms-mail 引用计数归零彻底净除
     assert.equal(resNone.exitCode, 0);
@@ -11055,6 +11067,9 @@ test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-prun
       const ymlText = fs.readFileSync(path.join(srvNone, ymlRel), 'utf8');
       assert.equal(ymlText.includes('EXT:SMS_MAIL_SHARED_CFG'), false);
       assert.equal(ymlText.includes('EXT:MEMBER_CFG'), false);
+    }
+    for (const rel of MEMBER_E2E_EXTRA_PATHS) {
+      assert.equal(fs.existsSync(path.join(dirNone, rel)), false, `全裁时应删除 ${rel}`);
     }
 
     // 4. 组合 4：--mode brand --extensions member -> 保留全量文件，仅默认开启 enabled，mock 双锁死 false
@@ -11151,7 +11166,15 @@ test('REAL-EXT-39: OFFICIAL_EXTENSIONS registers mall with requiresExtensions me
   assert.deepEqual(mallSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-mall']);
   assert.deepEqual(mallSpec.adminWebVben.extraPaths, []);
   assert.deepEqual(mallSpec.adminWebVben.cspellWords, ['skus']);
-  assert.deepEqual(mallSpec.e2e.extraPaths, []);
+  assert.deepEqual(mallSpec.mp.moduleDirs, ['src/pages/category', 'src/pages/cart', 'src/pages-mall']);
+  assert.equal(mallSpec.mp.extraPaths.length, 10);
+  assert.equal(mallSpec.mp.jsMarkerBlocks.length, 7);
+  assert.equal(mallSpec.mp.htmlMarkerBlocks.length, 2);
+  assert.deepEqual(mallSpec.e2e.extraPaths, MALL_E2E_EXTRA_PATHS);
+  const realRootForMall = path.resolve(import.meta.dirname, '..', '..', '..');
+  for (const rel of MALL_E2E_EXTRA_PATHS) {
+    assert.equal(fs.existsSync(path.join(realRootForMall, rel)), true, `真实工作区缺少 mall e2e 文件: ${rel}`);
+  }
   assert.deepEqual(mallSpec.compose.markerIds, ['MALL_COMPOSE']);
   assert.deepEqual(mallSpec.compose.envVars, [
     'SOLID_EXT_MALL_ENABLED',
@@ -11411,6 +11434,9 @@ test('REAL-EXT-40: real workspace 5-way member × mall cross-pruning matrix veri
       assert.equal(authBlock[0].includes('EXT:MALL_COMPOSE'), false);
       assert.equal(gwBlock[0].includes('EXT:MALL_COMPOSE'), false);
     }
+    for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
+      assert.equal(fs.existsSync(path.join(dirKeepBoth, rel)), true, `保留 member,mall 时应保留 ${rel}`);
+    }
 
     // 3. 单裁 mall 保留 member：商城全链路零残留，会员/微信/短信底座完好无损
     assert.equal(resPruneMall.exitCode, 0);
@@ -11485,6 +11511,12 @@ test('REAL-EXT-40: real workspace 5-way member × mall cross-pruning matrix veri
       assert.equal(text.includes('EXT:MALL_COMPOSE'), false);
       assert.equal(text.includes('EXT_MALL_'), false);
     }
+    for (const rel of MEMBER_E2E_EXTRA_PATHS) {
+      assert.equal(fs.existsSync(path.join(dirPruneMall, rel)), true, `单裁 mall 时应保留 member 测试文件 ${rel}`);
+    }
+    for (const rel of MALL_E2E_EXTRA_PATHS) {
+      assert.equal(fs.existsSync(path.join(dirPruneMall, rel)), false, `单裁 mall 时应删除 ${rel}`);
+    }
 
     // 4. 全裁 member + mall（--extensions none）
     assert.equal(resNone.exitCode, 0);
@@ -11497,6 +11529,9 @@ test('REAL-EXT-40: real workspace 5-way member × mall cross-pruning matrix veri
     const srvNone = path.join(dirNone, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-mall')), false);
     assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-member-api')), false);
+    for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
+      assert.equal(fs.existsSync(path.join(dirNone, rel)), false, `全裁时应删除 ${rel}`);
+    }
 
     // 5. --mode brand --extensions member,mall
     assert.equal(resBrandBoth.exitCode, 0);
@@ -11539,5 +11574,447 @@ test('REAL-EXT-40: real workspace 5-way member × mall cross-pruning matrix veri
     fs.rmSync(dirPruneMall, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandBoth, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+const MEMBER_E2E_EXTRA_PATHS = [
+  'e2e/src/mocks/wechat-mp-mock-server.ts',
+  'e2e/src/clients/ext-member-api-client.ts',
+  'e2e/src/core/ext-member-rules.ts',
+  'e2e/src/pages/ext-member-actions.ts',
+  'e2e/tests/e2e/ext-member.spec.ts',
+  'e2e/tests/unit/ext-member-rules.spec.ts',
+  'e2e/tests/unit/wechat-mp-mock-server.spec.ts',
+];
+
+const MALL_E2E_EXTRA_PATHS = [
+  'e2e/src/clients/ext-mall-api-client.ts',
+  'e2e/src/core/ext-mall-rules.ts',
+  'e2e/src/pages/ext-mall-actions.ts',
+  'e2e/tests/e2e/ext-mall.spec.ts',
+  'e2e/tests/unit/ext-mall-rules.spec.ts',
+];
+
+function resolveBashForTest() {
+  if (process.platform === 'win32') {
+    const candidates = [
+      process.env.GIT_BASH_PATH,
+      process.env.ProgramFiles ? path.join(process.env.ProgramFiles, 'Git', 'bin', 'bash.exe') : undefined,
+      process.env['ProgramFiles(x86)']
+        ? path.join(process.env['ProgramFiles(x86)'], 'Git', 'bin', 'bash.exe')
+        : undefined,
+      process.env.LOCALAPPDATA
+        ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Git', 'bin', 'bash.exe')
+        : undefined,
+    ];
+    for (const candidate of candidates) {
+      if (candidate && fs.existsSync(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return 'bash';
+}
+
+function copyRealSingleRepoWithoutHeavyDirs(srcDir, dstDir) {
+  copyRealWorkspaceWithoutHeavyDirs(srcDir, dstDir);
+}
+
+test('REAL-EXT-41: real workspace v1.3 full matrix covers mp retention, legacy v1.2 auto-pruning, monorepo CI and brand mode with zero AppID leak', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-mp'))) {
+    return;
+  }
+
+  const bashBin = resolveBashForTest();
+  const dirFullMp = makeTempDir('solid-real-v13-full-mp-');
+  const dirLegacyCore = makeTempDir('solid-real-v13-legacy-v12-');
+  const dirMonoMp = makeTempDir('solid-real-v13-mono-mp-');
+  const dirBrandMp = makeTempDir('solid-real-v13-brand-mp-');
+  const legacyManifestPath = path.join(os.tmpdir(), `solid-legacy-v12-${Date.now()}.json`);
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirFullMp);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirLegacyCore);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirMonoMp);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandMp);
+
+    fs.writeFileSync(
+      legacyManifestPath,
+      JSON.stringify({
+        schemaVersion: '1.2',
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'admin-web',
+        extensions: 'none',
+        projectSlug: 'acme-core',
+        javaPackage: 'com.acme.core',
+        brandShortName: 'Acme Core',
+        appTitle: 'Acme 内核后台',
+      }),
+      'utf8',
+    );
+
+    const prevCwd = process.cwd();
+    let resFullMp;
+    let resLegacyCore;
+    let resMonoMp;
+    let resBrandMp;
+    try {
+      process.chdir(dirFullMp);
+      resFullMp = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'mp',
+        '--extensions',
+        'member,mall',
+        '--keep-e2e',
+        '--slug',
+        'acme-shop',
+        '--package',
+        'com.acme.shop',
+        '--brand',
+        'Acme Shop',
+        '--title',
+        'Acme 后台',
+        '--primary-color',
+        '#0f766e',
+        '--mp-appid',
+        'wx0123456789abcdef',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      process.chdir(dirLegacyCore);
+      resLegacyCore = await runCli([
+        '--config',
+        legacyManifestPath,
+        '--keep-e2e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      process.chdir(dirMonoMp);
+      resMonoMp = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'monorepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'mp',
+        '--extensions',
+        'member,mall',
+        '--slug',
+        'acme-mono',
+        '--package',
+        'com.acme.mono',
+        '--brand',
+        'Acme Mono',
+        '--title',
+        'Acme 单仓后台',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      process.chdir(dirBrandMp);
+      resBrandMp = await runCli([
+        '--mode',
+        'brand',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'mp',
+        '--extensions',
+        'member,mall',
+        '--slug',
+        'acme-brand',
+        '--brand',
+        'Acme Brand',
+        '--title',
+        'Acme 换标后台',
+        '--primary-color',
+        '#0f766e',
+        '--mp-appid',
+        'wxabcdef0123456789',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 1. 全端含 mp + member,mall + --keep-e2e + --mp-appid
+    assert.equal(resFullMp.exitCode, 0);
+    assert.equal(resFullMp.report.ok, true);
+    assert.equal(resFullMp.report.schemaVersion, '1.3');
+    assert.equal(resFullMp.report.stackProfile.mpVariant, 'mp');
+    assert.equal(resFullMp.report.derivedIdentity.mpRepoName, 'acme-shop-mp');
+    assert.equal(resFullMp.report.derivedIdentity.mpAppTitle, 'Acme Shop 商城');
+    assert.equal(resFullMp.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resFullMp.report.guardReport.residualHits, []);
+    assert.equal(JSON.stringify(resFullMp.report).includes('wx0123456789abcdef'), false);
+
+    const mpFullDir = path.join(dirFullMp, 'acme-shop-mp');
+    assert.equal(fs.existsSync(mpFullDir), true);
+    assert.equal(fs.existsSync(path.join(mpFullDir, 'scripts', 'customize')), false);
+    assert.equal(fs.existsSync(path.join(mpFullDir, 'LICENSE')), true);
+    assert.equal(fs.existsSync(path.join(mpFullDir, 'NOTICE')), true);
+    for (const rel of [
+      '.env.example',
+      '.env.development',
+      '.env.production',
+      'manifest.config.ts',
+      'src/config/brand.ts',
+    ]) {
+      assert.equal(
+        fs.readFileSync(path.join(mpFullDir, rel), 'utf8').includes('wx0123456789abcdef'),
+        false,
+        `${rel} 不得写入 wxAppId`,
+      );
+    }
+    assert.match(fs.readFileSync(path.join(mpFullDir, '.env.local'), 'utf8'), /^VITE_WX_APPID=wx0123456789abcdef$/m);
+
+    const brandTsFull = fs.readFileSync(path.join(mpFullDir, 'src', 'config', 'brand.ts'), 'utf8');
+    assert.equal(brandTsFull.includes("shortName: 'Acme Shop'"), true);
+    assert.equal(brandTsFull.includes("appTitle: 'Acme Shop 商城'"), true);
+    assert.equal(brandTsFull.includes("storagePrefix: 'acme-shop-mp'"), true);
+    assert.equal(brandTsFull.includes("markMode: 'monogram'"), true);
+    assert.equal(brandTsFull.includes("primary: '#0F766E'"), true);
+
+    const mainScssFull = fs.readFileSync(path.join(mpFullDir, 'src', 'styles', 'main.scss'), 'utf8');
+    assert.equal(mainScssFull.includes('--solid-mp-primary: #0f766e;'), true);
+    assert.equal(mainScssFull.includes('--solid-mp-bg-canvas:'), true);
+    for (const favRel of ['public/favicon.svg', 'src/static/favicon.svg']) {
+      const svg = fs.readFileSync(path.join(mpFullDir, favRel), 'utf8');
+      assert.equal(svg.includes('<rect'), false);
+      assert.equal(svg.includes('#0f766e'), true);
+    }
+
+    const fullRuntimeSh = path.join(dirFullMp, 'scripts', 'acme-shop.sh');
+    const fullRuntimeShText = fs.readFileSync(fullRuntimeSh, 'utf8');
+    assert.equal(fullRuntimeShText.includes('MP_DIR'), true);
+    assert.equal(fullRuntimeShText.includes('28002'), true);
+    execFileSync(bashBin, ['-n', path.basename(fullRuntimeSh)], { cwd: path.dirname(fullRuntimeSh), stdio: 'pipe' });
+    for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
+      assert.equal(fs.existsSync(path.join(dirFullMp, rel)), true, `保留 member,mall 时应保留 ${rel}`);
+    }
+
+    // 2. 旧版 v1.2 清单隐式兼容收敛 + 全裁回纯内核 + --keep-e2e
+    assert.equal(resLegacyCore.exitCode, 0);
+    assert.equal(resLegacyCore.report.stackProfile.mpVariant, 'none');
+    assert.equal(
+      resLegacyCore.report.warnings.some(w => w.startsWith('MP_AUTO_PRUNED_WITHOUT_MEMBER')),
+      true,
+    );
+    assert.equal(resLegacyCore.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resLegacyCore.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(dirLegacyCore, 'ateng-solid-mp')), false);
+    const coreRuntimeSh = path.join(dirLegacyCore, 'scripts', 'acme-core.sh');
+    const coreRuntimeShText = fs.readFileSync(coreRuntimeSh, 'utf8');
+    assert.equal(coreRuntimeShText.includes('MP_DIR'), false);
+    assert.equal(coreRuntimeShText.includes('28002'), false);
+    execFileSync(bashBin, ['-n', path.basename(coreRuntimeSh)], { cwd: path.dirname(coreRuntimeSh), stdio: 'pipe' });
+    for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
+      assert.equal(fs.existsSync(path.join(dirLegacyCore, rel)), false, `全裁回纯内核时应删除 ${rel}`);
+    }
+
+    // 3. Monorepo 聚合含 mp
+    assert.equal(resMonoMp.exitCode, 0);
+    assert.equal(resMonoMp.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resMonoMp.report.guardReport.residualHits, []);
+    const monoMpDir = path.join(dirMonoMp, 'acme-mono-mp');
+    assert.equal(fs.existsSync(monoMpDir), true);
+    assert.equal(fs.existsSync(path.join(monoMpDir, '.git')), false);
+    assert.equal(fs.existsSync(path.join(monoMpDir, '.github')), false);
+    assert.equal(fs.existsSync(path.join(monoMpDir, '.githooks')), false);
+    assert.equal(fs.readFileSync(path.join(dirMonoMp, '.gitignore'), 'utf8').includes('/ateng-solid-mp/'), false);
+    const monoCi = fs.readFileSync(path.join(dirMonoMp, '.github', 'workflows', 'ci.yml'), 'utf8');
+    assert.equal(monoCi.includes('mp_changed'), true);
+    assert.equal(monoCi.includes('acme-mono-mp/**'), true);
+    assert.equal(monoCi.includes('mp-ci'), true);
+    assert.equal(monoCi.includes('pnpm run check:size'), true);
+
+    // 4. brand 轻度换标保留 mp + --mp-appid
+    assert.equal(resBrandMp.exitCode, 0);
+    assert.equal(resBrandMp.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandMp.report.guardReport.residualHits, []);
+    const brandMpDir = path.join(dirBrandMp, 'ateng-solid-mp');
+    assert.equal(fs.existsSync(brandMpDir), true);
+    const brandPkg = JSON.parse(fs.readFileSync(path.join(brandMpDir, 'package.json'), 'utf8'));
+    assert.equal(brandPkg.name, 'ateng-solid-mp');
+    const brandTs = fs.readFileSync(path.join(brandMpDir, 'src', 'config', 'brand.ts'), 'utf8');
+    assert.equal(brandTs.includes("storagePrefix: 'solid-mp'"), true);
+    assert.equal(brandTs.includes("appTitle: 'Acme Brand 商城'"), true);
+    assert.equal(brandTs.includes("primary: '#0F766E'"), true);
+    assert.match(fs.readFileSync(path.join(brandMpDir, '.env.local'), 'utf8'), /^VITE_WX_APPID=wxabcdef0123456789$/m);
+    for (const rel of ['.env.example', '.env.development', '.env.production']) {
+      assert.equal(fs.readFileSync(path.join(brandMpDir, rel), 'utf8').includes('wxabcdef0123456789'), false);
+    }
+  } finally {
+    fs.rmSync(legacyManifestPath, { force: true });
+    fs.rmSync(dirFullMp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirLegacyCore, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirMonoMp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandMp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, prunes mall cleanly and passes typecheck/test/build', async () => {
+  const realMpRoot = path.resolve(import.meta.dirname, '..', '..', '..', 'ateng-solid-mp');
+  if (!fs.existsSync(realMpRoot)) {
+    return;
+  }
+
+  const tmpMpBad = makeTempDir('solid-real-single-mp-bad-');
+  const tmpMpPruned = makeTempDir('solid-real-single-mp-member-');
+  const tmpNodeModules = path.join(tmpMpPruned, 'node_modules');
+  const realNodeModules = path.join(realMpRoot, 'node_modules');
+  let linkedNodeModules = false;
+
+  try {
+    copyRealSingleRepoWithoutHeavyDirs(realMpRoot, tmpMpBad);
+    copyRealSingleRepoWithoutHeavyDirs(realMpRoot, tmpMpPruned);
+
+    // 1. 禁止 --extensions none
+    const badRes = await runCli([
+      '--cwd',
+      tmpMpBad,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--extensions',
+      'none',
+      '--slug',
+      'nova-member-mp',
+      '--brand',
+      'Nova',
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(badRes.exitCode, 1);
+    assert.equal(badRes.report.errors.some(err => err.includes('member')), true);
+
+    // 2. --extensions member 单裁商城保留纯会员壳 + --mp-appid
+    const okRes = await runCli([
+      '--cwd',
+      tmpMpPruned,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--extensions',
+      'member',
+      '--slug',
+      'nova-member-mp',
+      '--brand',
+      'Nova',
+      '--mp-appid',
+      'wx1122334455667788',
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(okRes.exitCode, 0);
+    assert.equal(okRes.report.ok, true);
+    assert.equal(okRes.report.schemaVersion, '1.3');
+    assert.equal(okRes.report.derivedIdentity.mpAppTitle, 'Nova');
+    assert.equal(okRes.report.derivedIdentity.mpRepoName, 'nova-member-mp');
+    assert.equal(okRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(okRes.report.guardReport.residualHits, []);
+    assert.equal(JSON.stringify(okRes.report).includes('wx1122334455667788'), false);
+
+    for (const removedRel of [
+      'src/pages/category',
+      'src/pages/cart',
+      'src/pages-mall',
+      'src/api/mall.ts',
+      'src/stores/cart.ts',
+      'src/utils/sku.ts',
+      '__tests__/cart.spec.ts',
+      '__tests__/sku-selector.spec.ts',
+      '__tests__/checkout-and-pay.spec.ts',
+      '__tests__/fulfillment-and-after-sale.spec.ts',
+      'src/pages.json',
+      'src/manifest.json',
+      'src/types/uni-pages.d.ts',
+    ]) {
+      assert.equal(fs.existsSync(path.join(tmpMpPruned, removedRel)), false, `单裁商城后应移除 ${removedRel}`);
+    }
+    for (const keptRel of [
+      '__tests__/brand.spec.ts',
+      '__tests__/tabbar.spec.ts',
+      '__tests__/auth.spec.ts',
+      '__tests__/tenant.spec.ts',
+    ]) {
+      assert.equal(fs.existsSync(path.join(tmpMpPruned, keptRel)), true, `单裁商城后应保留 ${keptRel}`);
+    }
+    for (const fencedRel of [
+      'vite.config.ts',
+      'pages.config.ts',
+      'scripts/ensure-base-files.mjs',
+      'src/tabbar/config.ts',
+      'src/App.vue',
+      'src/pages/home/index.vue',
+      'src/pages/mine/index.vue',
+    ]) {
+      assert.equal(
+        fs.readFileSync(path.join(tmpMpPruned, fencedRel), 'utf8').includes('EXT:MALL'),
+        false,
+        `${fencedRel} 不得残留 EXT:MALL 围栏`,
+      );
+    }
+    assert.match(fs.readFileSync(path.join(tmpMpPruned, '.env.local'), 'utf8'), /^VITE_WX_APPID=wx1122334455667788$/m);
+    for (const envRel of ['.env.example', '.env.development', '.env.production']) {
+      assert.equal(fs.readFileSync(path.join(tmpMpPruned, envRel), 'utf8').includes('wx1122334455667788'), false);
+    }
+
+    // 3. 若真实仓已安装依赖，复用只读 node_modules 实际验证 typecheck / test / build（含 check:size）
+    if (fs.existsSync(realNodeModules)) {
+      fs.symlinkSync(realNodeModules, tmpNodeModules, process.platform === 'win32' ? 'junction' : 'dir');
+      linkedNodeModules = true;
+      for (const script of ['typecheck', 'test', 'build']) {
+        execFileSync('pnpm', ['run', script], {
+          cwd: tmpMpPruned,
+          stdio: 'pipe',
+          shell: process.platform === 'win32',
+        });
+      }
+    }
+  } finally {
+    if (linkedNodeModules) {
+      try {
+        fs.unlinkSync(tmpNodeModules);
+      } catch {
+        // 忽略解绑异常
+      }
+    }
+    fs.rmSync(tmpMpBad, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpMpPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
