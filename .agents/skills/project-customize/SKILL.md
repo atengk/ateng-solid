@@ -37,21 +37,25 @@ description: >-
      - `monolith`（仅保留单体 6 模块，删除 `cloud/`、`nacos/`、`cloud.sh`、`compose.cloud.yaml`）
      - `cloud`（保留 Cloud 三壳 + `<slug>-core-tests` 纯测试模块，删除单体生产代码与 `server.sh`）
      - `both`（保留同源双装配） / `none`（仅前端项目，移除后端）
-  3. `adminWebVariant`：管理端形态（必问，交互推荐 `admin-web`；禁止与 `serverMode=none` 组合）：
+  3. `adminWebVariant`：管理端形态（必问，交互推荐 `admin-web`；`serverMode`、`adminWebVariant`、`mpVariant` 三端禁止同时为 `none`）：
      - `admin-web`（仅保留自研极简版，删除 `admin-web-vben/`）
      - `admin-web-vben`（仅保留 VBen 生态版并收敛仓名为 `<slug>-admin-web`，删除 `admin-web/` 与 `solid-admin-ux` Skill）
-     - `both`（保留双管理端） / `none`（仅后端项目，移除前端）
-  4. `extensions`：可插拔扩展选择（必问，交互/新开项目推荐默认值 `'none'` 保持极简内核；传 `'all'` 全保留或逗号分隔扩展 ID 如 `file,notice`）：
-     - `full` 模式下将对未选扩展执行前后端/网关/POM/YAML/`cspell.json` 物理无残留裁剪；
+     - `both`（保留双管理端） / `none`（仅后端或纯小程序项目，移除 PC 管理端）
+  4. `mpVariant`：移动端小程序与 H5 形态（必问，Schema `1.3`，默认推荐 `none`）：
+     - `mp`（保留 `ateng-solid-mp` 并按 `projectSlug` 派生 `<slug>-mp`；开启后端时 `extensions` 必须包含 `member`，可单选 `member` 单裁商城或同时选 `member,mall`）
+     - `none`（物理移除 `ateng-solid-mp/`）
+  5. `extensions`：可插拔扩展选择（必问，交互/新开项目默认 `none` 极简内核；若启用 `mpVariant: 'mp'` 且开启后端则须包含 `member`）：
+     - `full` 模式下将对未选扩展执行前后端/小程序/网关/POM/YAML/`cspell.json` 物理无残留裁剪；
      - `brand` 模式下保留全部扩展源码，仅按选型更新非 `prod` 配置与 `.env.example` 的运行期默认开关
-  5. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）
-  6. `brandShortName`：侧栏与登录面板品牌短名（如 `Acme ERP`）
-  7. `appTitle`：应用显示全称（如 `星辰 ERP 管理后台`）
-  8. `topology`：目标仓库拓扑（`polyrepo` 保持多仓 / `monorepo` 合并为单 Git 仓 / `single` 仅改单仓）
+  6. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）
+  7. `brandShortName`：侧栏与登录面板品牌短名（如 `Acme ERP`）
+  8. `appTitle`：应用显示全称（如 `星辰 ERP 管理后台`）
+  9. `topology`：目标仓库拓扑（`polyrepo` 保持多仓 / `monorepo` 合并为单 Git 仓 / `single` 仅改单仓）
 - **可选定制项**：
   - `mode`：`full`（默认全量白标脱壳）或 `brand`（仅换标换库名，保留包名，仍支持裁剪）
   - `keepE2e`：`full` 模式默认 `false` 删除 `e2e/` 与测试子命令；需要保留则设为 `true`
-  - `adminWebRepoName` / `adminWebVbenRepoName`：显式覆写前端仓库/目录名（单选 VBen 默认自动收敛为 `<slug>-admin-web`）
+  - `adminWebRepoName` / `adminWebVbenRepoName` / `mpRepoName`：显式覆写对应前端/小程序仓库目录名（单选 VBen 默认自动收敛为 `<slug>-admin-web`，小程序默认 `<slug>-mp`）
+  - `mpAppTitle` / `mpAppId`：小程序标题（留空按是否保留 `mall` 自动派生）与微信小程序 AppID（零凭据约束：**仅写入本地 `.env.local`，严禁写入受跟踪文件或报告输出**）
   - `primaryColor`：6 位 Hex 主色（如 `#0f766e`，不填保留默认钴蓝）
   - `logoPath` / `faviconPath`：自定义图形路径（不传则自动降级为首字母几何徽标与匹配主色 Favicon）
   - `initPassword`：`sys.user.initPassword` 初始密码（默认中性占位 `ChangeMe@2026`）
@@ -67,8 +71,8 @@ node scripts/customize/index.mjs --config "<scratch>/customize.json" --dry-run -
 ```
 
 向用户清晰呈现预演报告核心摘要：
-- `stackProfile`（选定的 `serverMode`、`adminWebVariant`、`keepE2e`、`extensionsSpec`、`selectedExtensions`、`prunedExtensions`）与 **拟物理删除目录/文件清单**（`plannedOps.dirDeletes` / `plannedOps.fileDeletes`）；
-- 派生标识全表（`groupId`、`serverRepoName`、`adminWebRepoName`、`adminWebVbenRepoName`、`classPrefix`、`configPrefix`、`envPrefix`、`redisKeyPrefix`、`dbName`、`storagePrefix`）；
+- `stackProfile`（选定的 `serverMode`、`adminWebVariant`、`mpVariant`、`keepE2e`、`extensionsSpec`、`selectedExtensions`、`prunedExtensions`）与 **拟物理删除目录/文件清单**（`plannedOps.dirDeletes` / `plannedOps.fileDeletes`）；
+- 派生标识全表（`groupId`、`serverRepoName`、`adminWebRepoName`、`adminWebVbenRepoName`、`mpRepoName`、`mpAppTitle`、`classPrefix`、`configPrefix`、`envPrefix`、`redisKeyPrefix`、`dbName`、`storagePrefix`）；
 - 计划重命名目录/文件数、更新文件数；
 - 任何阻塞或警告（特别关注 `prereleaseBlocked` 是否因拟保留端含 `-SNAPSHOT`/`file:.yalc` 触发——若处于联调测试且用户明确同意，方可在正式执行时附加 `--allow-prerelease`；若选 `monorepo` 或 `--reset-git`，必须高亮提示 `DANGEROUS_GIT_RESET`）。
 
@@ -90,6 +94,7 @@ node scripts/customize/index.mjs --config "<scratch>/customize.json" --json
 若第 3 步未附加 `--verify`，请立即在脱壳裁剪后的保留目录验证：
 - **后端**（若保留）：进入新服务端目录运行 `mvn clean test -B -T 1C -nsu`
 - **前端**（若保留 `admin-web` 或 `admin-web-vben`，含单选收敛名）：进入对应前端目录运行 `pnpm typecheck && pnpm lint && pnpm test && pnpm build`
+- **小程序**（若保留 `mp`）：进入对应小程序目录运行 `pnpm typecheck && pnpm lint && pnpm test && pnpm build:h5 && pnpm build:mp-weixin && pnpm check:size`
 
 ### 第 5 步：交接与退场汇报
 

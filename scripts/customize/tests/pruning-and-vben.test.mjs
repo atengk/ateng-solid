@@ -62,6 +62,7 @@ function createFullStackFixture(opts = {}) {
   const srv = path.join(root, 'ateng-solid-server');
   const web = path.join(root, 'ateng-solid-admin-web');
   const vben = path.join(root, 'ateng-solid-admin-web-vben');
+  const mp = path.join(root, 'ateng-solid-mp');
   const bootVer = opts.prerelease ? '1.2.1-SNAPSHOT' : '1.2.0';
   const cloudVer = opts.prerelease ? '1.0.1-SNAPSHOT' : '1.0.0';
   const uiDep = opts.prerelease ? 'file:.yalc/@atengk/core' : '^1.0.0';
@@ -279,7 +280,67 @@ function createFullStackFixture(opts = {}) {
   writeTextFile(path.join(vben, 'docs', 'agents', 'vben-and-antdv-next.md'), '# VBen apps/web-solid solid-vben\n');
   writeTextFile(path.join(vben, '.github', 'workflows', 'release.yml'), 'DEPLOY_TARGET: admin-web-vben\n');
 
-  return { root, srv, web, vben };
+  if (opts.withMp) {
+    writeTextFile(path.join(mp, '.git', 'HEAD'), 'ref: refs/heads/dev\n');
+    writeTextFile(path.join(mp, 'NOTICE'), 'ateng-solid-mp\nCopyright 2026 Ateng (atengk)\n');
+    writeTextFile(path.join(mp, 'LICENSE'), 'Apache License\n');
+    writeTextFile(
+      path.join(mp, 'package.json'),
+      JSON.stringify(
+        {
+          name: 'ateng-solid-mp',
+          description: 'ateng-solid mp',
+          dependencies: { '@dcloudio/uni-app': '3.0.0', '@wot-ui/ui': '^2.6.0' },
+        },
+        null,
+        2,
+      ),
+    );
+    writeTextFile(path.join(mp, '.env.example'), '# ateng-solid-mp\nVITE_WX_APPID=\nVITE_APP_TITLE=Ateng Solid 精品商城\n');
+    writeTextFile(path.join(mp, '.env.development'), 'VITE_WX_APPID=\nVITE_APP_TITLE=Ateng Solid 精品商城\n');
+    writeTextFile(path.join(mp, '.env.production'), 'VITE_WX_APPID=\nVITE_APP_TITLE=Ateng Solid 精品商城\n');
+    writeTextFile(path.join(mp, 'index.html'), '<head><link rel="icon" type="image/svg+xml" href="/favicon.svg" /></head>\n');
+    writeTextFile(path.join(mp, 'public', 'favicon.svg'), '<svg/>');
+    writeTextFile(path.join(mp, 'src', 'static', 'favicon.svg'), '<svg/>');
+    writeTextFile(path.join(mp, 'src', 'styles', 'main.scss'), ':root { --solid-mp-primary: #1d4ed8; --solid-mp-primary-hover: #1e40af; --solid-mp-primary-soft: #eff6ff; }\n');
+    writeTextFile(
+      path.join(mp, 'src', 'config', 'brand.ts'),
+      "export const BRAND_CONFIG = {\n  shortName: 'Ateng Solid',\n  appTitle: 'Ateng Solid 精品商城',\n  storagePrefix: 'solid-mp',\n  markMode: 'default',\n  customLogoUrl: '',\n  primary: '#1D4ED8',\n  primaryHover: '#1E40AF',\n  primarySoft: '#EFF6FF',\n}\n",
+    );
+    writeTextFile(
+      path.join(mp, 'pages.config.ts'),
+      "export default { globalStyle: { navigationBarTitleText: 'Ateng Solid' }, tabBar: { selectedColor: '#1D4ED8', list: [\n  { pagePath: 'pages/home/index', text: '首页' },\n  // === EXT:MALL:START ===\n  { pagePath: 'pages/category/index', text: '分类' },\n  // === EXT:MALL:END ===\n  { pagePath: 'pages/mine/index', text: '我的' },\n] } }\n",
+    );
+    writeTextFile(path.join(mp, 'uno.config.ts'), "export default { theme: { colors: { primary: 'var(--wot-color-theme, #1D4ED8)' } } }\n");
+    writeTextFile(path.join(mp, 'manifest.config.ts'), "export default { name: env.VITE_APP_TITLE || 'Ateng Solid 精品商城', description: 'ateng-solid 官方 C 端移动端小程序与 H5 消费端' }\n");
+    writeTextFile(path.join(mp, 'vite.config.ts'), "const t = 'Ateng Solid 精品商城'\nconst s = [\n  'src/pages-member',\n  // === EXT:MALL:START ===\n  'src/pages-mall',\n  // === EXT:MALL:END ===\n]\n");
+    writeTextFile(path.join(mp, 'scripts', 'ensure-base-files.mjs'), "const p = { globalStyle: { navigationBarTitleText: 'Ateng Solid' }, pages: [\n  // === EXT:MALL:START ===\n  { path: 'pages/category/index' },\n  // === EXT:MALL:END ===\n] }\n");
+    writeTextFile(path.join(mp, 'src', 'tabbar', 'config.ts'), "export const TABBAR_ITEMS = [\n  { pagePath: 'pages/home/index' },\n  // === EXT:MALL:START ===\n  { pagePath: 'pages/cart/index' },\n  // === EXT:MALL:END ===\n]\n");
+    writeTextFile(path.join(mp, 'src', 'App.vue'), "<script setup lang=\"ts\">\nimport { onLaunch } from '@dcloudio/uni-app'\n// === EXT:MALL:START ===\nimport { useCartStore } from '@/stores/cart'\n// === EXT:MALL:END ===\n</script>\n");
+    writeTextFile(path.join(mp, 'src', 'pages', 'home', 'index.vue'), "<script setup lang=\"ts\">\n// === EXT:MALL:START ===\nconst mall = true\n// === EXT:MALL:END ===\n</script>\n<template>\n  <view>\n    <!-- === EXT:MALL:START === -->\n    <view>mall</view>\n    <!-- === EXT:MALL:END === -->\n  </view>\n</template>\n");
+    writeTextFile(path.join(mp, 'src', 'pages', 'mine', 'index.vue'), "<script setup lang=\"ts\">\n// === EXT:MALL:START ===\nfunction openOrder() {}\n// === EXT:MALL:END ===\n</script>\n<template>\n  <view>\n    <!-- === EXT:MALL:START === -->\n    <view>orders</view>\n    <!-- === EXT:MALL:END === -->\n  </view>\n</template>\n");
+    writeTextFile(path.join(mp, 'src', 'pages', 'category', 'index.vue'), '<template><view/></template>\n');
+    writeTextFile(path.join(mp, 'src', 'pages', 'cart', 'index.vue'), '<template><view/></template>\n');
+    writeTextFile(path.join(mp, 'src', 'pages-mall', 'product', 'list.vue'), '<template><view/></template>\n');
+    writeTextFile(path.join(mp, 'src', 'api', 'mall.ts'), 'export const list = () => []\n');
+    writeTextFile(path.join(mp, 'src', 'stores', 'cart.ts'), 'export const useCartStore = () => ({})\n');
+    writeTextFile(path.join(mp, 'src', 'utils', 'sku.ts'), 'export const sku = 1\n');
+    writeTextFile(path.join(mp, 'src', 'pages.json'), '{}\n');
+    writeTextFile(path.join(mp, 'src', 'manifest.json'), '{}\n');
+    writeTextFile(path.join(mp, 'src', 'types', 'uni-pages.d.ts'), '// gen\n');
+    writeTextFile(path.join(mp, '__tests__', 'brand.spec.ts'), "expect(resolveBrandMonogram('Ateng Solid')).toBe('A')\n");
+    for (const f of ['cart.spec.ts', 'sku-selector.spec.ts', 'checkout-and-pay.spec.ts', 'fulfillment-and-after-sale.spec.ts']) {
+      writeTextFile(path.join(mp, '__tests__', f), 'export {}\n');
+    }
+    writeTextFile(path.join(mp, '.cliff.toml'), 'owner = "atengk"\nrepo = "ateng-solid-mp"\n');
+    writeTextFile(path.join(mp, 'SECURITY.md'), 'ateng-solid-mp https://github.com/atengk/ateng-solid-mp\n');
+    writeTextFile(path.join(mp, 'CONTRIBUTING.md'), 'ateng-solid-mp\n');
+    writeTextFile(path.join(mp, '.github', 'CODEOWNERS'), '* @atengk\n');
+    writeTextFile(path.join(mp, 'docs', 'agents', 'contracts.md'), 'ateng-solid-mp foundation-first-gate.md\n');
+    writeTextFile(path.join(mp, 'docs', 'agents', 'foundation-first-gate.md'), '# upstream\n');
+  }
+
+  return { root, srv, web, vben, mp };
 }
 
 test('schema rejects none+none and allows serverMode=none without javaPackage', () => {
@@ -288,12 +349,13 @@ test('schema rejects none+none and allows serverMode=none without javaPackage', 
     topology: 'polyrepo',
     serverMode: 'none',
     adminWebVariant: 'none',
+    mpVariant: 'none',
     projectSlug: 'only-err',
     brandShortName: 'Err',
     appTitle: 'Err Console',
   });
   assert.equal(bothNone.valid, false);
-  assert.ok(bothNone.errors.some(e => e.includes('不能同时为 none')));
+  assert.ok(bothNone.errors.some(e => e.includes('三端不能同时为 none')));
 
   const frontendOnly = validateAndNormalizeInput({
     mode: 'full',
@@ -601,5 +663,42 @@ test('single-repo contexts (single-server cloud & single-admin-web-vben) and mon
     assertBashSyntaxOk(path.join(fSrvOnly.root, 'scripts', 'api-core.sh'));
   } finally {
     fs.rmSync(fSrvOnly.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('single-mp prunes mall cleanly and writes mpAppId only to .env.local', async () => {
+  const fMp = createFullStackFixture({ withMp: true });
+  try {
+    const res = await runCli([
+      '--cwd', fMp.mp,
+      '--mode', 'full',
+      '--topology', 'single',
+      '--extensions', 'member',
+      '--slug', 'nova-shop',
+      '--brand', 'Nova',
+      '--primary-color', '#0f766e',
+      '--mp-appid', 'wx0123456789abcdef',
+      '--force',
+      '--json',
+    ]);
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.report.ok, true);
+    assert.equal(res.report.schemaVersion, '1.3');
+    assert.equal(res.report.stackProfile.mpVariant, 'mp');
+    assert.equal(res.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(res.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(fMp.mp, 'src', 'pages-mall')), false);
+    assert.equal(fs.existsSync(path.join(fMp.mp, 'src', 'pages', 'category')), false);
+    assert.equal(fs.existsSync(path.join(fMp.mp, 'src', 'pages', 'cart')), false);
+    assert.equal(fs.existsSync(path.join(fMp.mp, 'src', 'pages.json')), false);
+    assert.ok(!fs.readFileSync(path.join(fMp.mp, '.env.example'), 'utf8').includes('wx0123456789abcdef'));
+    assert.ok(!fs.readFileSync(path.join(fMp.mp, '.env.development'), 'utf8').includes('wx0123456789abcdef'));
+    assert.ok(!fs.readFileSync(path.join(fMp.mp, '.env.production'), 'utf8').includes('wx0123456789abcdef'));
+    assert.ok(fs.readFileSync(path.join(fMp.mp, '.env.local'), 'utf8').includes('VITE_WX_APPID=wx0123456789abcdef'));
+    assert.ok(fs.readFileSync(path.join(fMp.mp, 'src', 'styles', 'main.scss'), 'utf8').includes('--solid-mp-primary: #0f766e;'));
+    assert.ok(!fs.readFileSync(path.join(fMp.mp, 'pages.config.ts'), 'utf8').includes('EXT:MALL'));
+    assert.ok(!fs.readFileSync(path.join(fMp.mp, 'src', 'pages', 'home', 'index.vue'), 'utf8').includes('EXT:MALL'));
+  } finally {
+    fs.rmSync(fMp.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

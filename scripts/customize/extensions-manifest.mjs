@@ -2449,6 +2449,34 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       packageDependencies: [],
       packageScripts: [],
     },
+    mp: {
+      moduleDirs: ['src/pages/category', 'src/pages/cart', 'src/pages-mall'],
+      extraPaths: [
+        'src/api/mall.ts',
+        'src/stores/cart.ts',
+        'src/utils/sku.ts',
+        '__tests__/cart.spec.ts',
+        '__tests__/sku-selector.spec.ts',
+        '__tests__/checkout-and-pay.spec.ts',
+        '__tests__/fulfillment-and-after-sale.spec.ts',
+        'src/pages.json',
+        'src/manifest.json',
+        'src/types/uni-pages.d.ts',
+      ],
+      jsMarkerBlocks: [
+        { fileRelPath: 'vite.config.ts', markerId: 'MALL' },
+        { fileRelPath: 'pages.config.ts', markerId: 'MALL' },
+        { fileRelPath: 'scripts/ensure-base-files.mjs', markerId: 'MALL' },
+        { fileRelPath: 'src/tabbar/config.ts', markerId: 'MALL' },
+        { fileRelPath: 'src/App.vue', markerId: 'MALL' },
+        { fileRelPath: 'src/pages/home/index.vue', markerId: 'MALL' },
+        { fileRelPath: 'src/pages/mine/index.vue', markerId: 'MALL' },
+      ],
+      htmlMarkerBlocks: [
+        { fileRelPath: 'src/pages/home/index.vue', markerId: 'MALL' },
+        { fileRelPath: 'src/pages/mine/index.vue', markerId: 'MALL' },
+      ],
+    },
     e2e: {
       extraPaths: [],
     },
@@ -2523,6 +2551,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
     const server = raw.server && typeof raw.server === 'object' ? raw.server : {};
     const adminWeb = raw.adminWeb && typeof raw.adminWeb === 'object' ? raw.adminWeb : {};
     const adminWebVben = raw.adminWebVben && typeof raw.adminWebVben === 'object' ? raw.adminWebVben : {};
+    const mp = raw.mp && typeof raw.mp === 'object' ? raw.mp : {};
     const e2e = raw.e2e && typeof raw.e2e === 'object' ? raw.e2e : {};
     const compose = raw.compose && typeof raw.compose === 'object' ? raw.compose : {};
 
@@ -2567,6 +2596,8 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
     const adminWebNginxMarkers = normalizeMarkerBlocks(adminWeb, 'nginxMarkerBlocks');
     const adminWebVbenJsMarkers = normalizeMarkerBlocks(adminWebVben, 'jsMarkerBlocks');
     const adminWebVbenNginxMarkers = normalizeMarkerBlocks(adminWebVben, 'nginxMarkerBlocks');
+    const mpJsMarkers = normalizeMarkerBlocks(mp, 'jsMarkerBlocks');
+    const mpHtmlMarkers = normalizeMarkerBlocks(mp, 'htmlMarkerBlocks');
 
     const classSuffixes = toStringArray(server.classSuffixes || server.classNames).map(normalizeClassSuffix).filter(Boolean);
     const runtimeToggleEnvVars = toStringArray(raw.runtimeToggleEnvVars);
@@ -2589,6 +2620,8 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         ...adminWebNginxMarkers.map(b => b.markerId).filter(Boolean),
         ...adminWebVbenJsMarkers.map(b => b.markerId).filter(Boolean),
         ...adminWebVbenNginxMarkers.map(b => b.markerId).filter(Boolean),
+        ...mpJsMarkers.map(b => b.markerId).filter(Boolean),
+        ...mpHtmlMarkers.map(b => b.markerId).filter(Boolean),
         ...toStringArray(compose.markerIds),
       ]),
     );
@@ -2634,6 +2667,12 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         cspellWords: toStringArray(adminWebVben.cspellWords),
         packageDependencies: toStringArray(adminWebVben.packageDependencies),
         packageScripts: toStringArray(adminWebVben.packageScripts),
+      },
+      mp: {
+        moduleDirs: toStringArray(mp.moduleDirs),
+        extraPaths: toStringArray(mp.extraPaths),
+        jsMarkerBlocks: mpJsMarkers,
+        htmlMarkerBlocks: mpHtmlMarkers,
       },
       e2e: {
         extraPaths: toStringArray(e2e.extraPaths),
@@ -2891,7 +2930,7 @@ export function resolvePrunedSharedAssets(selectedIds = [], sharedAssets = SHARE
  * 收集待裁剪扩展需要跳过的底座快照扫描路径片段列表（支持按端精准隔离作用域与归零共享底座资产）。
  *
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
- * @param {'all'|'server'|'adminWeb'|'adminWebVben'} [targetScope] 目标端作用域
+ * @param {'all'|'server'|'adminWeb'|'adminWebVben'|'mp'} [targetScope] 目标端作用域
  * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  * @returns {string[]} 归一化 POSIX 路径片段列表
  */
@@ -2918,6 +2957,10 @@ export function collectExtensionExclusionPaths(prunedSpecs = [], targetScope = '
     if (targetScope === 'all' || targetScope === 'adminWebVben') {
       for (const d of spec.adminWebVben?.moduleDirs || []) addPath(d);
       for (const p of spec.adminWebVben?.extraPaths || []) addPath(p);
+    }
+    if (targetScope === 'all' || targetScope === 'mp') {
+      for (const d of spec.mp?.moduleDirs || []) addPath(d);
+      for (const p of spec.mp?.extraPaths || []) addPath(p);
     }
   }
   for (const asset of prunedSharedAssets) {
@@ -3507,7 +3550,7 @@ export function buildExtensionRouteReplacements(specs = [], projectSlug = '') {
  *
  * @param {string} frontendDir 前端工程根目录
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
- * @param {'adminWeb'|'adminWebVben'} targetKey 前端声明字段名
+ * @param {'adminWeb'|'adminWebVben'|'mp'} targetKey 前端声明字段名
  * @param {import('./fs-ops.mjs').OpRecorder} ops 操作记录器
  * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  */
@@ -3516,6 +3559,7 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
   const hasPrunedSharedAssets = Array.isArray(prunedSharedAssets) && prunedSharedAssets.length > 0;
   if (!frontendDir || (!hasPrunedSpecs && !hasPrunedSharedAssets)) return;
   const jsMarkersByFile = new Map();
+  const htmlMarkersByFile = new Map();
   const nginxMarkersByFile = new Map();
   const packageDepsToRemove = [];
   const packageScriptsToRemove = [];
@@ -3542,6 +3586,12 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       const list = jsMarkersByFile.get(blk.fileRelPath) || [];
       list.push(blk.markerId);
       jsMarkersByFile.set(blk.fileRelPath, list);
+    }
+    for (const blk of section.htmlMarkerBlocks || []) {
+      if (!blk?.fileRelPath || !blk?.markerId) continue;
+      const list = htmlMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      htmlMarkersByFile.set(blk.fileRelPath, list);
     }
     for (const blk of section.nginxMarkerBlocks || []) {
       if (!blk?.fileRelPath || !blk?.markerId) continue;
@@ -3571,6 +3621,11 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
     const absFile = path.join(frontendDir, fileRel);
     if (!ops.isAlive(absFile)) continue;
     ops.writeText(absFile, stripJsMarkerBlocks(ops.readText(absFile), markerIds));
+  }
+  for (const [fileRel, markerIds] of htmlMarkersByFile.entries()) {
+    const absFile = path.join(frontendDir, fileRel);
+    if (!ops.isAlive(absFile)) continue;
+    ops.writeText(absFile, stripXmlMarkerBlocks(ops.readText(absFile), markerIds));
   }
   for (const [fileRel, markerIds] of nginxMarkersByFile.entries()) {
     const absFile = path.join(frontendDir, fileRel);

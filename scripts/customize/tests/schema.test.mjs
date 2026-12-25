@@ -65,12 +65,13 @@ const SAMPLE_EXT_MANIFEST = [
   { id: 'notice', label: '站内信', requiresExtensions: ['file'] },
 ];
 
-test('validates schemaVersion 1.2, defaults example to none, and keeps 1.1 compatibility default all', () => {
-  assert.equal(SCHEMA_VERSION, '1.2');
-  assert.deepEqual(SUPPORTED_SCHEMA_VERSIONS, ['1.0', '1.1', '1.2']);
+test('validates schemaVersion 1.3, defaults example to none, and keeps 1.1 compatibility default all', () => {
+  assert.equal(SCHEMA_VERSION, '1.3');
+  assert.deepEqual(SUPPORTED_SCHEMA_VERSIONS, ['1.0', '1.1', '1.2', '1.3']);
 
   const example = generateExampleConfig();
-  assert.equal(example.schemaVersion, '1.2');
+  assert.equal(example.schemaVersion, '1.3');
+  assert.equal(example.mpVariant, 'none');
   assert.equal(example.extensions, 'none');
 
   const exampleRes = validateAndNormalizeInput(example, {
@@ -149,4 +150,90 @@ test('parses extensions csv/array/keywords and rejects unknown or unmet dependen
     );
     assert.equal(res.valid, false, `expected failure for extensions=${bad}`);
   }
+});
+
+const SAMPLE_MP_MANIFEST = [
+  { id: 'member', label: '会员底座', requiresServer: true },
+  { id: 'mall', label: '精品商城', requiresExtensions: ['member'], requiresServer: true },
+];
+
+test('validates mpVariant rules, v1.2 legacy auto-pruning, single-mp constraints and mpAppId format', () => {
+  const base = {
+    schemaVersion: '1.2',
+    mode: 'full',
+    topology: 'polyrepo',
+    projectSlug: 'acme-shop',
+    javaPackage: 'com.acme.shop',
+    brandShortName: 'Acme',
+    appTitle: 'Acme 后台',
+  };
+
+  // v1.2 无 mp 仓时默认 none
+  const noMp = validateAndNormalizeInput(base, {
+    hasServer: true,
+    hasAdminWeb: true,
+    hasMp: false,
+    extensionsManifest: SAMPLE_MP_MANIFEST,
+  });
+  assert.equal(noMp.valid, true);
+  assert.equal(noMp.config.mpVariant, 'none');
+  assert.equal(noMp.config.mpAutoPrunedWithoutMember, false);
+
+  // v1.2 有 mp 仓且保留 member 时默认 mp（防误删）
+  const keepMpLegacy = validateAndNormalizeInput(
+    { ...base, extensions: 'member' },
+    { hasServer: true, hasAdminWeb: true, hasMp: true, extensionsManifest: SAMPLE_MP_MANIFEST },
+  );
+  assert.equal(keepMpLegacy.valid, true);
+  assert.equal(keepMpLegacy.config.mpVariant, 'mp');
+
+  // v1.2 有 mp 仓但显式排除 member 且未传 mpVariant 时自动收敛为 none
+  const autoPrune = validateAndNormalizeInput(
+    { ...base, extensions: 'none' },
+    { hasServer: true, hasAdminWeb: true, hasMp: true, extensionsManifest: SAMPLE_MP_MANIFEST },
+  );
+  assert.equal(autoPrune.valid, true);
+  assert.equal(autoPrune.config.mpVariant, 'none');
+  assert.equal(autoPrune.config.mpAutoPrunedWithoutMember, true);
+
+  // 显式传入 mpVariant=mp 且开启后端但缺 member 必须硬拦截
+  const explicitMissingMember = validateAndNormalizeInput(
+    { ...base, schemaVersion: '1.3', mpVariant: 'mp', extensions: 'none' },
+    { hasServer: true, hasAdminWeb: true, hasMp: true, extensionsManifest: SAMPLE_MP_MANIFEST },
+  );
+  assert.equal(explicitMissingMember.valid, false);
+  assert.ok(explicitMissingMember.errors.some(e => e.includes('member')));
+
+  // single-mp 允许单裁商城（extensions=member），禁止 extensions=none
+  const singleMpOk = validateAndNormalizeInput(
+    {
+      schemaVersion: '1.3',
+      mode: 'full',
+      topology: 'single',
+      projectSlug: 'acme-shop',
+      brandShortName: 'Acme',
+      extensions: 'member',
+      overrides: { mpAppId: 'wx0123456789abcdef' },
+    },
+    { contextMode: 'single-mp', hasServer: false, hasAdminWeb: false, hasMp: true, extensionsManifest: SAMPLE_MP_MANIFEST },
+  );
+  assert.equal(singleMpOk.valid, true);
+  assert.equal(singleMpOk.config.mpVariant, 'mp');
+  assert.equal(singleMpOk.config.overrides.mpAppId, 'wx0123456789abcdef');
+
+  const singleMpBad = validateAndNormalizeInput(
+    {
+      schemaVersion: '1.3',
+      mode: 'full',
+      topology: 'single',
+      projectSlug: 'acme-shop',
+      brandShortName: 'Acme',
+      extensions: 'none',
+      overrides: { mpAppId: 'invalid-id' },
+    },
+    { contextMode: 'single-mp', hasServer: false, hasAdminWeb: false, hasMp: true, extensionsManifest: SAMPLE_MP_MANIFEST },
+  );
+  assert.equal(singleMpBad.valid, false);
+  assert.ok(singleMpBad.errors.some(e => e.includes('member')));
+  assert.ok(singleMpBad.errors.some(e => e.includes('mpAppId')));
 });

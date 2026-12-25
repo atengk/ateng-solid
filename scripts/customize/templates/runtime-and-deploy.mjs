@@ -16,6 +16,7 @@ function renderHelpText(id, flags) {
   if (id.keepAdminWebVben && (!id.keepAdminWeb ? vbenTarget !== 'admin-web' : true)) {
     targets.push(vbenTarget);
   }
+  if (id.keepMp) targets.push('mp');
   const targetUsage = targets.join('|');
 
   const subcmds = [
@@ -44,6 +45,9 @@ function renderHelpText(id, flags) {
   } else if (id.keepAdminWebVben) {
     aliases.push(`  ${vbenTarget.padEnd(16)}  ${id.adminWebVbenRepoName} VBen 生态版后台（别名: admin-web, web, vben, admin-web-vben）`);
   }
+  if (id.keepMp) {
+    aliases.push(`  mp                ${id.mpRepoName} 移动端小程序 / H5（别名: mini-program，默认端口 28002）`);
+  }
 
   const opts = [];
   if (id.serverMode === 'both') {
@@ -59,7 +63,11 @@ function renderHelpText(id, flags) {
     }
   }
   if (hasAnyWeb) {
-    const defaultPortNote = id.keepBothFrontends ? '28000 / 28001' : id.keepAdminWebVben ? '28001' : '28000';
+    const portNotes = [];
+    if (id.keepAdminWeb) portNotes.push('28000');
+    if (id.keepAdminWebVben) portNotes.push('28001');
+    if (id.keepMp) portNotes.push('28002');
+    const defaultPortNote = portNotes.join(' / ');
     opts.push(`      --web-port <port>       指定前端端口（默认读取对应前端 .env* 中 VITE_PORT 或 ${defaultPortNote}）`);
   }
   opts.push('      --port <port>           单服务模式下直接指定端口');
@@ -546,65 +554,64 @@ ${invokeArgsBlock}
 }
 
 function renderWebRuntimeSection(id, flags) {
-  const { vbenTarget } = flags;
+  const { vbenTarget, primaryWebTarget } = flags;
 
-  const caseMapping = (adminWebExpr, vbenExpr) => {
-    if (id.keepBothFrontends) {
-      return `  case "\${1:-admin-web}" in
-    admin-web-vben) printf '%s' "${vbenExpr}" ;;
-    *) printf '%s' "${adminWebExpr}" ;;
-  esac`;
+  const caseMapping = (adminWebExpr, vbenExpr, mpExpr = '$MP_DIR') => {
+    const branches = [];
+    if (id.keepAdminWeb) {
+      branches.push(`    admin-web) printf '%s' "${adminWebExpr}" ;;`);
     }
     if (id.keepAdminWebVben) {
-      return `  printf '%s' "${vbenExpr}"`;
+      branches.push(`    ${vbenTarget}) printf '%s' "${vbenExpr}" ;;`);
     }
-    return `  printf '%s' "${adminWebExpr}"`;
+    if (id.keepMp) {
+      branches.push(`    mp) printf '%s' "${mpExpr}" ;;`);
+    }
+    if (branches.length === 1) {
+      const onlyExpr = id.keepAdminWeb ? adminWebExpr : id.keepAdminWebVben ? vbenExpr : mpExpr;
+      return `  printf '%s' "${onlyExpr}"`;
+    }
+    return `  case "\${1:-${primaryWebTarget}}" in\n${branches.join('\n')}\n    *) printf '%s' "${id.keepAdminWeb ? adminWebExpr : id.keepAdminWebVben ? vbenExpr : mpExpr}" ;;\n  esac`;
   };
 
-  const devArgsBlock =
-    id.keepBothFrontends
-      ? `  if [[ "$variant" == "admin-web-vben" ]]; then
-    if [[ "$run_mode" == "preview" ]]; then
-      cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "preview" "--host" "--port" "$web_port")
-    else
-      cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "dev" "--port" "$web_port")
-    fi
-  else
-    if [[ "$run_mode" == "preview" ]]; then
-      cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
-    else
-      cmd_args=("pnpm" "run" "dev" "--port" "$web_port")
-      if [[ -d "$web_dir/.yalc/@atengk" ]]; then
-        local has_force_arg=false warg
-        if [[ "\${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
-          for warg in "\${RESOLVED_WEB_ARGS_ARR[@]}"; do
-            [[ "$warg" == "--force" ]] && { has_force_arg=true; break; }
-          done
+  const devArgsClauses = [];
+  if (id.keepAdminWeb) {
+    devArgsClauses.push(`    admin-web)
+      if [[ "$run_mode" == "preview" ]]; then
+        cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
+      else
+        cmd_args=("pnpm" "run" "dev" "--port" "$web_port")
+        if [[ -d "$web_dir/.yalc/@atengk" ]]; then
+          local has_force_arg=false warg
+          if [[ "\${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
+            for warg in "\${RESOLVED_WEB_ARGS_ARR[@]}"; do
+              [[ "$warg" == "--force" ]] && { has_force_arg=true; break; }
+            done
+          fi
+          [[ "$has_force_arg" == "false" ]] && cmd_args+=("--force")
         fi
-        [[ "$has_force_arg" == "false" ]] && cmd_args+=("--force")
       fi
-    fi
-  fi`
-      : id.keepAdminWebVben
-        ? `  if [[ "$run_mode" == "preview" ]]; then
-    cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "preview" "--host" "--port" "$web_port")
-  else
-    cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "dev" "--port" "$web_port")
-  fi`
-        : `  if [[ "$run_mode" == "preview" ]]; then
-    cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
-  else
-    cmd_args=("pnpm" "run" "dev" "--port" "$web_port")
-    if [[ -d "$web_dir/.yalc/@atengk" ]]; then
-      local has_force_arg=false warg
-      if [[ "\${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
-        for warg in "\${RESOLVED_WEB_ARGS_ARR[@]}"; do
-          [[ "$warg" == "--force" ]] && { has_force_arg=true; break; }
-        done
+      ;;`);
+  }
+  if (id.keepAdminWebVben) {
+    devArgsClauses.push(`    ${vbenTarget})
+      if [[ "$run_mode" == "preview" ]]; then
+        cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "preview" "--host" "--port" "$web_port")
+      else
+        cmd_args=("pnpm" "-F" "${id.vbenAppPkgName}" "run" "dev" "--port" "$web_port")
       fi
-      [[ "$has_force_arg" == "false" ]] && cmd_args+=("--force")
-    fi
-  fi`;
+      ;;`);
+  }
+  if (id.keepMp) {
+    devArgsClauses.push(`    mp)
+      if [[ "$run_mode" == "preview" ]]; then
+        cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
+      else
+        cmd_args=("env" "VITE_PORT=$web_port" "pnpm" "run" "dev")
+      fi
+      ;;`);
+  }
+  const devArgsBlock = `  case "$variant" in\n${devArgsClauses.join('\n')}\n  esac`;
 
   const proxyFn = id.keepServer
     ? `
@@ -621,27 +628,27 @@ resolve_web_proxy_target() {
     : '';
 
   return `web_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR', '$ADMIN_WEB_VBEN_DIR')}
+${caseMapping('$ADMIN_WEB_DIR', '$ADMIN_WEB_VBEN_DIR', '$MP_DIR')}
 }
 
 web_repo_name_for() {
-${caseMapping(id.adminWebRepoName, id.adminWebVbenRepoName)}
+${caseMapping(id.adminWebRepoName, id.adminWebVbenRepoName, id.mpRepoName)}
 }
 
 web_env_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}`)}
+${caseMapping('$ADMIN_WEB_DIR', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}`, '$MP_DIR')}
 }
 
 web_dist_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR/dist', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}/dist`)}
+${caseMapping('$ADMIN_WEB_DIR/dist', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}/dist`, '$MP_DIR/dist/build/h5')}
 }
 
 web_default_port_for() {
-${caseMapping('28000', '28001')}
+${caseMapping('28000', '28001', '28002')}
 }
 
 web_state_key_for() {
-${caseMapping('admin-web', vbenTarget)}
+${caseMapping('admin-web', vbenTarget, 'mp')}
 }
 
 resolve_web_port() {
@@ -780,7 +787,11 @@ web_build() {
 
   cd "$web_dir" || exit 1
   if [[ "$OPT_WITH_TESTS" == "true" ]]; then
-    log_info "正在执行 $variant 四合一质量门禁与构建 (typecheck + lint + test + build)..."
+    if [[ "$variant" == "mp" ]]; then
+      log_info "正在执行 $variant 五步质量门禁、双端构建与主包体积校验 (typecheck + lint + test + build)..."
+    else
+      log_info "正在执行 $variant 四合一质量门禁与构建 (typecheck + lint + test + build)..."
+    fi
     pnpm typecheck && pnpm lint && pnpm test && pnpm build
   else
     log_info "正在构建 $variant 生产产物 (pnpm build)..."
@@ -1251,6 +1262,7 @@ cmd_test() {
   export E2E_WEB_TARGET="$e2e_web_target"
   ${id.keepAdminWeb ? `export E2E_ADMIN_WEB_URL="\${E2E_ADMIN_WEB_URL:-http://localhost:$(resolve_web_port "admin-web")}"` : ''}
   ${id.keepAdminWebVben ? `export E2E_VBEN_WEB_URL="\${E2E_VBEN_WEB_URL:-http://localhost:$(resolve_web_port "${vbenTarget}")}"` : ''}
+  ${id.keepMp ? `export E2E_MP_WEB_URL="\${E2E_MP_WEB_URL:-http://localhost:$(resolve_web_port "mp")}"` : ''}
   export E2E_API_BASE_URL="\${E2E_API_BASE_URL:-http://127.0.0.1:\${srv_port}}"
   ${id.keepCloud ? `export E2E_CLOUD_AUTH_URL="\${E2E_CLOUD_AUTH_URL:-http://127.0.0.1:\${${ep}_AUTH_PORT:-28101}}"\n  export E2E_CLOUD_SYSTEM_URL="\${E2E_CLOUD_SYSTEM_URL:-http://127.0.0.1:\${${ep}_SYSTEM_PORT:-28102}}"` : ''}
   export E2E_ALLOW_REMOTE="$OPT_TEST_ALLOW_REMOTE"
@@ -1317,13 +1329,15 @@ export function renderWorkspaceRuntimeSh(id) {
   const isFull = id.mode === 'full';
   const ep = id.envPrefix;
   const scriptCmd = isFull ? `scripts/${id.artifactPrefix}.sh` : 'scripts/solid.sh';
-  const hasAnyWeb = id.keepAdminWeb || id.keepAdminWebVben;
+  const hasAnyAdminWeb = id.keepAdminWeb || id.keepAdminWebVben;
+  const hasAnyWeb = hasAnyAdminWeb || id.keepMp;
   const vbenTarget = isFull && !id.keepAdminWeb ? 'admin-web' : 'admin-web-vben';
-  const primaryWebTarget = id.keepAdminWeb ? 'admin-web' : vbenTarget;
-  const hasE2e = Boolean(id.keepE2e && id.keepServer && hasAnyWeb);
+  const primaryWebTarget = id.keepAdminWeb ? 'admin-web' : id.keepAdminWebVben ? vbenTarget : id.keepMp ? 'mp' : '';
+  const hasE2e = Boolean(id.keepE2e && id.keepServer && hasAnyAdminWeb);
 
   const flags = {
     scriptCmd,
+    hasAnyAdminWeb,
     hasAnyWeb,
     vbenTarget,
     primaryWebTarget,
@@ -1338,6 +1352,7 @@ export function renderWorkspaceRuntimeSh(id) {
   }
   if (id.keepAdminWeb) pathVars.push(`ADMIN_WEB_DIR="$ROOT_DIR/${id.adminWebRepoName}"`);
   if (id.keepAdminWebVben) pathVars.push(`ADMIN_WEB_VBEN_DIR="$ROOT_DIR/${id.adminWebVbenRepoName}"`);
+  if (id.keepMp) pathVars.push(`MP_DIR="$ROOT_DIR/${id.mpRepoName}"`);
 
   const optModeInit =
     id.serverMode === 'cloud'
@@ -1347,20 +1362,28 @@ export function renderWorkspaceRuntimeSh(id) {
         : `OPT_MODE="\${${ep}_SERVER_MODE:-monolith}"`;
 
   const helpContent = renderHelpText(id, flags).trimEnd();
-  const webCasesPattern = id.keepBothFrontends ? 'admin-web|admin-web-vben' : hasAnyWeb ? primaryWebTarget : '';
+  const webCaseList = [];
+  if (id.keepAdminWeb) webCaseList.push('admin-web');
+  if (id.keepAdminWebVben) webCaseList.push(vbenTarget);
+  if (id.keepMp) webCaseList.push('mp');
+  const webCasesPattern = webCaseList.join('|');
 
   const normalizeBranches = ['    all) printf \'all\' ;;'];
   if (id.keepServer) normalizeBranches.push('    server|srv|backend) printf \'server\' ;;');
   if (id.keepBothFrontends) {
     normalizeBranches.push("    admin-web|web|admin|frontend) printf 'admin-web' ;;");
     normalizeBranches.push("    admin-web-vben|vben|web-vben) printf 'admin-web-vben' ;;");
-  } else if (hasAnyWeb) {
-    normalizeBranches.push(`    admin-web|web|admin|frontend|admin-web-vben|vben|web-vben) printf '${primaryWebTarget}' ;;`);
+  } else if (hasAnyAdminWeb) {
+    normalizeBranches.push(`    admin-web|web|admin|frontend|admin-web-vben|vben|web-vben) printf '${id.keepAdminWeb ? 'admin-web' : vbenTarget}' ;;`);
+  }
+  if (id.keepMp) {
+    normalizeBranches.push("    mp|mini-program) printf 'mp' ;;");
   }
 
   const targetAcceptTokens = ['all'];
   if (id.keepServer) targetAcceptTokens.push('server', 'srv', 'backend');
-  if (hasAnyWeb) targetAcceptTokens.push('admin-web', 'web', 'admin', 'frontend', 'admin-web-vben', 'vben', 'web-vben');
+  if (hasAnyAdminWeb) targetAcceptTokens.push('admin-web', 'web', 'admin', 'frontend', 'admin-web-vben', 'vben', 'web-vben');
+  if (id.keepMp) targetAcceptTokens.push('mp', 'mini-program');
 
   const logEntriesBuilder = [];
   if (id.keepServer) {
@@ -1401,6 +1424,11 @@ export function renderWorkspaceRuntimeSh(id) {
     available_tags+=("${vbenTarget}"); available_files+=("$LOG_DIR/${vbenTarget}.log"); available_colors+=("\${C_GREEN}")
   fi`);
   }
+  if (id.keepMp) {
+    logEntriesBuilder.push(`  if [[ -f "$LOG_DIR/mp.log" ]]; then
+    available_tags+=("mp"); available_files+=("$LOG_DIR/mp.log"); available_colors+=("\${C_GREEN}")
+  fi`);
+  }
 
   const startAllBody = [];
   if (id.keepServer && hasAnyWeb) {
@@ -1408,7 +1436,7 @@ export function renderWorkspaceRuntimeSh(id) {
     startAllBody.push('      invoke_server start');
     startAllBody.push('      web_start "$OPT_WEB_VARIANT"');
     startAllBody.push('      printf "\\n%b全栈联调环境已就绪！%b\\n" "${C_BOLD}" "${C_RESET}"');
-    startAllBody.push('      printf "  - 管理后台入口 (%s): http://localhost:%s\\n" "$OPT_WEB_VARIANT" "$(resolve_web_port "$OPT_WEB_VARIANT")"');
+    startAllBody.push('      printf "  - 前端访问入口 (%s): http://localhost:%s\\n" "$OPT_WEB_VARIANT" "$(resolve_web_port "$OPT_WEB_VARIANT")"');
     startAllBody.push('      printf "  - 后端服务入口: http://127.0.0.1:%s\\n" "$(resolve_server_port)"');
   } else if (id.keepServer) {
     startAllBody.push('      invoke_server start');
@@ -1422,6 +1450,9 @@ export function renderWorkspaceRuntimeSh(id) {
     stopAllBody.push(
       `      { [[ -d "$ADMIN_WEB_VBEN_DIR" ]] || [[ -f "$PID_DIR/${vbenTarget}.pid" ]]; } && web_stop "${vbenTarget}" || true`,
     );
+  }
+  if (id.keepMp) {
+    stopAllBody.push('      { [[ -d "$MP_DIR" ]] || [[ -f "$PID_DIR/mp.pid" ]]; } && web_stop "mp" || true');
   }
   if (id.keepServer) stopAllBody.push('      [[ -f "$(active_server_script)" ]] && invoke_server stop || true');
 
@@ -1447,6 +1478,13 @@ export function renderWorkspaceRuntimeSh(id) {
         log_warn "${id.adminWebVbenRepoName} 尚未就绪"
       fi`);
   }
+  if (id.keepMp) {
+    statusAllBody.push(`      if [[ -d "$MP_DIR" ]]; then
+        web_status "mp"
+      else
+        log_warn "${id.mpRepoName} 尚未就绪"
+      fi`);
+  }
 
   const buildAllBody = [];
   if (id.keepServer) buildAllBody.push('      invoke_server build');
@@ -1456,6 +1494,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepServer) checkAllBody.push('      invoke_server check || check_ok=false');
   if (id.keepAdminWeb) checkAllBody.push('      web_check "admin-web" || check_ok=false');
   if (id.keepAdminWebVben) checkAllBody.push(`      web_check "${vbenTarget}" || check_ok=false`);
+  if (id.keepMp) checkAllBody.push('      web_check "mp" || check_ok=false');
   checkAllBody.push('      [[ "$check_ok" == "true" ]] || exit 1');
 
   const proxyWarningHelper =

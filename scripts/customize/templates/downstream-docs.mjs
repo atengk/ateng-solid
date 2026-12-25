@@ -28,6 +28,9 @@ function buildActiveStackBullets(id) {
   if (id.keepAdminWebVben) {
     lines.push(`- 管理后台${id.keepBothFrontends ? '（VBen 生态版，28001）' : '（VBen 生态版，28001）'}：[\`${id.adminWebVbenRepoName}\`](./${id.adminWebVbenRepoName})（Node 22.18+ / pnpm 12+ / Vue Vben Admin v5 / antdv-next / \`${id.vbenAppDir}\`）`);
   }
+  if (id.keepMp) {
+    lines.push(`- 移动端小程序 / H5（28002）：[\`${id.mpRepoName}\`](./${id.mpRepoName})（Node 22+ / pnpm 11+ / UniApp Vue 3 / \`@wot-ui/ui\` v2 / UnoCSS）`);
+  }
   return lines;
 }
 
@@ -43,6 +46,7 @@ export function renderRootAgentsMd(id) {
   if (id.keepServer) activeRepos.push(`\`${id.serverRepoName}\``);
   if (id.keepAdminWeb) activeRepos.push(`\`${id.adminWebRepoName}\``);
   if (id.keepAdminWebVben) activeRepos.push(`\`${id.adminWebVbenRepoName}\``);
+  if (id.keepMp) activeRepos.push(`\`${id.mpRepoName}\``);
 
   const repoRule = isMono
     ? `- **单仓统一管理（Monorepo）**：留存子工程同处单一 Git 仓库（${activeRepos.join('、')}），统一使用 \`dev\`（日常开发）+ \`main\`（只读发布）与 Conventional Commits；未获明确指令前改动保留工作区，暂存显式指定路径（禁 \`git add .\`/\`-A\`）。`
@@ -57,6 +61,7 @@ export function renderRootAgentsMd(id) {
     id.keepCloud ? '`ateng-cloud`' : '',
     id.keepAdminWeb ? '`ateng-ui`' : '',
     id.keepAdminWebVben ? 'Vue Vben Admin v5' : '',
+    id.keepMp ? 'UniApp + Wot UI v2' : '',
   ]
     .filter(Boolean)
     .join(' 与 ');
@@ -65,12 +70,14 @@ export function renderRootAgentsMd(id) {
   if (id.keepServer) versionSources.push(`\`${id.serverRepoName}/pom.xml\``);
   if (id.keepAdminWeb) versionSources.push(`\`${id.adminWebRepoName}/package.json\``);
   if (id.keepAdminWebVben) versionSources.push(`\`${id.adminWebVbenRepoName}/package.json\``);
+  if (id.keepMp) versionSources.push(`\`${id.mpRepoName}/package.json\``);
 
   const targets = [
-    id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben) ? 'all' : '',
+    id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp) ? 'all' : '',
     id.keepServer ? 'server' : '',
     id.keepAdminWeb ? 'admin-web' : '',
     id.keepAdminWebVben ? 'admin-web-vben' : '',
+    id.keepMp ? 'mp' : '',
   ]
     .filter(Boolean)
     .join('|');
@@ -81,6 +88,7 @@ export function renderRootAgentsMd(id) {
     id.keepServer ? `[\`${id.serverRepoName}/AGENTS.md\`](./${id.serverRepoName}/AGENTS.md)` : '',
     id.keepAdminWeb ? `[\`${id.adminWebRepoName}/AGENTS.md\`](./${id.adminWebRepoName}/AGENTS.md)` : '',
     id.keepAdminWebVben ? `[\`${id.adminWebVbenRepoName}/AGENTS.md\`](./${id.adminWebVbenRepoName}/AGENTS.md)` : '',
+    id.keepMp ? `[\`${id.mpRepoName}/AGENTS.md\`](./${id.mpRepoName}/AGENTS.md)` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -149,6 +157,9 @@ export function renderRootReadmeMd(id) {
   if (id.keepAdminWebVben) {
     repoRows.push(`| [\`${id.adminWebVbenRepoName}\`](./${id.adminWebVbenRepoName}) | PC 管理后台前端工程（VBen 生态版，\`${id.vbenAppDir}\`） | Node 22.18+ / pnpm 12+ / Vue Vben Admin v5 / antdv-next / VxeTable |`);
   }
+  if (id.keepMp) {
+    repoRows.push(`| [\`${id.mpRepoName}\`](./${id.mpRepoName}) | 移动端小程序与 H5 消费端工程 | Node 22+ / pnpm 11+ / UniApp Vue 3 / \`@wot-ui/ui\` v2 / UnoCSS |`);
+  }
   if (id.keepE2e) {
     repoRows.push(`| [\`e2e\`](./e2e) | 全栈双驱动 E2E 结合测试套件 | Node 22+ / Playwright / Vitest |`);
   }
@@ -172,6 +183,9 @@ export function renderRootReadmeMd(id) {
   if (id.keepAdminWebVben) {
     copySteps.push(`cp ${id.adminWebVbenRepoName}/${id.vbenAppDir}/.env.example ${id.adminWebVbenRepoName}/${id.vbenAppDir}/.env.local`);
   }
+  if (id.keepMp) {
+    copySteps.push(`cp ${id.mpRepoName}/.env.example ${id.mpRepoName}/.env.local`);
+  }
 
   const testCmds = [];
   if (id.keepServer) {
@@ -182,6 +196,9 @@ export function renderRootReadmeMd(id) {
   }
   if (id.keepAdminWebVben) {
     testCmds.push(`- VBen 前端四合一门禁：\`cd ${id.adminWebVbenRepoName} && pnpm typecheck && pnpm lint && pnpm test && pnpm build\``);
+  }
+  if (id.keepMp) {
+    testCmds.push(`- 移动端小程序五步门禁：\`cd ${id.mpRepoName} && pnpm typecheck && pnpm lint && pnpm test && pnpm build:h5 && pnpm build:mp-weixin && pnpm check:size\``);
   }
 
   const securityTip = id.keepServer
@@ -243,6 +260,9 @@ export function renderRootContextMapMd(id) {
   if (id.keepAdminWebVben) {
     contexts.push(`- **[Admin Web VBen 管理后台](./${id.adminWebVbenRepoName}/CONTEXT.md)**（\`${id.adminWebVbenRepoName}\`）：Vue Vben Admin v5 + \`antdv-next\` + VxeTable 管理后台（\`${id.vbenAppDir}\`），品牌真源收敛于 \`src/preferences.ts\`。`);
   }
+  if (id.keepMp) {
+    contexts.push(`- **[MiniProgram 移动端消费端](./${id.mpRepoName}/CONTEXT.md)**（\`${id.mpRepoName}\`）：UniApp Vue 3 + \`@wot-ui/ui\` v2 + UnoCSS 小程序与 H5 消费端，品牌真源收敛于 \`src/config/brand.ts\`。`);
+  }
   if (id.keepE2e) {
     contexts.push(`- **[E2E 全栈测试套件](./e2e/CONTEXT.md)**（\`e2e/\`）：跨端黑盒双驱动验收测试。`);
   }
@@ -274,6 +294,7 @@ export function renderRootLlmsTxt(id) {
   if (id.keepServer) versionSources.push(`[${id.serverRepoName}/pom.xml](./${id.serverRepoName}/pom.xml)`);
   if (id.keepAdminWeb) versionSources.push(`[${id.adminWebRepoName}/package.json](./${id.adminWebRepoName}/package.json)`);
   if (id.keepAdminWebVben) versionSources.push(`[${id.adminWebVbenRepoName}/package.json](./${id.adminWebVbenRepoName}/package.json)`);
+  if (id.keepMp) versionSources.push(`[${id.mpRepoName}/package.json](./${id.mpRepoName}/package.json)`);
 
   const subLinks = [];
   if (id.keepServer) {
@@ -284,6 +305,9 @@ export function renderRootLlmsTxt(id) {
   }
   if (id.keepAdminWebVben) {
     subLinks.push(`- [${id.adminWebVbenRepoName} AI 索引](./${id.adminWebVbenRepoName}/llms.txt) | [VBen 前端规范](./${id.adminWebVbenRepoName}/AGENTS.md)`);
+  }
+  if (id.keepMp) {
+    subLinks.push(`- [${id.mpRepoName} AI 索引](./${id.mpRepoName}/llms.txt) | [小程序规范](./${id.mpRepoName}/AGENTS.md)`);
   }
 
   return `# ${id.projectSlug}
@@ -329,7 +353,7 @@ export function renderExtensionGuideMd(id) {
 
 | 层级 | 工程载体 | 职责边界 |
 | :--- | :--- | :--- |
-| **底层基础设施** | ${id.keepServer ? '`ateng-boot`' : ''}${id.keepCloud ? ' / `ateng-cloud`' : ''}${id.keepAdminWeb ? ' / `@atengk/*`' : ''}${id.keepAdminWebVben ? ' / `@vben/*`' : ''} | 提供通用基础能力与 UI 套件；按配置与 SPI 消费，不篡改上游版本锁 |
+| **底层基础设施** | ${[id.keepServer ? '`ateng-boot`' : '', id.keepCloud ? '`ateng-cloud`' : '', id.keepAdminWeb ? '`@atengk/*`' : '', id.keepAdminWebVben ? '`@vben/*`' : '', id.keepMp ? '`@wot-ui/ui` / UniApp' : ''].filter(Boolean).join(' / ')} | 提供通用基础能力与 UI 套件；按配置与 SPI 消费，不篡改上游版本锁 |
 | **通用管理内核** | ${id.keepServer ? `\`${id.moduleNames.common}\` / \`${id.moduleNames.security}\` / \`${id.moduleNames.system}\` / \`${id.moduleNames.auth}\` 与` : ''}管理端基础页 | 承载认证、RBAC、组织架构、多租户、动态字典与审计日志；尽量保持内核稳定与最小修改 |
 | **项目二开业务域** | 后端 \`biz-*\` 模块与前端独立业务模块/视图 | 承载具体业务领域逻辑、业务表（\`biz_*\`）与业务页面 |`,
   ];
@@ -366,6 +390,17 @@ export function renderExtensionGuideMd(id) {
 3. **复用 VBen 原生能力**：列表页使用 \`useVbenVxeGrid\`，表单弹窗使用 \`useVbenForm\` + \`useVbenModal\` / \`useVbenDrawer\`，品牌偏好集中配置在 \`${id.vbenAppDir}/src/preferences.ts\`。`);
   }
 
+  if (id.keepMp) {
+    const idx = (id.keepServer ? 1 : 0) + (id.keepAdminWeb ? 1 : 0) + (id.keepAdminWebVben ? 1 : 0) + 2;
+    sections.push(`---
+
+## ${idx}. 移动端小程序与 H5 端（\`${id.mpRepoName}\`）扩展建议
+
+1. **生态隔离**：严禁引入 \`@atengk/*\`、\`APP-PLUS\` 条件编译或 \`v-html\`；平台条件编译统一收口至 \`src/utils/platform.ts\`。
+2. **强类型 API 与分包**：接口定义于 \`src/api/\` 并统一走 \`/app/**\` 契约；新增业务页面优先落入独立分包，严控主包体积严格小于 \`1.8MB\`。
+3. **品牌单源**：文案、标题、主色与存储键前缀统一引用 \`src/config/brand.ts\`（前缀 \`${id.mpStoragePrefix}-\`）；真实微信 AppID 仅写本地 \`.env.local\`。`);
+  }
+
   return `${sections.join('\n\n')}\n`;
 }
 
@@ -385,7 +420,8 @@ export function renderIssueTrackerMd(id) {
   if (id.keepServer) scopes.push(`   - \`[server]\`：后端 \`${id.serverRepoName}\` 变更；`);
   if (id.keepAdminWeb) scopes.push(`   - \`[admin-web]\`：自研前端 \`${id.adminWebRepoName}\` 变更；`);
   if (id.keepAdminWebVben) scopes.push(`   - \`[admin-web-vben]\`：VBen 前端 \`${id.adminWebVbenRepoName}\` 变更；`);
-  if (id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben)) {
+  if (id.keepMp) scopes.push(`   - \`[mp]\`：移动端小程序 \`${id.mpRepoName}\` 变更；`);
+  if (id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp)) {
     scopes.push(`   - \`[fullstack]\`：跨端联调与发布配置任务。`);
   }
 
@@ -538,6 +574,41 @@ export function renderAdminWebVbenAgentsMd(id) {
 }
 
 /**
+ * 构建移动端小程序工程二开态 AGENTS.md。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} Markdown 正文
+ */
+export function renderMpAgentsMd(id) {
+  const extLine = id.keepMallInMp
+    ? '- **扩展形态**：已保留精简示范商城扩展（`pages/category`、`pages/cart`、`pages-mall` 分包）；若后续调整页面或 TabBar，请同步维护 `pages.config.ts`、`src/tabbar/config.ts` 与 `scripts/ensure-base-files.mjs`。'
+    : '- **扩展形态**：已单裁商城扩展，当前为纯会员壳（首页、我的双栏底栏与 `pages-member` 分包）。';
+
+  return `# ${id.mpRepoName} 移动端小程序工程规范 (AGENTS.md)
+
+\`${id.mpRepoName}\` 是 **${id.mpAppTitle}** 基于 Node 22+ / pnpm 11+ / UniApp（Vue 3 + TypeScript Strict + Vite）/ \`@wot-ui/ui\`（Wot UI v2）/ \`UnoCSS\` / \`Pinia\` 的 C 端移动端消费端（仅面向微信小程序与 H5）。依赖版本真源见根目录 [\`package.json\`](./package.json)。
+
+---
+
+## 1. 生态隔离与平台边界
+
+- **严禁引入 \`@atengk/*\`**：本仓运行于非 DOM 小程序生态，严禁引入 PC 底座依赖，也不与 PC 管理后台抽取私有前端共享源码包。
+- **平台收敛**：仅支持微信小程序与 H5，严禁引入 \`APP-PLUS\` 或 \`v-html\`；条件编译统一收敛于 \`src/utils/platform.ts\`。
+- **品牌与凭据单源**：标题、短名、主色与本地存储前缀（\`${id.mpStoragePrefix}-\`）收口于 \`src/config/brand.ts\`；真实微信 AppID 与代理覆写仅写入被 \`.gitignore\` 忽略的 \`.env.local\`。
+${extLine}
+- **代码署名**：新建文件使用 \`@author ${id.authorName}\`。
+
+---
+
+## 2. 协议、状态与质量门禁
+
+- **统一接口契约**：独占消费 \`/app/**\`（\`satoken-app\` + 无感 \`X-Tenant-Id\`），所有雪花主键声明为 \`string\`；H5 默认端口 \`28002\`。
+- **五步质量门禁与主包体积守卫**：推送至远端前本地执行一次 \`pnpm typecheck && pnpm lint && pnpm test && pnpm build:h5 && pnpm build:mp-weixin && pnpm check:size\`（主包剔除分包后严格 \`< 1.8MB\`；日常增量修改无需每次重跑全量构建）。
+- **规范索引**：[\`docs/agents/contracts.md\`](./docs/agents/contracts.md) · [\`docs/agents/coding-standards.md\`](./docs/agents/coding-standards.md) · [\`docs/agents/extension-guide.md\`](./docs/agents/extension-guide.md) · [\`llms.txt\`](./llms.txt)
+`;
+}
+
+/**
  * 构建 Monorepo 路径过滤聚合 CI 工作流（按保留端动态生成 Job）。
  *
  * @param {object} id 派生标识对象
@@ -643,8 +714,54 @@ export function renderMonorepoCiYaml(id) {
           pnpm run build`);
   }
 
+  if (id.keepMp) {
+    outputs.push(`      mp_changed: \${{ steps.filter.outputs.mp_changed }}`);
+    filters.push(`            mp_changed:\n              - '${id.mpRepoName}/**'`);
+    jobs.push(`  mp-ci:
+    name: 小程序五步质量门禁 (${id.mpRepoName})
+    runs-on: ubuntu-latest
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.mp_changed == 'true'
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: ${id.mpRepoName}/pnpm-lock.yaml
+
+      - name: 安装依赖并执行五步质量门禁与主包体积守卫
+        working-directory: ${id.mpRepoName}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+          pnpm run lint
+          pnpm run test
+          pnpm run build:h5
+          pnpm run build:mp-weixin
+          pnpm run check:size`);
+  }
+
   outputs.push(`      scripts: \${{ steps.filter.outputs.scripts }}`);
   filters.push(`            scripts:\n              - 'scripts/**'\n              - '.githooks/**'\n              - '.github/workflows/**'`);
+
+  const allCheckNeeds = ['detect-changes', 'verify-scripts'];
+  if (id.keepServer) allCheckNeeds.push('server-test');
+  if (id.keepAdminWeb) allCheckNeeds.push('admin-web-check');
+  if (id.keepAdminWebVben) allCheckNeeds.push('admin-web-vben-check');
+  if (id.keepMp) allCheckNeeds.push('mp-ci');
+  const allCheckChecks = allCheckNeeds
+    .map(name => `"\${{ needs.${name}.result }}"`)
+    .join(' ');
 
   return `# ==============================================================================
 # 工作流：${id.projectSlug} Monorepo 持续集成流水线
@@ -702,6 +819,23 @@ ${filters.join('\n')}
           fi
 
 ${jobs.join('\n\n')}
+
+  all-checks-passed:
+    name: 质量门禁终审 (All Checks Passed)
+    runs-on: ubuntu-latest
+    needs: [${allCheckNeeds.join(', ')}]
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: 汇总校验结果
+        run: |
+          for res in ${allCheckChecks}; do
+            if [ "$res" = "failure" ] || [ "$res" = "cancelled" ]; then
+              echo "::error::Monorepo CI 质量门禁检查失败！"
+              exit 1
+            fi
+          done
+          echo "✅ Monorepo CI 全部门禁检查通过！"
 `;
 }
 
@@ -717,7 +851,7 @@ export function renderMonorepoWorkspaceSh(id) {
     : '';
   const tools = [];
   if (id.keepServer) tools.push('java', 'mvn');
-  if (id.keepAdminWeb || id.keepAdminWebVben) tools.push('node', 'pnpm');
+  if (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp) tools.push('node', 'pnpm');
 
   return `#!/usr/bin/env bash
 # ==============================================================================

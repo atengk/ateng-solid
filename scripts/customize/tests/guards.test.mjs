@@ -103,3 +103,47 @@ test('brand mode scanResiduals ignores Ateng@Test2026 and docs/ while catching r
   assert.equal(hits.length, 1);
   assert.equal(hits[0].match, 'Ateng@2026');
 });
+
+test('checks mp anchors, blocks mp local deps and exempts --solid-mp- CSS variables while catching solid-mp leaks', t => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-mp-guard-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+  const mpDir = path.join(tmpDir, 'mp');
+  fs.mkdirSync(path.join(mpDir, 'src', 'styles'), { recursive: true });
+  fs.writeFileSync(
+    path.join(mpDir, 'package.json'),
+    '{"dependencies":{"@wot-ui/ui":"^2.6.0","@dcloudio/uni-app":"file:.yalc/@dcloudio/uni-app"}}',
+  );
+  fs.writeFileSync(
+    path.join(mpDir, 'src', 'styles', 'main.scss'),
+    ':root { --solid-mp-primary: #1d4ed8; color: var(--solid-mp-primary); }\n',
+  );
+
+  const blocked = checkPrereleaseFoundation({ mpDir }, false, { serverMode: 'none', adminWebVariant: 'none', mpVariant: 'mp' });
+  assert.equal(blocked.blocked, true);
+  assert.equal(blocked.hits.length, 1);
+
+  const snap = captureFoundationSnapshot({ mpDir, keepMp: true });
+  assert.equal(snap['@wot-ui/ui'], 1);
+  assert.equal(snap['@dcloudio/uni-app'], 1);
+  assert.equal(verifyFoundationIntegrity(snap, snap).ok, true);
+
+  const { config } = validateAndNormalizeInput(
+    {
+      schemaVersion: '1.3',
+      mode: 'full',
+      topology: 'single',
+      extensions: 'member',
+      projectSlug: 'nova-mp',
+      brandShortName: 'Nova',
+    },
+    { contextMode: 'single-mp', hasServer: false, hasAdminWeb: false, hasMp: true },
+  );
+  const id = deriveIdentity(config);
+  assert.deepEqual(scanResiduals([mpDir], id), []);
+
+  fs.writeFileSync(path.join(mpDir, 'src', 'leak.ts'), "export const prefix = 'solid-mp';\n");
+  const leakHits = scanResiduals([mpDir], id);
+  assert.equal(leakHits.length, 1);
+  assert.equal(leakHits[0].match, 'solid-mp');
+});

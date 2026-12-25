@@ -23,11 +23,13 @@ const SERVER_BOOT_ANCHORS = ['ateng-boot-bom', 'io.github.atengk.boot.', 'ateng.
 const SERVER_CLOUD_ANCHORS = ['ateng-cloud-bom', 'io.github.atengk.cloud.', 'ateng.cloud.'];
 const ADMIN_WEB_ANCHORS = ['@atengk/core', '@atengk/vue', '@atengk/element-plus', 'AtengTable', 'ATENG_PRO_LAYOUT_KEY'];
 const ADMIN_WEB_VBEN_ANCHORS = ['@vben/preferences', '@vben/layouts', '@vben/request'];
+const MP_ANCHORS = ['@wot-ui/ui', '@dcloudio/uni-app'];
 const ALL_FOUNDATION_ANCHORS = [
   ...SERVER_BOOT_ANCHORS,
   ...SERVER_CLOUD_ANCHORS,
   ...ADMIN_WEB_ANCHORS,
   ...ADMIN_WEB_VBEN_ANCHORS,
+  ...MP_ANCHORS,
 ];
 const PROTECTED_BASE_IMAGE_REGEX =
   /(?:ghcr\.io|registry\.cn-chengdu\.aliyuncs\.com)\/atengk\/(?:openjdk21-jre|nginx-unprivileged)[^\s)"'`<>]*/g;
@@ -41,6 +43,7 @@ const CODE_AND_BUILD_EXTS = new Set([
   '.ts',
   '.vue',
   '.css',
+  '.scss',
   '.html',
   '.json',
 ]);
@@ -56,6 +59,7 @@ const TEXT_SCAN_EXTS = new Set([
   '.mjs',
   '.vue',
   '.css',
+  '.scss',
   '.html',
   '.json',
   '.md',
@@ -110,9 +114,9 @@ export function checkGitClean(repoDirs, force = false) {
 /**
  * 探测上游底座未锁版联调依赖（-SNAPSHOT / file:.yalc / link: / .tgz）。
  *
- * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string }} targets 端目录集合
+ * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, mpDir?: string }} targets 端目录集合
  * @param {boolean} [allowPrerelease] 是否放行未锁版底座
- * @param {{ serverMode?: string, adminWebVariant?: string }} [profile] 拟保留架构形态
+ * @param {{ serverMode?: string, adminWebVariant?: string, mpVariant?: string }} [profile] 拟保留架构形态
  * @returns {{ blocked: boolean, bypassed: boolean, hits: Array<{ file: string, reason: string }> }} 检查结果
  */
 export function checkPrereleaseFoundation(targets, allowPrerelease = false, profile = {}) {
@@ -123,6 +127,7 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
   const adminWebVariant = profile.adminWebVariant || 'both';
   const keepAdminWeb = adminWebVariant === 'admin-web' || adminWebVariant === 'both';
   const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
+  const keepMp = profile.mpVariant !== undefined ? profile.mpVariant === 'mp' : Boolean(targets.mpDir);
   const prunedServerModules = Array.isArray(profile.prunedServerModules)
     ? profile.prunedServerModules.map(m => String(m || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')).filter(Boolean)
     : [];
@@ -193,6 +198,19 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
     }
   }
 
+  if (keepMp && targets.mpDir && fs.existsSync(targets.mpDir)) {
+    const pkgPath = path.join(targets.mpDir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      const content = fs.readFileSync(pkgPath, 'utf8');
+      if (/file:\.yalc\/|file:\.\.\/|link:|yalc:|file:[^"]*\.tgz/.test(content)) {
+        hits.push({
+          file: toPosix(pkgPath),
+          reason: '检测到小程序工程 package.json 包含本地联调依赖（file:.yalc / link: / .tgz）',
+        });
+      }
+    }
+  }
+
   if (hits.length === 0) {
     return { blocked: false, bypassed: false, hits: [] };
   }
@@ -217,6 +235,9 @@ function stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns) {
       working = stripXmlMarkerBlocks(working, stripMarkerIds);
     } else if (ext === '.yml' || ext === '.yaml' || ext === '.template' || ext === '.conf') {
       working = stripYamlMarkerBlocks(working, stripMarkerIds);
+    } else if (ext === '.vue') {
+      working = stripJsMarkerBlocks(working, stripMarkerIds);
+      working = stripXmlMarkerBlocks(working, stripMarkerIds);
     } else if (
       ext === '.java' ||
       ext === '.js' ||
@@ -319,6 +340,7 @@ export function captureFoundationSnapshot(scanSpec) {
   const keepCloud = scanSpec.keepCloud !== undefined ? scanSpec.keepCloud : scanSpec.serverMode === 'cloud' || scanSpec.serverMode === 'both';
   const keepAdminWeb = scanSpec.keepAdminWeb !== false && Boolean(scanSpec.adminWebDir);
   const keepAdminWebVben = Boolean(scanSpec.keepAdminWebVben) && Boolean(scanSpec.adminWebVbenDir);
+  const keepMp = Boolean(scanSpec.keepMp) && Boolean(scanSpec.mpDir);
   const prunedSpecs = Array.isArray(scanSpec.prunedExtensionSpecs) ? scanSpec.prunedExtensionSpecs : [];
   const prunedSharedAssets = Array.isArray(scanSpec.prunedSharedAssets) ? scanSpec.prunedSharedAssets : [];
   const stripMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs, prunedSharedAssets);
@@ -349,6 +371,14 @@ export function captureFoundationSnapshot(scanSpec) {
       stripMarkerIds,
       stripPatterns,
       baseDir: scanSpec.adminWebVbenDir,
+    });
+  }
+  if (keepMp) {
+    initKeys(MP_ANCHORS);
+    countAnchorsInDir(scanSpec.mpDir, MP_ANCHORS, counts, {
+      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'mp', prunedSharedAssets),
+      stripMarkerIds,
+      stripPatterns,
     });
   }
   return counts;
@@ -448,6 +478,7 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     /@ateng-solid\/web-solid\b/g,
     /\bapps\/web-solid\b/g,
     /\bsolid-vben-/g,
+    /(?<![-a-zA-Z0-9_])solid-mp(?![a-zA-Z0-9_])/g,
     /(?<![-.\w])solid-ext-[a-z0-9-]+(?![-.\w])/g,
     /\bateng-solid-vben-storage-key\b/g,
     /\bSOLID_[A-Z0-9_]+\b/g,

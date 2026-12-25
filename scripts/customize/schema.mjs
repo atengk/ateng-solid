@@ -9,12 +9,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OFFICIAL_EXTENSIONS, parseExtensionSelection } from './extensions-manifest.mjs';
 
-export const SCHEMA_VERSION = '1.2';
-export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2'];
+export const SCHEMA_VERSION = '1.3';
+export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2', '1.3'];
 export const VALID_MODES = ['full', 'brand'];
 export const VALID_TOPOLOGIES = ['polyrepo', 'monorepo', 'single'];
 export const VALID_SERVER_MODES = ['monolith', 'cloud', 'both', 'none'];
 export const VALID_ADMIN_WEB_VARIANTS = ['admin-web', 'admin-web-vben', 'both', 'none'];
+export const VALID_MP_VARIANTS = ['mp', 'none'];
 
 const SLUG_REGEX = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 const JAVA_SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/;
@@ -24,6 +25,7 @@ const CONFIG_PREFIX_REGEX = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){0,4}$/;
 const ENV_PREFIX_REGEX = /^[A-Z][A-Z0-9_]{1,31}$/;
 const REDIS_PREFIX_REGEX = /^[a-zA-Z0-9_:-]{2,32}:$/;
 const DB_NAME_REGEX = /^[a-z][a-z0-9_]{1,31}$/;
+const WX_APPID_REGEX = /^wx[0-9a-f]{16}$/;
 
 const RESERVED_SLUGS = new Set(['ateng-solid', 'ateng-boot', 'ateng-cloud', 'ateng-ui']);
 
@@ -174,13 +176,14 @@ function validateSlugField(slug, label, errors) {
  * 归一化并校验完整输入清单。
  *
  * @param {Record<string, any>} rawInput 原始 Manifest 或 CLI 合并参数
- * @param {object} [context] 运行上下文（contextMode/hasServer/hasAdminWeb/hasAdminWebVben/baseDir）
+ * @param {object} [context] 运行上下文（contextMode/hasServer/hasAdminWeb/hasAdminWebVben/hasMp/baseDir）
  * @returns {{ valid: boolean, errors: string[], config: object }} 校验与归一化结果
  */
 export function validateAndNormalizeInput(rawInput, context = {}) {
   const errors = [];
   const contextMode = context.contextMode || 'workspace';
   const hasServer = context.hasServer !== false;
+  const hasMp = Boolean(context.hasMp);
   const baseDir = context.baseDir || process.cwd();
   const overrides = rawInput.overrides && typeof rawInput.overrides === 'object' ? rawInput.overrides : {};
   const opts = rawInput.options && typeof rawInput.options === 'object' ? rawInput.options : {};
@@ -217,6 +220,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   } else if (contextMode === 'single-admin-web-vben') {
     defaultServerMode = 'none';
     defaultAdminWebVariant = 'admin-web-vben';
+  } else if (contextMode === 'single-mp') {
+    defaultServerMode = 'none';
+    defaultAdminWebVariant = 'none';
   }
 
   const serverMode = String(pick('serverMode', defaultServerMode)).trim();
@@ -229,7 +235,20 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     errors.push(`adminWebVariant 必须为 ${VALID_ADMIN_WEB_VARIANTS.join(' / ')} 之一（当前: ${adminWebVariant}）`);
   }
 
+  const rawMpCandidate = pick('mpVariant', undefined);
+  const rawMpTrimmed =
+    rawMpCandidate !== undefined && rawMpCandidate !== null && String(rawMpCandidate).trim() !== ''
+      ? String(rawMpCandidate).trim().toLowerCase()
+      : null;
+  const mpVariantExplicit = rawMpTrimmed !== null;
+  if (mpVariantExplicit && !VALID_MP_VARIANTS.includes(rawMpTrimmed)) {
+    errors.push(`mpVariant 必须为 ${VALID_MP_VARIANTS.join(' / ')} 之一（当前: ${rawMpTrimmed}）`);
+  }
+
   const extensionsManifest = context.extensionsManifest ?? OFFICIAL_EXTENSIONS;
+  const manifestHasMember =
+    Array.isArray(extensionsManifest) &&
+    extensionsManifest.some(spec => String(spec?.id || '').trim().toLowerCase() === 'member');
   const rawExtensions = pick('extensions', undefined);
   const extSelection = parseExtensionSelection(rawExtensions, extensionsManifest, {
     defaultMode: context.defaultExtensionsMode || 'all',
@@ -238,8 +257,51 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     errors.push(...extSelection.errors);
   }
 
-  if (contextMode === 'workspace' && serverMode === 'none' && adminWebVariant === 'none') {
-    errors.push('serverMode 与 adminWebVariant 不能同时为 none（工作区至少需保留一端）');
+  let mpVariant = 'none';
+  let mpAutoPrunedWithoutMember = false;
+  if (contextMode === 'single-mp') {
+    mpVariant = mpVariantExplicit ? rawMpTrimmed : 'mp';
+  } else if (
+    contextMode === 'single-server' ||
+    contextMode === 'single-admin-web' ||
+    contextMode === 'single-admin-web-vben'
+  ) {
+    mpVariant = mpVariantExplicit ? rawMpTrimmed : 'none';
+  } else if (mpVariantExplicit) {
+    mpVariant = rawMpTrimmed;
+  } else if (!hasMp) {
+    mpVariant = 'none';
+  } else if (
+    serverMode !== 'none' &&
+    extSelection.valid &&
+    manifestHasMember &&
+    !extSelection.selectedIds.includes('member')
+  ) {
+    // 兼容 1.0~1.2 旧清单与旧 CLI 命令（未显式传入 mpVariant 且排除了 member 时自动收敛为 none）
+    mpVariant = 'none';
+    mpAutoPrunedWithoutMember = true;
+  } else {
+    mpVariant = 'mp';
+  }
+
+  if (
+    contextMode === 'workspace' &&
+    serverMode === 'none' &&
+    adminWebVariant === 'none' &&
+    mpVariant === 'none'
+  ) {
+    errors.push('后端、管理后台前端与移动端小程序三端不能同时为 none（工作区至少需保留一端）');
+  }
+  if (
+    contextMode === 'workspace' &&
+    mpVariantExplicit &&
+    mpVariant === 'mp' &&
+    serverMode !== 'none' &&
+    extSelection.valid &&
+    manifestHasMember &&
+    !extSelection.selectedIds.includes('member')
+  ) {
+    errors.push('保留移动端小程序（mpVariant=mp）且开启后端时，extensions 必须包含 member');
   }
   if (contextMode === 'single-server') {
     if (serverMode === 'none') {
@@ -248,6 +310,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (adminWebVariant !== 'none') {
       errors.push('后端单仓模式下不支持指定前端变体 adminWebVariant');
     }
+    if (mpVariant !== 'none') {
+      errors.push('后端单仓模式下不支持指定小程序形态 mpVariant=mp');
+    }
   } else if (contextMode === 'single-admin-web') {
     if (serverMode !== 'none') {
       errors.push('自研前端单仓模式下不支持指定后端形态 serverMode');
@@ -255,12 +320,31 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (adminWebVariant !== 'admin-web') {
       errors.push('自研前端单仓模式下 adminWebVariant 必须为 admin-web');
     }
+    if (mpVariant !== 'none') {
+      errors.push('自研前端单仓模式下不支持指定小程序形态 mpVariant=mp');
+    }
   } else if (contextMode === 'single-admin-web-vben') {
     if (serverMode !== 'none') {
       errors.push('VBen 前端单仓模式下不支持指定后端形态 serverMode');
     }
     if (adminWebVariant !== 'admin-web-vben') {
       errors.push('VBen 前端单仓模式下 adminWebVariant 必须为 admin-web-vben');
+    }
+    if (mpVariant !== 'none') {
+      errors.push('VBen 前端单仓模式下不支持指定小程序形态 mpVariant=mp');
+    }
+  } else if (contextMode === 'single-mp') {
+    if (serverMode !== 'none') {
+      errors.push('小程序单仓模式下不支持指定后端形态 serverMode');
+    }
+    if (adminWebVariant !== 'none') {
+      errors.push('小程序单仓模式下不支持指定管理后台前端变体 adminWebVariant');
+    }
+    if (mpVariant !== 'mp') {
+      errors.push('小程序单仓模式下 mpVariant 必须为 mp');
+    }
+    if (extSelection.valid && manifestHasMember && !extSelection.selectedIds.includes('member')) {
+      errors.push('小程序单仓模式必须保留 member 扩展（可传 --extensions member 单裁商城，禁止 --extensions none）');
     }
   }
 
@@ -287,7 +371,11 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     errors.push('brandShortName 必须为 1~32 字符的非空字符串');
   }
 
-  const appTitle = String(pick('appTitle', '')).trim();
+  const mpAppTitleOverride = String(pick('mpAppTitle', '')).trim();
+  const rawAppTitle = String(pick('appTitle', '')).trim();
+  const appTitle =
+    rawAppTitle ||
+    (contextMode === 'single-mp' && brandShortName ? mpAppTitleOverride || `${brandShortName} 商城` : '');
   if (!appTitle || appTitle.length > 64) {
     errors.push('appTitle 必须为 1~64 字符的非空字符串');
   }
@@ -300,6 +388,20 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   const adminWebVbenRepoNameOverride = String(pick('adminWebVbenRepoName', '')).trim();
   if (adminWebVbenRepoNameOverride) {
     validateSlugField(adminWebVbenRepoNameOverride, 'adminWebVbenRepoName', errors);
+  }
+
+  const mpRepoNameOverride = String(pick('mpRepoName', '')).trim();
+  if (mpRepoNameOverride) {
+    if (mode === 'full') {
+      validateSlugField(mpRepoNameOverride, 'mpRepoName', errors);
+    } else if (!SLUG_REGEX.test(mpRepoNameOverride) || mpRepoNameOverride.includes('--')) {
+      errors.push(`mpRepoName 格式非法（须为 3~32 位小写字母数字及单连字符）: ${mpRepoNameOverride}`);
+    }
+  }
+
+  const mpAppIdOverride = String(pick('mpAppId', '')).trim();
+  if (mpAppIdOverride && !WX_APPID_REGEX.test(mpAppIdOverride)) {
+    errors.push('mpAppId 格式非法（须为标准 18 位微信小程序 AppID，匹配 ^wx[0-9a-f]{16}$）');
   }
 
   if (mode === 'full' && adminWebVariant === 'both') {
@@ -374,6 +476,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     topology,
     serverMode,
     adminWebVariant,
+    mpVariant,
+    mpVariantExplicit,
+    mpAutoPrunedWithoutMember,
     extensions: extSelection.selectedIds,
     extensionsSpec: extSelection.selectionMode,
     extensionsExplicit: extSelection.explicit,
@@ -387,6 +492,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
       modulePrefix: String(pick('modulePrefix', '')).trim(),
       adminWebRepoName: adminWebRepoNameOverride,
       adminWebVbenRepoName: adminWebVbenRepoNameOverride,
+      mpRepoName: mpRepoNameOverride,
+      mpAppTitle: mpAppTitleOverride,
+      mpAppId: mpAppIdOverride,
       classPrefix: classPrefixOverride,
       configPrefix: configPrefixOverride,
       envPrefix: envPrefixOverride,
@@ -437,6 +545,7 @@ export function generateExampleConfig() {
     topology: 'polyrepo',
     serverMode: 'monolith',
     adminWebVariant: 'admin-web',
+    mpVariant: 'none',
     extensions: 'none',
     projectSlug: 'acme-erp',
     javaPackage: 'com.acme.erp',
@@ -448,6 +557,9 @@ export function generateExampleConfig() {
       modulePrefix: '',
       adminWebRepoName: '',
       adminWebVbenRepoName: '',
+      mpRepoName: '',
+      mpAppTitle: '',
+      mpAppId: '',
       classPrefix: '',
       configPrefix: '',
       envPrefix: '',

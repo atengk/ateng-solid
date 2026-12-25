@@ -234,6 +234,9 @@ export function deriveIdentity(config, context = {}) {
     topology,
     serverMode = 'both',
     adminWebVariant = 'both',
+    mpVariant = 'none',
+    mpVariantExplicit = false,
+    mpAutoPrunedWithoutMember = false,
     overrides,
     options,
   } = config;
@@ -264,6 +267,10 @@ export function deriveIdentity(config, context = {}) {
   const keepAdminWeb = adminWebVariant === 'admin-web' || adminWebVariant === 'both';
   const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
   const keepBothFrontends = adminWebVariant === 'both';
+  const keepMp = mpVariant === 'mp';
+  const hasAnyAdminWeb = keepAdminWeb || keepAdminWebVben;
+  const hasAnyFrontend = hasAnyAdminWeb || keepMp;
+  const keepMallInMp = isFull ? selectedIdSet.has('mall') : true;
   const keepE2e = Boolean(options.keepE2e);
 
   const artifactPrefix = overrides.artifactPrefix || projectSlug;
@@ -285,6 +292,10 @@ export function deriveIdentity(config, context = {}) {
     : adminWebVariant === 'admin-web-vben'
       ? overrides.adminWebVbenRepoName || overrides.adminWebRepoName || `${artifactPrefix}-admin-web`
       : overrides.adminWebVbenRepoName || `${artifactPrefix}-admin-web-vben`;
+  const mpRepoName = isFull ? overrides.mpRepoName || `${artifactPrefix}-mp` : 'ateng-solid-mp';
+  const mpAppTitle = overrides.mpAppTitle || (keepMallInMp ? `${brandShortName} 商城` : brandShortName);
+  const mpAppId = overrides.mpAppId || '';
+  const mpStoragePrefix = `${storagePrefix}-mp`;
 
   const vbenAppDir = isFull ? 'apps/web-admin' : 'apps/web-solid';
   const vbenAppPkgName = isFull ? `@${projectSlug}/web-admin` : '@ateng-solid/web-solid';
@@ -341,6 +352,9 @@ export function deriveIdentity(config, context = {}) {
     topology,
     serverMode,
     adminWebVariant,
+    mpVariant,
+    mpVariantExplicit: Boolean(mpVariantExplicit),
+    mpAutoPrunedWithoutMember: Boolean(mpAutoPrunedWithoutMember),
     extensionsSpec: config.extensionsSpec || 'all',
     extensionsExplicit: Boolean(config.extensionsExplicit),
     selectedExtensions: selectedExtensionSpecs.map(spec => spec.id),
@@ -359,6 +373,10 @@ export function deriveIdentity(config, context = {}) {
     keepAdminWeb,
     keepAdminWebVben,
     keepBothFrontends,
+    keepMp,
+    keepMallInMp,
+    hasAnyAdminWeb,
+    hasAnyFrontend,
     keepE2e,
     projectSlug,
     javaPackage,
@@ -369,6 +387,10 @@ export function deriveIdentity(config, context = {}) {
     serverRepoName,
     adminWebRepoName,
     adminWebVbenRepoName,
+    mpRepoName,
+    mpAppTitle,
+    mpAppId,
+    mpStoragePrefix,
     vbenAppDir,
     vbenAppPkgName,
     vbenNamespace,

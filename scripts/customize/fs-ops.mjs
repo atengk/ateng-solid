@@ -585,8 +585,14 @@ export function cleanupCustomizerTools(context, id, ops) {
         ? path.join(context.rootDir, id.adminWebVbenRepoName)
         : ''
       : context.adminWebVbenDir;
+  const mpFinalDir =
+    context.mode === 'workspace'
+      ? id.keepMp && context.mpDir
+        ? path.join(context.rootDir, id.mpRepoName)
+        : ''
+      : id.mpDir;
 
-  const targets = [context.rootDir, serverFinalDir, webFinalDir, vbenFinalDir].filter(Boolean);
+  const targets = [context.rootDir, serverFinalDir, webFinalDir, vbenFinalDir, mpFinalDir].filter(Boolean);
   for (const base of targets) {
     ops.deleteFile(path.join(base, 'scripts', 'customize.sh'));
     ops.deleteDir(path.join(base, 'scripts', 'customize'));

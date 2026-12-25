@@ -92,6 +92,11 @@ function updateRootWorkspaceScript(rootDir, id, ops, willSelfClean) {
       `  "${id.adminWebVbenRepoName}|${urlFor(id.adminWebVbenRepoName, 'https://github.com/atengk/ateng-solid-admin-web-vben.git')}"`,
     );
   }
+  if (id.keepMp) {
+    repoEntries.push(
+      `  "${id.mpRepoName}|${urlFor(id.mpRepoName, 'https://github.com/atengk/ateng-solid-mp.git')}"`,
+    );
+  }
   content = content.replace(/REPOS=\(\r?\n[\s\S]*?\r?\n\)/m, `REPOS=(\n${repoEntries.join('\n')}\n)`);
 
   if (!willSelfClean) {
@@ -104,6 +109,9 @@ function updateRootWorkspaceScript(rootDir, id, ops, willSelfClean) {
     }
     if (id.keepAdminWebVben) {
       adapterCases.push(`    ${id.adminWebVbenRepoName}) printf '%s\\n' "scripts/customize/adapters/admin-web-vben.mjs" ;;`);
+    }
+    if (id.keepMp) {
+      adapterCases.push(`    ${id.mpRepoName}) printf '%s\\n' "scripts/customize/adapters/mp.mjs" ;;`);
     }
     adapterCases.push(`    *) printf '%s\\n' "" ;;`);
     content = content.replace(
@@ -160,12 +168,14 @@ function updateRootGitignore(rootDir, id, ops) {
     if (!id.keepServer) gi = gi.replace(/^\/ateng-solid-server\/\r?\n/gm, '');
     if (!id.keepAdminWeb) gi = gi.replace(/^\/ateng-solid-admin-web\/\r?\n/gm, '');
     if (!id.keepAdminWebVben) gi = gi.replace(/^\/ateng-solid-admin-web-vben\/\r?\n/gm, '');
+    if (!id.keepMp) gi = gi.replace(/^\/ateng-solid-mp\/\r?\n/gm, '');
     if (isFull) {
       gi = gi
         .replace(/^\/ateng-solid-server\/$/m, `/${id.serverRepoName}/`)
         .replace(/^\/ateng-solid-admin-web\/$/m, `/${id.adminWebRepoName}/`)
         .replace(/^\/ateng-solid-admin-web-vben\/$/m, `/${id.adminWebVbenRepoName}/`)
-        .replace(/^\/ateng-solid-(?:app|desktop|mp|portal-web)\/\r?\n/gm, '');
+        .replace(/^\/ateng-solid-mp\/$/m, `/${id.mpRepoName}/`)
+        .replace(/^\/ateng-solid-(?:app|desktop|portal-web)\/\r?\n/gm, '');
     }
   }
 
@@ -348,12 +358,13 @@ function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
 function renderRootScriptsReadmeMd(id, willSelfClean) {
   const runtimeScript = `${id.artifactPrefix}.sh`;
   const isMono = id.topology === 'monorepo';
-  const hasAnyWeb = id.keepAdminWeb || id.keepAdminWebVben;
+  const hasAnyWeb = id.keepAdminWeb || id.keepAdminWebVben || id.keepMp;
   const targets = [
     id.keepServer && hasAnyWeb ? 'all' : '',
     id.keepServer ? 'server' : '',
     id.keepAdminWeb ? 'admin-web' : '',
     id.keepAdminWebVben && (id.keepBothFrontends || !id.keepAdminWeb) ? 'admin-web-vben' : '',
+    id.keepMp ? 'mp' : '',
   ]
     .filter(Boolean)
     .join(' / ');
@@ -432,11 +443,11 @@ bash scripts/release.sh v1.0.0 --dry-run
  * @param {string[]} warnings 警告输出数组
  */
 export function customizeRootAndTopology(context, id, ops, _warnings) {
-  const { rootDir, serverDir, adminWebDir, adminWebVbenDir } = context;
+  const { rootDir, serverDir, adminWebDir, adminWebVbenDir, mpDir } = context;
   const isFull = id.mode === 'full';
   const replaceAuthor = Boolean(id.options.replaceAuthor);
   const willSelfClean = isFull && !id.options.keepCustomizer;
-  const isPruned = id.serverMode !== 'both' || id.adminWebVariant !== 'both';
+  const isPruned = id.serverMode !== 'both' || id.adminWebVariant !== 'both' || id.mpVariant !== 'mp';
 
   if (context.mode !== 'workspace') {
     return;
@@ -455,6 +466,9 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
   if (!id.keepAdminWebVben && adminWebVbenDir && fs.existsSync(adminWebVbenDir)) {
     ops.deleteDir(adminWebVbenDir);
   }
+  if (!id.keepMp && mpDir && fs.existsSync(mpDir)) {
+    ops.deleteDir(mpDir);
+  }
 
   // 2. 更新根 deploy/compose 与 scripts/solid.sh（brand 裁剪与 full 均生效）
   updateRootDeployCompose(rootDir, id, ops);
@@ -467,6 +481,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
       const shReplacements = [
         [/ateng-solid-admin-web-vben/g, id.adminWebVbenRepoName],
         [/ateng-solid-admin-web/g, id.adminWebRepoName],
+        [/ateng-solid-mp/g, id.mpRepoName],
         [/ateng-solid-server/g, id.serverRepoName],
         [/@ateng-solid\/web-solid/g, id.vbenAppPkgName],
         [/apps\/web-solid/g, id.vbenAppDir],
@@ -500,14 +515,17 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
     [/https:\/\/github\.com\/atengk\/ateng-solid-server/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.serverRepoName}` : `https://example.com/${id.serverRepoName}`],
     [/https:\/\/github\.com\/atengk\/ateng-solid-admin-web-vben/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.adminWebVbenRepoName}` : `https://example.com/${id.adminWebVbenRepoName}`],
     [/https:\/\/github\.com\/atengk\/ateng-solid-admin-web/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.adminWebRepoName}` : `https://example.com/${id.adminWebRepoName}`],
+    [/https:\/\/github\.com\/atengk\/ateng-solid-mp/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.mpRepoName}` : `https://example.com/${id.mpRepoName}`],
     [/https:\/\/github\.com\/atengk\/ateng-solid/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.projectSlug}` : `https://example.com/${id.projectSlug}`],
     [/atengk\/ateng-solid-server/g, `${targetOwner}/${id.serverRepoName}`],
     [/atengk\/ateng-solid-admin-web-vben/g, `${targetOwner}/${id.adminWebVbenRepoName}`],
     [/atengk\/ateng-solid-admin-web/g, `${targetOwner}/${id.adminWebRepoName}`],
+    [/atengk\/ateng-solid-mp/g, `${targetOwner}/${id.mpRepoName}`],
     [/atengk\/ateng-solid/g, `${targetOwner}/${id.projectSlug}`],
     [/ateng-solid-server/g, id.serverRepoName],
     [/ateng-solid-admin-web-vben/g, id.adminWebVbenRepoName],
     [/ateng-solid-admin-web/g, id.adminWebRepoName],
+    [/ateng-solid-mp/g, id.mpRepoName],
     [/io\.github\.atengk\.solid/g, id.javaPackage],
     [/ateng\.solid/g, id.configPrefix],
     [/foundation-first-gate\.md/g, 'extension-guide.md'],
@@ -605,6 +623,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
       id.keepServer ? serverDir : null,
       id.keepAdminWeb ? adminWebDir : null,
       id.keepAdminWebVben ? adminWebVbenDir : null,
+      id.keepMp ? mpDir : null,
     ].filter(Boolean);
 
     for (const subDir of retainedSubDirs) {
@@ -635,5 +654,8 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
   }
   if (id.keepAdminWebVben && adminWebVbenDir && fs.existsSync(adminWebVbenDir)) {
     ops.renameDir(adminWebVbenDir, path.join(rootDir, id.adminWebVbenRepoName));
+  }
+  if (id.keepMp && mpDir && fs.existsSync(mpDir)) {
+    ops.renameDir(mpDir, path.join(rootDir, id.mpRepoName));
   }
 }

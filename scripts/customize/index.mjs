@@ -36,22 +36,27 @@ function detectWorkspaceContext(cwd) {
   const srvSub = path.join(abs, 'ateng-solid-server');
   const webSub = path.join(abs, 'ateng-solid-admin-web');
   const vbenSub = path.join(abs, 'ateng-solid-admin-web-vben');
+  const mpSub = path.join(abs, 'ateng-solid-mp');
   if (
     fs.existsSync(path.join(abs, 'scripts', 'workspace.sh')) ||
     fs.existsSync(srvSub) ||
     fs.existsSync(webSub) ||
-    fs.existsSync(vbenSub)
+    fs.existsSync(vbenSub) ||
+    fs.existsSync(mpSub)
   ) {
     const hasWeb = fs.existsSync(webSub);
     const hasVben = fs.existsSync(vbenSub);
+    const hasMp = fs.existsSync(mpSub);
     return {
       mode: 'workspace',
       rootDir: abs,
       serverDir: fs.existsSync(srvSub) ? srvSub : '',
       adminWebDir: hasWeb ? webSub : '',
       adminWebVbenDir: hasVben ? vbenSub : '',
+      mpDir: hasMp ? mpSub : '',
       hasServer: fs.existsSync(srvSub),
       hasAdminWeb: hasWeb || hasVben,
+      hasMp,
     };
   }
 
@@ -68,27 +73,60 @@ function detectWorkspaceContext(cwd) {
       serverDir: abs,
       adminWebDir: '',
       adminWebVbenDir: '',
+      mpDir: '',
       hasServer: true,
       hasAdminWeb: false,
+      hasMp: false,
     };
   }
 
-  // 3. 单仓独立自研版前端
-  if (fs.existsSync(path.join(abs, 'package.json')) && fs.existsSync(path.join(abs, 'src', 'config', 'brand.ts'))) {
+  // 3. 单仓独立移动端小程序（必须先于 single-admin-web 探测，因两者均含 package.json 与 src/config/brand.ts）
+  const pkgPath = path.join(abs, 'package.json');
+  if (fs.existsSync(pkgPath)) {
+    let isUniMpPkg = false;
+    try {
+      const pkgText = fs.readFileSync(pkgPath, 'utf8');
+      isUniMpPkg = pkgText.includes('@dcloudio/uni-mp-weixin');
+    } catch {
+      isUniMpPkg = false;
+    }
+    if (
+      fs.existsSync(path.join(abs, 'manifest.config.ts')) ||
+      fs.existsSync(path.join(abs, 'pages.config.ts')) ||
+      isUniMpPkg
+    ) {
+      return {
+        mode: 'single-mp',
+        rootDir: abs,
+        serverDir: '',
+        adminWebDir: '',
+        adminWebVbenDir: '',
+        mpDir: abs,
+        hasServer: false,
+        hasAdminWeb: false,
+        hasMp: true,
+      };
+    }
+  }
+
+  // 4. 单仓独立自研版前端
+  if (fs.existsSync(pkgPath) && fs.existsSync(path.join(abs, 'src', 'config', 'brand.ts'))) {
     return {
       mode: 'single-admin-web',
       rootDir: abs,
       serverDir: '',
       adminWebDir: abs,
       adminWebVbenDir: '',
+      mpDir: '',
       hasServer: false,
       hasAdminWeb: true,
+      hasMp: false,
     };
   }
 
-  // 4. 单仓独立 VBen 生态版前端
+  // 5. 单仓独立 VBen 生态版前端
   if (
-    fs.existsSync(path.join(abs, 'package.json')) &&
+    fs.existsSync(pkgPath) &&
     fs.existsSync(path.join(abs, 'apps', 'web-solid', 'src', 'preferences.ts'))
   ) {
     return {
@@ -97,8 +135,10 @@ function detectWorkspaceContext(cwd) {
       serverDir: '',
       adminWebDir: '',
       adminWebVbenDir: abs,
+      mpDir: '',
       hasServer: false,
       hasAdminWeb: true,
+      hasMp: false,
     };
   }
 
@@ -108,8 +148,10 @@ function detectWorkspaceContext(cwd) {
     serverDir: '',
     adminWebDir: '',
     adminWebVbenDir: '',
+    mpDir: '',
     hasServer: false,
     hasAdminWeb: false,
+    hasMp: false,
   };
 }
 
@@ -128,6 +170,8 @@ function parseCliArgs(argv) {
     '--server-mode': 'serverMode',
     '--admin-web': 'adminWebVariant',
     '--admin-web-variant': 'adminWebVariant',
+    '--mp': 'mpVariant',
+    '--mp-variant': 'mpVariant',
     '--extensions': 'extensions',
     '--slug': 'projectSlug',
     '--package': 'javaPackage',
@@ -144,6 +188,9 @@ function parseCliArgs(argv) {
     '--storage-prefix': 'storagePrefix',
     '--admin-web-repo-name': 'adminWebRepoName',
     '--admin-web-vben-repo-name': 'adminWebVbenRepoName',
+    '--mp-repo-name': 'mpRepoName',
+    '--mp-title': 'mpAppTitle',
+    '--mp-appid': 'mpAppId',
     '--git-base-url': 'gitBaseUrl',
     '--author': 'authorName',
     '--primary-color': 'primaryColor',
@@ -252,6 +299,7 @@ function showHelp() {
 架构形态裁剪（不传则非交互默认 both，交互/Skill 推荐 monolith + admin-web）:
   --server-mode <mode>                后端形态: monolith | cloud | both | none
   --admin-web <variant>               前端形态: admin-web | admin-web-vben | both | none
+  --mp <variant>                      移动端小程序形态: mp | none（交互/--init-config 默认 none；开启且保留后端时需含 member 扩展）
   --extensions <all|none|csv>         可插拔扩展选择（非交互默认 all 兼容全留，--init-config/交互/Skill 推荐 none 极简核）
   --keep-e2e                          full 模式下保留并改造根 e2e 测试套件（默认裁剪）
 
@@ -271,6 +319,9 @@ function showHelp() {
   --author <name>                     下游二开文档约定作者名
   --admin-web-repo-name <name>        显式覆写自研版前端仓库名
   --admin-web-vben-repo-name <name>   显式覆写 VBen 版前端仓库名
+  --mp-repo-name <name>               显式覆写小程序仓库名（默认 <slug>-mp）
+  --mp-title <title>                  显式覆写小程序应用标题（默认随 mall 扩展派生）
+  --mp-appid <wxAppId>                微信小程序 AppID（仅写入本地 .env.local，严禁进入受跟踪文件）
   --reset-git                         重置为干净初始仓库（高危：会清空原 Git 提交历史）
   --replace-author                    覆盖存量源码中的 @author Ateng
   --keep-upstream-docs                将原厂 docs/{adr,specs,prototypes} 移入 docs/upstream-reference/ 保留
@@ -310,6 +361,9 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
 
     let serverMode = seedData.serverMode;
     let adminWebVariant = seedData.adminWebVariant;
+    let mpVariant = seedData.mpVariant;
+    let mpAppTitle = seedData.mpAppTitle || seedData.overrides?.mpAppTitle || '';
+    let mpAppId = seedData.mpAppId || seedData.overrides?.mpAppId || '';
     if (context.mode === 'workspace') {
       serverMode = await ask(
         '3. 后端架构形态 (monolith/cloud/both/none)',
@@ -319,39 +373,67 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
         '4. 管理端前端方案 (admin-web/admin-web-vben/both/none)',
         seedData.adminWebVariant || 'admin-web',
       );
+      mpVariant = await ask(
+        '5. 移动端小程序形态 (mp/none)',
+        seedData.mpVariant || 'none',
+      );
     } else if (context.mode === 'single-server') {
       serverMode = await ask('3. 后端架构形态 (monolith/cloud/both)', seedData.serverMode || 'monolith');
       adminWebVariant = 'none';
+      mpVariant = 'none';
     } else if (context.mode === 'single-admin-web') {
       serverMode = 'none';
       adminWebVariant = 'admin-web';
+      mpVariant = 'none';
     } else if (context.mode === 'single-admin-web-vben') {
       serverMode = 'none';
       adminWebVariant = 'admin-web-vben';
+      mpVariant = 'none';
+    } else if (context.mode === 'single-mp') {
+      serverMode = 'none';
+      adminWebVariant = 'none';
+      mpVariant = 'mp';
     }
 
-    const defaultExt = Array.isArray(seedData.extensions)
-      ? seedData.extensions.map(v => String(v ?? '').trim()).filter(Boolean).join(',') || 'none'
-      : seedData.extensions != null && String(seedData.extensions).trim() !== ''
-        ? String(seedData.extensions).trim()
-        : 'none';
+    const defaultExtSeed =
+      Array.isArray(seedData.extensions)
+        ? seedData.extensions.map(v => String(v ?? '').trim()).filter(Boolean).join(',')
+        : seedData.extensions != null && String(seedData.extensions).trim() !== ''
+          ? String(seedData.extensions).trim()
+          : '';
+    const defaultExt =
+      defaultExtSeed ||
+      (mpVariant === 'mp'
+        ? availableIds.includes('member') && availableIds.includes('mall')
+          ? 'member,mall'
+          : availableIds.includes('member')
+            ? 'member'
+            : 'none'
+        : 'none');
     const extHint =
       availableIds.length > 0
         ? `可选: ${availableIds.join('/')} / all / none，逗号分隔`
         : 'none/all，当前暂无内置扩展可跳过';
-    const extensions = await ask(`5. 可插拔扩展 extensions (${extHint})`, defaultExt);
+    const extensions = await ask(`6. 可插拔扩展 extensions (${extHint})`, defaultExt);
 
     const needServer = serverMode !== 'none';
-    const projectSlug = await ask('6. 项目代号 projectSlug (kebab-case)', seedData.projectSlug || 'acme-erp');
+    const projectSlug = await ask('7. 项目代号 projectSlug (kebab-case)', seedData.projectSlug || 'acme-erp');
     const javaPackage =
       mode === 'full' && needServer
-        ? await ask('7. Java 根包名 javaPackage', seedData.javaPackage || 'com.acme.erp')
+        ? await ask('8. Java 根包名 javaPackage', seedData.javaPackage || 'com.acme.erp')
         : seedData.javaPackage || '';
-    const brandShortName = await ask('8. 品牌短名 brandShortName', seedData.brandShortName || 'Acme ERP');
-    const appTitle = await ask('9. 应用全称 appTitle', seedData.appTitle || `${brandShortName} 管理后台`);
-    const primaryColor = await ask('10. 品牌主色 primaryColor (留空保持 #1d4ed8)', seedData.primaryColor || '');
-    const initPassword = await ask('11. 系统初始密码 initPassword', seedData.initPassword || 'ChangeMe@2026');
-    const gitBaseUrl = await ask('12. Git 仓库前缀 URL (可选)', seedData.gitBaseUrl || '');
+    const brandShortName = await ask('9. 品牌短名 brandShortName', seedData.brandShortName || 'Acme ERP');
+    const appTitle = await ask(
+      '10. 应用全称 appTitle',
+      seedData.appTitle || (context.mode === 'single-mp' ? `${brandShortName} 商城` : `${brandShortName} 管理后台`),
+    );
+    if (mpVariant === 'mp') {
+      mpAppTitle = await ask('10b. 小程序标题 mpAppTitle (留空按扩展自动派生)', mpAppTitle);
+      mpAppId = await ask('10c. 微信 AppID mpAppId (可选，仅写本地 .env.local)', mpAppId);
+    }
+    const primaryColor = await ask('11. 品牌主色 primaryColor (留空保持 #1d4ed8)', seedData.primaryColor || '');
+    const initPassword = await ask('12. 系统初始密码 initPassword', seedData.initPassword || 'ChangeMe@2026');
+    const gitBaseUrl = await ask('13. Git 仓库前缀 URL (可选)', seedData.gitBaseUrl || '');
 
     return {
       ...seedData,
@@ -359,11 +441,17 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
       topology,
       serverMode,
       adminWebVariant,
+      mpVariant,
       extensions,
       projectSlug,
       javaPackage,
       brandShortName,
       appTitle,
+      overrides: {
+        ...(seedData.overrides || {}),
+        ...(mpAppTitle ? { mpAppTitle } : {}),
+        ...(mpAppId ? { mpAppId } : {}),
+      },
       primaryColor,
       initPassword,
       gitBaseUrl,
@@ -385,6 +473,7 @@ function resolveFinalDirs(context, id) {
       finalServerDir: id.keepServer ? context.serverDir : '',
       finalAdminWebDir: id.keepAdminWeb ? context.adminWebDir : '',
       finalAdminWebVbenDir: id.keepAdminWebVben ? context.adminWebVbenDir : '',
+      finalMpDir: id.keepMp ? context.mpDir : '',
     };
   }
   return {
@@ -400,6 +489,10 @@ function resolveFinalDirs(context, id) {
       id.keepAdminWebVben && context.adminWebVbenDir
         ? path.join(context.rootDir, isFull ? id.adminWebVbenRepoName : 'ateng-solid-admin-web-vben')
         : '',
+    finalMpDir:
+      id.keepMp && context.mpDir
+        ? path.join(context.rootDir, isFull ? id.mpRepoName : 'ateng-solid-mp')
+        : '',
   };
 }
 
@@ -409,9 +502,10 @@ function runVerification(context, id, ops) {
     serverPassed: null,
     adminWebPassed: null,
     adminWebVbenPassed: null,
+    mpPassed: null,
     errors: [],
   };
-  const { finalServerDir, finalAdminWebDir, finalAdminWebVbenDir } = resolveFinalDirs(context, id);
+  const { finalServerDir, finalAdminWebDir, finalAdminWebVbenDir, finalMpDir } = resolveFinalDirs(context, id);
 
   if (finalServerDir && fs.existsSync(finalServerDir)) {
     try {
@@ -430,6 +524,7 @@ function runVerification(context, id, ops) {
   for (const [label, dir, key] of [
     ['自研前端', finalAdminWebDir, 'adminWebPassed'],
     ['VBen 前端', finalAdminWebVbenDir, 'adminWebVbenPassed'],
+    ['移动端小程序', finalMpDir, 'mpPassed'],
   ]) {
     if (!dir || !fs.existsSync(dir)) continue;
     try {
@@ -466,6 +561,10 @@ function collectPruningSummary(context, id) {
     pruned.push('VBen 生态版前端 (ateng-solid-admin-web-vben)');
   } else if (id.adminWebVariant === 'admin-web-vben') {
     pruned.push('自研极简版前端 (ateng-solid-admin-web) 与 solid-admin-ux Skill');
+  }
+
+  if (!id.keepMp && context.hasMp) {
+    pruned.push('移动端小程序与 H5 端 (ateng-solid-mp)');
   }
 
   if (context.mode === 'workspace') {
@@ -549,6 +648,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     'topology',
     'serverMode',
     'adminWebVariant',
+    'mpVariant',
     'extensions',
     'projectSlug',
     'javaPackage',
@@ -582,6 +682,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     contextMode: context.mode,
     hasServer: context.hasServer,
     hasAdminWeb: context.hasAdminWeb,
+    hasMp: context.hasMp,
     baseDir: manifestDir,
     extensionsManifest,
   });
@@ -614,7 +715,12 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
 
   const prunedItems = collectPruningSummary(context, id);
   if (prunedItems.length > 0) {
-    warnings.push(`STACK_PRUNING_DELETIONS: 将按选型 [${id.serverMode} + ${id.adminWebVariant}] 物理删除 -> ${prunedItems.join('；')}`);
+    warnings.push(`STACK_PRUNING_DELETIONS: 将按选型 [${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant}] 物理删除 -> ${prunedItems.join('；')}`);
+  }
+  if (id.mpAutoPrunedWithoutMember) {
+    warnings.push(
+      'MP_AUTO_PRUNED_WITHOUT_MEMBER: 未显式指定 --mp 且所选扩展不含 member，已自动将 mpVariant 收敛为 none 并移除 ateng-solid-mp',
+    );
   }
   if (id.mode === 'full' && id.prunedExtensionSpecs.length > 0) {
     warnings.push(
@@ -635,7 +741,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   }
 
   // 前置门禁 1：Git 洁净度（覆盖全部既有仓库目录，包括拟裁剪仓库）
-  const repoDirs = [context.rootDir, context.serverDir, context.adminWebDir, context.adminWebVbenDir].filter(Boolean);
+  const repoDirs = [context.rootDir, context.serverDir, context.adminWebDir, context.adminWebVbenDir, context.mpDir].filter(Boolean);
   const gitCheck = checkGitClean(repoDirs, id.options.force);
   if (!gitCheck.clean) {
     const dirtyReport = {
@@ -662,11 +768,13 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       serverDir: context.serverDir,
       adminWebDir: context.adminWebDir,
       adminWebVbenDir: context.adminWebVbenDir,
+      mpDir: context.mpDir,
     },
     id.options.allowPrerelease,
     {
       serverMode: id.serverMode,
       adminWebVariant: id.adminWebVariant,
+      mpVariant: id.mpVariant,
       prunedServerModules:
         id.mode === 'full' ? id.prunedExtensionSpecs.flatMap(spec => spec.server?.mavenModules || []) : [],
     },
@@ -705,10 +813,12 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     serverDir: context.serverDir,
     adminWebDir: context.adminWebDir,
     adminWebVbenDir: context.adminWebVbenDir,
+    mpDir: context.mpDir,
     keepServer: id.keepServer && Boolean(context.serverDir),
     keepCloud: id.keepCloud,
     keepAdminWeb: id.keepAdminWeb && Boolean(context.adminWebDir),
     keepAdminWebVben: id.keepAdminWebVben && Boolean(context.adminWebVbenDir),
+    keepMp: id.keepMp && Boolean(context.mpDir),
     prunedExtensionSpecs: id.mode === 'full' ? id.prunedExtensionSpecs : [],
     prunedSharedAssets: id.mode === 'full' ? id.prunedSharedAssets : [],
   });
@@ -716,7 +826,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   const ops = new OpRecorder(context.rootDir, flags.dryRun);
 
   logInfo(
-    `开始${flags.dryRun ? '演练 (dry-run)' : '执行'} [${id.mode} / ${id.topology} / ${id.serverMode} + ${id.adminWebVariant}] -> ${id.projectSlug}`,
+    `开始${flags.dryRun ? '演练 (dry-run)' : '执行'} [${id.mode} / ${id.topology} / ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant}] -> ${id.projectSlug}`,
     flags.json,
   );
   if (context.serverDir && id.keepServer) {
@@ -731,6 +841,10 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     const { customizeAdminWebVben } = await import('./adapters/admin-web-vben.mjs');
     customizeAdminWebVben(context.adminWebVbenDir, id, ops, warnings);
   }
+  if (context.mpDir && id.keepMp) {
+    const { customizeMp } = await import('./adapters/mp.mjs');
+    customizeMp(context.mpDir, id, ops, warnings);
+  }
   if (context.mode === 'workspace') {
     const { customizeRootAndTopology } = await import('./adapters/root.mjs');
     customizeRootAndTopology(context, id, ops, warnings);
@@ -740,17 +854,19 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   let foundationCheck = { ok: true, diffs: [] };
   let residualHits = [];
   if (!flags.dryRun) {
-    const { finalServerDir, finalAdminWebDir, finalAdminWebVbenDir } = resolveFinalDirs(context, id);
+    const { finalServerDir, finalAdminWebDir, finalAdminWebVbenDir, finalMpDir } = resolveFinalDirs(context, id);
     const finalScanDirs = [context.rootDir];
 
     const afterSnapshot = captureFoundationSnapshot({
       serverDir: finalServerDir,
       adminWebDir: finalAdminWebDir,
       adminWebVbenDir: finalAdminWebVbenDir,
+      mpDir: finalMpDir,
       keepServer: id.keepServer && Boolean(finalServerDir),
       keepCloud: id.keepCloud,
       keepAdminWeb: id.keepAdminWeb && Boolean(finalAdminWebDir),
       keepAdminWebVben: id.keepAdminWebVben && Boolean(finalAdminWebVbenDir),
+      keepMp: id.keepMp && Boolean(finalMpDir),
     });
     foundationCheck = verifyFoundationIntegrity(beforeSnapshot, afterSnapshot);
     residualHits = scanResiduals(finalScanDirs, id, { keepCustomizer: id.options.keepCustomizer });
@@ -768,6 +884,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
             finalServerDir: id.keepServer ? context.serverDir : '',
             finalAdminWebDir: id.keepAdminWeb ? context.adminWebDir : '',
             finalAdminWebVbenDir: id.keepAdminWebVben ? context.adminWebVbenDir : '',
+            finalMpDir: id.keepMp ? context.mpDir : '',
           }
         : resolveFinalDirs(context, id);
 
@@ -784,6 +901,9 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
         if (resolved.finalAdminWebVbenDir) {
           applyGitAction(resolved.finalAdminWebVbenDir, id.adminWebVbenRepoName, id, ops, warnings);
         }
+        if (resolved.finalMpDir) {
+          applyGitAction(resolved.finalMpDir, id.mpRepoName, id, ops, warnings);
+        }
       }
     } else if (context.mode === 'single-server' && id.mode === 'full') {
       applyGitAction(context.serverDir, id.serverRepoName, id, ops, warnings);
@@ -791,6 +911,8 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       applyGitAction(context.adminWebDir, id.adminWebRepoName, id, ops, warnings);
     } else if (context.mode === 'single-admin-web-vben' && id.mode === 'full') {
       applyGitAction(context.adminWebVbenDir, id.adminWebVbenRepoName, id, ops, warnings);
+    } else if (context.mode === 'single-mp' && id.mode === 'full') {
+      applyGitAction(context.mpDir, id.mpRepoName, id, ops, warnings);
     }
   }
 
@@ -799,6 +921,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     serverPassed: null,
     adminWebPassed: null,
     adminWebVbenPassed: null,
+    mpPassed: null,
     errors: [],
   };
   if (!flags.dryRun && id.options.verify && foundationCheck.ok && residualHits.length === 0) {
@@ -823,6 +946,11 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
         `运行 VBen 前端四合一校验: cd ${context.mode === 'workspace' ? id.adminWebVbenRepoName : '.'} && pnpm typecheck && pnpm lint && pnpm test && pnpm build`,
       );
     }
+    if (id.keepMp && context.mpDir) {
+      nextSteps.push(
+        `运行小程序五步门禁校验: cd ${context.mode === 'workspace' ? id.mpRepoName : '.'} && pnpm typecheck && pnpm lint && pnpm test && pnpm build:h5 && pnpm build:mp-weixin && pnpm check:size`,
+      );
+    }
   }
 
   const guardPassed = foundationCheck.ok && residualHits.length === 0;
@@ -830,7 +958,8 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     !verifyReport.executed ||
     (verifyReport.serverPassed !== false &&
       verifyReport.adminWebPassed !== false &&
-      verifyReport.adminWebVbenPassed !== false);
+      verifyReport.adminWebVbenPassed !== false &&
+      verifyReport.mpPassed !== false);
   const ok = guardPassed && verifyPassed;
 
   const report = {
@@ -842,6 +971,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     stackProfile: {
       serverMode: id.serverMode,
       adminWebVariant: id.adminWebVariant,
+      mpVariant: id.mpVariant,
       keepE2e: id.keepE2e,
       extensionsSpec: id.extensionsSpec,
       selectedExtensions: id.selectedExtensions,
@@ -855,6 +985,8 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       serverRepoName: id.serverRepoName,
       adminWebRepoName: id.adminWebRepoName,
       adminWebVbenRepoName: id.adminWebVbenRepoName,
+      mpRepoName: id.mpRepoName,
+      mpAppTitle: id.mpAppTitle,
       vbenAppDir: id.vbenAppDir,
       vbenNamespace: id.vbenNamespace,
       moduleNames: id.moduleNames,
@@ -885,7 +1017,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   } else {
     process.stdout.write(`\n=== 脚手架定制${flags.dryRun ? '演练' : '执行'}报告 ===\n`);
     process.stdout.write(
-      `项目代号: ${id.projectSlug} | 模式: ${id.mode} | 拓扑: ${id.topology} | 架构选型: ${id.serverMode} + ${id.adminWebVariant}\n`,
+      `项目代号: ${id.projectSlug} | 模式: ${id.mode} | 拓扑: ${id.topology} | 架构选型: ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant}\n`,
     );
     process.stdout.write(
       `变更文件数: ${report.plannedOps.fileUpdatesCount} | 重命名目录: ${report.plannedOps.dirRenames.length} | 删除目录: ${report.plannedOps.dirDeletes.length} | 删除文件: ${report.plannedOps.fileDeletes.length}\n`,
