@@ -8944,14 +8944,8 @@ test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, n
     assert.equal(pruneDocRoutes.some(r => String(r.id).includes('ext-document')), false);
 
     for (const retainedKernelRel of [
-      'acme-erp-common/src/main/java/com/acme/erp/common/spi/document/SolidDocumentService.java'.replace(
-        'SolidDocumentService',
-        'AcmeErpDocumentService',
-      ),
-      'acme-erp-common/src/main/java/com/acme/erp/common/spi/document/NoopSolidDocumentService.java'.replace(
-        'NoopSolidDocumentService',
-        'NoopAcmeErpDocumentService',
-      ),
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/document/SolidDocumentService.java',
+      'acme-erp-common/src/main/java/com/acme/erp/common/spi/document/NoopSolidDocumentService.java',
       'acme-erp-common/src/main/java/com/acme/erp/common/autoconfigure/DocumentCommonAutoConfiguration.java',
     ]) {
       assert.equal(fs.existsSync(path.join(srvPruneDoc, retainedKernelRel)), true);
@@ -9583,9 +9577,13 @@ test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none 
       'acme-erp-cloud/acme-erp-cloud-system/pom.xml',
     ]) {
       const pomText = fs.readFileSync(path.join(srvI18nOnly, pomRel), 'utf8');
-      assert.equal(pomText.includes('ateng-boot-i18n'), true);
+      assert.equal(pomText.includes('acme-erp-ext-i18n-runtime'), true);
       assert.equal(pomText.includes('EXT:I18N_DEP'), true);
     }
+    assert.equal(
+      fs.readFileSync(path.join(srvI18nOnly, 'acme-erp-ext-i18n-runtime', 'pom.xml'), 'utf8').includes('ateng-boot-i18n'),
+      true,
+    );
 
     const i18nOnlyRoutes = JSON.parse(
       fs.readFileSync(path.join(srvI18nOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
