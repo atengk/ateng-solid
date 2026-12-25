@@ -1,6 +1,6 @@
 # 第三阶段：移动端小程序 (`ateng-solid-mp`) 与 C 端双层扩展架构蓝图 (Phase 3 Blueprint)
 
-> **阶段定位**：`Blueprint ➔ Spec ➔ Ticket`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。本文档为 `ateng-solid` 第三阶段首款移动消费端 **`ateng-solid-mp`** 及配套 C 端双层可插拔扩展（`ext-member` / `ext-mall`）的架构总蓝图唯一真源（当前状态：**`Spec 11A` / `Spec 11B` / `Spec 11C` 均已完成工程交付与文档收口，正式解锁下游 `Spec 11D`；按 `/implement-fast` 约定，`ateng-solid-mp` 尚待执行全量 Vitest 运行、双态 H5 手工联调与微信开发者工具实机核验**）。
+> **阶段定位**：`Blueprint ➔ Spec ➔ Ticket`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。本文档为 `ateng-solid` 第三阶段首款移动消费端 **`ateng-solid-mp`** 及配套 C 端双层可插拔扩展（`ext-member` / `ext-mall`）的架构总蓝图唯一真源（当前状态：**`Spec 11A` / `Spec 11B` / `Spec 11C` 均已完成工程交付与文档收口，正式解锁下游 `Spec 11D`；`ateng-solid-mp` 五步质量门禁（含 9 组离线 Vitest 单测）与 `< 1.8MB` 主包体积守卫已全部通过，单体/Cloud 双态 H5 手工联调与微信开发者工具实机验证待联调窗口或 `Spec 11D` 闭环**）。
 >
 > **关联架构决策与契约真源**：[`ADR-0013`](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0002`](../adr/0002-multi-tenant-bigint-and-package-model.md) · [`ADR-0004`](../adr/0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](../adr/0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](../adr/0009-unified-low-conflict-port-scheme.md) · [`ADR-0010`](../adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0011`](../adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](../adr/0012-container-delivery-and-dual-registry-release.md) · [`contracts.md`](../agents/contracts.md) · [`foundation-enhancements-checklist.md`](./foundation-enhancements-checklist.md)
 
@@ -279,7 +279,7 @@ ateng-solid-mp/
 | **前置门禁** | 底座增强 (`B90`/`B91`/`C26`) | 已完成（本地 `-SNAPSHOT` 就绪） | 已在 `ateng-boot` / `ateng-cloud` `dev` 完成实现与独立单测并刷新本地 `-SNAPSHOT` |
 | **Phase 3-A** | **`Spec 11A`**：内核安全接缝 + `ext-member`（全栈后台） | 已完成（`T0 ~ T6` 闭环） | `ateng-solid-security` 多端守卫升级、`ext-member-{api,auth,storage}`（Flyway `260` 3 表、零密钥跨服、四态认证、双轨管理端 2 页）与双态离线单测全绿 |
 | **Phase 3-B** | **`Spec 11B`**：`ext-mall`（全栈后台与 `ext-pay` 闭环） | 已完成（`T0 ~ T6` 闭环） | `ateng-solid-ext-mall`（Flyway `270` 9 表、下单原子扣库、`60s` 扫表 + 惰性拦截超时关单、整单售后退款、`Pay*Event` `REQUIRES_NEW` 幂等监听 + 补单、双轨管理端 5 页）与离线单测全绿 |
-| **Phase 3-C** | **`Spec 11C`**：`ateng-solid-mp` 独立建仓与小程序/H5 闭环 | 已完成工程交付与文档收口（按 `/implement-fast` 待执行 Vitest 全量运行与双态手工联调） | 已创建 `atengk/ateng-solid-mp`（`main` + `dev`），基于 `skiyee/unibest@base` Detach 裁剪（仅留 `mp-weixin + h5`）+ `Wot UI v2` + `UnoCSS` + `28002`、接入 `workspace.sh`/`solid.sh`，落地全量 40 项 `/app/**` 契约、全站 19 页、9 组离线单测文件、子仓 `ADR-0001` 与双仓 1:1 文档，并通过 `typecheck` / `lint` / 双端构建 / `< 1.8MB` 主包体积守卫 |
+| **Phase 3-C** | **`Spec 11C`**：`ateng-solid-mp` 独立建仓与小程序/H5 闭环 | 已完成工程交付与文档收口（五步门禁与 9 组离线单测全绿；双态手工联调待闭环） | 已创建 `atengk/ateng-solid-mp`（`main` + `dev`），基于 `skiyee/unibest@base` Detach 裁剪（仅留 `mp-weixin + h5`）+ `Wot UI v2` + `UnoCSS` + `28002`、接入 `workspace.sh`/`solid.sh`，落地全量 40 项 `/app/**` 契约、全站 19 页、9 组离线单测（`33/33` 通过）、子仓 `ADR-0001` 与双仓 1:1 文档，并通过完整五步质量门禁与 `< 1.8MB` 主包体积守卫 |
 | **Phase 3-D** | **`Spec 11D`**：`e2e/` 移动端全链路验收与 `customize.sh` 裁剪收口 | 已解锁（待开工） | 根仓 `e2e/` 手机视口双态双端全闭环 + 本地 Mock 微信 Server 验收全绿；补齐 `customize.sh` `adapters/mp.mjs`、`extensions-manifest.mjs`（含 `sms-mail` 计数与 `mall -> member` 依赖）裁剪回归与 1:1 全仓文档沉淀 |
 
 ---

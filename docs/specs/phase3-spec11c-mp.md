@@ -1,6 +1,6 @@
 # 第三阶段详细实施规格 — Spec 11C：移动端小程序独立建仓与小程序/H5 闭环 (`ateng-solid-mp`)
 
-> **文档状态**：`已完成工程实施与 1:1 文档收口（T0 ~ T5 代码、40 项 /app/** 契约、全站 19 页、9 组离线单测文件、子仓 ADR-0001 与双仓文档均已落地，正式解锁下游 Spec 11D；按 /implement-fast 尚待执行 Vitest 全量运行及单体/Cloud 双态 H5 手工联调与微信开发者工具实机核验）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。
+> **文档状态**：`已完成工程实施与 1:1 文档收口（T0 ~ T5 代码、40 项 /app/** 契约、全站 19 页、五步质量门禁含 9 组离线 Vitest 单测与 < 1.8MB 主包体积守卫、子仓 ADR-0001 与双仓文档均已通过并落地，正式解锁下游 Spec 11D；单体/Cloud 双态 H5 手工联调与微信开发者工具实机验证待联调窗口或 Spec 11D 闭环）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。
 >
 > **上游蓝图与决策真源**：[第三阶段总蓝图](./phase3-mobile-mini-program-blueprint.md) · [`Spec 11A`（安全接缝与会员底座）](./phase3-spec11a-security-seam-and-member.md) · [`Spec 11B`（精简示范精品商城）](./phase3-spec11b-mall.md) · [`admin-web-vben-spec.md`（治理同步参考基线）](./admin-web-vben-spec.md) · [`design-system.md`（品牌视觉令牌参考）](./prd/design-system.md) · [`ADR-0013`（移动端小程序与 C 端双层扩展架构）](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0004`（底座零补丁与前端豁免边界）](../adr/0004-foundation-driven-framework-coevolution.md) · [`ADR-0008`（脚手架脱壳与引用计数裁剪）](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`（统一低冲突端口规范）](../adr/0009-unified-low-conflict-port-scheme.md) · [`contracts.md`](../agents/contracts.md) · [`documentation-specification.md`](../agents/documentation-specification.md) · [`issue-tracker.md`](../agents/issue-tracker.md) · [`domain.md`](../agents/domain.md)
 
