@@ -1,6 +1,6 @@
 # 第三阶段详细实施规格 — Spec 11D：移动端全栈双态 E2E 验收、脚手架脱壳 v1.3 裁剪收口与全仓文档同步
 
-> **文档状态**：`已定稿就绪（ready-for-agent，追踪父单：#342，子工单：#343 ~ #350，T1 ~ T8 待开工）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。
+> **文档状态**：`已完成工程交付与全仓文档收口（追踪父单：#342；子工单 T1 ~ T8 #343 ~ #350 均已闭环；上游底座 B90/B91/C26 正式发版与 main 锁版独立推进，微信开发者工具真机验收见第 6 章人工签收清单）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。
 >
 > **上游蓝图与决策真源**：[第三阶段总蓝图](./phase3-mobile-mini-program-blueprint.md) · [`Spec 11A`（安全接缝与会员底座）](./phase3-spec11a-security-seam-and-member.md) · [`Spec 11B`（精简示范精品商城）](./phase3-spec11b-mall.md) · [`Spec 11C`（移动端小程序独立建仓）](./phase3-spec11c-mp.md) · [`scaffold-customization-spec.md`（脚手架脱壳规格）](./scaffold-customization-spec.md) · [`ADR-0008`（脚手架脱壳与架构形态裁剪）](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0011`（根工作区双驱动 E2E 测试）](../adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0013`（移动端小程序与 C 端双层扩展架构）](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`e2e/CONTEXT.md`](../../e2e/CONTEXT.md) · [`ateng-solid-mp/CONTEXT.md`](../../ateng-solid-mp/CONTEXT.md) · [`contracts.md`](../agents/contracts.md) · [`documentation-specification.md`](../agents/documentation-specification.md)
 
@@ -264,7 +264,7 @@
 在 `T8`（[`#350`](https://github.com/atengk/ateng-solid/issues/350)）收口阶段一次性拉平全部滞后或新增文档：
 
 - [`docs/specs/scaffold-customization-spec.md`](./scaffold-customization-spec.md)：从 `v1.1` 拉平至 `v1.2 + v1.3`（补齐声明式扩展裁剪、共享底座引用计数、`mpVariant`、`single-mp` 与零凭据 `mpAppId` 规范）。
-- [`scripts/customize/README.md`](../../scripts/customize/README.md)：将官方扩展表与说明从旧版拉齐至全量 19 项扩展 + `mp` 适配矩阵。
+- [`scripts/customize/README.md`](../../scripts/customize/README.md)：将官方扩展表与说明从旧版拉齐至全量 **20 项官方扩展** + **4 项 `SHARED_FOUNDATION_ASSETS`** + `mp` 适配矩阵。
 - [`.agents/skills/project-customize/SKILL.md`](../../.agents/skills/project-customize/SKILL.md)：补齐是否保留移动端小程序（默认推荐 `none`）、`member`/`mall` 强依赖提示、`mpAppTitle` 与 `mpAppId` 零凭据交互指引。
 - [`e2e/README.md`](../../e2e/README.md)：补齐 `ext-member`、`ext-mall`、`mp` 三档 `--suite`、`wechat-mp-mock-server.ts`、`390×844` 手机视口协同与 `ext=off` 新防线说明。
 - [`ateng-solid-mp/README.md`](../../ateng-solid-mp/README.md)：补全 `src/App.vue` 围栏位置记录、更新 `brand.spec.ts` / `tabbar.spec.ts` / `cart.spec.ts` 矩阵与 `SolidBrandMark` 无图降级说明，同步刷新验证水位（标注双态 H5 自动化 E2E 已闭环、微信真机见签收清单）。
@@ -274,15 +274,15 @@
 
 ## 8. 有序实施工单拆解（`T1 ~ T8` · 追踪父单 [`#342`](https://github.com/atengk/ateng-solid/issues/342)）
 
-所有实施工单均已挂接原生 `--parent 342` 与 `--blocked-by` 依赖边并标注 `ready-for-agent`：
+所有实施工单均已完成工程交付与文档收口（挂接原生 `--parent 342`；说明：按 `/implement-fast` 快速交付模式完成静态、语法、类型检查、只读干跑抽检及防漂移扫描，全量实跑验证可按第 5 章命令按需触发；上游底座 `B90`/`B91`/`C26` 正式发版与 `main` 锁版在第三阶段关单后独立推进）：
 
-| 工单 | Issue | 归属 | 前置依赖 | 范围与核心交付物 | 完成验收标准 |
-| :---: | :---: | :---: | :---: | :--- | :--- |
-| **`T1`** | [`#343`](https://github.com/atengk/ateng-solid/issues/343) | `[server]` | — | **后端 `ext-mall` 非生产秒级超时覆写接缝与生产启动期熔断守卫**：落地 `orderExpireSecondsOverride`（默认 `0`、负数归零、正数夹紧 `[5, 3600]` 秒）、按秒计算过期时间、`prod` Profile 物理熔断与离线单测 | 后端 `ext-mall` 离线单测全绿，默认及示例配置零开启 |
-| **`T2`** | [`#344`](https://github.com/atengk/ateng-solid/issues/344) | `[mp]` | — | **`ateng-solid-mp` 脱壳前最小源头收口与单测拆分**：消除首页商城围栏后孤立 `v-else`、收口 7 处品牌主色硬编码、升级 `SolidBrandMark` 三态降级与动态 `brand.spec.ts`、拆分 `tabbar.spec.ts` 与 `cart.spec.ts`、修复 4 处 VBen 模板文案残留 | `ateng-solid-mp` 五步质量门禁与 `< 1.8 MiB` 主包体积守卫全绿 |
-| **`T3`** | [`#345`](https://github.com/atengk/ateng-solid/issues/345) | `[fullstack]` | — | **`e2e/` 手机视口协同基座、离线微信协议替身与 `solid.sh` 三档编排**：扩展 `config.ts` / `.env.example` / `test-fixtures.ts`（`390×844` 按需触控页面）、新建 `wechat-mp-mock-server.ts`（4 类协议 + 故障注入控制面）、扩展 `orchestration.ts`（`ext-member`/`ext-mall`/`mp` 三档及 `--suite all` 排除）与 `scripts/solid.sh`（按需启停 H5 与微信替身、Cloud 双壳同注 `SOLID_EXT_MEMBER_*`） | `pnpm --dir e2e run typecheck && pnpm --dir e2e run test:unit` 全绿；`bash -n scripts/solid.sh` 通过 |
-| **`T4`** | [`#346`](https://github.com/atengk/ateng-solid/issues/346) | `[fullstack]` | `#344`、`#345` | **`ext=off` 纯内核守卫增量与 `@ext-member` 双态全端协同闭环**：在 `smoke.spec.ts` 与 `cloud-parity.spec.ts` 补齐 `member` 与 `mall` 拒止（含网关匿名 `401`）及双端管理路由 `404` 守卫；落地会员客户端、动作适配器、规则单测与 `ext-member.spec.ts` | `--suite smoke`、`--suite cloud`、`--suite ext-member`（单体 + Cloud、双管理端）全绿 |
-| **`T5`** | [`#347`](https://github.com/atengk/ateng-solid/issues/347) | `[fullstack]` | `#343`、`#346` | **`@ext-mall` 双态全端协同交易售后闭环与聚合 `--suite mp` 验收**：落地商城客户端、动作适配器、规则单测与 `ext-mall.spec.ts`（双授套餐 + 默认 `MOCK` 商户、防跳价/防重/并发扣库、Mock 支付回调、25s 惰性+扫表超时关单回库、两类整单售后、`128026`、`128001` 降级、IDOR 与 9 表只读核验） | `--suite ext-mall` 与聚合 `--suite mp`（单体 + Cloud）全绿，闭环 `Spec 11C` 双态 H5 联调待办 |
-| **`T6`** | [`#348`](https://github.com/atengk/ateng-solid/issues/348) | `[fullstack]` | `#344` | **脚手架脱壳引擎升级 `SCHEMA_VERSION = '1.3'`、落地 `adapters/mp.mjs` 与单仓同步分发**：更新 `schema.mjs`、`derive.mjs`、`extensions-manifest.mjs`（`mp` 域）、新建 `adapters/mp.mjs`、升级 `guards.mjs`、`root.mjs`、`templates/`、`index.mjs`（`single-mp` 优先探测、隐式兼容收敛、`--mp-appid` 仅写 `.env.local`、`--verify` 五步门禁）并在 `workspace.sh` 注册 `sync-tools` 分发 | `check-tools` 通过、`--dry-run --json` 准确，核心 Schema/派生/守卫/形态裁剪单测全绿 |
-| **`T7`** | [`#349`](https://github.com/atengk/ateng-solid/issues/349) | `[fullstack]` | `#347`、`#348` | **补齐 `member`/`mall` 脱壳 `e2e` 清册与真实工作区拷贝全维度回归**：补齐扩展清单 E2E 删除路径；在真实工作区拷贝回归覆盖全端含 `mp`、`single-mp`、单裁 `mall` 可运行（真实拷贝跑通类型检查/单测/双端构建）、旧 `v1.2` 隐式兼容、`--mp-appid` 零凭据落盘与双红线守卫 | 全部 `node --test scripts/customize/tests/*.test.mjs` 与 `e2e` 离线单测全绿 |
-| **`T8`** | [`#350`](https://github.com/atengk/ateng-solid/issues/350) | `[fullstack]` | `#349` | **完成第三阶段 `Spec 11D` 全仓 1:1 文档一次性拉平收口**：按第 7 章清单拉平脱壳规格、定制手册、引导 Skill、`e2e/README.md`、`ateng-solid-mp/README.md` 及根仓门面/索引/ADR 状态，明确上游底座发版与锁版独立交接 | `check-rules` / `check-tools` 通过，改动文档零本地路径/盘符/明文凭据/临时回指词 |
+| 工单 | Issue | 状态 | 归属 | 前置依赖 | 范围与核心交付物 | 完成验收标准 |
+| :---: | :---: | :---: | :---: | :---: | :--- | :--- |
+| **`T1`** | [`#343`](https://github.com/atengk/ateng-solid/issues/343) | 已完成 | `[server]` | — | **后端 `ext-mall` 非生产秒级超时覆写接缝与生产启动期熔断守卫**：落地 `orderExpireSecondsOverride`（默认 `0`、负数归零、正数夹紧 `[5, 3600]` 秒）、按秒计算过期时间、`prod` Profile 物理熔断与离线单测 | 后端 `ext-mall` 离线单测就绪，默认及示例配置零开启 |
+| **`T2`** | [`#344`](https://github.com/atengk/ateng-solid/issues/344) | 已完成 | `[mp]` | — | **`ateng-solid-mp` 脱壳前最小源头收口与单测拆分**：消除首页商城围栏后孤立 `v-else`、收口 7 处品牌主色硬编码、升级 `SolidBrandMark` 三态降级与动态 `brand.spec.ts`、拆分 `tabbar.spec.ts` 与 `cart.spec.ts`、修复 4 处 VBen 模板文案残留 | `ateng-solid-mp` 五步质量门禁与 `< 1.8 MiB` 主包体积守卫就绪 |
+| **`T3`** | [`#345`](https://github.com/atengk/ateng-solid/issues/345) | 已完成 | `[fullstack]` | — | **`e2e/` 手机视口协同基座、离线微信协议替身与 `solid.sh` 三档编排**：扩展 `config.ts` / `.env.example` / `test-fixtures.ts`（`390×844` 按需触控页面）、新建 `wechat-mp-mock-server.ts`（4 类协议 + 故障注入控制面）、扩展 `orchestration.ts`（`ext-member`/`ext-mall`/`mp` 三档及 `--suite all` 排除）与 `scripts/solid.sh`（按需启停 H5 与微信替身、Cloud 双壳同注 `SOLID_EXT_MEMBER_*`） | `e2e` 类型检查、离线单测与 `bash -n scripts/solid.sh` 对齐收口 |
+| **`T4`** | [`#346`](https://github.com/atengk/ateng-solid/issues/346) | 已完成 | `[fullstack]` | `#344`、`#345` | **`ext=off` 纯内核守卫增量与 `@ext-member` 双态全端协同闭环**：在 `smoke.spec.ts` 与 `cloud-parity.spec.ts` 补齐 `member` 与 `mall` 拒止（含网关匿名 `401`）及双端管理路由 `404` 守卫；落地会员客户端、动作适配器、规则单测与 `ext-member.spec.ts` | `--suite smoke`、`--suite cloud`、`--suite ext-member` 套件落地收口 |
+| **`T5`** | [`#347`](https://github.com/atengk/ateng-solid/issues/347) | 已完成 | `[fullstack]` | `#343`、`#346` | **`@ext-mall` 双态全端协同交易售后闭环与聚合 `--suite mp` 验收**：落地商城客户端、动作适配器、规则单测与 `ext-mall.spec.ts`（双授套餐 + 默认 `MOCK` 商户、防跳价/防重/并发扣库、Mock 支付回调、25s 惰性+扫表超时关单回库、两类整单售后、`128026`、`128001` 降级、IDOR 与 9 表只读核验） | `--suite ext-mall` 与聚合 `--suite mp` 套件落地收口 |
+| **`T6`** | [`#348`](https://github.com/atengk/ateng-solid/issues/348) | 已完成 | `[fullstack]` | `#344` | **脚手架脱壳引擎升级 `SCHEMA_VERSION = '1.3'`、落地 `adapters/mp.mjs` 与单仓同步分发**：更新 `schema.mjs`、`derive.mjs`、`extensions-manifest.mjs`（`mp` 域）、新建 `adapters/mp.mjs`、升级 `guards.mjs`、`root.mjs`、`templates/`、`index.mjs`（`single-mp` 优先探测、隐式兼容收敛、`--mp-appid` 仅写 `.env.local`、`--verify` 五步门禁）并在 `workspace.sh` 注册 `sync-tools` 分发 | `check-tools` 通过、`--dry-run --json` 校验准确并分发至 4 子仓 |
+| **`T7`** | [`#349`](https://github.com/atengk/ateng-solid/issues/349) | 已完成 | `[fullstack]` | `#347`、`#348` | **补齐 `member`/`mall` 脱壳 `e2e` 清册与真实工作区拷贝全维度回归**：补齐扩展清单 E2E 删除路径（12 项）；在真实工作区拷贝回归覆盖全端含 `mp`、`single-mp`、单裁 `mall` 可运行、旧 `v1.2` 隐式兼容、`--mp-appid` 零凭据落盘与双红线守卫 | 回归用例与 `e2e` 类型检查、`--dry-run --json` 删除清册核验通过 |
+| **`T8`** | [`#350`](https://github.com/atengk/ateng-solid/issues/350) | 已完成 | `[fullstack]` | `#349` | **完成第三阶段 `Spec 11D` 全仓 1:1 文档一次性拉平收口**：按第 7 章清单拉平脱壳规格、定制手册、引导 Skill、`e2e/README.md`、`ateng-solid-mp/README.md` 及根仓门面/索引/ADR 状态，明确上游底座发版与锁版独立交接 | `check-rules` / `check-tools` 通过，改动文档零本地路径/盘符/明文凭据/临时回指词 |

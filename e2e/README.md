@@ -1,6 +1,6 @@
 # @ateng-solid/e2e · 全栈双驱动闭环验证工程
 
-> 一句话定位：位于 `ateng-solid` 根工作区的跨端黑盒验收测试工程（遵循 [`ADR-0011`](../docs/adr/0011-workspace-dual-driven-e2e-testing.md)），作为纯外部消费方单引擎协同驱动浏览器 DOM、`/admin/**` 接口直调与只读 DB/Redis 观测探针，验证后端单体/Cloud 微服务双态、自研/VBen 双管理端以及多租户开关双态 1:1 契约一致。
+> 一句话定位：位于 `ateng-solid` 根工作区的跨端黑盒验收测试工程（遵循 [`ADR-0011`](../docs/adr/0011-workspace-dual-driven-e2e-testing.md)），作为纯外部消费方单引擎协同驱动浏览器 DOM（含双 PC 管理端与 `390×844` 手机视口 `ateng-solid-mp` H5）、`/admin/**` 与 `/app/**` 接口直调、本地回环离线协议替身及只读 DB/Redis 观测探针，验证后端单体/Cloud 微服务双态、自研/VBen 双管理端、移动端消费闭环以及多租户开关双态 1:1 契约一致。
 
 ---
 
@@ -35,15 +35,17 @@
 | 可插拔扩展：`ext-document` 文档中心 | `@ext-document` | 离线可控 Mock Gotenberg 双态双端闭环：Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` 双端 `/ext/document` 404 与核心端点拒止、套餐门控（`63000~63012`）、平台共享模板只读 `124006` 与一键克隆、伪装 SVG `124011` 与个人印章隐私 `124010`、SSRF `124005` 与 `SpringEL` 物理锁死、Mock Gotenberg 一步转 PDF 与 `302`/超体积 `124017` 熔断、大 PDF 三模上传 + `[C24]` 栅格穿透 + 6 步治理 + 口令脱敏 + 独立去密（`124012`/`124014`/`124015`/`124022`）、批量上限 `124018` + 同步 ZIP + 跨人隔离 `124020` + 零凭据预览与 5m 短链、双端预览（自研 `/file-viewer/` 防 SPA 回退 / VBen 原生 Blob `<iframe>`） | `gotenberg-mock-server.ts` · `ext-document-api-client.ts` · `ext-document-actions.ts` · `ext-document-rules.ts` | [`ext-document.spec.ts`](./tests/e2e/ext-document.spec.ts) |
 | 可插拔扩展：`ext-i18n` 动态多语言中心 | `@ext-i18n` | 离线零外网零密钥双态双端闭环：Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` 登录前零 `/public/ext/i18n/**` 请求与 `/ext/i18n` 404 及全端点拒止、公开包严格 `UI` 白名单 + `[C23]` `Cache-Control: private, no-cache` / `Vary` / 强 `ETag` `304` + `64000` 跨套餐豁免与 `64002` `platform_only=1`、错误码动态翻译与自定义动态异常防覆盖、`[C22]` 路由本地化、字典零缓存污染、`afterCommit` 枚举刷新、租户覆盖与物理删无残重、`JSON/Excel` 原子回滚与 `feedbackToken` 防枚举 `403`、`ja-JP` 缺失补齐与零 `location.reload()` 热切语种（含 VBen 本地化） | `ext-i18n-api-client.ts` · `ext-i18n-actions.ts` · `ext-i18n-rules.ts` | [`ext-i18n.spec.ts`](./tests/e2e/ext-i18n.spec.ts) |
 | 可插拔扩展：`ext-ai` AI 知识库与企业助手 | `@ext-ai` | 离线多协议 OpenAI/DashScope Mock 双态双端闭环：Cloud 内部壳缺 `SA-SAME-TOKEN` `403` 与网关 `401`、`ext=off` 五页 404 与核心/流式端点拒止、套餐门控 `62000~62503`、多模型加密托管与留空保留掩码 + SSRF `123004` + 平台只读 `123005` + 三类探活/维度失配 `123007` + `sys_oper_log` 排密、版本化提示词 `DRAFT`/`CANARY`/`PROD` 切流回滚/草稿物理删/克隆 `123009`、双模有界知识库（5 格式三模摄取、`123013`/`123014` 守卫、单切片重算、异构多库 + OpenAI/DashScope 重排、`index_version` 重建）、内置 `default` `123018`/禁绑私库 `123017`、命名 SSE 8 事件流/慢流取消归属 `123020`/重生成、双端五页 + 引文抽屉/刷新回放、双层配额 `0`/正上限 `123023` + 物理删恢复、脱敏审计与 `UserDeletedEvent` 级联清理 | `openai-mock-server.ts` · `ext-ai-api-client.ts` · `ext-ai-actions.ts` · `ext-ai-rules.ts` | [`ext-ai.spec.ts`](./tests/e2e/ext-ai.spec.ts) |
-| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任与 18 个扩展纯规则/RFC 6238/Mock IdP/Webhook Receiver/OIDC IdP/离线支付夹具/Mock Gotenberg/动态多语言/多协议 OpenAI Mock 断言（27 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `totp.ts` · `ext-*-rules.ts` · `oidc-mock-idp.ts` · `webhook-mock-receiver.ts` · `message-webhook-mock-receiver.ts` · `gotenberg-mock-server.ts` · `openai-mock-server.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
+| 可插拔扩展：`ext-member` 会员底座与多端认证 | `@ext-member` | 离线微信协议替身 + `390×844` 手机视口 H5 全端协同双态闭环：`C26`/`B91` 匿名租户边界与防篡改、3 表只读核验、三租户套餐与 `127023`、双轨管理端 `66100`/`66200`（只写掩码、`token-invalid-once` 强刷重试、小程序码魔数与 `qrcode-error` `127016`、启停 `127002` 与强退）、2 Tab 纯会员壳、四态认证（Mock / 短信只读 Redis / 微信 `jscode2session`+`getuserphonenumber`+`127014`）、头像魔数、聚合态切店单活清态与停用租户 `101005` `BootFallbackView` | `wechat-mp-mock-server.ts` · `ext-member-api-client.ts` · `ext-member-actions.ts` · `ext-member-rules.ts` | [`ext-member.spec.ts`](./tests/e2e/ext-member.spec.ts) |
+| 可插拔扩展：`ext-mall` 精简示范商城与聚合 `mp` | `@ext-mall`（聚合 `--suite mp`） | 双轨管理端 × `390×844` 手机视口 H5 全端协同双态闭环：Cloud 零信任与 9 表核验、双轨管理端 `67100~67500` 运营准备、游客 4 Tab 浏览（零 `v-html`）/登录回跳/购物车/密文收货地址、防跳价 `128023`/防重 `128024`/并发原子扣库、Mock 支付回调 `REQUIRES_NEW`、单切片 `25s` 惰性过期（`128025`）+ `5s` 后台扫表双通道回库、两类整单售后（`REFUND_ONLY` 回库 vs `RETURN_REFUND` 不自动回库、`128026` 拦确认收货）、IDOR 与 `128001` 降级 2 Tab | `ext-mall-api-client.ts` · `ext-mall-actions.ts` · `ext-mall-rules.ts` | [`ext-mall.spec.ts`](./tests/e2e/ext-mall.spec.ts) |
+| 编排决策、配置与纯规则单测 | 离线 Vitest (`test:unit`) | 状态切换与切片编排、环境变量/YAML 占位符装载与安全护栏、零异常监控器、DB 方言探测、OOXML/ZIP、RBAC/审计/Cloud 零信任、20 个扩展纯规则/RFC 6238/Mock IdP/Webhook Receiver/OIDC IdP/离线支付夹具/Mock Gotenberg/动态多语言/多协议 OpenAI Mock 与离线微信协议替身断言（30 文件） | `orchestration.ts` · `config.ts` · `guards.ts` · `totp.ts` · `ext-*-rules.ts` · `oidc-mock-idp.ts` · `webhook-mock-receiver.ts` · `message-webhook-mock-receiver.ts` · `gotenberg-mock-server.ts` · `openai-mock-server.ts` · `wechat-mp-mock-server.ts` | [`tests/unit/*.spec.ts`](./tests/unit/orchestration.spec.ts) |
 
 ---
 
 ## 1. 模块定位与依赖边界
 
-- **黑盒与零侵入边界**：`e2e` 是独立于 `ateng-solid-server`、`ateng-solid-admin-web` 与 `ateng-solid-admin-web-vben` 的黑盒测试工程，**严禁向任何业务子仓引入共享前端或后端源码依赖**，亦不在被测服务端增设测试专用绕过后门；
+- **黑盒与零侵入边界**：`e2e` 是独立于 `ateng-solid-server`、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben` 与 `ateng-solid-mp` 的黑盒测试工程，**严禁向任何业务子仓引入共享前端或后端源码依赖**，亦不在被测服务端增设测试专用绕过后门；
 - **运行栈与版本真源**：基于 Node.js 22+ 与 pnpm，精确依赖包版本（`@playwright/test`、`vitest`、`typescript`、`mysql2`、`pg`、`ioredis`、`js-yaml`）均以 [`package.json`](./package.json) 为唯一真源；
-- **领域词汇表**：术语约定（双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离、测试前缀隔离）详见 [`CONTEXT.md`](./CONTEXT.md)；
+- **领域词汇表**：术语约定（双驱动闭环验证、双态等效对照、双轨管理端对齐验证、观测探针隔离、测试前缀隔离、全端协同验证、离线协议替身）详见 [`CONTEXT.md`](./CONTEXT.md)；
 - **非强制门禁定位**：仅 [`typecheck`](./package.json)（`tsc --noEmit`）、离线单元测试（`test:unit`）与工作区脚本检查挂入根仓 CI；全矩阵 Playwright 结合测试作为按需验证与发布前基准门禁，通过 [`../scripts/solid.sh`](../scripts/solid.sh) `test` 子命令调度。
 
 ### 首次环境准备与浏览器依赖
@@ -68,9 +70,13 @@ flowchart LR
     CLI["scripts/solid.sh test<br/>(--mode / --suite / --tenant / --captcha)"] --> PLAN["orchestration.ts<br/>状态切换决策 + 切片解析"]
     PLAN -->|按需启停并测后还原| SRV["后端双态<br/>monolith (28100)<br/>或 cloud (gateway 28100 / auth 28101 / system 28102)"]
     PLAN -->|按需启停并测后还原| WEB["双轨管理端<br/>admin-web (28000) & admin-web-vben (28001)"]
-    PLAN --> PW["Playwright 双 Project 引擎<br/>(RuntimeInvariantTracker + LIFO Cleanup)"]
+    PLAN -->|按需启停并测后还原| MP["ateng-solid-mp H5<br/>(28002, 390×844 手机视口)"]
+    PLAN -->|本地回环按需拉起| MOCK["离线协议替身<br/>(OIDC / Webhook / Gotenberg / OpenAI / Wechat MP)"]
+    PLAN --> PW["Playwright 双 Project 引擎<br/>(createMpPage + RuntimeInvariantTracker + LIFO Cleanup)"]
     PW -->|浏览器 DOM / Vite Proxy| WEB
+    PW -->|手机视口触控协同| MP
     PW -->|APIRequestContext 直调与零信任探针| SRV
+    SRV -.->|"非 prod api-base-url 回调"| MOCK
     PW -->|只读观测探针| DB["db-probe.ts (MySQL / PG)"]
     PW -->|会话与限流观测| REDIS["redis-probe.ts (ioredis)"]
 ```
@@ -83,9 +89,9 @@ flowchart LR
 | [`src/probes/`](./src/probes/db-probe.ts) | `db-probe.ts`（按 `SOLID_DB_URL` 自动识别 MySQL/PostgreSQL）与 `redis-probe.ts`（`SCAN` 观测 + `rate_limit:` 受限清理） | DB 探针严格只读；Redis 清理强制校验包含 `rate_limit:` 命名空间 |
 | [`src/clients/`](./src/clients/api-client.ts) | 强类型 `/admin/**` 客户端群与 Cloud 内部壳直击零信任探针 | 统一校验 `Result<T>` 信封，写删接口内建 `e2e_` 前缀与超管保护校验 |
 | [`src/pages/`](./src/pages/admin-actions.ts) | 双端界面动作适配器（Element Plus 与 Antdv-Next / VxeGrid 选择器与防重等待收口） | 不跨业务仓抽取源码，双前端并行复用统一动作接口 |
-| [`src/fixtures/test-fixtures.ts`](./src/fixtures/test-fixtures.ts) | 自动注入 `e2eConfig`、`targetVariant`、`invariants`、`db`、`redis`、`api`、`registerCleanup` | 每条用例结束自动执行 LIFO 逆序清理并断言零 `pageerror`/`console.error`/`5xx` |
-| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 27 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
-| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 35 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行 | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
+| [`src/fixtures/test-fixtures.ts`](./src/fixtures/test-fixtures.ts) | 自动注入 `e2eConfig`、`targetVariant`、`invariants`、`db`、`redis`、`api`、`registerCleanup` 与按需派生 `390×844` 手机视口触控上下文的 `createMpPage` 夹具 | 每条用例结束自动执行 LIFO 逆序清理并断言零 `pageerror`/`console.error`/`5xx` |
+| [`tests/unit/`](./tests/unit/orchestration.spec.ts) | 30 个离线单测套件 | 免 DB/Redis/浏览器毫秒级执行 |
+| [`tests/e2e/`](./tests/e2e/smoke.spec.ts) | 37 个端到端黑盒套件，支持 `--project=admin-web` 与 `--project=admin-web-vben` 双 Project 运行（移动端协同用例内按需派生 `createMpPage`） | 串行 `workers: 1`，严禁动用默认平台超管执行破坏性用例 |
 
 ---
 
@@ -121,11 +127,11 @@ bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --te
 bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
 ```
 
-3. **分层切片路由表（`--suite` 全量 23 档）**：
+3. **分层切片路由表（`--suite` 全量 26 档）**：
 
 | `--suite` 值 | 对应标签过滤 (`grep` / `grepInvert`) | 默认开关约定 | 备注与约束 |
 | :--- | :--- | :--- | :--- |
-| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`、`@ext-auth-otp`、`@ext-job-local`、`@ext-auth-social`、`@ext-auth-mfa`、`@ext-open-platform`、`@ext-screen`、`@screen-degraded`、`@ext-message`、`@ext-task-center`、`@ext-audit-diff`、`@ext-sso-server`、`@ext-workflow`、`@ext-pay`、`@ext-document`、`@ext-i18n`、`@ext-ai`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
+| `all`（默认） | 按多租户开关与模式排除 `@ext-file`、`@ext-notice`、`@notice-degraded`、`@ext-openapi`、`@ext-auth-otp`、`@ext-job-local`、`@ext-auth-social`、`@ext-auth-mfa`、`@ext-open-platform`、`@ext-screen`、`@screen-degraded`、`@ext-message`、`@ext-task-center`、`@ext-audit-diff`、`@ext-sso-server`、`@ext-workflow`、`@ext-pay`、`@ext-document`、`@ext-i18n`、`@ext-ai`、`@ext-member`、`@ext-mall`（单体排除 `@cloud`；`captcha=true` 仅跑 `@captcha-on`） | 守卫纯内核 `ext=off` 基线；支持 `--tenant matrix` / `--captcha matrix` | 不跑扩展模块用例，确保纯内核验收不受扩展菜单/路由干扰 |
 | `smoke` | `--grep @smoke`（等价 `--smoke`） | 要求 `captcha=false` | 快速核验双端登录、纯内核路由菜单与 `e2e_` 基础 CRUD |
 | `tenant` | `@tenant-off` / `@tenant-on` | 要求 `captcha=false`；支持 `--tenant matrix` | 全生命周期验证多租户关闭/开启双态 |
 | `auth` | `@captcha-on` / `@auth-security` | 支持 `--captcha matrix`（先开后关） | 覆盖图形验证码开启态与防枚举/锁定/改密强退安全态 |
@@ -148,6 +154,9 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 | `ext-document` | `--grep @ext-document` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_DOCUMENT_ENABLED=true`、`SOLID_DOCUMENT_GOTENBERG_ENABLED=true`，自动拉起 [`gotenberg-mock-server.ts`](./src/mocks/gotenberg-mock-server.ts) 并注入 `E2E_GOTENBERG_MOCK_URL` | 拒绝组合 `--captcha true`；零公网与零真实 Gotenberg 容器，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
 | `ext-i18n` | `--grep @ext-i18n` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_I18N_ENABLED=true`、`SOLID_EXT_I18N_DEFAULT_LOCALE=zh-CN` | 拒绝组合 `--captcha true`；零外部 Mock 进程与零公网依赖，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
 | `ext-ai` | `--grep @ext-ai` | 默认 `tenant=true`、`captcha=false`、`SOLID_EXT_AI_ENABLED=true`、`ALLOWED_INTERNAL_HOSTS=127.0.0.1,localhost`，自动拉起 [`openai-mock-server.ts`](./src/mocks/openai-mock-server.ts) 并注入 `E2E_OPENAI_MOCK_URL` | 拒绝组合 `--captcha true`；零公网与零真实 API 密钥依赖，支持 `--mode monolith \| cloud` 双端双态闭环验收 |
+| `ext-member` | `--grep @ext-member` | 默认 `tenant=true`、`captcha=false`，按需拉起 `ateng-solid-mp` H5（`28002`）与 [`wechat-mp-mock-server.ts`](./src/mocks/wechat-mp-mock-server.ts) 并注入 `E2E_WECHAT_MP_MOCK_URL` 与 `SOLID_EXT_MEMBER_*`（Cloud 同注双壳） | 拒绝组合 `--captcha true`；支持 `--mode monolith \| cloud` 双端双态手机视口全端协同验收 |
+| `ext-mall` | `--grep @ext-mall` | 默认 `tenant=true`、`captcha=false`，按需拉起 `ateng-solid-mp` H5（`28002`），联开 `member + mall + pay`（`mock-login` / `mock-pay` / `order-expire-seconds-override=25` / `scheduler.fixed-delay-ms=5000`） | 拒绝组合 `--captcha true`；支持 `--mode monolith \| cloud` 双端双态手机视口交易售后与 `25s` 关单闭环验收 |
+| `mp` | 聚合双步：先 `@ext-member`，再切换参数跑 `@ext-mall` | 同上两切片按需独立重启后端并共享 `ateng-solid-mp` H5（`28002`），测后统一还原服务状态 | 拒绝组合 `--captcha true`；一次命令完成移动端 C 端全链路双态协同回归 |
 
 4. **边界与防御**：
    - `orchestration.ts` 对 `monolith` 全量默认排除 `@cloud`（`grepInvert` 追加 `@cloud`），防止误连接未启动的 `28101`/`28102` 内部端口；`--suite cloud` 与 `--mode monolith` 显式组合时脚本前置拒绝；
@@ -157,7 +166,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 
 1. **专属配置**：依赖后端单测/联调种子菜单与字典，批量业务用例在 `SOLID_AUTH_CAPTCHA_ENABLED=false` 下执行（对应 `--captcha false`）。
 2. **真实断言切片**（[`smoke.spec.ts`](./tests/e2e/smoke.spec.ts) · [`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts)）：
-   - `ext=off` 纯内核零回归门禁：登录前置校验 `GET /admin/auth/login-config` 仅返回 4 项最小能力字段（`enabledGrantTypes: ["password"]`、`loginExtensions: []`）且与 `/admin/auth/captcha` 一致，免验证码态浏览器零冗余 `/captcha` 请求；拒绝 `POST /admin/ext/auth-otp/send`（匿名 `401/404`、已登录 `404`；Cloud 网关非白名单子路径 `/admin/ext/auth-otp/status` 拦截 `401`）与 `sms`/`email` 授权请求（`100001`）；拒绝 `POST /admin/ext/auth-social/{authorize,callback}`、`GET`/`DELETE /admin/ext/auth-social/bindings`（匿名 `401/404`、已登录 `404`；Cloud 网关匿名 `/bindings` 拦截 `401`）与 `social` 授权请求（`100001`）；拒绝 `/admin/ext/job-local/{page,cluster-status,handlers,logs/page}`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/job-local` 路由落入 404 页；拒绝 `/open/v1/ping`（匿名 `404`/`401`/`116001`）与 `/admin/ext/open-platform/{apps/page,webhooks/page,scopes,event-types,call-logs/page,webhook-logs/page}`（已登录 `404`/`116001`；Cloud 网关匿名 `401`）；拒绝 `/public/ext/screen/shares/*/meta`（匿名 `404`/`401`/`117001`）与 `/admin/ext/screen/{page,metrics,templates/default,ws-ticket}`（已登录 `404`/`117001`；Cloud 网关匿名 `401`）并校验 `/ext/screen` 路由落入 404 页；拒绝 `/admin/ext/task-center/{my/tasks/{recent,page},my/handlers,manage/tasks/page}` 与 `POST /admin/ext/task-center/my/{tasks,upload/init}`（已登录 `404`；Cloud 网关匿名 `401`）并校验顶栏零 `task-center-header-trigger` 与用户管理页零 `user-import-mode-switch`/`user-export-async-*` 注入；拒绝 `/admin/ext/audit-diff/{page,biz-types,by-trace,1}`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/audit-diff` 路由落入 404 页及 `/system/oper-log` 详情抽屉零 `/admin/ext/audit-diff` 请求与零 `audit-diff-oper-log-panel` 面板；拒绝 `/admin/ext/workflow/**` 与 `/public/ext/pay/notify/**` / `/admin/ext/pay/**`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/workflow/*` 与 `/ext/pay` 路由落入 404 页；拒绝 `/public/ext/i18n/{languages,bundle}` 与 `/admin/ext/i18n/**`（匿名 `401/403/404`、已登录 `404`）并校验登录/工作台零 `extension-slot-login-header-right` / `i18n-locale-switcher` 挂载、零 `/public/ext/i18n/**` 请求及 `/ext/i18n` 路由 404 页；拒绝 `/admin/ext/ai/{models/page,prompts/page,kbs/page,assistants/page,sessions/page,quotas/policies,audit/logs/page}` 与 `POST /admin/ext/ai/chat/stream`（已登录 `404`、Cloud 网关匿名 `401`）并校验 `/ext/ai/{chat,kb,assistant,model,quota}` 全部落入 404 页；登录后核验 `AdminProfileVO.enabledExtensions: []`、`/admin/auth/routes` 与系统/角色授权菜单树零 `/ext`、`ext`、`ext:` 三前缀及零空 `M` 目录；登录页 `login-tab` / `login-extra`、顶栏 `header-right`、双端真实侧栏与个人中心 2 页签零扩展注入残留；
+   - `ext=off` 纯内核零回归门禁：登录前置校验 `GET /admin/auth/login-config` 仅返回 4 项最小能力字段（`enabledGrantTypes: ["password"]`、`loginExtensions: []`）且与 `/admin/auth/captcha` 一致，免验证码态浏览器零冗余 `/captcha` 请求；拒绝 `POST /admin/ext/auth-otp/send`（匿名 `401/404`、已登录 `404`；Cloud 网关非白名单子路径 `/admin/ext/auth-otp/status` 拦截 `401`）与 `sms`/`email` 授权请求（`100001`）；拒绝 `POST /admin/ext/auth-social/{authorize,callback}`、`GET`/`DELETE /admin/ext/auth-social/bindings`（匿名 `401/404`、已登录 `404`；Cloud 网关匿名 `/bindings` 拦截 `401`）与 `social` 授权请求（`100001`）；拒绝 `/admin/ext/job-local/{page,cluster-status,handlers,logs/page}`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/job-local` 路由落入 404 页；拒绝 `/open/v1/ping`（匿名 `404`/`401`/`116001`）与 `/admin/ext/open-platform/{apps/page,webhooks/page,scopes,event-types,call-logs/page,webhook-logs/page}`（已登录 `404`/`116001`；Cloud 网关匿名 `401`）；拒绝 `/public/ext/screen/shares/*/meta`（匿名 `404`/`401`/`117001`）与 `/admin/ext/screen/{page,metrics,templates/default,ws-ticket}`（已登录 `404`/`117001`；Cloud 网关匿名 `401`）并校验 `/ext/screen` 路由落入 404 页；拒绝 `/admin/ext/task-center/{my/tasks/{recent,page},my/handlers,manage/tasks/page}` 与 `POST /admin/ext/task-center/my/{tasks,upload/init}`（已登录 `404`；Cloud 网关匿名 `401`）并校验顶栏零 `task-center-header-trigger` 与用户管理页零 `user-import-mode-switch`/`user-export-async-*` 注入；拒绝 `/admin/ext/audit-diff/{page,biz-types,by-trace,1}`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/audit-diff` 路由落入 404 页及 `/system/oper-log` 详情抽屉零 `/admin/ext/audit-diff` 请求与零 `audit-diff-oper-log-panel` 面板；拒绝 `/admin/ext/workflow/**` 与 `/public/ext/pay/notify/**` / `/admin/ext/pay/**`（已登录 `404`；Cloud 网关匿名 `401`）并校验 `/ext/workflow/*` 与 `/ext/pay` 路由落入 404 页；拒绝 `/public/ext/i18n/{languages,bundle}` 与 `/admin/ext/i18n/**`（匿名 `401/403/404`、已登录 `404`）并校验登录/工作台零 `extension-slot-login-header-right` / `i18n-locale-switcher` 挂载、零 `/public/ext/i18n/**` 请求及 `/ext/i18n` 路由 404 页；拒绝 `/admin/ext/ai/{models/page,prompts/page,kbs/page,assistants/page,sessions/page,quotas/policies,audit/logs/page}` 与 `POST /admin/ext/ai/chat/stream`（已登录 `404`、Cloud 网关匿名 `401`）并校验 `/ext/ai/{chat,kb,assistant,model,quota}` 全部落入 404 页；拒绝 `/app/auth/{boot-config,tenants,mock/login}`、`/app/member/profile`、`/admin/ext/member/{users,clients}/page`、`/app/mall/{public/home,cart,orders/page}` 与 `/admin/ext/mall/{banners/page,categories/tree,products/page,orders/page,after-sales/page}`（单体校验未挂载拒止，Cloud 网关受保护路径匿名直返 `401`）并校验双管理端直访 `/ext/member/{users,clients}` 与 `/ext/mall/{banners,categories,products,orders,after-sales}` 全部落入 404 页；登录后核验 `AdminProfileVO.enabledExtensions: []`、`/admin/auth/routes` 与系统/角色授权菜单树零 `/ext`、`ext`、`ext:` 三前缀及零空 `M` 目录；登录页 `login-tab` / `login-extra`、顶栏 `header-right`、双端真实侧栏与个人中心 2 页签零扩展注入残留；
    - 组织与 RBAC：[`org-dept-post-menu.spec.ts`](./tests/e2e/org-dept-post-menu.spec.ts) 验证部门 `ancestors` 随父节点迁移重算与岗位 `@Idempotent` `40003`；[`rbac-roles.spec.ts`](./tests/e2e/rbac-roles.spec.ts) 与 [`rbac-datascope.spec.ts`](./tests/e2e/rbac-datascope.spec.ts) 核验 `102004`/`102007`/`403` 及 `DataScopeType` `1~5` 与多角色权限并集；
    - 用户与 Excel：[`user-crypto-query.spec.ts`](./tests/e2e/user-crypto-query.spec.ts) 校验数据库盲索引与 `@FieldEncrypt` 密文（非明文存储）、列表 `****` 脱敏及编辑真明文；[`user-excel-import-export.spec.ts`](./tests/e2e/user-excel-import-export.spec.ts) 通过 [`xlsx-codec.ts`](./src/core/xlsx-codec.ts) 生成合法与错误 `.xlsx`，核验整批原子回退、批注工作簿标红与 `feedbackToken` 跨人越权 `403`/过期 `404`。
 3. **边界与防御**：
@@ -202,7 +211,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
 3. **边界与防御**：
    - 若直接调用 Playwright 跑 `@cloud` 而内部壳未就绪，[`assertCloudInternalShellsReady`](./src/clients/cloud-probe-client.ts) 先行探测 `/actuator/health/readiness` 并立即报错提示标准启动命令，避免误报晦涩连接异常。
 
-### 3.6 可插拔扩展十八域验收闭环 (`ext-file` / `ext-notice` / `ext-openapi` / `ext-auth-otp` / `ext-job-local` / `ext-auth-social` / `ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message` / `ext-task-center` / `ext-audit-diff` / `ext-sso-server` / `ext-workflow` / `ext-pay` / `ext-document` / `ext-i18n` / `ext-ai`)
+### 3.6 可插拔扩展二十域与移动端全端协同验收闭环 (`ext-file` / `ext-notice` / `ext-openapi` / `ext-auth-otp` / `ext-job-local` / `ext-auth-social` / `ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message` / `ext-task-center` / `ext-audit-diff` / `ext-sso-server` / `ext-workflow` / `ext-pay` / `ext-document` / `ext-i18n` / `ext-ai` / `ext-member` / `ext-mall` / `mp`)
 
 1. **专属配置**（通过 `scripts/solid.sh` 自动切配并测后还原，或通过环境变量注入）：
    - 当执行 `--suite ext-file`、`--suite ext-notice`、`--suite ext-openapi` 或 `--suite ext-job-local` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`，并自动开启对应扩展开关（`SOLID_EXT_FILE_ENABLED` / `SOLID_EXT_NOTICE_ENABLED` + `SOLID_EXT_NOTICE_REALTIME_ENABLED` / `SOLID_EXT_OPENAPI_ENABLED` / `SOLID_EXT_JOB_LOCAL_ENABLED` + `SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED`），测后自动恢复初始状态；
@@ -220,6 +229,7 @@ bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tena
    - 当执行 `--suite ext-document` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_DOCUMENT_ENABLED=true`、`SOLID_EXT_DOCUMENT_UPLOAD_MODE=${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}`、`SOLID_DOCUMENT_GOTENBERG_ENABLED=true`，自动在 `127.0.0.1` 随机空闲端口拉起 [`src/mocks/gotenberg-mock-server.ts`](./src/mocks/gotenberg-mock-server.ts) 注入 `E2E_GOTENBERG_MOCK_URL` 与 `ateng.solid.ext.document.gotenberg.base-url`，测后自动停机清理并还原服务状态。
    - 当执行 `--suite ext-i18n` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_I18N_ENABLED=true` 与 `SOLID_EXT_I18N_DEFAULT_LOCALE=${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}`（无需额外 Mock 进程），测后自动还原服务状态。
    - 当执行 `--suite ext-ai` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 默认切为 `SOLID_TENANT_ENABLED=true`、`SOLID_AUTH_CAPTCHA_ENABLED=false`、`SOLID_EXT_AI_ENABLED=true`、`SOLID_EXT_AI_VECTOR_MODE=${SOLID_EXT_AI_VECTOR_MODE:-db}`、`SOLID_EXT_AI_UPLOAD_MODE=${SOLID_EXT_AI_UPLOAD_MODE:-AUTO}` 与 `SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS=${SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS:-127.0.0.1,localhost}`，自动在 `127.0.0.1` 随机空闲端口拉起 [`src/mocks/openai-mock-server.ts`](./src/mocks/openai-mock-server.ts) 注入 `E2E_OPENAI_MOCK_URL`，测后自动停机清理并还原服务状态。
+   - 当执行 `--suite ext-member`、`--suite ext-mall` 或 `--suite mp` 时，[`../scripts/solid.sh`](../scripts/solid.sh) 按需调用 `ensure_test_mp_running` 启动 `ateng-solid-mp` H5（监听 `28002`）并在 `ext-member` 切片拉起离线微信协议替身（[`src/mocks/wechat-mp-mock-server.ts`](./src/mocks/wechat-mp-mock-server.ts)）注入 `E2E_WECHAT_MP_MOCK_URL` 与 `--ateng.boot.wechat.mp.api-base-url`；Cloud 态同步向 `cloud-auth` 与 `cloud-system` 注入完整 `SOLID_EXT_MEMBER_*` 参数；`ext-mall` 切片额外联开 `ext-pay`（`allow-mock-in-prod=false`）、`SOLID_EXT_MALL_MOCK_PAY_ENABLED=true`、`--ateng.solid.ext.mall.order-expire-seconds-override=25` 与 `--ateng.solid.ext.mall.scheduler.fixed-delay-ms=5000`（生产默认 `0` 并启动期物理熔断，DB 探针严守只读），测后统一停机清理并还原服务状态。
 2. **真实调用与断言切片**：
 
 ```bash
@@ -306,6 +316,18 @@ bash scripts/solid.sh test all --mode cloud --suite ext-i18n
 # 20. ext-ai AI 知识库与企业助手（离线多协议 OpenAI/DashScope Mock + 双模 RAG + 命名 SSE + 配额审计闭环）
 bash scripts/solid.sh test all --suite ext-ai
 bash scripts/solid.sh test all --mode cloud --suite ext-ai
+
+# 21. ext-member 会员底座与多端认证（离线微信协议替身 + 390×844 手机视口全端协同闭环）
+bash scripts/solid.sh test all --suite ext-member
+bash scripts/solid.sh test all --mode cloud --suite ext-member
+
+# 22. ext-mall 精简示范商城（双轨管理端 × H5 交易/25s 超时关单/整单售后闭环）
+bash scripts/solid.sh test all --suite ext-mall
+bash scripts/solid.sh test all --mode cloud --suite ext-mall
+
+# 23. mp 移动端全链路聚合双步验收（依次跑 ext-member 与 ext-mall 双态闭环）
+bash scripts/solid.sh test all --suite mp
+bash scripts/solid.sh test all --mode cloud --suite mp
 ```
 
    - **`ext-file`**：校验未购套餐菜单隐藏与 `403` 拦截、个人中心头像 `<=2MB` 图片防线 `100004`、`SERVER_PROXY`/`AUTO` 上传、8KB 魔数安全闸、公开/预签名外链与 XSS 转义预览，以及 [`ext-file-longtail.spec.ts`](./tests/e2e/ext-file-longtail.spec.ts) 中的实时取消 `abort`/重试、上传中途切租户中止与 `uploadToken` 篡改 `110004`、PDF `iframe` 预览及选中超 50 条禁止发起 `DELETE`；
@@ -326,6 +348,8 @@ bash scripts/solid.sh test all --mode cloud --suite ext-ai
    - **`ext-document`**：依托纯 Node 可控 Mock Gotenberg 服务（[`gotenberg-mock-server.ts`](./src/mocks/gotenberg-mock-server.ts)）在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`ext=off` `/ext/document` 404 与核心端点拒止、租户套餐 `63000~63012` 门控、平台共享模板只读 `124006` 与一键克隆、伪装 SVG `124011` 与个人印章隐私隔离 `124010`、SSRF `124005` 与 `SpringEL` 物理锁死、一步转 PDF 及 `[B81]` `302`/超体积 `124017` 熔断、大 PDF 三模上传 + `[C24]` 栅格穿透 + 6 步安全治理 + 口令脱敏 + 独立去密与权限隔离（`124012`/`124014`/`124015`/`124022`）、批量上限 `124018` + 同步 ZIP + 跨人隔离 `124020` + 零凭据预览流与 5m 短链，以及双端预览（自研 `/file-viewer/` 防 SPA 回退 / VBen 原生 Blob `<iframe>`）。
    - **`ext-i18n`**：在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`cloud-auth` 只读 L2 零空哨兵防投毒、`ext=off` 登录前零 `/public/ext/i18n/**` 请求与 `/ext/i18n` 404 及全端点拒止、公开 `/bundle` 严格 `UI` 白名单 + `[C23]` `Cache-Control: private, no-cache` / `Vary` / 强 `ETag` `304` 协商、跨套餐门控豁免（`64000~64009`）与 `64002` `platform_only=1` 平台专属守卫、动态错误码翻译保留自定义 `BusinessException` 文案、`[C22]` 路由本地化、字典零缓存污染、`afterCommit` 枚举即时刷新、租户词条覆盖与物理删 `uk` 无残重、JSON/Excel 原子回滚与 `feedbackToken` `403` 跨人隔离、`ja-JP` 缺译筛选与行内补全，以及零 `location.reload()` 五步无感热切（含 VBen `@vben/locales` 保留）。
    - **`ext-ai`**：依托本地纯 Node 多协议 OpenAI/DashScope Mock 服务（[`openai-mock-server.ts`](./src/mocks/openai-mock-server.ts)）在单体与 Cloud 三壳双态、自研与 VBen 双端贯通校验 Cloud 内部壳缺 `SA-SAME-TOKEN` `403` 与网关 `401`、`ext=off` `/ext/ai/*` 五页 404 与核心/流式端点拒止、租户套餐 `62000~62503` 门控、模型加密托管与留空更新掩码 + SSRF `123004` + 平台只读 `123005` + 三类探活/维度失配 `123007` + `sys_oper_log` 零密钥泄漏、版本化提示词 `DRAFT`/`CANARY`/`PROD` 切流回滚与草稿物理删及克隆 `123009`、双模有界知识库（5 格式三模上传、伪装魔数 `123014`/重复 `123013`、单切片编辑重算、异构多库 + OpenAI/DashScope 重排、`index_version` 原子重建）、内置 `default` `123018` 与非私禁绑私库 `123017`、命名 SSE 8 事件流 + 慢流取消归属 `123020` + 末尾重生成 `replaced=1`、双端 5 页与引文抽屉/刷新回放/XSS 零 `<script>`、双层硬配额 `0`/正上限 `123023` 与物理删恢复、脱敏审计只读 `405` 及 `UserDeletedEvent` 离职级联软删保留审计流水。
+   - **`ext-member`**：依托离线微信协议替身（[`wechat-mp-mock-server.ts`](./src/mocks/wechat-mp-mock-server.ts)，零公网与零真实微信密钥）与 `createMpPage`（`390×844` 手机视口）在单体与 Cloud 双态贯通校验 Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、`C26`/`B91` 非法 `X-Tenant-Id` `400` 与已登录防篡改、`ext_member_{user,identity,client}` 3 表只读核验、三租户套餐与 `127023`、双轨管理端 `66100`/`66200`（`app_secret` 仅写不回显/留空不覆盖、探活联动 `token-invalid-once` 强刷重试、小程序码 PNG 魔数与 `qrcode-error` `127016`、停用 `127002` 与强退）、2 Tab 纯会员壳零 `/app/mall/**` 请求、四态认证（Mock / 短信只读 Redis / 微信 `jscode2session`+`getuserphonenumber`+`127014`+`127003`）、头像魔数守卫、聚合态切店单活清态及停用租户 `101005` `BootFallbackView`。
+   - **`ext-mall`**：在单体与 Cloud 双态、双轨管理端与 `390×844` H5 贯通校验 Cloud 内部壳缺 `SA-SAME-TOKEN` `403`、9 张物理表只读核验、`67100~67500` 运营准备、游客 4 Tab 浏览（结构化详情块零 `v-html`、无货 SKU 置灰）、加购/直购登录回跳、购物车与密文收货地址 CRUD、防跳价 `128023`/防重 `128024`/并发原子扣库、Mock 支付回调穿透 `REQUIRES_NEW` 推进 `PENDING_SHIP` 与不可变快照、单切片 `25s` 惰性过期（`128025`）+ `5s` 后台扫表双通道关单回库（零写库探针）、`REFUND_ONLY`（回补库存）vs `RETURN_REFUND`（`128026` 拦确认收货、私有凭证 `evidenceKeys`、不自动回补库存）、买家确认收货 `COMPLETED`、IDOR 越权拦截及 `128001` 自动降级 2 Tab 纯会员态。
 3. **边界与防御**：
    - `ext-openapi` 仅在非 `prod` Profile 下生效；当服务处于 `realtime=false` 时，`@notice-degraded` 与 `@screen-degraded` 须分别通过 `-- --grep @notice-degraded` / `-- --grep @screen-degraded` 单独触发，避免与实时流断言混淆。
 
@@ -335,7 +359,7 @@ bash scripts/solid.sh test all --mode cloud --suite ext-ai
 
 | 护栏名称 | 实现载体 | 防御机制 |
 | :--- | :--- | :--- |
-| 非回环地址熔断 | `assertSafeTargetUrl` ([`guards.ts`](./src/core/guards.ts)) | `E2E_ADMIN_WEB_URL`、`E2E_VBEN_WEB_URL`、`E2E_API_BASE_URL`、`E2E_CLOUD_AUTH_URL`、`E2E_CLOUD_SYSTEM_URL` 默认仅放行 `localhost`/`127.0.0.1`/`[::1]`，非回环地址须显式 `--allow-remote`（且远端态禁止 `matrix` 自动重启） |
+| 非回环地址熔断 | `assertSafeTargetUrl` ([`guards.ts`](./src/core/guards.ts)) | `E2E_ADMIN_WEB_URL`、`E2E_VBEN_WEB_URL`、`E2E_MP_WEB_URL`、`E2E_API_BASE_URL`、`E2E_CLOUD_AUTH_URL`、`E2E_CLOUD_SYSTEM_URL` 默认仅放行 `localhost`/`127.0.0.1`/`[::1]`，非回环地址须显式 `--allow-remote`（且远端态禁止 `matrix` 自动重启） |
 | 平台默认资产物理锁 | `assertProtectedAccountSafe` ([`guards.ts`](./src/core/guards.ts)) | 禁止客户端对 `superadmin`、保留角色 `super_admin`/`admin` 及默认租户 `0`/`000000` 执行删除、改密、停用或锁定操作 |
 | 测试前缀强制隔离 | `assertTestPrefix` ([`guards.ts`](./src/core/guards.ts)) | 所有写操作造数（部门/角色/岗位/用户/字典/参数/租户/套餐）强制校验 `e2e_` 前缀 |
 | 运行时零静默异常 | [`RuntimeInvariantTracker`](./src/core/invariants.ts) | 每条用例自动监听 `pageerror`、`console.error` 与 HTTP `>= 500` 响应（除非负向用例显式 `allowConsole`/`allowHttp5xx` 放行），结束自动断言清零 |
@@ -353,6 +377,7 @@ bash scripts/solid.sh test all --mode cloud --suite ext-ai
 | `E2E_SERVER_MODE` | `monolith` | 运行态模式 | `monolith`（单体）或 `cloud`（微服务三壳） |
 | `E2E_ADMIN_WEB_URL` | `http://localhost:28000` | 自研管理端地址 | 默认读取自研前端开发/预览端口 |
 | `E2E_VBEN_WEB_URL` | `http://localhost:28001` | VBen 管理端地址 | 默认读取 VBen 前端开发/预览端口 |
+| `E2E_MP_WEB_URL` | `http://localhost:28002` | 移动端 H5 地址 | `createMpPage` 手机视口协同测试目标地址 |
 | `E2E_API_BASE_URL` | `http://127.0.0.1:28100` | 后端入口基地址 | 单体或 Cloud Gateway 对外网关入口 |
 | `E2E_CLOUD_AUTH_URL` | `http://127.0.0.1:28101` | 内部认证壳直连地址 | 用于绕过网关检验 `SA-SAME-TOKEN` `403` 拦截 |
 | `E2E_CLOUD_SYSTEM_URL` | `http://127.0.0.1:28102` | 内部系统壳直连地址 | 用于绕过网关检验 `SA-SAME-TOKEN` `403` 拦截 |
@@ -375,13 +400,15 @@ bash scripts/solid.sh test all --mode cloud --suite ext-ai
 | `SOLID_EXT_I18N_ENABLED` / `SOLID_EXT_I18N_DEFAULT_LOCALE` | `false` / `zh-CN` | 动态多语言中心开关与默认语言 | 可选覆盖 `--suite ext-i18n` 自动启用扩展时的 `ateng.solid.ext.i18n.{enabled,default-locale}` 注入值 |
 | `E2E_OPENAI_MOCK_URL` | `""`（由 `solid.sh` 自动启动并注入） | OpenAI 多协议 Mock 基址 | 可选覆盖为预启动的 `ext-ai` 多协议 Mock HTTP 服务地址 |
 | `SOLID_EXT_AI_ENABLED` / `VECTOR_MODE` / `UPLOAD_MODE` / `ALLOWED_INTERNAL_HOSTS` | `false` / `db` / `AUTO` / `127.0.0.1,localhost` | AI 知识库与助手测试参数 | 可选覆盖 `--suite ext-ai` 激活时的 `ateng.solid.ext.ai.*` 注入值 |
+| `E2E_WECHAT_MP_MOCK_URL` | `""`（由 `solid.sh` 自动启动并注入） | 离线微信协议替身基址 | 可选覆盖为预启动的 `ext-member` 微信 Mock Server 地址 |
+| `SOLID_EXT_MEMBER_ENABLED` / `SOLID_EXT_MALL_ENABLED` | `false` / `false` | C 端会员与商城扩展开关 | 由 `--suite ext-member` / `ext-mall` / `mp` 自动切配并测后还原 |
 
 ### 5.2 包级脚本、透传调试与排查常用指令
 
 ```bash
 # 1. 包级脚本 (e2e/package.json)
 pnpm --dir e2e run typecheck          # tsc --noEmit 静态类型检查
-pnpm --dir e2e run test:unit          # Vitest 运行全部 27 个离线单测套件
+pnpm --dir e2e run test:unit          # Vitest 运行全部 30 个离线单测套件
 pnpm --dir e2e run test:smoke         # 仅运行 @smoke 用例
 pnpm --dir e2e run test:tenant        # 仅运行 @tenant 用例
 pnpm --dir e2e run test:tenant:off    # 仅运行 @tenant-off 用例
@@ -412,6 +439,10 @@ bash scripts/solid.sh test all --suite ext-pay                    # 扩展：统
 bash scripts/solid.sh test all --suite ext-document               # 扩展：文档中心离线 Mock Gotenberg 双端双态验收
 bash scripts/solid.sh test all --suite ext-i18n                   # 扩展：动态多语言中心离线双端双态验收
 bash scripts/solid.sh test all --suite ext-ai                     # 扩展：AI 知识库与企业助手离线多协议 Mock 双端双态验收
+bash scripts/solid.sh test all --suite ext-member                 # 扩展：C 端会员底座离线微信替身与手机视口双态验收
+bash scripts/solid.sh test all --suite ext-mall                   # 扩展：精简示范商城交易/25s 关单/售后双态验收
+bash scripts/solid.sh test all --suite mp                         # 聚合：移动端全链路双步（ext-member + ext-mall）验收
+bash scripts/solid.sh test all --mode cloud --suite mp            # 聚合：Cloud 三壳移动端全链路双步验收
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 
 # 3. 尾随 -- 透传 Playwright 调试参数（单文件、有头浏览器、指定单 Project）

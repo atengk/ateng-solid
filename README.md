@@ -76,7 +76,7 @@ flowchart TB
 | [`ateng-solid-admin-web`](./ateng-solid-admin-web) | [atengk/ateng-solid-admin-web](https://github.com/atengk/ateng-solid-admin-web) | 管理后台 Web 前端（自研极简版，默认端口 `28000`） | Node 22+ / pnpm 11+ / Vue 3.5 / Vite / TS Strict / `ateng-ui` + TailwindCSS v4（精确版本见 [package.json](./ateng-solid-admin-web/package.json)） | 正式就绪 |
 | [`ateng-solid-admin-web-vben`](./ateng-solid-admin-web-vben) | [atengk/ateng-solid-admin-web-vben](https://github.com/atengk/ateng-solid-admin-web-vben) | 管理后台 Web 前端（VBen 生态版，默认端口 `28001`） | Node 22+ / pnpm 11+ / Vue 3.5 / VBen v5 / `antdv-next` + VxeTable（精确版本见 [package.json](./ateng-solid-admin-web-vben/package.json)） | 正式就绪 |
 | [`e2e`](./e2e/README.md) | 根工作区内置 | 全栈双驱动闭环黑盒验收工程（浏览器 + `/admin/**` + 只读 DB/Redis 探针） | Node.js / pnpm / Playwright TS / Vitest（精确版本见 [package.json](./e2e/package.json)） | 正式就绪 |
-| [`ateng-solid-mp`](./ateng-solid-mp) | [atengk/ateng-solid-mp](https://github.com/atengk/ateng-solid-mp) | 移动端小程序与 H5 消费端（默认端口 `28002`，独占 `/app/**` + `satoken-app`） | Node 22+ / pnpm 11+ / UniApp Vue 3 / TS Strict / `@wot-ui/ui` v2 + UnoCSS（精确版本见 [package.json](./ateng-solid-mp/package.json)） | 工程已收口（待双态联调与 `Spec 11D` E2E） |
+| [`ateng-solid-mp`](./ateng-solid-mp) | [atengk/ateng-solid-mp](https://github.com/atengk/ateng-solid-mp) | 移动端小程序与 H5 消费端（默认端口 `28002`，独占 `/app/**` + `satoken-app`） | Node 22+ / pnpm 11+ / UniApp Vue 3 / TS Strict / `@wot-ui/ui` v2 + UnoCSS（精确版本见 [package.json](./ateng-solid-mp/package.json)） | 正式就绪（`Spec 11C` / `Spec 11D` 已完成交付收口；微信开发者工具真机验证见人工签收清单） |
 | `ateng-solid-app` | - | 移动端跨平台 App (iOS / Android) | 规划中 | 待初始化 |
 | `ateng-solid-desktop` | - | PC 桌面客户端工程 | 规划中 | 待初始化 |
 | `ateng-solid-portal-web` | - | 门户与官网 Web 前端工程 | 规划中 | 待初始化 |
@@ -193,9 +193,11 @@ bash scripts/solid.sh logs server -n 200
 bash scripts/solid.sh restart server --build
 bash scripts/solid.sh stop
 
-# 6. 全栈双驱动结合测试（支持冒烟、认证双态、多租户双态、Cloud 双态等效与全矩阵回归）
+# 6. 全栈双驱动结合测试（支持冒烟、认证双态、多租户双态、Cloud 双态等效、移动端全端协同与全矩阵回归）
 bash scripts/solid.sh test all --smoke
 bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
+bash scripts/solid.sh test all --suite mp
+bash scripts/solid.sh test all --mode cloud --suite mp
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 ```
 
@@ -256,9 +258,10 @@ docker run --rm -v "$PWD:/work" -w /work node:22-alpine \
 ```
 
 > **白标边界、安全门禁与自清理说明**：
-> - **底座零改写保护**：引擎对 `ateng-boot`、`ateng-cloud`、`@atengk/*`、`Ateng*` 组件、`ATENG_PRO_LAYOUT_KEY` 实施只读哨兵隔离，并默认保留物理表前缀 `sys_*`、CSS 变量 `--solid-*`/`.solid-*`、`@author Ateng`（除非传 `--replace-author`）及本机未跟踪的 `application-local.yml`/`.env.local`。
-> - **前置双门禁**：默认拦截未提交脏工作区（传 `--force` 跳过）以及仍含 `-SNAPSHOT`/`file:.yalc` 的未锁版分支（建议基于已锁版 `main` 脱壳，测试阶段可显式传 `--allow-prerelease` 放行）。
-> - **历史重置与工具自清理**：未传 `--reset-git`（且非 `monorepo`）时仅更新/清理上游 `origin`，保留原提交历史；`full` 模式经双红线自检后默认自动清理 `scripts/customize*` 与一次性引导 Skill（传入 `--keep-customizer` 可保留）。详细机制参见 [`docs/specs/scaffold-customization-spec.md`](./docs/specs/scaffold-customization-spec.md)。
+> - **架构形态与声明式扩展裁剪（Schema `1.3`）**：引擎内置 **20 项官方可插拔扩展**与 **4 项共享底座引用计数**清单，支持 `--server-mode <monolith|cloud|both|none>`、`--admin-web <admin-web|admin-web-vben|both|none>`、`--mp <mp|none>`、`--extensions <all|none|csv>` 以及单仓 `single-mp`（支持 `--extensions member` 单裁商城）；`--mp-appid` 严格遵循零凭据约束，仅写入 `.gitignore` 忽略的 `ateng-solid-mp/.env.local`。
+> - **底座零改写保护**：引擎对 `ateng-boot`、`ateng-cloud`、`@atengk/*`、`Ateng*` 组件、`ATENG_PRO_LAYOUT_KEY`、`@wot-ui/ui`、`@dcloudio/uni-app` 及小程序 `NOTICE` 实施只读哨兵隔离，并默认保留物理表前缀 `sys_*`、CSS 变量 `--solid-*`/`--solid-mp-*`/`.solid-*`、`@author Ateng`（除非传 `--replace-author`）及本机未跟踪的 `application-local.yml`/`.env.local`。
+> - **前置双门禁**：默认拦截未提交脏工作区（传 `--force` 跳过）以及仍含 `-SNAPSHOT`/`file:.yalc` 的未锁版分支（建议基于已锁版 `main` 脱壳，测试阶段可显式传 `--allow-prerelease` 放行；上游第三阶段底座 `B90`/`B91`/`C26` 正式发版与 `main` 锁版独立推进）。
+> - **历史重置与工具自清理**：未传 `--reset-git`（且非 `monorepo`）时仅更新/清理上游 `origin`，保留原提交历史；`full` 模式经双红线自检后默认自动清理 `scripts/customize*` 与一次性引导 Skill（传入 `--keep-customizer` 可保留）。详细机制参见 [`docs/specs/scaffold-customization-spec.md`](./docs/specs/scaffold-customization-spec.md) 与 [`scripts/customize/README.md`](./scripts/customize/README.md)。
 
 ---
 
@@ -274,7 +277,8 @@ docker run --rm -v "$PWD:/work" -w /work node:22-alpine \
    - 全栈架构蓝图与规格索引：[`docs/specs/README.md`](./docs/specs/README.md) · [`mvp-architecture-and-domain-blueprint.md`](./docs/specs/mvp-architecture-and-domain-blueprint.md)
    - 脚手架白标定制与 AI 交接规格：[`docs/specs/scaffold-customization-spec.md`](./docs/specs/scaffold-customization-spec.md)
    - 底层基础设施增强台账：[`docs/specs/foundation-enhancements-checklist.md`](./docs/specs/foundation-enhancements-checklist.md)
-   - 架构决策记录：[`docs/adr/README.md`](./docs/adr/README.md)（含 [`ADR-0008` 白标定制](./docs/adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0010` 双轨 VBen](./docs/adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0011` 双驱动 E2E](./docs/adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012` 容器交付与双仓发版](./docs/adr/0012-container-delivery-and-dual-registry-release.md)）
+   - 第三阶段全栈收口规格：[`Spec 11D`](./docs/specs/phase3-spec11d-e2e-and-customize.md)（含微信开发者工具真机人工签收清单；上游底座 `B90`/`B91`/`C26` 正式发版与 `main` 锁版独立交接）
+   - 架构决策记录：[`docs/adr/README.md`](./docs/adr/README.md)（含 [`ADR-0008` 白标定制](./docs/adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0010` 双轨 VBen](./docs/adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0011` 双驱动 E2E](./docs/adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012` 容器交付与双仓发版](./docs/adr/0012-container-delivery-and-dual-registry-release.md) · [`ADR-0013` 移动端小程序与 C 端扩展](./docs/adr/0013-mobile-mini-program-and-c-end-extension-architecture.md)）
 
 ---
 

@@ -44,7 +44,7 @@ description: >-
   4. `mpVariant`：移动端小程序与 H5 形态（必问，Schema `1.3`，默认推荐 `none`）：
      - `mp`（保留 `ateng-solid-mp` 并按 `projectSlug` 派生 `<slug>-mp`；开启后端时 `extensions` 必须包含 `member`，可单选 `member` 单裁商城或同时选 `member,mall`）
      - `none`（物理移除 `ateng-solid-mp/`）
-  5. `extensions`：可插拔扩展选择（必问，交互/新开项目默认 `none` 极简内核；若启用 `mpVariant: 'mp'` 且开启后端则须包含 `member`）：
+  5. `extensions`：可插拔扩展选择（全量共 **20 项**官方扩展，清单见 `scripts/customize/README.md`；必问，交互/新开项目默认 `none` 极简内核；若启用 `mpVariant: 'mp'` 且开启后端则须包含 `member`）：
      - `full` 模式下将对未选扩展执行前后端/小程序/网关/POM/YAML/`cspell.json` 物理无残留裁剪；
      - `brand` 模式下保留全部扩展源码，仅按选型更新非 `prod` 配置与 `.env.example` 的运行期默认开关
   6. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）
@@ -100,5 +100,5 @@ node scripts/customize/index.mjs --config "<scratch>/customize.json" --json
 
 `full` 模式自检通过后会自动清理 `scripts/customize/`、`scripts/customize.sh` 及本引导 Skill，并将留存的 `AGENTS.md` / `llms.txt` / `docs/agents/` 切换为下游二开态。向用户汇报：
 - 最终保留的工程目录与新的工作区入口（`AGENTS.md`、`docs/agents/extension-guide.md`）；
-- 后端/前端验证通过情况；
-- 安全提醒：首次建库后尽快更改 `sys.user.initPassword`（默认 `ChangeMe@2026`）及生产环境敏感凭据。
+- 后端/前端/小程序验证通过情况；
+- 安全提醒：首次建库后尽快更改 `sys.user.initPassword`（默认 `ChangeMe@2026`）及生产环境敏感凭据；如保留 `mp` 且传入了 `mpAppId`，提醒核对本机 `.env.local` 中的 `VITE_WX_APPID`（已按零凭据规则隔离，未进入 Git 跟踪）。

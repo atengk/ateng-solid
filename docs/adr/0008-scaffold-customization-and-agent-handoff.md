@@ -36,7 +36,7 @@
 ### 2.2 内置双轨交付机制（集中品牌单源 + 内置零依赖脱壳引擎）
 
 - **Track 1（代码自身重构：集中式品牌单源）**：重构自研前端品牌、存储键与主色配置为单一配置边界（通过 Vite HTML 插件向入口同步标题、描述与防闪烁存储键），VBen 端收口品牌与默认偏好至 `apps/web-solid/src/preferences.ts` 与 `.env`，消除测试断言与页面中的硬编码；后端种子数据与测试夹具剥离强品牌耦合口令耦合，使框架本身即使不运行脱壳脚本也具备“一处修改、全端换标”的可维护性。
-- **Track 2（仓库内置一键脱壳引擎）**：在根仓内置**外层 Bash 薄壳 + 零第三方依赖 Node 22+ ESM 核心引擎**，通过 CLI 参数、声明式 JSON 清单（`--config`）与交互向导（`--interactive`）驱动改写；未安装 Node 的纯后端宿主由 Bash 薄壳给出一次性 Docker 兜底命令。遵循 [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) 唯一真源治理模式，按端插件化适配器（`root`/`server`/`admin-web`/`admin-web-vben`，预留未来 `mp`/`app`/`desktop`/`portal-web`）统一维护于根仓，经 `scripts/workspace.sh` 单向分发单仓可执行入口至各子仓并由 CI 校验防漂移。
+- **Track 2（仓库内置一键脱壳引擎）**：在根仓内置**外层 Bash 薄壳 + 零第三方依赖 Node 22+ ESM 核心引擎**，通过 CLI 参数、声明式 JSON 清单（`--config`）与交互向导（`--interactive`）驱动改写；未安装 Node 的纯后端宿主由 Bash 薄壳给出一次性 Docker 兜底命令。遵循 [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) 唯一真源治理模式，按端插件化适配器（`root`/`server`/`admin-web`/`admin-web-vben`/`mp`，预留未来 `app`/`desktop`/`portal-web`）统一维护于根仓，经 `scripts/workspace.sh` 单向分发单仓可执行入口至各子仓并由 CI 校验防漂移。
 
 ### 2.3 双档改造深度、三种仓库拓扑与架构形态裁剪（Stack Profile Pruning）
 
@@ -46,7 +46,7 @@
 | | **`brand`**（轻度换标） | 仅改写**实例品牌**、应用显示名、Redis/DB 命名与种子默认口令，保留 Java 根包与 Maven 模块结构（仍支持显式架构形态裁剪） |
 | **仓库拓扑** | **`polyrepo`**（默认保持） | 保持根仓与各子仓独立 Git 仓库结构，同步重命名保留的子仓目录并重写工作区同步脚本中的远端映射 |
 | | **`monorepo`**（扁平合并单仓） | 合并为单一 Git 仓库（子工程保留 `<slug>-server/` 与保留的管理端目录），清理嵌套 `.git`/`.github`/重复 `.githooks`/重复 `docs/agents` 副本，移除根忽略条目并生成按路径触发的单仓聚合 CI |
-| | **`single`**（单仓独立改造） | 支持仅克隆 `ateng-solid-server`（支持 `--server-mode monolith\|cloud\|both`）、`ateng-solid-admin-web` 或 `ateng-solid-admin-web-vben` 时就地完成独立脱壳 |
+| | **`single`**（单仓独立改造） | 支持仅克隆 `ateng-solid-server`（支持 `--server-mode monolith\|cloud\|both`）、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben` 或 `ateng-solid-mp`（`single-mp`，支持 `--extensions member` 单裁商城保留纯会员壳）时就地完成独立脱壳 |
 | **后端形态**（`serverMode`） | **`monolith` / `cloud` / `both` / `none`** | 非交互 CLI / 清单缺省为 `both`（兼容既有调用防误删）；`--interactive` 与 `project-customize` Skill 必问并默认推荐 `monolith`（禁止 `none + none`） |
 | **管理端形态**（`adminWebVariant`） | **`admin-web` / `admin-web-vben` / `both` / `none`** | 非交互 CLI / 清单缺省为 `both`；交互向导与 AI Skill 必问并默认推荐 `admin-web`。单选 `admin-web-vben` 时目录与仓名收敛为 `<slug>-admin-web`（保留端口 `28001`） |
 | **移动端小程序形态**（`mpVariant`，`v1.3` 新增） | **`mp` / `none`** | 交互向导、`--init-config` 与 AI Skill 必问且默认推荐 `none`；显式 `--mp mp` 且保留后端时强校选中 `member`；未显式传入且消费 `1.0~1.2` 旧清单时，若存在仓且后端未显式排除 `member` 则默认 `mp` 防误删，显式排除 `member` 则自动收敛为 `none` 并告警；支持 `single-mp` 单仓独立脱壳（优先于 `single-admin-web` 探测）与 `--mp-appid` 仅写入 `.env.local` 零凭据边界 |
@@ -60,7 +60,7 @@
 1. **单源清单与跨仓同步**：在根仓 `scripts/customize/` 新增声明式清单 `extensions-manifest.mjs` 并纳入 `scripts/workspace.sh` `CUSTOMIZE_COMMON_FILES` 单向同步，配置 Schema 升级至 `SCHEMA_VERSION = '1.2'`（向下兼容 `1.1`），集中声明每个 `ext-<id>` 对应的后端模块（`ateng-solid-ext-<id>`）、启动壳可选依赖与网关独立路由（`gatewayRouteIds`）及匿名白名单（含 Nacos 模板）、双轨前端 `src/modules/ext-<id>/` 目录以及 `deploy/compose/.env.example` 运行期开关项；
 2. **`full` / `brand` 档位与默认裁剪策略**：仅 `--mode full` 支持按勾选结果物理删除未选用扩展模块源码、依赖、白名单、独立网关路由与 Compose 开关项；`--mode brand` 保持框架代码结构可升级性，仅支持调整运行期 `ateng.solid.ext.<id>.enabled` 默认值。延续 `serverMode` / `adminWebVariant` 一贯原则：**非交互 CLI 未传 `--extensions` 或消费 `SCHEMA_VERSION = '1.1'` 旧清单时缺省保留全部官方扩展（`all` 防误删）**，而 **`--interactive` 交互向导与 `project-customize` Skill 必问勾选且默认全不选（`none`，极简纯内核起步）**；
 3. **底座快照防误杀守卫**：改造 `guards.mjs` `captureFoundationSnapshot`，在采集上游底座引用基线快照前先排除待裁剪扩展目录及其专属扩展底座依赖（如裁剪 `ext-openapi` 时的 `ateng-boot-openapi`、`ext-notice` 时的 `ateng-boot-realtime` 等），避免正常裁剪扩展时触发“上游底座引用被篡改”误报。
-4. **共享底座引用计数裁剪（`SHARED_FOUNDATION_ASSETS`，`2026-12-12` 新增）**：随着 Wave 3 推进，多扩展开始共用同一底层可选基础设施（如 `[notice, screen]` 共用 `ateng-boot-realtime`、`[auth-otp, message]` 共用 `ateng-boot-{sms,mail}`）。在 `extensions-manifest.mjs` 新增顶层共享资产声明表 `SHARED_FOUNDATION_ASSETS`（声明 `id`、`owners`、共享 `hostDependencies`、`yamlMarkerBlocks`、`javaMarkerBlocks`、`anchorsExclusionMarkerIds` 与 `anchorsExclusionPatterns`），仅当 `owners` 集合全部未选中（引用计数归零）时才物理清除对应共享依赖/配置块/边缘代理围栏，并在 `guards.mjs` 中仅针对引用计数归零的共享底座放行快照剔除；单裁任一方扩展时，另一方所需共享底座依赖、运行时配置与底座完整性校验均 100% 完好保留，同时对外维持 `SCHEMA_VERSION = '1.2'` 与现有 CLI/旧配置清单 100% 向后兼容。
+4. **共享底座引用计数裁剪（`SHARED_FOUNDATION_ASSETS`，`v1.2` 引入并于 `v1.3` 扩展完善）**：随着 Wave 3 及第三阶段推进，多扩展共用底层可选基础设施（现行完整 4 项资产：`realtime: [notice, screen]`、`sms-mail: [auth-otp, message, member]`、`barcode-qrcode: [auth-mfa, pay]`、`document: [ai, document]`）。在 `extensions-manifest.mjs` 的顶层共享资产声明表 `SHARED_FOUNDATION_ASSETS`（声明 `id`、`owners`、共享 `hostDependencies`、`yamlMarkerBlocks`、`javaMarkerBlocks`、`adminWebPackageDependencies`、`anchorsExclusionMarkerIds` 与 `anchorsExclusionPatterns`）中，仅当 `owners` 集合全部未选中（引用计数归零）时才物理清除对应共享依赖/配置块/边缘代理围栏，并在 `guards.mjs` 中仅针对引用计数归零的共享底座放行快照剔除；单裁任一方扩展时，另一方所需共享底座依赖、运行时配置与底座完整性校验均 100% 完好保留，向下兼容 `1.0 ~ 1.2` 旧配置清单。
 
 ### 2.4 Detach-first 一次性脱壳与刻意稳定边界
 
