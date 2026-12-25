@@ -1,6 +1,6 @@
 # 第三阶段详细实施规格 — Spec 11C：移动端小程序独立建仓与小程序/H5 闭环 (`ateng-solid-mp`)
 
-> **文档状态**：`已定稿（待确认后按 T0 ~ T5 执行建仓与开发；上游 Spec 11A / Spec 11B 后端 40 项 /app/** 契约已冻结并通过离线测试，不改动外部底座源码）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。
+> **文档状态**：`已完成工程实施与 1:1 文档收口（T0 ~ T5 代码、40 项 /app/** 契约、全站 19 页、9 组离线单测文件、子仓 ADR-0001 与双仓文档均已落地，正式解锁下游 Spec 11D；按 /implement-fast 尚待执行 Vitest 全量运行及单体/Cloud 双态 H5 手工联调与微信开发者工具实机核验）`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。
 >
 > **上游蓝图与决策真源**：[第三阶段总蓝图](./phase3-mobile-mini-program-blueprint.md) · [`Spec 11A`（安全接缝与会员底座）](./phase3-spec11a-security-seam-and-member.md) · [`Spec 11B`（精简示范精品商城）](./phase3-spec11b-mall.md) · [`admin-web-vben-spec.md`（治理同步参考基线）](./admin-web-vben-spec.md) · [`design-system.md`（品牌视觉令牌参考）](./prd/design-system.md) · [`ADR-0013`（移动端小程序与 C 端双层扩展架构）](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0004`（底座零补丁与前端豁免边界）](../adr/0004-foundation-driven-framework-coevolution.md) · [`ADR-0008`（脚手架脱壳与引用计数裁剪）](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`（统一低冲突端口规范）](../adr/0009-unified-low-conflict-port-scheme.md) · [`contracts.md`](../agents/contracts.md) · [`documentation-specification.md`](../agents/documentation-specification.md) · [`issue-tracker.md`](../agents/issue-tracker.md) · [`domain.md`](../agents/domain.md)
 
@@ -386,7 +386,7 @@ flowchart TD
 | 方法与路径 | 请求类型与核心字段 | 响应 `data` 类型与核心字段 |
 | :--- | :--- | :--- |
 | `POST /app/mall/orders/preview` | `{ source: 'CART' \| 'DIRECT_BUY', skuId?, qty? }` | `{ source, items: MallOrderItemVO[], goodsAmount, freightAmount, payAmount, totalQty, payAvailable, mockPayEnabled }` |
-| `POST /app/mall/orders` | `{ source, skuId?, qty?, addressId, expectedPayAmount?, clientOrderToken?, buyerRemark? }` | `MallOrderVO`: `{ id, orderNo, status, afterSaleStatus, goodsAmount, freightAmount, payAmount, receiverName, receiverPhone, receiverRegion, receiverAddress, buyerRemark?, payOrderNo?, payChannel?, payTime?, expireTime, shipCompany?, shipNo?, shipTime?, receiveTime?, closeTime?, closeReason?, createTime, payAvailable, mockPayEnabled, items: MallOrderItemVO[], latestAfterSale?: MallOrderAfterSaleSummaryVO }` |
+| `POST /app/mall/orders` | `{ source, skuId?, qty?, addressId, expectedPayAmount?, clientOrderToken?, buyerRemark? }` | `MallOrderVO`: `{ id, orderNo, status, afterSaleStatus ('NONE' \| 'IN_PROGRESS' \| 'REFUNDED'), goodsAmount, freightAmount, payAmount, receiverName, receiverPhone, receiverRegion, receiverAddress, buyerRemark?, payOrderNo?, payChannel?, payTime?, expireTime, shipCompany?, shipNo?, shipTime?, receiveTime?, closeTime?, closeReason?, createTime, payAvailable, mockPayEnabled, items: MallOrderItemVO[], latestAfterSale?: MallOrderAfterSaleSummaryVO }` |
 | `GET /app/mall/orders/page` | `PageQuery & { status? }` | `PageResult<MallOrderVO>` |
 | `GET /app/mall/orders/{orderNo}` | path `orderNo` | `MallOrderVO` |
 | `POST /app/mall/orders/{orderNo}/cancel` | path `orderNo` | `MallOrderVO` |
@@ -487,16 +487,19 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build:h5 && pnpm build:mp-weixi
 
 `scripts/check-mp-size.mjs` 递归累加 `dist/build/mp-weixin` 下全部文件大小，排除分包目录 `pages-member/` 与 `pages-mall/` 后校验主包总字节数 **`< 1,887,436`（`1.8MB`）**，为微信小程序 `2MB` 平台硬上限预留充足缓冲空间。
 
-### 6.2 离线 Vitest 核心单测矩阵（`happy-dom` + 公共 Mock `uni` 夹具）
+### 6.2 离线 Vitest 核心单测矩阵（`happy-dom` + 公共 Mock `uni` 夹具，实际落盘 9 组）
 
 | 测试文件 | 必验断言覆盖 |
 | :--- | :--- |
+| `__tests__/brand.spec.ts` | 品牌令牌单源 `BRAND_CONFIG`、`WOT_THEME_VARS` 与命名空间存储键前缀 |
 | `__tests__/request.spec.ts` | 注入裸 `satoken-app`（禁 `Bearer `）、`X-Tenant-Id`、`X-Mp-App-Id`、`X-Trace-Id`；H5 保持相对路径、MP-WEIXIN 拼接 `VITE_API_BASE_URL`；`401`/`127002` 单飞清态跳登录防嵌套；`101005` 切兜底视图不循环跳登录；`128001` 重拉 `boot-config` 降级 |
 | `__tests__/tenant.spec.ts` | 解析小程序 `scene`（`t`/`p`/`c`）与 H5 查询参数；`switchStore` 单活会话清态（主动切店先退旧态再更新 `effectiveTenantId`）；`bootConfig` 错码 `127005`/`127006`/`127008`/`127023` 进入 `error` 状态 |
 | `__tests__/auth.spec.ts` | `ensureLogin` 记录 `{ path, isTabBar }` 并过滤登录页防嵌套；`applyLoginResult` 并发拉资料与购物车（`mallEnabled=false` 跳过购物车）并按 `isTabBar` 分流回跳 |
 | `__tests__/sku-selector.spec.ts` | `SINGLE` 自动选中默认 SKU；`MULTI` 规格组合缺失或库存为 `0` 时实时置灰禁用；选中完整组合后返回正确价格、库存与 `skuId` |
 | `__tests__/money-and-time.spec.ts` | `formatMoney` 定点格式化（大额、零元、小数位补齐、禁科学计数法与浮点毛刺）；`formatCountdown` 剩余时分秒与已过期边界 |
 | `__tests__/cart-and-tabbar.spec.ts` | `mallEnabled=true` 渲染 4 Tab 且显示购物车徽标、`mallEnabled=false` 动态收敛为 2 Tab 且归零购物车；有效/失效分组计数准确 |
+| `__tests__/checkout-and-pay.spec.ts` | 三级区划反查编码、默认地址挑选与选址回传；防跳价 `128023` 重拉、防重 `128024` 拦截、微信 `JSAPI` 6×1.5s 轮询与 H5 Mock 沙箱支付 |
+| `__tests__/fulfillment-and-after-sale.spec.ts` | 订单分页/取消/收货与售后全链路契约标准化、`IN_PROGRESS` 禁止确认收货、售后类型自动锁定、6 张 `<= 5MB` 私有凭证与仅提交相对 `evidenceKeys`、退货物流与撤销状态门禁 |
 
 ### 6.3 本地联调与双态验真清单
 

@@ -23,11 +23,12 @@
 
 ```mermaid
 flowchart TB
-    subgraph Clients["管理后台前端层（双轨平行 · 零共享包）"]
+    subgraph Clients["多端前端层（零共享前端包）"]
         direction LR
         WEB1["ateng-solid-admin-web (:28000)<br/>Vue 3.5 + ateng-ui + Tailwind v4"]
         WEB2["ateng-solid-admin-web-vben (:28001)<br/>VBen v5 + antdv-next + VxeTable"]
-        FUT["远期扩展端（独立前缀 & loginType）<br/>mp / app / desktop / portal-web"]
+        MP["ateng-solid-mp (:28002)<br/>UniApp Vue 3 + Wot UI v2"]
+        FUT["远期扩展端（独立前缀 & loginType）<br/>app / desktop / portal-web"]
     end
 
     subgraph Server["ateng-solid-server（同源双装配 · 对称 /admin/** 契约）"]
@@ -52,6 +53,8 @@ flowchart TB
     WEB1 -->|"/admin/** (satoken-admin + X-Tenant-Id)"| CLOUD
     WEB2 -->|"/admin/** (satoken-admin + X-Tenant-Id)"| MONO
     WEB2 -->|"/admin/** (satoken-admin + X-Tenant-Id)"| CLOUD
+    MP -->|"/app/** (satoken-app + X-Tenant-Id)"| MONO
+    MP -->|"/app/** (satoken-app + X-Tenant-Id)"| CLOUD
     CORE --> BOOT
     CLOUD --> BCLOUD
     WEB1 --> UI
@@ -73,7 +76,7 @@ flowchart TB
 | [`ateng-solid-admin-web`](./ateng-solid-admin-web) | [atengk/ateng-solid-admin-web](https://github.com/atengk/ateng-solid-admin-web) | 管理后台 Web 前端（自研极简版，默认端口 `28000`） | Node 22+ / pnpm 11+ / Vue 3.5 / Vite / TS Strict / `ateng-ui` + TailwindCSS v4（精确版本见 [package.json](./ateng-solid-admin-web/package.json)） | 正式就绪 |
 | [`ateng-solid-admin-web-vben`](./ateng-solid-admin-web-vben) | [atengk/ateng-solid-admin-web-vben](https://github.com/atengk/ateng-solid-admin-web-vben) | 管理后台 Web 前端（VBen 生态版，默认端口 `28001`） | Node 22+ / pnpm 11+ / Vue 3.5 / VBen v5 / `antdv-next` + VxeTable（精确版本见 [package.json](./ateng-solid-admin-web-vben/package.json)） | 正式就绪 |
 | [`e2e`](./e2e/README.md) | 根工作区内置 | 全栈双驱动闭环黑盒验收工程（浏览器 + `/admin/**` + 只读 DB/Redis 探针） | Node.js / pnpm / Playwright TS / Vitest（精确版本见 [package.json](./e2e/package.json)） | 正式就绪 |
-| `ateng-solid-mp` | - | 移动端小程序工程 | 规划中 | 待初始化 |
+| [`ateng-solid-mp`](./ateng-solid-mp) | [atengk/ateng-solid-mp](https://github.com/atengk/ateng-solid-mp) | 移动端小程序与 H5 消费端（默认端口 `28002`，独占 `/app/**` + `satoken-app`） | Node 22+ / pnpm 11+ / UniApp Vue 3 / TS Strict / `@wot-ui/ui` v2 + UnoCSS（精确版本见 [package.json](./ateng-solid-mp/package.json)） | 工程已收口（待双态联调与 `Spec 11D` E2E） |
 | `ateng-solid-app` | - | 移动端跨平台 App (iOS / Android) | 规划中 | 待初始化 |
 | `ateng-solid-desktop` | - | PC 桌面客户端工程 | 规划中 | 待初始化 |
 | `ateng-solid-portal-web` | - | 门户与官网 Web 前端工程 | 规划中 | 待初始化 |
@@ -172,6 +175,7 @@ bash scripts/solid.sh --mode cloud start --build
 bash scripts/solid.sh start server --build
 bash scripts/solid.sh start admin-web --preview
 bash scripts/solid.sh start admin-web-vben
+bash scripts/solid.sh start mp                  # 可选启动 H5 开发预览（28002），默认 all 仅启动 server + admin-web
 bash scripts/solid.sh --mode cloud start --web vben
 
 # 3. 四层运行参数透传（脚本选项支持 --opt=val；单端可用 -- 尾随透传，全栈用 --server-args / --web-args；支持 --fg 前台阻塞运行）
