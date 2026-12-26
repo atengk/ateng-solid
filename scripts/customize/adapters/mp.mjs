@@ -247,13 +247,15 @@ export function customizeMp(mpDir, id, ops, warnings = []) {
   const lightPrimaryUpper = lightPrimaryLower.toUpperCase();
   const darkPrimaryLower = (id.palette?.dark?.primary || '#60a5fa').toLowerCase();
 
-  // 0. full 模式下优先执行商城等扩展裁剪与自动生成缓存清理
+  // 0. full 模式下优先执行商城等扩展裁剪，并无条件清理可再生 UniApp 自动生成缓存（防残留旧品牌/旧路由）
   const prunedSharedAssets = Array.isArray(id.prunedSharedAssets) ? id.prunedSharedAssets : [];
   if (
     isFull &&
     ((Array.isArray(id.prunedExtensionSpecs) && id.prunedExtensionSpecs.length > 0) || prunedSharedAssets.length > 0)
   ) {
     pruneFrontendExtensionAssets(mpDir, id.prunedExtensionSpecs || [], 'mp', ops, prunedSharedAssets);
+  }
+  if (isFull) {
     for (const cacheRel of ['src/pages.json', 'src/manifest.json', 'src/types/uni-pages.d.ts']) {
       ops.deleteFile(path.join(mpDir, cacheRel));
     }
@@ -437,7 +439,16 @@ export function customizeMp(mpDir, id, ops, warnings = []) {
     ],
     [/atengk\/ateng-solid-mp/g, targetRepoCoord],
     [/atengk\/ateng-solid/g, id.gitOrg ? `${id.gitOrg}/${id.projectSlug}` : `YOUR_ORG/${id.projectSlug}`],
+    [/io\.github\.atengk\.solid/g, id.javaPackage || `com.example.${id.configPrefix}`],
+    [/ateng\.solid/g, id.configPrefix],
+    [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
+    [/ateng-solid-admin-web-vben/g, id.adminWebVbenRepoName || `${id.projectSlug}-admin-web-vben`],
+    [/ateng-solid-admin-web/g, id.adminWebRepoName || `${id.projectSlug}-admin-web`],
+    [/ateng-solid-server/g, id.serverRepoName || `${id.projectSlug}-server`],
+    [/ateng-solid-bootstrap/g, `${id.projectSlug}-bootstrap`],
+    [/ateng-solid-cloud/g, `${id.projectSlug}-cloud`],
     [/ateng-solid-mp/g, id.mpRepoName],
+    [/Ateng Solid 精品商城/g, id.mpAppTitle],
     [/\bAteng Solid\b/g, id.brandShortName],
     [/\bateng-solid\b/g, id.projectSlug],
   ];
@@ -452,7 +463,7 @@ export function customizeMp(mpDir, id, ops, warnings = []) {
     ops.writeText(cliffPath, cliff);
   }
 
-  for (const metaDoc of ['SECURITY.md', 'CONTRIBUTING.md']) {
+  for (const metaDoc of ['SECURITY.md', 'CONTRIBUTING.md', path.join('docs', 'deployment.md')]) {
     const metaPath = path.join(mpDir, metaDoc);
     if (ops.isAlive(metaPath)) {
       ops.writeText(metaPath, safeReplaceWithProtection(ops.readText(metaPath), commonReplacements, { replaceAuthor }));
@@ -472,11 +483,11 @@ export function customizeMp(mpDir, id, ops, warnings = []) {
     }
   }
 
-  // 归档或清理原厂过程文档
-  for (const subDocs of ['adr', 'specs']) {
+  // 归档或清理原厂过程文档与原厂截图目录
+  for (const subDocs of ['adr', 'specs', 'assets']) {
     const dir = path.join(mpDir, 'docs', subDocs);
     if (!fs.existsSync(dir)) continue;
-    if (id.options.keepUpstreamDocs) {
+    if (id.options.keepUpstreamDocs && subDocs !== 'assets') {
       ops.renameDir(dir, path.join(mpDir, 'docs', 'upstream-reference', subDocs));
     } else {
       ops.deleteDir(dir);

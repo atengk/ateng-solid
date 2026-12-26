@@ -112,7 +112,7 @@ test('checks mp anchors, blocks mp local deps and exempts --solid-mp- CSS variab
   fs.mkdirSync(path.join(mpDir, 'src', 'styles'), { recursive: true });
   fs.writeFileSync(
     path.join(mpDir, 'package.json'),
-    '{"dependencies":{"@wot-ui/ui":"^2.6.0","@dcloudio/uni-app":"file:.yalc/@dcloudio/uni-app"}}',
+    '{"dependencies":{"@wot-ui/ui":"^2.6.0","@dcloudio/uni-app":"file:.yalc/uni-app-local"}}',
   );
   fs.writeFileSync(
     path.join(mpDir, 'src', 'styles', 'main.scss'),

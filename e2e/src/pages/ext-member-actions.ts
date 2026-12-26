@@ -665,6 +665,61 @@ async function ensureMpAgreementChecked(mpPage: Page): Promise<void> {
 }
 
 /**
+ * 填充 UniApp H5 / Wot UI v2（`wd-input` / `wd-textarea`）输入控件。
+ * H5 编译产物常将 `placeholder` 渲染为兄弟占位文本节点而非原生 `<input placeholder>` 属性，
+ * 此处优先兼容原生属性，其次按组件容器内的精确占位文本定位其真实输入控件；
+ * 若输入框预先有值导致占位节点隐藏，可通过 `fallbackLocator` 精准兜底。
+ */
+export async function fillWdInputByPlaceholder(
+  mpPage: Page,
+  placeholder: string,
+  value: string,
+  options: { optional?: boolean; fallbackSelector?: string; fallbackIndex?: number } = {},
+): Promise<void> {
+  const nativeField = mpPage.getByPlaceholder(placeholder).first();
+  const wdField = mpPage
+    .locator('.wd-input, .wd-textarea, uni-input, uni-textarea')
+    .filter({ has: mpPage.getByText(placeholder, { exact: true }) })
+    .locator('input, textarea')
+    .first();
+  const fallbackField = options.fallbackSelector
+    ? mpPage.locator(options.fallbackSelector).nth(options.fallbackIndex ?? 0)
+    : null;
+
+  const resolveVisibleField = async () => {
+    const candidates = fallbackField
+      ? [nativeField, wdField, fallbackField]
+      : [nativeField, wdField];
+    for (const candidate of candidates) {
+      if ((await candidate.count()) > 0 && (await candidate.isVisible().catch(() => false))) {
+        return candidate;
+      }
+    }
+    return null;
+  };
+
+  if (options.optional) {
+    const field = await resolveVisibleField();
+    if (field) {
+      await field.fill(value);
+    }
+    return;
+  }
+
+  await expect
+    .poll(async () => (await resolveVisibleField()) !== null, {
+      message: `未找到占位文本为「${placeholder}」的可见输入控件`,
+      timeout: 15_000,
+    })
+    .toBe(true);
+  const field = await resolveVisibleField();
+  if (!field) {
+    throw new Error(`占位文本为「${placeholder}」的可见输入控件在填写前消失`);
+  }
+  await field.fill(value);
+}
+
+/**
  * 在手机视口 H5 登录页勾选协议并完成演示模拟登录（支持自定义手机号与昵称）。
  */
 export async function loginMpByMockThroughUi(
@@ -678,10 +733,16 @@ export async function loginMpByMockThroughUi(
       await expandBtn.click();
     }
     if (options.phone) {
-      await mpPage.getByPlaceholder('可选：自定义 11 位演示手机号').fill(options.phone);
+      await fillWdInputByPlaceholder(mpPage, '可选：自定义 11 位演示手机号', options.phone, {
+        fallbackSelector: '[data-testid="auth-mock-card"] input',
+        fallbackIndex: 0,
+      });
     }
     if (options.nickname) {
-      await mpPage.getByPlaceholder('可选：自定义演示会员昵称').fill(options.nickname);
+      await fillWdInputByPlaceholder(mpPage, '可选：自定义演示会员昵称', options.nickname, {
+        fallbackSelector: '[data-testid="auth-mock-card"] input',
+        fallbackIndex: 1,
+      });
     }
   }
   await ensureMpAgreementChecked(mpPage);
@@ -690,7 +751,13 @@ export async function loginMpByMockThroughUi(
     { timeout: 25_000 },
   );
   await mpPage.getByTestId('auth-mock-submit').click();
-  return unwrapResultResponse<MemberLoginVO>(await loginRespPromise, 'POST /app/auth/mock/login');
+  const loginVo = await unwrapResultResponse<MemberLoginVO>(
+    await loginRespPromise,
+    'POST /app/auth/mock/login',
+  );
+  // 等待前端 applyLoginResult 完成（fetchProfile/fetchCart 及 navigateAfterLogin），避免迟到跳转覆盖后续导航
+  await mpPage.waitForURL((url) => !url.hash.includes('/pages/auth/login'), { timeout: 30_000 });
+  return loginVo;
 }
 
 /**
@@ -702,7 +769,7 @@ export async function loginMpBySmsThroughUi(
   readCodeAfterSend: () => Promise<string>,
 ): Promise<MemberLoginVO> {
   await expect(mpPage.getByTestId('auth-tab-sms')).toBeVisible({ timeout: 15_000 });
-  await mpPage.getByPlaceholder('请输入 11 位手机号').fill(phone);
+  await fillWdInputByPlaceholder(mpPage, '请输入 11 位手机号', phone);
 
   const sendRespPromise = mpPage.waitForResponse(
     (resp) => resp.url().includes('/app/auth/sms/send') && resp.request().method() === 'POST',
@@ -712,7 +779,7 @@ export async function loginMpBySmsThroughUi(
   await unwrapResultResponse<unknown>(await sendRespPromise, 'POST /app/auth/sms/send');
 
   const smsCode = await readCodeAfterSend();
-  await mpPage.getByPlaceholder('请输入短信验证码').fill(smsCode);
+  await fillWdInputByPlaceholder(mpPage, '请输入短信验证码', smsCode);
   await ensureMpAgreementChecked(mpPage);
 
   const loginRespPromise = mpPage.waitForResponse(
@@ -720,7 +787,13 @@ export async function loginMpBySmsThroughUi(
     { timeout: 25_000 },
   );
   await mpPage.getByText('登录 / 注册', { exact: true }).click();
-  return unwrapResultResponse<MemberLoginVO>(await loginRespPromise, 'POST /app/auth/sms/login');
+  const loginVo = await unwrapResultResponse<MemberLoginVO>(
+    await loginRespPromise,
+    'POST /app/auth/sms/login',
+  );
+  // 等待前端 applyLoginResult 完成（fetchProfile/fetchCart 及 navigateAfterLogin），避免迟到跳转覆盖后续导航
+  await mpPage.waitForURL((url) => !url.hash.includes('/pages/auth/login'), { timeout: 30_000 });
+  return loginVo;
 }
 
 /**
@@ -735,10 +808,11 @@ export async function updateMpProfileAndUploadAvatarThroughUi(
   },
 ): Promise<{ profile: MemberProfileVO; avatarUrl: string }> {
   await mpPage.goto(profileUrl, { waitUntil: 'domcontentloaded' });
-  const nickInput = mpPage.getByPlaceholder('请输入会员昵称');
-  await expect(nickInput).toBeVisible({ timeout: 15_000 });
-
-  await nickInput.fill(input.nickname);
+  await expect(mpPage.getByText('保存资料', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await fillWdInputByPlaceholder(mpPage, '请输入会员昵称', input.nickname, {
+    fallbackSelector: '.wd-input input',
+    fallbackIndex: 0,
+  });
   const saveRespPromise = mpPage.waitForResponse(
     (resp) => resp.url().includes('/app/member/profile') && resp.request().method() === 'PUT',
     { timeout: 20_000 },
@@ -814,6 +888,8 @@ export async function assertMpTenantUnavailableFallback(
   mpPage: Page,
   targetUrl: string,
 ): Promise<void> {
+  // 先跳离同源 SPA 文档再进入目标 URL，强制冷启动触发 App.vue onLaunch 重拉 boot-config（仅 hash 变更不会重载）
+  await mpPage.goto('about:blank', { waitUntil: 'domcontentloaded' });
   const bootRespPromise = mpPage.waitForResponse(
     (resp) => resp.url().includes('/app/auth/boot-config') && resp.request().method() === 'GET',
     { timeout: 25_000 },

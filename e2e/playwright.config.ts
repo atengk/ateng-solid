@@ -42,7 +42,8 @@ export default defineConfig({
   retries: 0,
   timeout: 240_000,
   expect: {
-    timeout: 15_000,
+    // 远程中间件高 RTT 下，整页刷新触发路由守卫拉取菜单/权限耗时偏长，放宽断言默认等待窗口
+    timeout: 30_000,
   },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {

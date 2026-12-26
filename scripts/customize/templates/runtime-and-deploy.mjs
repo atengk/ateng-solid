@@ -1261,7 +1261,7 @@ cmd_test() {
   srv_port="$(resolve_server_port)"
   export E2E_WEB_TARGET="$e2e_web_target"
   ${id.keepAdminWeb ? `export E2E_ADMIN_WEB_URL="\${E2E_ADMIN_WEB_URL:-http://localhost:$(resolve_web_port "admin-web")}"` : ''}
-  ${id.keepAdminWebVben ? `export E2E_VBEN_WEB_URL="\${E2E_VBEN_WEB_URL:-http://localhost:$(resolve_web_port "${vbenTarget}")}"` : ''}
+  ${id.keepAdminWebVben ? `export E2E_VBEN_WEB_URL="\${E2E_VBEN_WEB_URL:-http://localhost:$(resolve_web_port "${flags.vbenTarget}")}"` : ''}
   ${id.keepMp ? `export E2E_MP_WEB_URL="\${E2E_MP_WEB_URL:-http://localhost:$(resolve_web_port "mp")}"` : ''}
   export E2E_API_BASE_URL="\${E2E_API_BASE_URL:-http://127.0.0.1:\${srv_port}}"
   ${id.keepCloud ? `export E2E_CLOUD_AUTH_URL="\${E2E_CLOUD_AUTH_URL:-http://127.0.0.1:\${${ep}_AUTH_PORT:-28101}}"\n  export E2E_CLOUD_SYSTEM_URL="\${E2E_CLOUD_SYSTEM_URL:-http://127.0.0.1:\${${ep}_SYSTEM_PORT:-28102}}"` : ''}

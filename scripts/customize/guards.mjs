@@ -290,7 +290,10 @@ function countAnchorsInDir(
       absPosix.includes('/scripts/customize/') ||
       base === 'application-local.yml' ||
       base === 'application-cloud-local.yml' ||
-      base === '.env.local'
+      base === '.env.local' ||
+      relPosix === '/src/pages.json' ||
+      relPosix === '/src/manifest.json' ||
+      relPosix === '/src/types/uni-pages.d.ts'
     ) {
       continue;
     }

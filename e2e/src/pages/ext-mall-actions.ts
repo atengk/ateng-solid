@@ -17,7 +17,7 @@ import {
   navigateMenuOrUrl,
   type AdminWebVariant,
 } from './admin-actions';
-import { loginMpByMockThroughUi } from './ext-member-actions';
+import { fillWdInputByPlaceholder, loginMpByMockThroughUi } from './ext-member-actions';
 import { unwrapResultResponse } from './org-ui-shared';
 
 /**
@@ -58,9 +58,11 @@ async function closeActiveDrawerOrDialog(page: Page, contentLocator?: Locator): 
 }
 
 async function confirmModalAction(page: Page, confirmLabels: string[]): Promise<void> {
-  const container = page
-    .locator('.el-message-box:visible, .ant-modal-confirm:visible, [role="dialog"]:visible')
-    .last();
+  // 优先匹配独立的确认弹窗节点，避免误命中底层仍处于打开状态的详情抽屉（同样带有 role="dialog"）
+  const modalBox = page.locator('.el-message-box:visible, .ant-modal-confirm:visible').last();
+  const fallbackDialog = page.locator('[role="dialog"]:visible').last();
+  const hasModalBox = await modalBox.isVisible({ timeout: 8_000 }).catch(() => false);
+  const container = hasModalBox ? modalBox : fallbackDialog;
   await expect(container).toBeVisible({ timeout: 10_000 });
   for (const label of confirmLabels) {
     const btn = container.getByRole('button', { name: label }).first();
@@ -74,17 +76,42 @@ async function confirmModalAction(page: Page, confirmLabels: string[]): Promise<
 
 async function openMallMenuPageByIndex(page: Page, index: number): Promise<void> {
   const entry = EXT_MALL_ADMIN_MENU_ENTRIES[index]!;
-  const listPromise = page
-    .waitForResponse(
-      (resp) =>
-        resp.url().includes(entry.listApiSubstring) && resp.request().method() === 'GET',
-      { timeout: 15_000 },
-    )
-    .catch(() => null);
+  const isTargetListResp = (resp: { url(): string; request(): { method(): string } }): boolean =>
+    resp.url().includes(entry.listApiSubstring) && resp.request().method() === 'GET';
+  const alreadyOnRoute = page.url().includes(entry.routePath);
+  const listPromise = alreadyOnRoute
+    ? Promise.resolve(null)
+    : page.waitForResponse(isTargetListResp, { timeout: 12_000 }).catch(() => null);
   await navigateMenuOrUrl(page, entry.menuLabel, entry.routePath);
-  await listPromise;
+  const firstResp = await listPromise;
   await expect(page.getByTestId(entry.pageTestId)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId(entry.tableTestId)).toBeVisible({ timeout: 15_000 });
+  // 当页面已停留在目标路由（点击菜单不会再次触发 onActivated）时，显式触发工具栏刷新按钮或搜索按钮以拉取最新数据
+  if (firstResp === null) {
+    const refreshBtn = page
+      .locator(
+        'button[title="刷新"]:visible, button[aria-label="刷新"]:visible, .vxe-toolbar button[title*="刷新"]:visible, .vxe-toolbar .vxe-button--icon:visible',
+      )
+      .or(page.getByRole('button', { name: '刷新', exact: true }))
+      .first();
+    const searchBtn = page
+      .locator('main')
+      .getByRole('button', { name: /^(搜\s*索|查\s*询)$/ })
+      .first();
+    if (await refreshBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      const retryPromise = page
+        .waitForResponse(isTargetListResp, { timeout: 15_000 })
+        .catch(() => null);
+      await refreshBtn.click();
+      await retryPromise;
+    } else if (await searchBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      const retryPromise = page
+        .waitForResponse(isTargetListResp, { timeout: 15_000 })
+        .catch(() => null);
+      await searchBtn.click();
+      await retryPromise;
+    }
+  }
 }
 
 export async function openExtMallBannersPage(page: Page): Promise<void> {
@@ -264,6 +291,7 @@ export async function auditMallAfterSaleThroughUi(
   await openExtMallAfterSalesPage(page);
   const auditBtn = page.getByTestId(`mall-after-sale-audit-btn-${afterSaleId}`);
   const detailBtn = page.getByTestId(`mall-after-sale-detail-btn-${afterSaleId}`);
+  await expect(auditBtn.or(detailBtn).first()).toBeVisible({ timeout: 15_000 });
   const detailPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes(`/admin/ext/mall/after-sales/${afterSaleId}`) &&
@@ -330,13 +358,15 @@ export async function confirmMallAfterSaleReceiveThroughUi(
   afterSaleId: string,
 ): Promise<MallAfterSaleAdminDetailVO> {
   await openExtMallAfterSalesPage(page);
+  const detailBtn = page.getByTestId(`mall-after-sale-detail-btn-${afterSaleId}`);
+  await expect(detailBtn).toBeVisible({ timeout: 15_000 });
   const detailPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes(`/admin/ext/mall/after-sales/${afterSaleId}`) &&
       resp.request().method() === 'GET',
     { timeout: 15_000 },
   );
-  await page.getByTestId(`mall-after-sale-detail-btn-${afterSaleId}`).click();
+  await detailBtn.click();
   await unwrapResultResponse<MallAfterSaleAdminDetailVO>(
     await detailPromise,
     'GET /admin/ext/mall/after-sales/{id}',
@@ -424,7 +454,7 @@ export async function verifyMpProductDetailAndGuestRedirectLoginThroughUi(
       resp.request().method() === 'GET',
     { timeout: 25_000 },
   );
-  await mpPage.goto(detailUrl, { waitUntil: 'domcontentloaded' });
+  await gotoMpUrlFresh(mpPage, detailUrl);
   await detailPromise;
 
   await expect(mpPage.getByText(options.expectedTextBlock)).toBeVisible({ timeout: 15_000 });
@@ -473,6 +503,50 @@ export async function verifyMpProductDetailAndGuestRedirectLoginThroughUi(
   return loginResult;
 }
 
+function extractTenantIdFromUrl(rawUrl: string): string {
+  const [withoutHash, hashPart = ''] = rawUrl.split('#');
+  const hashQueryIndex = hashPart.indexOf('?');
+  if (hashQueryIndex >= 0) {
+    const hashParams = new URLSearchParams(hashPart.slice(hashQueryIndex + 1));
+    const hashTenant = hashParams.get('tenantId')?.trim();
+    if (hashTenant) {
+      return hashTenant;
+    }
+  }
+  const searchIndex = (withoutHash ?? '').indexOf('?');
+  if (searchIndex >= 0) {
+    const searchParams = new URLSearchParams((withoutHash ?? '').slice(searchIndex + 1));
+    const searchTenant = searchParams.get('tenantId')?.trim();
+    if (searchTenant) {
+      return searchTenant;
+    }
+  }
+  return '';
+}
+
+/**
+ * 强力跳转至指定 H5 路由：若显式要求冷启动、目标与当前处于同一 hash 路径或跨门店 `tenantId` 变化，
+ * 先切离至 `about:blank` 强制触发 UniApp `onLoad` / `App.vue onLaunch` 冷启动加载新参数。
+ */
+async function gotoMpUrlFresh(
+  mpPage: Page,
+  targetUrl: string,
+  forceColdStart = false,
+): Promise<void> {
+  const currentUrl = mpPage.url();
+  const currentHashPath = currentUrl.split('#')[1]?.split('?')[0] ?? '';
+  const targetHashPath = targetUrl.split('#')[1]?.split('?')[0] ?? '';
+  const currentTenantId = extractTenantIdFromUrl(currentUrl);
+  const targetTenantId = extractTenantIdFromUrl(targetUrl);
+  const isTenantSwitch = Boolean(
+    targetTenantId && currentTenantId && currentTenantId !== targetTenantId,
+  );
+  if (forceColdStart || (currentHashPath && currentHashPath === targetHashPath) || isTenantSwitch) {
+    await mpPage.goto('about:blank', { waitUntil: 'domcontentloaded' });
+  }
+  await mpPage.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+}
+
 /**
  * 在手机视口 H5 单规格商品详情页通过 UI 点击加购并确认加入购物车。
  */
@@ -486,7 +560,15 @@ export async function addSingleSpecProductToCartThroughUi(
     tenantId,
     id: spuId,
   });
-  await mpPage.goto(detailUrl, { waitUntil: 'domcontentloaded' });
+  const detailPromise = mpPage.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/app/mall/public/products/${spuId}`) &&
+      !resp.url().endsWith('/skus') &&
+      resp.request().method() === 'GET',
+    { timeout: 25_000 },
+  );
+  await gotoMpUrlFresh(mpPage, detailUrl);
+  await detailPromise;
   await expect(mpPage.getByTestId('detail-add-cart')).toBeVisible({ timeout: 15_000 });
 
   const skusPromise = mpPage.waitForResponse(
@@ -518,7 +600,7 @@ export async function checkoutFromCartAndMockPayThroughUi(
   options: { buyerRemark?: string } = {},
 ): Promise<{ order: MallOrderVO; mockPay: MallMockPayResultVO }> {
   const cartUrl = buildMpPageUrl(mpWebUrl, '/#/pages/cart/index', { tenantId });
-  await mpPage.goto(cartUrl, { waitUntil: 'domcontentloaded' });
+  await gotoMpUrlFresh(mpPage, cartUrl);
   const checkoutBtn = mpPage.getByTestId('cart-checkout-btn');
   await expect(checkoutBtn).toBeVisible({ timeout: 15_000 });
 
@@ -535,10 +617,9 @@ export async function checkoutFromCartAndMockPayThroughUi(
   await addressesPromise;
 
   if (options.buyerRemark) {
-    const remarkInput = mpPage.getByPlaceholder('填写配送偏好或其他备注信息');
-    if (await remarkInput.isVisible().catch(() => false)) {
-      await remarkInput.fill(options.buyerRemark);
-    }
+    await fillWdInputByPlaceholder(mpPage, '填写配送偏好或其他备注信息', options.buyerRemark, {
+      optional: true,
+    });
   }
 
   const createOrderPromise = mpPage.waitForResponse(
@@ -593,14 +674,16 @@ export async function applyReturnRefundWithEvidenceThroughUi(
     tenantId,
     orderNo,
   });
-  await mpPage.goto(applyUrl, { waitUntil: 'domcontentloaded' });
+  await gotoMpUrlFresh(mpPage, applyUrl);
   await expect(mpPage.getByTestId('after-sale-apply-submit')).toBeVisible({ timeout: 15_000 });
 
-  await mpPage.getByPlaceholder('点击上方快捷原因或手动输入具体原因').fill(input.reason);
+  await fillWdInputByPlaceholder(mpPage, '点击上方快捷原因或手动输入具体原因', input.reason);
   if (input.description) {
-    await mpPage
-      .getByPlaceholder('请补充描述商品问题或诉求细节，便于商家快速审核')
-      .fill(input.description);
+    await fillWdInputByPlaceholder(
+      mpPage,
+      '请补充描述商品问题或诉求细节，便于商家快速审核',
+      input.description,
+    );
   }
 
   const uploadPromise = mpPage.waitForResponse(
@@ -661,11 +744,11 @@ export async function submitReturnLogisticsThroughUi(
     tenantId,
     afterSaleNo,
   });
-  await mpPage.goto(detailUrl, { waitUntil: 'domcontentloaded' });
+  await gotoMpUrlFresh(mpPage, detailUrl);
   await expect(mpPage.getByTestId('after-sale-return-submit')).toBeVisible({ timeout: 15_000 });
 
-  await mpPage.getByPlaceholder('请输入退货物流公司名称').fill(input.returnCompany);
-  await mpPage.getByPlaceholder('请输入退货快递运单号').fill(input.returnNo);
+  await fillWdInputByPlaceholder(mpPage, '请输入退货物流公司名称', input.returnCompany);
+  await fillWdInputByPlaceholder(mpPage, '请输入退货快递运单号', input.returnNo);
 
   const submitPromise = mpPage.waitForResponse(
     (resp) =>
@@ -696,7 +779,7 @@ export async function confirmOrderReceiveThroughUi(
     tenantId,
     orderNo,
   });
-  await mpPage.goto(detailUrl, { waitUntil: 'domcontentloaded' });
+  await gotoMpUrlFresh(mpPage, detailUrl);
   const confirmBtn = mpPage.getByTestId('order-confirm-receive-btn');
   await expect(confirmBtn).toBeVisible({ timeout: 15_000 });
 
@@ -743,7 +826,7 @@ export async function verifyMpDowngradeToPureMemberThroughUi(
       (resp) => resp.url().includes('/app/auth/boot-config') && resp.request().method() === 'GET',
       { timeout: 25_000 },
     );
-    await mpPage.goto(targetHomeUrl, { waitUntil: 'domcontentloaded' });
+    await gotoMpUrlFresh(mpPage, targetHomeUrl, true);
     const bootResp = await bootRespPromise;
     const bootBody = await unwrapResultResponse<{ mallEnabled: boolean }>(
       bootResp,

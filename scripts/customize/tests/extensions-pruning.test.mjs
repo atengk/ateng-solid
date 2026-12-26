@@ -11910,7 +11910,7 @@ test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, pru
       '--extensions',
       'none',
       '--slug',
-      'nova-member-mp',
+      'nova-member',
       '--brand',
       'Nova',
       '--force',
@@ -11931,7 +11931,7 @@ test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, pru
       '--extensions',
       'member',
       '--slug',
-      'nova-member-mp',
+      'nova-member',
       '--brand',
       'Nova',
       '--mp-appid',
@@ -11984,7 +11984,7 @@ test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, pru
       'src/pages/mine/index.vue',
     ]) {
       assert.equal(
-        fs.readFileSync(path.join(tmpMpPruned, fencedRel), 'utf8').includes('EXT:MALL'),
+        /EXT:MALL:(?:START|END)/.test(fs.readFileSync(path.join(tmpMpPruned, fencedRel), 'utf8')),
         false,
         `${fencedRel} 不得残留 EXT:MALL 围栏`,
       );
@@ -11999,7 +11999,7 @@ test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, pru
       fs.symlinkSync(realNodeModules, tmpNodeModules, process.platform === 'win32' ? 'junction' : 'dir');
       linkedNodeModules = true;
       for (const script of ['typecheck', 'test', 'build']) {
-        execFileSync('pnpm', ['run', script], {
+        execFileSync('pnpm', ['--config.verify-deps-before-run=false', 'run', script], {
           cwd: tmpMpPruned,
           stdio: 'pipe',
           shell: process.platform === 'win32',

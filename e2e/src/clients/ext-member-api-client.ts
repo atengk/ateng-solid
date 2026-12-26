@@ -459,6 +459,13 @@ export class ExtMemberAppApiClient {
     return this.call<MemberSmsSendVO>('POST', '/app/auth/sms/send', { data: input });
   }
 
+  async sendSmsCodeExpectError(
+    input: { phone: string; scene: MemberSmsScene },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError('POST', '/app/auth/sms/send', expectedCodes, { data: input });
+  }
+
   async loginBySms(input: {
     phone: string;
     code: string;

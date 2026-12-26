@@ -81,6 +81,8 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     redis,
     registerCleanup,
   }) => {
+    // 远程中间件延迟较高时，全量扩展 ext=off 探测叠加约 25 次整页 404 路由巡检需宽裕预算
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 900_000 : 720_000);
     if (!e2eConfig.adminPassword) {
       throw new Error(
         '未解析到超级管理员密码，请配置 E2E_ADMIN_PASSWORD 或在本地 application-local.yml 中设置 super-admin-password',
@@ -220,99 +222,31 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     // 同步核验 ext-auth-otp 在 ext=off 纯内核模式下发码接口（匿名 401/404、已登录 404）与短信/邮箱授权模式（100001）均被拒绝
     const anonOtpCtx = await playwrightRequest.newContext();
     registerCleanup(async () => anonOtpCtx.dispose());
-    await verifyOtpExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-    await verifyJobLocalExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-    await verifySocialExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-    await verifyMfaExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-    await verifyOpenPlatformExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-    await verifyScreenExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-    await verifyMessageExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-    await verifyTaskCenterExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-    await verifyAuditDiffExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-
-    await verifySsoServerExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-
-    await verifyWorkflowExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-
-    await verifyPayExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-
-    await verifyDocumentExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-
-    await verifyI18nExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-
-    await verifyAiExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-
-    await verifyMemberExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
-
-    await verifyMallExtOffEndpointsRejected(
-      new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl),
-      adminApi,
-      `${targetVariant} smoke`,
-    );
+    const anonOtpApi = new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl);
+    const extOffProbeLabel = `${targetVariant} smoke`;
+    // 17 项 ext=off 只读接口探测相互独立，按每批 4 个并发以压缩远程高 RTT 耗时并避免单突发撞限流
+    const extOffProbeTasks: Array<() => Promise<void>> = [
+      () => verifyOtpExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyJobLocalExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifySocialExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyMfaExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyOpenPlatformExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyScreenExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyMessageExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyTaskCenterExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyAuditDiffExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifySsoServerExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyWorkflowExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyPayExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyDocumentExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyI18nExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyAiExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyMemberExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyMallExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+    ];
+    for (let i = 0; i < extOffProbeTasks.length; i += 4) {
+      await Promise.all(extOffProbeTasks.slice(i, i + 4).map((task) => task()));
+    }
 
     const adminTokenExists = await redis.exists(`satoken:admin:token:${adminLogin.tokenValue}`, false);
     expect(adminTokenExists, '超管登录令牌应写入 Redis 会话空间').toBe(true);

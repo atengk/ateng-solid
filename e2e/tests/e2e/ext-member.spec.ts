@@ -131,6 +131,33 @@ async function readMemberSmsCodeFromRedis(
   return parseMemberSmsRedisCode(rawValue).code;
 }
 
+/**
+ * 只读轮询等待同号同场景短信发送冷却键自然过期，遵守生产 60s 冷却风控而不篡改 Redis 或引入测试后门。
+ */
+async function waitForMemberSmsCooldown(
+  redis: RedisProbe,
+  scene: MemberSmsScene,
+  tenantId: string,
+  phone: string,
+): Promise<void> {
+  const logicalKey = `member:sms:cooldown:${scene.toLowerCase()}:${tenantId}:${phone}`;
+  await expect
+    .poll(
+      async () => {
+        if (await redis.exists(logicalKey, true)) {
+          return false;
+        }
+        return !(await redis.exists(logicalKey, false));
+      },
+      {
+        timeout: 75_000,
+        intervals: [2_000],
+        message: `等待 Redis 短信发送冷却键 ${logicalKey} 自然过期`,
+      },
+    )
+    .toBe(true);
+}
+
 function buildTestPhone(prefix: '136' | '137' | '138', seedNum: number, salt: number): string {
   const tail = String((seedNum + salt) % 100_000_000).padStart(8, '0');
   return `${prefix}${tail}`;
@@ -146,7 +173,8 @@ test.describe('ext-member C 端会员底座双态全端协同闭环 @ext-member'
     createMpPage,
     registerCleanup,
   }) => {
-    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 540_000 : 360_000);
+    // 两次短信重发需遵守生产 60s 冷却风控，留足自然等待预算
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 720_000 : 540_000);
 
     if (!e2eConfig.adminPassword) {
       throw new Error('未解析到超级管理员密码，请配置 E2E_ADMIN_PASSWORD 或本地 super-admin-password');
@@ -369,18 +397,22 @@ test.describe('ext-member C 端会员底座双态全端协同闭环 @ext-member'
     expect(clientRowBefore?.secret_config_json).not.toContain(mpPlainSecret);
     expect(clientRowBefore?.secret_masked).toBeTruthy();
 
-    // 编辑改名且留空密钥提交 -> 验证库内密文完全保留不变
+    // 编辑改名且留空密钥提交 -> 验证库内仍为 v1 密文且脱敏掩码保持不变（AES-GCM 随机 IV 会刷新密文串，原密钥可用性由下方探活验证）
     await editWechatClientKeepSecretThroughUi(
       page,
       createdClient.id,
       `e2e_微信主小程序_已改_${suffix}`,
       mpPlainSecret,
     );
-    const clientRowAfter = await db.queryOne<{ secret_config_json: string | null }>(
-      'SELECT secret_config_json FROM ext_member_client WHERE id = ? AND deleted = 0',
-      [createdClient.id],
-    );
-    expect(clientRowAfter?.secret_config_json).toBe(clientRowBefore?.secret_config_json);
+    const clientRowAfter = await db.queryOne<{
+      secret_config_json: string | null;
+      secret_masked: string | null;
+    }>('SELECT secret_config_json, secret_masked FROM ext_member_client WHERE id = ? AND deleted = 0', [
+      createdClient.id,
+    ]);
+    expect(clientRowAfter?.secret_config_json).toMatch(/^v1:/);
+    expect(clientRowAfter?.secret_config_json).not.toContain(mpPlainSecret);
+    expect(clientRowAfter?.secret_masked).toBe(clientRowBefore?.secret_masked);
 
     // 探活联动离线微信替身 /cgi-bin/stable_token（forceRefresh=true 且留痕零密钥）
     await probeMemberClientThroughUi(page, createdClient.id);
@@ -472,7 +504,8 @@ test.describe('ext-member C 端会员底座双态全端协同闭环 @ext-member'
     expect(await redis.ttl(appTokenRedisKey, false), 'C 端长会话 TTL 应大于 86400 秒').toBeGreaterThan(
       86_400,
     );
-    expect(smsLogin.expireIn).toBeGreaterThan(86_400);
+    // 全站 Jackson 将 Long 序列化为字符串，按数值比较兼容 number/string 两种形态
+    expect(Number(smsLogin.expireIn)).toBeGreaterThan(86_400);
 
     // 管理端 satoken-admin 无法访问 /app/member/profile（双登录体系隔离）
     const adminAsAppResp = await reqCtx.fetch(
@@ -482,7 +515,13 @@ test.describe('ext-member C 端会员底座双态全端协同闭环 @ext-member'
         headers: { 'satoken-admin': tenantOnAdminLogin.tokenValue, 'X-Tenant-Id': tenantOn.tenantId },
       },
     );
-    expect([401, 403]).toContain(adminAsAppResp.status());
+    // 单体统一以 HTTP 200 + JSON 信封 code=401 返回未登录态，Cloud 网关可能直返 HTTP 401/403，兼容双口径核验
+    const adminAsAppBody = (await adminAsAppResp.json().catch(() => ({}))) as { code?: number };
+    expect(
+      [401, 403].includes(adminAsAppResp.status()) ||
+        (adminAsAppBody.code !== undefined && [401, 403].includes(adminAsAppBody.code)),
+      `satoken-admin 访问 /app/member/profile 应被拒止（401/403），实际 HTTP=${adminAsAppResp.status()} code=${String(adminAsAppBody.code)}`,
+    ).toBe(true);
 
     // 已登录 C 端会话伪造跨租户 X-Tenant-Id 仍强制锁死归属租户
     const lockedProfile = await smsMemberApi.withTenant(tenantB.tenantId).getProfile();
@@ -524,9 +563,12 @@ test.describe('ext-member C 端会员底座双态全端协同闭环 @ext-member'
 
     await kickoutMemberThroughUi(page, smsLogin.memberId);
     await smsMemberApi.getProfileExpectError([401]);
-    expect(await redis.exists(appTokenRedisKey, false), '强退离线后 Redis 令牌应立即移除').toBe(false);
+    // Sa-Token 强退将令牌值覆写为踢下线标记 "-5"（或过期/物理移除为 null）
+    const kickedAppTokenVal = await redis.get(appTokenRedisKey, false);
+    expect(['-5', null], '强退离线后 Redis 令牌应覆写为 "-5" 或清除').toContain(kickedAppTokenVal);
 
-    // 重新登录拿到有效会话后执行停用
+    // 重新登录拿到有效会话后执行停用（先等待上一轮 LOGIN 短信冷却自然过期，避免触发 127019）
+    await waitForMemberSmsCooldown(redis, 'LOGIN', tenantOn.tenantId, smsPhone);
     await anonAppBase.withTenant(tenantOn.tenantId).sendSmsCode({ phone: smsPhone, scene: 'LOGIN' });
     const reloginCode = await readMemberSmsCodeFromRedis(redis, 'LOGIN', tenantOn.tenantId, smsPhone);
     const smsRelogin = await anonAppBase
@@ -537,17 +579,11 @@ test.describe('ext-member C 端会员底座双态全端协同闭环 @ext-member'
       .withTenant(tenantOn.tenantId)
       .withSession(smsRelogin.tokenValue)
       .getProfileExpectError([401]);
-    await anonAppBase.withTenant(tenantOn.tenantId).sendSmsCode({ phone: smsPhone, scene: 'LOGIN' });
-    const disabledLoginCode = await readMemberSmsCodeFromRedis(
-      redis,
-      'LOGIN',
-      tenantOn.tenantId,
-      smsPhone,
-    );
+    // 停用会员后，服务端在短信 LOGIN 发码前置阶段（先于冷却检查）即拦截返回 127002
     await anonAppBase
       .withTenant(tenantOn.tenantId)
-      .loginBySmsExpectError(
-        { phone: smsPhone, code: disabledLoginCode },
+      .sendSmsCodeExpectError(
+        { phone: smsPhone, scene: 'LOGIN' },
         [EXT_MEMBER_CODES.MEMBER_DISABLED],
       );
     await toggleMemberStatusThroughUi(page, smsLogin.memberId, 0);

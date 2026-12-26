@@ -134,7 +134,8 @@ test.describe('ext-mall 精简示范精品商城双态全端协同交易售后�
     createMpPage,
     registerCleanup,
   }) => {
-    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 660_000 : 480_000);
+    // 远程中间件 3~4s RTT 下整条双端交易售后闭环实测约 8~9 分钟，留足总预算同时保留单步紧凑超时
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 900_000 : 720_000);
 
     if (!e2eConfig.adminPassword) {
       throw new Error('未解析到超级管理员密码，请配置 E2E_ADMIN_PASSWORD 或本地 super-admin-password');
@@ -142,7 +143,11 @@ test.describe('ext-mall 精简示范精品商城双态全端协同交易售后�
 
     const reqCtx = await playwrightRequest.newContext();
     const anonCtx = await playwrightRequest.newContext();
+    const buyer1Ctx = await playwrightRequest.newContext();
+    const buyer2Ctx = await playwrightRequest.newContext();
     registerCleanup(async () => {
+      await buyer2Ctx.dispose();
+      await buyer1Ctx.dispose();
       await anonCtx.dispose();
       await reqCtx.dispose();
     });
@@ -150,6 +155,10 @@ test.describe('ext-mall 精简示范精品商城双态全端协同交易售后�
     const baseApi = new SolidApiClient(reqCtx, e2eConfig.apiBaseUrl);
     const anonMallBase = new ExtMallAppApiClient(anonCtx, e2eConfig.apiBaseUrl);
     const anonMemberBase = new ExtMemberAppApiClient(anonCtx, e2eConfig.apiBaseUrl);
+    const buyer1MallBase = new ExtMallAppApiClient(buyer1Ctx, e2eConfig.apiBaseUrl);
+    const buyer1MemberBase = new ExtMemberAppApiClient(buyer1Ctx, e2eConfig.apiBaseUrl);
+    const buyer2MallBase = new ExtMallAppApiClient(buyer2Ctx, e2eConfig.apiBaseUrl);
+    const buyer2MemberBase = new ExtMemberAppApiClient(buyer2Ctx, e2eConfig.apiBaseUrl);
     const pngBytes = createMinimalPngBytes();
 
     // ==================== 阶段 0：Cloud 零信任、9 表物理核验、双租户与默认 MOCK 商户 ====================
@@ -453,26 +462,26 @@ test.describe('ext-mall 精简示范精品商城双态全端协同交易售后�
       mockPhone: buyer1Phone,
       mockNickname: `e2e_买家甲_${suffix}`,
     });
-    const buyer1Mall = anonMallBase
+    const buyer1Mall = buyer1MallBase
       .withTenant(tenantMallOn.tenantId)
       .withSession(buyer1Login.tokenValue);
     registerCleanup(async () => {
-      await anonMemberBase
+      await buyer1MemberBase
         .withTenant(tenantMallOn.tenantId)
         .withSession(buyer1Login.tokenValue)
         .logout()
         .catch(() => {});
     });
 
-    const buyer2Login = await anonMemberBase.withTenant(tenantMallOn.tenantId).loginByMock({
+    const buyer2Login = await buyer2MemberBase.withTenant(tenantMallOn.tenantId).loginByMock({
       phone: buyer2Phone,
       nickname: `e2e_买家乙_${suffix}`,
     });
-    const buyer2Mall = anonMallBase
+    const buyer2Mall = buyer2MallBase
       .withTenant(tenantMallOn.tenantId)
       .withSession(buyer2Login.tokenValue);
     registerCleanup(async () => {
-      await anonMemberBase
+      await buyer2MemberBase
         .withTenant(tenantMallOn.tenantId)
         .withSession(buyer2Login.tokenValue)
         .logout()
@@ -601,6 +610,7 @@ test.describe('ext-mall 精简示范精品商城双态全端协同交易售后�
       expectedPayAmount: '99.00',
       clientOrderToken: dupToken,
     });
+    // POST /app/mall/orders 叠加底座 @Idempotent（窗口内返 40003）与业务 clientOrderToken（300s 内返 128024），双层防重均合法拦截
     await buyer1Mall.createOrderExpectError(
       {
         source: 'DIRECT_BUY',
@@ -610,7 +620,7 @@ test.describe('ext-mall 精简示范精品商城双态全端协同交易售后�
         expectedPayAmount: '99.00',
         clientOrderToken: dupToken,
       },
-      [EXT_MALL_CODES.ORDER_DUPLICATE_SUBMIT],
+      [EXT_MALL_CODES.ORDER_DUPLICATE_SUBMIT, 40003],
     );
     const canceledDup = await buyer1Mall.cancelOrder(dupFirstOrder.orderNo);
     expect(canceledDup.status).toBe('CLOSED');
