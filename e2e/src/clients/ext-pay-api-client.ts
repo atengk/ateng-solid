@@ -30,6 +30,7 @@ export type PayReconcileHandleStatus = 'PENDING' | 'AUTO_FIXED' | 'HANDLED' | 'I
 
 export interface PayMerchantPublicConfig {
   appId?: string | null;
+  appPayAppId?: string | null;
   mchId?: string | null;
   merchantSerialNumber?: string | null;
   verifyMode?: 'PUBLIC_KEY' | 'AUTO_CERT' | string | null;

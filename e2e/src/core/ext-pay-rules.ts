@@ -1,4 +1,4 @@
-import { createHmac, generateKeyPairSync } from 'node:crypto';
+import { createHmac, createVerify, generateKeyPairSync } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { buildZipArchive } from './zip-archive';
 
@@ -358,4 +358,125 @@ export function assertRawNotifyNotResultEnvelope(
       throw new Error(`${label} 回调应答疑似被 Result<T> 通用信封误包装: ${trimmed}`);
     }
   }
+}
+
+export interface AlipayAppOrderStringInspection {
+  appId: string;
+  signType: string;
+  sign: string;
+  outTradeNo: string;
+  totalAmount: string;
+  timeExpire: string;
+  signatureVerified: true;
+}
+
+const ALIPAY_TIME_EXPIRE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+
+/**
+ * 零公网校验支付宝 `APP` 支付（`alipay.trade.app.pay`）`orderString`：
+ * 核对 `method`/`sign_type=RSA2`/`app_id`/`biz_content`（含 `time_expire` 严格匹配 `yyyy-MM-dd HH:mm:ss`，非 RFC3339），
+ * 并按支付宝 ASCII 键升序待签原文规约使用临时 RSA-2048 公钥完成 `RSA-SHA256` 验签。
+ *
+ * @param orderString 后端本地加签返回的调起串
+ * @param expected    预期商户 appId、支付单号、两位小数金额及 SPKI 公钥 PEM
+ * @return 解析与验签通过摘要
+ * @throws {Error} 任一字段缺失、格式越界或 RSA2 验签失败时抛出
+ */
+export function verifyAlipayAppOrderString(
+  orderString: string,
+  expected: {
+    appId: string;
+    outTradeNo: string;
+    totalAmount: string;
+    spkiPublicKeyPem: string;
+  },
+): AlipayAppOrderStringInspection {
+  const trimmed = orderString.trim();
+  if (!trimmed) {
+    throw new Error('支付宝 APP orderString 不能为空');
+  }
+
+  const params = new URLSearchParams(trimmed);
+  const method = params.get('method') ?? '';
+  const signType = params.get('sign_type') ?? '';
+  const appId = params.get('app_id') ?? '';
+  const sign = params.get('sign') ?? '';
+  const bizContentRaw = params.get('biz_content') ?? '';
+
+  if (method !== 'alipay.trade.app.pay') {
+    throw new Error(`支付宝 orderString method 预期 alipay.trade.app.pay，实际 "${method}"`);
+  }
+  if (signType !== 'RSA2') {
+    throw new Error(`支付宝 orderString sign_type 预期 RSA2，实际 "${signType}"`);
+  }
+  if (appId !== expected.appId) {
+    throw new Error(`支付宝 orderString app_id 预期 "${expected.appId}"，实际 "${appId}"`);
+  }
+  if (!sign.trim()) {
+    throw new Error('支付宝 orderString sign 不能为空');
+  }
+  if (!bizContentRaw.trim()) {
+    throw new Error('支付宝 orderString biz_content 不能为空');
+  }
+
+  let bizContent: Record<string, unknown>;
+  try {
+    bizContent = JSON.parse(bizContentRaw) as Record<string, unknown>;
+  } catch (err) {
+    throw new Error(`支付宝 orderString biz_content 非合法 JSON: ${bizContentRaw}`, {
+      cause: err,
+    });
+  }
+
+  const outTradeNo = String(bizContent.out_trade_no ?? '');
+  const totalAmount = String(bizContent.total_amount ?? '');
+  const timeExpire = String(bizContent.time_expire ?? '');
+  if (outTradeNo !== expected.outTradeNo) {
+    throw new Error(
+      `支付宝 biz_content.out_trade_no 预期 "${expected.outTradeNo}"，实际 "${outTradeNo}"`,
+    );
+  }
+  if (totalAmount !== expected.totalAmount) {
+    throw new Error(
+      `支付宝 biz_content.total_amount 预期 "${expected.totalAmount}"，实际 "${totalAmount}"`,
+    );
+  }
+  if (
+    !ALIPAY_TIME_EXPIRE_PATTERN.test(timeExpire) ||
+    timeExpire.includes('T') ||
+    timeExpire.includes('Z')
+  ) {
+    throw new Error(
+      `支付宝 biz_content.time_expire 必须严格匹配 yyyy-MM-dd HH:mm:ss（非 RFC3339），实际 "${timeExpire}"`,
+    );
+  }
+
+  // 支付宝 RSA2 待签原文：除 sign 外全部非空 decoded 参数按 key ASCII 码点升序以 & 拼接
+  const signingEntries: Array<[string, string]> = [];
+  for (const [key, value] of params.entries()) {
+    if (key === 'sign' || value === '') {
+      continue;
+    }
+    signingEntries.push([key, value]);
+  }
+  signingEntries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const signingContent = signingEntries.map(([key, value]) => `${key}=${value}`).join('&');
+
+  const verifier = createVerify('RSA-SHA256');
+  verifier.update(signingContent, 'utf8');
+  verifier.end();
+  const signatureVerified = verifier.verify(expected.spkiPublicKeyPem, sign, 'base64');
+  if (!signatureVerified) {
+    throw new Error('支付宝 APP orderString RSA2 (RSA-SHA256) 本地验签未通过');
+  }
+
+  return {
+    appId,
+    signType,
+    sign,
+    outTradeNo,
+    totalAmount,
+    timeExpire,
+    signatureVerified: true,
+  };
 }

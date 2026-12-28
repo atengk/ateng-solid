@@ -481,6 +481,7 @@ export interface MallOrderPreviewVO {
   totalQty: number;
   payAvailable: boolean;
   mockPayEnabled: boolean;
+  availablePayChannels?: Array<MallPayChannelType | string>;
 }
 
 export interface MallOrderCreateInput {
@@ -519,6 +520,7 @@ export interface MallOrderVO {
   createTime: string;
   payAvailable: boolean;
   mockPayEnabled: boolean;
+  availablePayChannels?: Array<MallPayChannelType | string>;
   items: MallOrderItemVO[];
   latestAfterSale?: MallOrderAfterSaleSummaryVO | null;
 }

@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { AdminLoginResponse } from '../clients/api-client';
+import type { PayMerchantDetailVO } from '../clients/ext-pay-api-client';
+import { assertPayMerchantNoPlainSecretLeak } from '../core/ext-pay-rules';
 import {
   fillTestIdInput,
   navigateMenuOrUrl,
@@ -284,4 +286,206 @@ export async function verifyPayRemainingTabsThroughUi(
   await expect(page.getByTestId('pay-reconcile-batch-table')).toBeVisible();
   await expect(page.getByTestId('pay-reconcile-trigger-btn')).toBeVisible();
   await expect(page.getByTestId('pay-reconcile-upload-btn')).toBeVisible();
+}
+
+async function resolveAppPayAppIdInput(drawer: Locator): Promise<Locator> {
+  const host = drawer.getByTestId('pay-merchant-wechat-app-pay-appid-input');
+  await expect(host).toBeVisible({ timeout: 10_000 });
+  const isNativeInput = await host.evaluate((el) => el.tagName.toLowerCase() === 'input');
+  return isNativeInput ? host : host.locator('input').first();
+}
+
+async function clickMerchantEditBtn(page: Page, merchantId: string): Promise<void> {
+  // 借助带稳定 data-testid 的“轮换”按钮锚定同一行操作区，兼容 Element Plus 与 VxeTable 固定右侧列
+  const rotateBtn = page
+    .locator(`[data-testid="pay-merchant-rotate-token-btn-${merchantId}"]:visible`)
+    .first();
+  await expect(rotateBtn).toBeVisible({ timeout: 15_000 });
+  const editBtn = rotateBtn
+    .locator('..')
+    .locator('button')
+    .filter({ hasText: /^\s*编\s*辑\s*$/ })
+    .first();
+  await expect(editBtn).toBeVisible({ timeout: 10_000 });
+  await editBtn.click();
+}
+
+async function selectPayMerchantChannel(
+  page: Page,
+  variant: AdminWebVariant,
+  drawer: Locator,
+  optionLabel: string,
+): Promise<void> {
+  if (variant === 'admin-web-vben') {
+    const trigger = drawer.getByTestId('pay-merchant-channel-select');
+    await expect(trigger).toBeVisible({ timeout: 10_000 });
+    await trigger.click();
+    const option = page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: optionLabel })
+      .first();
+    await expect(option).toBeVisible({ timeout: 10_000 });
+    await option.click();
+    return;
+  }
+
+  // 自研端 PayMerchantFormDrawer.vue 渠道下拉无 data-testid，通过表单项标题定位 el-select
+  const trigger = drawer
+    .locator('.el-form-item')
+    .filter({ hasText: '支付渠道类型' })
+    .locator('.el-select')
+    .first();
+  await expect(trigger).toBeVisible({ timeout: 10_000 });
+  await trigger.click();
+  const option = page
+    .locator('.el-select-dropdown:visible .el-select-dropdown__item')
+    .filter({ hasText: optionLabel })
+    .first();
+  await expect(option).toBeVisible({ timeout: 10_000 });
+  await option.click();
+}
+
+/**
+ * 在双轨管理端商户抽屉编辑 `WECHAT_PAY` 商户的可选 `appPayAppId`，
+ * 校验留空编辑不丢失既有敏感凭据、零明文泄漏与再次打开抽屉回显一致。
+ *
+ * @param page    Playwright 页面实例
+ * @param variant 目标管理端形态
+ * @param input   目标商户主键、预期原值、新值与防泄漏原始密钥锚点
+ * @return 更新后的商户详情视图
+ */
+export async function updateWechatMerchantAppPayAppIdThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  input: {
+    merchantId: string;
+    expectedInitialAppPayAppId: string;
+    nextAppPayAppId: string;
+    secretValuesToGuard: readonly string[];
+  },
+): Promise<PayMerchantDetailVO> {
+  const detailRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/pay/merchants/${input.merchantId}`) &&
+      resp.request().method() === 'GET',
+    { timeout: 15_000 },
+  );
+  await clickMerchantEditBtn(page, input.merchantId);
+  const initialDetail = await unwrapResultResponse<PayMerchantDetailVO>(
+    await detailRespPromise,
+    `${variant} 读取微信商户详情`,
+  );
+  assertPayMerchantNoPlainSecretLeak(
+    initialDetail,
+    input.secretValuesToGuard,
+    `${variant} 编辑态读取微信商户详情`,
+  );
+
+  const drawer = page.getByTestId('pay-merchant-drawer');
+  await expect(drawer).toBeVisible({ timeout: 10_000 });
+  await expect(drawer.getByTestId('pay-merchant-readonly-meta')).toBeVisible({ timeout: 10_000 });
+
+  const appPayInput = await resolveAppPayAppIdInput(drawer);
+  await expect(appPayInput).toHaveValue(input.expectedInitialAppPayAppId);
+  await appPayInput.fill(input.nextAppPayAppId);
+
+  const updateRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/pay/merchants/${input.merchantId}`) &&
+      resp.request().method() === 'PUT',
+    { timeout: 20_000 },
+  );
+  await drawer.getByTestId('pay-merchant-submit-btn').click();
+  const updated = await unwrapResultResponse<PayMerchantDetailVO>(
+    await updateRespPromise,
+    `${variant} 更新微信商户 appPayAppId`,
+  );
+  expect(updated.publicConfig?.appPayAppId).toBe(input.nextAppPayAppId);
+  expect(updated.secretStatus.privateKeyPemConfigured).toBe(true);
+  expect(updated.secretStatus.apiV3KeyConfigured).toBe(true);
+  expect(updated.secretStatus.wechatPayPublicKeyConfigured).toBe(true);
+  assertPayMerchantNoPlainSecretLeak(
+    updated,
+    input.secretValuesToGuard,
+    `${variant} 更新微信商户回执`,
+  );
+  await expect(drawer).toBeHidden({ timeout: 10_000 });
+
+  // 再次打开编辑抽屉核验持久化回显
+  const echoDetailPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/pay/merchants/${input.merchantId}`) &&
+      resp.request().method() === 'GET',
+    { timeout: 15_000 },
+  );
+  await clickMerchantEditBtn(page, input.merchantId);
+  await unwrapResultResponse<PayMerchantDetailVO>(
+    await echoDetailPromise,
+    `${variant} 二次读取微信商户回显`,
+  );
+  await expect(drawer).toBeVisible({ timeout: 10_000 });
+  const echoInput = await resolveAppPayAppIdInput(drawer);
+  await expect(echoInput).toHaveValue(input.nextAppPayAppId);
+  await closeActiveDrawer(page, drawer);
+  return updated;
+}
+
+/**
+ * 在双轨管理端新增商户抽屉先填写微信 `appPayAppId`，再依次切换至非微信渠道（`ALIPAY` -> `MOCK`），
+ * 断言输入框隐藏、提交载荷及持久化响应均自动置空/不透传 `appPayAppId`。
+ *
+ * @param page    Playwright 页面实例
+ * @param variant 目标管理端形态
+ * @param input   残留值测试样本与拟创建的非默认 `MOCK` 商户标识
+ * @return 创建成功的 `MOCK` 商户详情视图
+ */
+export async function verifyNonWechatChannelClearsAppPayAppIdThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  input: {
+    staleAppPayAppId: string;
+    merchantName: string;
+    merchantCode: string;
+  },
+): Promise<PayMerchantDetailVO> {
+  await page.getByTestId('pay-merchant-add-btn').click();
+  const drawer = page.getByTestId('pay-merchant-drawer');
+  await expect(drawer).toBeVisible({ timeout: 10_000 });
+
+  const appPayInput = await resolveAppPayAppIdInput(drawer);
+  await appPayInput.fill(input.staleAppPayAppId);
+
+  await selectPayMerchantChannel(page, variant, drawer, '支付宝');
+  await expect(drawer.getByTestId('pay-merchant-wechat-app-pay-appid-input')).toHaveCount(0);
+
+  await selectPayMerchantChannel(page, variant, drawer, 'MOCK 模拟');
+  await expect(drawer.getByTestId('pay-merchant-wechat-app-pay-appid-input')).toHaveCount(0);
+
+  await drawer.locator('input[placeholder*="商城直连微信主商户"]').first().fill(input.merchantName);
+  await drawer.locator('input[placeholder*="wechat_main"]').first().fill(input.merchantCode);
+
+  const createRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().endsWith('/admin/ext/pay/merchants') && resp.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  await drawer.getByTestId('pay-merchant-submit-btn').click();
+  const createResp = await createRespPromise;
+  const payload = createResp.request().postDataJSON() as {
+    channelType?: string;
+    publicConfig?: Record<string, unknown>;
+  } | null;
+  expect(
+    payload?.publicConfig?.appPayAppId ?? null,
+    `${variant} 切至非微信渠道后提交载荷应自动置空/剥离 appPayAppId`,
+  ).toBeNull();
+
+  const created = await unwrapResultResponse<PayMerchantDetailVO>(
+    createResp,
+    `${variant} 新增 MOCK 商户校验 appPayAppId 置空`,
+  );
+  expect(created.channelType).toBe('MOCK');
+  expect(created.publicConfig?.appPayAppId ?? null).toBeNull();
+  await expect(drawer).toBeHidden({ timeout: 10_000 });
+  return created;
 }
