@@ -59,10 +59,10 @@
   - `/public/ext/i18n/**`：公开语种与词条包下发端点（由 `ext-i18n` 挂载并标注 `@Anonymous`，网关纳入 `exclude-paths` 并排除加解密/验签，兼顾未登录平台基线与已登录携带 `satoken-admin` 合并租户覆写及 `ETag`/`304` 条件缓存）；
   - `/public/ext/pay/notify/**`：统一商业支付异步通知端点（由 `ext-pay` 挂载并标注 `@Anonymous` 与高熵 24 位 `notifyToken`，网关纳入 `anonymous-only-paths` + 排除加解密/验签 + `ApiKeyResolver` 限流 + 下游 `ateng.boot.web.xss.exclude-urls` 保障原始回调体与签名头字节零篡改）；
   - `/.well-known/**` 与 `/oauth2/**`：标准 OAuth 2.0 / OIDC 1.0 Core 协议端点（由 `ext-sso-server-auth` 挂载于 `cloud-auth` 承载，网关全部纳入 `anonymous-only-paths` 纯匿名清洗且排除加解密/验签，按客户端策略执行动态 CORS 校验；SPA 授权确认页固定为 `/sso/consent` 避免前端反代冲突）；
-  - `/app/**`：C 端消费端独占前缀（`loginType = "app"`、请求头 `satoken-app`、可选 `X-Mp-App-Id`；网关与下游分别经路径级 `allow-header-paths` / `allow-anonymous-header-paths` 放行匿名游客无感 `X-Tenant-Id`，登录态强制锁死会员归属租户并由 `TenantAvailabilityInterceptor` 实时守卫 `101005`；包含 `/app/auth/**`、`/app/member/**` 与 `/app/mall/**`）；
+  - `/app/**`：C 端消费端独占前缀（服务 `ateng-solid-mp` 小程序/H5 与 `ateng-solid-app` Flutter 双原生 App；`loginType = "app"`、请求头 `satoken-app`、无冲突客户端标识头 `X-Client-App-Id` / `X-Client-Channel` 且向下兼容 `X-Mp-App-Id`，严禁复用网关已占用的 `X-App-Id` / `X-App-Key`；网关与下游分别经路径级 `allow-header-paths` / `allow-anonymous-header-paths` 放行匿名游客无感 `X-Tenant-Id`，登录态强制锁死会员归属租户并由 `TenantAvailabilityInterceptor` 实时守卫 `101005`；包含 `/app/auth/**`、`/app/member/**` 与 `/app/mall/**`）；
   - `/portal/**`：远期规划预留端前缀。
 - **全端默认端口段速查**（完整规范、增量步长与 `SOLID_SERVER_PORT` 兼容约定见根仓 `docs/adr/0009-unified-low-conflict-port-scheme.md`）：
-  - 前端开发/预览 `280xx`：`admin-web` 默认 **`28000`**、`admin-web-vben` 默认 **`28001`**、`ateng-solid-mp` H5 默认 **`28002`**（`28003+` 预留其它端）；
+  - 前端开发/预览 `280xx`：`admin-web` 默认 **`28000`**、`admin-web-vben` 默认 **`28001`**、`ateng-solid-mp` H5 默认 **`28002`**（`ateng-solid-app` 为纯原生双端直连 `28100` 不占 `28003`，`28003+` 完整预留 `portal-web` 等 Web 端）；
   - 后端业务 HTTP `281xx`：`bootstrap` 单体与 `cloud-gateway` 对称共用 **`28100`**、`cloud-auth` **`28101`**、`cloud-system` **`28102`**（`28110+` 预留 `ext-*`/`biz-*`）；
   - 后端 `prod` 管理口 `291xx`（`+1000`）：**`29100`**（单体/网关）、**`29101`**（认证）、**`29102`**（系统）；
   - 后端 Dubbo Triple `301xx`（`+2000`）：`cloud-system` **`30102`**（`dev` CORS 默认放行 `localhost`/`127.0.0.1:${SOLID_DEV_WEB_PORT:28000}`）。
@@ -71,7 +71,7 @@
 ### 4.2 请求头与超管切租户安全边界
 - `satoken-admin`：管理端独立鉴权头。
 - `satoken-app`：C 端消费端独立鉴权头（对应 `loginType = "app"`，与 `satoken-admin` 物理隔离；长会话通过原生 `sa-token.dynamic-active-timeout: true` 按 Token 覆盖实现）。
-- `X-Mp-App-Id`：微信小程序端应用标识请求头（供 `/app/auth/**` 与 `ext-member` 执行独立/平台聚合无感租户与客户端路由解析）。
+- `X-Client-App-Id` / `X-Client-Channel`（及可选 `X-App-Platform` / `X-App-Version`）：C 端多终端通用客户端标识与渠道请求头（避开网关开放平台已占用的 `X-App-Id` / `X-App-Key`），供 `/app/auth/**` 与 `ext-member` 执行独立品牌 App / 平台聚合门店无感多租户解析及三态版本检查；既有 `X-Mp-App-Id` 保持 100% 向下兼容（自动按 `WECHAT_MP` 解析）。
 - `X-Tenant-Id`：工作租户头（默认 `"0"`）。管理端普通租户用户登录态下后端强制锁定会话归属租户并忽略伪造头，仅平台租户（`tenant_id = 0`）且具备 `super_admin` 角色允许受控切换视角；C 端 `/app/**` 仅匿名游客允许按路径级白名单传递合法可用 `X-Tenant-Id`，已登录会员强制锁定会话归属租户。
 - `X-Trace-Id`：链路追踪标识（与 `Result.traceId` 双向对齐）。
 

@@ -1,7 +1,7 @@
 # ADR-0004: “独立通用底座 + 零补丁上层框架”双生演进模型与双阶门禁
 
-- **状态**：`Accepted`（`2026-11-26` 修订：废除“未发版禁编码/禁提交 `dev`”，确立“`dev` 本地协同放行 + `main`/发版锁版硬门禁”；`2026-11-29` 演进注记：见 [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) 对纯 VBen 平行管理端 `ateng-solid-admin-web-vben` 的 `ateng-ui` 门禁豁免边界；`2026-12-24` 演进注记：见 [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) 对 `ateng-solid-mp` 小程序端的前端 `ateng-ui` 门禁豁免与后端 `ateng-boot-wechat-mp` 下沉边界）
-- **日期**：2026-11-20（修订：`2026-11-26`；演进注记：`2026-11-29`、`2026-12-24`）
+- **状态**：`Accepted`（`2026-11-26` 修订：废除“未发版禁编码/禁提交 `dev`”，确立“`dev` 本地协同放行 + `main`/发版锁版硬门禁”；`2026-11-29` 演进注记：见 [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) 对纯 VBen 平行管理端 `ateng-solid-admin-web-vben` 的 `ateng-ui` 门禁豁免边界；`2026-12-24` 演进注记：见 [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) 对 `ateng-solid-mp` 小程序端的前端 `ateng-ui` 门禁豁免与后端 `ateng-boot-wechat-mp` 下沉边界；`2026-12-26` 演进注记：见 [`ADR-0014`](./0014-cross-platform-native-app-architecture.md) 对 `ateng-solid-app` Flutter 双原生端的前端 `ateng-ui` 门禁豁免与后端 `ateng-boot` `B92`/`B93` 下沉边界）
+- **日期**：2026-11-20（修订：`2026-11-26`；演进注记：`2026-11-29`、`2026-12-24`、`2026-12-26`）
 - **作者**：Ateng
 - **影响范围**：`ateng-solid` 全工作区、子工程定位及与 `ateng-boot` / `ateng-cloud` / `ateng-ui` 的协同研发流程
 
@@ -19,7 +19,9 @@
 >
 > **2026-11-29 平行端豁免注记（[`ADR-0010`](./0010-dual-admin-web-vben-architecture.md)）**：新增的 VBen 生态版管理后台 `ateng-solid-admin-web-vben` 彻底脱离 `@atengk/{core,vue,element-plus}` 并采用纯 VBen v5 + `antdv-next` 技术栈，因此**显式豁免本文确立的 `ateng-ui` 试金石与 `yalc` 门禁**（仍严格遵循后端 `/admin/**` 跨端契约与工作区编码/文档规范）；既有 `ateng-solid-admin-web` 与后端 `ateng-solid-server` 的底层零补丁与双阶锁版门禁 100% 保持不变。
 >
-> **2026-12-24 小程序端豁免注记（[`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md)）**：规划建设的移动端小程序仓 `ateng-solid-mp` 基于 UniApp（`unibest` Detach 仅留 `mp-weixin + h5` + `Wot UI v2` + `UnoCSS`）运行于非 DOM 小程序生态，**显式豁免前端 `ateng-ui` 试金石与 `yalc` 门禁**；但其后端微信小程序协议能力仍严格受本 ADR 约束，通用协议下沉至 `ateng-boot`（规划 `ateng-boot-wechat-mp`）并在 `main`/Release 阶段执行正式版锁版验收。
+> **2026-12-24 小程序端豁免注记（[`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md)）**：已落地的移动端小程序仓 `ateng-solid-mp` 基于 UniApp（`unibest` Detach 仅留 `mp-weixin + h5` + `Wot UI v2` + `UnoCSS`）运行于非 DOM 小程序生态，**显式豁免前端 `ateng-ui` 试金石与 `yalc` 门禁**；但其后端微信小程序协议能力仍严格受本 ADR 约束，通用协议下沉至 `ateng-boot`（`ateng-boot-wechat-mp`）并在 `main`/Release 阶段执行正式版锁版验收。
+>
+> **2026-12-26 原生 App 端豁免注记（[`ADR-0014`](./0014-cross-platform-native-app-architecture.md)）**：规划建设的跨平台原生 App 仓 `ateng-solid-app` 基于 Flutter（Dart 3，Android + iOS 双原生端），彻底脱离 Web/DOM 与 `@atengk/*`，**显式豁免前端 `ateng-ui` 试金石与 `yalc` 门禁**（仍严格受跨端契约、编码注释与 1:1 文档规范约束）；其后端支付与三方认证协议继续严守本 ADR 零补丁红线，通用能力下沉至 `ateng-boot`（`B92` / `B93`）并在 `main`/Release 阶段执行正式版锁版验收。
 
 ---
 

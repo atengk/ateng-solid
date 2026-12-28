@@ -36,7 +36,8 @@
 | **第二阶段 Wave 3 (P0)**（`ext-auth-mfa` / `ext-open-platform` / `ext-screen` / `ext-message`） | **B51~B61** (`#1218`~`#1232`)、**C14~C18** (`#215`~`#219`)、**U24~U29** (`#395`~`#400`) | 🟢 **已正式锁版** | [Wave 3 (P0) 架构总蓝图](./phase2-wave3-p0-extensions-blueprint.md) 已定稿（[`#198`](https://github.com/atengk/ateng-solid/issues/198)）；22 项通用议题均已随三底座正式版发布并关单 | `ateng-boot v1.2.2` / `ateng-cloud v1.2.0` / `ateng-ui v1.2.0` 已发布并完成上层正式锁版 |
 | **第二阶段 Wave 3 (P1)**（`ext-task-center` / `ext-workflow` / `ext-audit-diff` / `ext-sso-server`） | **B62~B72**（`#1233`~`#1241`、`#1254`、`#1255`）、**C19~C21** (`#220`~`#222`)、**U31~U36** (`#402`~`#407`) | 🟢 **已正式锁版** | [Wave 3 (P1) 架构总蓝图](./phase2-wave3-p1-extensions-blueprint.md) 已定稿（[`#237`](https://github.com/atengk/ateng-solid/issues/237)）；20 项通用议题（含 `#1255`）均已随三底座正式版发布并关单 | `ateng-boot v1.2.2` / `ateng-cloud v1.2.0` / `ateng-ui v1.2.0` 已发布并完成上层正式锁版 |
 | **第二阶段 Wave 3 (P2)**（`ext-ai` / `ext-document` / `ext-i18n` / `ext-pay`） | **B73~B86**（`#1257`~`#1279`）、**C22~C25** (`#223`~`#226`)、**U38~U45** (`#409`~`#416`) | 🟢 **已正式锁版** | [Wave 3 (P2) 架构总蓝图](./phase2-wave3-p2-extensions-blueprint.md) 已定稿（[`#279`](https://github.com/atengk/ateng-solid/issues/279)）；三底座通用改造（含 `#417~#419`）均已随正式版发布并关单 | `ateng-boot v1.2.2` / `ateng-cloud v1.2.0` / `ateng-ui v1.2.0` 已发布并完成上层正式锁版 |
-| **第三阶段（移动端小程序 `ateng-solid-mp` + `ext-member` / `ext-mall`）** | **B90** (`#1285`)、**B91** (`#1286`)、**C26** (`#227`)（`ateng-ui` 零改造） | 🟢 **本地 `-SNAPSHOT` 验真就绪 · 解锁 `Spec 11A`** | [第三阶段小程序与 C 端扩展架构蓝图](./phase3-mobile-mini-program-blueprint.md) 与 [`ADR-0013`](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) 已审定定稿；双底座均已于隔离副本无痕安装本地 `1.2.3-SNAPSHOT` / `1.2.1-SNAPSHOT` 并经 `javap` 验真，已全面解锁 `Spec 11A` 详规与 `dev` 编码联调 | `ateng-boot` / `ateng-cloud` 递进正式发布并完成上层正式锁版 |
+| **第三阶段（移动端小程序 `ateng-solid-mp` + `ext-member` / `ext-mall`）** | **B90** (`#1285`)、**B91** (`#1286`)、**C26** (`#227`)（`ateng-ui` 零改造） | 🟢 **本地 `-SNAPSHOT` 验真就绪 · `Spec 11A~11D` 已交付** | [第三阶段小程序与 C 端扩展架构蓝图](./phase3-mobile-mini-program-blueprint.md) 与 [`ADR-0013`](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) 已全期工程收口；双底座均已于隔离副本无痕安装本地 `1.2.3-SNAPSHOT` / `1.2.1-SNAPSHOT` | `ateng-boot` / `ateng-cloud` 递进正式发布并完成上层正式锁版 |
+| **第四阶段（跨平台原生 App `ateng-solid-app` + 最小后端增量）** | **B92** (`#1291`)、**B93** (`#1292`)、**B94** (`#1293`，核心加固联动)（`ateng-cloud` / `ateng-ui` 零架构缺口） | 🟢 **本地 `-SNAPSHOT` & `yalc` 验真就绪** | [第四阶段原生 App 架构总蓝图](./phase4-app-blueprint.md) 与 [`ADR-0014`](../adr/0014-cross-platform-native-app-architecture.md) 已审定定稿；`B92`/`B93`/`B94` 与核心加固已刷新本地 `ateng-boot:1.2.3-SNAPSHOT`（`626b93b8`）与 `ateng-cloud:1.2.1-SNAPSHOT`（`777084a`），`ateng-ui` 11 个被消费包已自 `dev`（`a1aaea7`）经 `pnpm pack` + `yalc` 刷新接入 `ateng-solid-admin-web` 并全绿通过四合一门禁 | `dev` 分支已全绿解封；合入 `main` 前待 `ateng-boot` / `ateng-cloud` / `ateng-ui` 递进正式发布并锁版 |
 
 ---
 
@@ -827,6 +828,37 @@
 - **关联议题**：[`atengk/ateng-boot#1286`](https://github.com/atengk/ateng-boot/issues/1286)（服务 `/app/**` C 端游客多租户无感路由）
 - **准入纪律**：**严禁通过全局开启 `allow-anonymous-header=true` 放宽 `/admin/**` 安全防线，亦严禁在上层自写低优先级拦截器覆写 `TenantContextHolder`**。
 - **核实状态**：- [x] `ateng-boot dev` 已闭环实现并关闭 Issue（[`atengk/ateng-boot#1286`](https://github.com/atengk/ateng-boot/issues/1286)，提交 `211b1f8f`；已于隔离副本无痕刷新至本地 `1.2.3-SNAPSHOT` 并经 `javap` 验真 `getAllowAnonymousHeaderPaths`/`setAllowAnonymousHeaderPaths`，合入 `main` 前待发正式版锁版）
+
+---
+
+### [B92] 高优先级 / 通用增强（第四阶段 / `Spec 12A` 前置 · `ateng-boot dev` 已闭环并刷新本地 `1.2.3-SNAPSHOT` 就绪）：`ateng-boot-pay` `UnifiedPayRequest` 新增可选 `appId` 并在 `PayTemplate` 微信收单分支透传覆写
+
+- **源码锚点**：`ateng-boot-pay/.../UnifiedPayRequest.java#L27`、`PayTemplate.java#L100-L117`、`WechatPayRequest.java#L41`、`WechatPayTemplate.java#L442,#L583,#L717,#L847,#L937`
+- **已落地通用改造**：在统一收单入参 `UnifiedPayRequest` 增加可选 `appId` 字段并在 `PayTemplate#pay` 微信分支透传至既有 `WechatPayRequest.appId`（由既有 `WechatPayTemplate#resolveAppId` 生效），留空时 100% 向后兼容回退商户默认 `appId`；使同一微信直连商户号 `mchId` 无需重复录入私钥与证书即可同时服务小程序 `JSAPI` 与原生 App `APP` 收单。
+- **关联议题**：[`atengk/ateng-boot#1291`](https://github.com/atengk/ateng-boot/issues/1291)（服务第四阶段 `ext-pay` / `ext-mall` 微信 `JSAPI` + `APP` 双端共存）
+- **准入纪律**：**严禁在 `ext-pay` 绕过 `PayTemplate` 直接强转内部客户端，亦严禁强制租户重复录入相同私钥的双商户记录兜底**。
+- **核实状态**：- [x] `ateng-boot dev` 已闭环实现并关闭 Issue（[`atengk/ateng-boot#1291`](https://github.com/atengk/ateng-boot/issues/1291)，提交 `233071e6`；已于隔离副本无痕刷新至本地 `1.2.3-SNAPSHOT` 并经 `javap` 验真 `UnifiedPayRequest#getAppId`/`setAppId`，合入 `main` 前待发正式版锁版）
+
+---
+
+### [B93] 极高优先级 / 通用增强（第四阶段 / `Spec 12A` 前置 · `ateng-boot dev` 已闭环并刷新本地 `1.2.3-SNAPSHOT` 就绪）：`ateng-boot-social` 补齐微信 App `directExchangeUser`、Apple 登录与令牌吊销适配器及多 `SocialAppConfigProvider` 链式解析
+
+- **源码锚点**：`ateng-boot-social/.../SocialOAuthProvider.java#L82-L105`、`WechatOpenOAuthProvider.java#L29`、`OidcJwsVerifier.java#L32`、`SocialAppFactory.java#L59-L76`
+- **已落地通用改造**：① `WechatOpenOAuthProvider` 覆写 `directExchangeUser` 支持移动 App 授权 `code` 跳过 `state`/`redirect_uri` 直换 `openid`/`unionid`/用户资料；② 新增通用 `AppleOAuthProvider`（`providerType = "APPLE"`），基于纯 JDK 17 `OidcJwsVerifier` + `OidcMetadataManager` 验签原生 `identityToken`、支持 `ES256`（`.p8` 私钥）`private_key_jwt` 动态签发 `client_secret`、以 `authorizationCode` 换取 `refresh_token` 并实现 `revokeToken` 调用 Apple `auth/revoke`（支持端点覆盖供离线测试，严禁日志与 `toString()` 泄漏私钥）；③ `SocialAppFactory#getAppConfig` 将单一 `getIfAvailable()` 升级为 `orderedStream()` 链式遍历，消除同进程多业务域配置供给器共存时的 `NoUniqueBeanDefinitionException` 冲突。
+- **关联议题**：[`atengk/ateng-boot#1292`](https://github.com/atengk/ateng-boot/issues/1292)（服务第四阶段 `ext-member` 微信 App 登录、Sign in with Apple 对等合规与注销令牌吊销）
+- **准入纪律**：**严禁在 `ext-member-storage` 手写临时微信 App HTTP 客户端或复制 JWKS/ES256 验签补丁绕过 `ateng-boot-social`**。
+- **核实状态**：- [x] `ateng-boot dev` 已闭环实现并关闭 Issue（[`atengk/ateng-boot#1292`](https://github.com/atengk/ateng-boot/issues/1292)，提交 `ffb0a854`；已于隔离副本无痕刷新至本地 `1.2.3-SNAPSHOT` 并经 `javap` 验真 `WechatOpenOAuthProvider#directExchangeUser`、`AppleOAuthProvider#directExchangeUser`/`revokeToken` 与 `SocialAppFactory`，合入 `main` 前待发正式版锁版）
+
+---
+
+### [B94] 高优先级 / 通用增强（核心加固兼容性联调发现 · `ateng-boot dev` 已闭环并刷新本地 `1.2.3-SNAPSHOT` 就绪）：`ateng-boot-web` `@Idempotent` 自动指纹支持有界流式 `MultipartFile` 内容摘要防重
+
+- **源码锚点**：`ateng-boot-web/.../idempotent/aspect/IdempotentAspect.java`、`IdempotentProperties.java`
+- **现状与缺口**：`ateng-boot-web` 加固提交 `d9f854d8` 将 `@Idempotent(key = ...)` SpEL 全面收敛至 `SpelUtil` 只读安全沙箱（正确阻断 `T(...)` 任意类加载防 RCE），但 `IdempotentAspect#shouldSkipFingerprintArg` 仍直接跳过 `MultipartFile` / `MultipartFile[]`，导致文件上传端点（如批量导入）既无法使用 `T(...)` 计算文件内容指纹，也无法直接采用自动请求指纹区分不同文件或同名不同内容文件。
+- **已落地通用改造**：① 在 `IdempotentProperties` 新增强类型 `DataSize maxMultipartFingerprintSize`（默认 `4MB`，`0B` 禁用内容摘要，原生 Spring `Validator` 校验非空且非负）；② 在 `IdempotentAspect` 自动请求指纹中纳管 `MultipartFile` / `MultipartFile[]` / 含文件集合：始终拼入规范化 `originalFilename`、`size` 与 `contentType`，在体积未超限时以 8KB 分块有界流式计算 `SHA-256`（超限、设为 `0B` 或读流异常平滑降级为元数据指纹、防 OOM 且不破坏下游读流）；③ 上层 `SysUserImportExportController#importUsers` 已净切为声明式 `@Idempotent(prefix = "user:import:")` 并移除手工 `buildImportIdempotentKey`。
+- **关联议题**：[`atengk/ateng-boot#1293`](https://github.com/atengk/ateng-boot/issues/1293)
+- **准入纪律**：**严禁在上层移除 `@Idempotent` 改写手写 `IdempotentKeyStore` 锁补丁，亦严禁退化为仅按文件名+体积（丢失租户/用户与同长异内容区分）绕过**。
+- **核实状态**：- [x] `ateng-boot dev` 已闭环实现并关闭 Issue（[`atengk/ateng-boot#1293`](https://github.com/atengk/ateng-boot/issues/1293)，提交 `626b93b8`，远端 `Java CI` Run `#52192685259` Java 17 & Java 21 全绿；已于隔离副本无痕刷新本地 `1.2.3-SNAPSHOT`，`ateng-solid-server` `IdempotentMockMvcTest` 全绿，合入 `main` 前待发正式版锁版）
 
 ---
 
