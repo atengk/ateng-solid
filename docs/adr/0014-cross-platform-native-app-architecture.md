@@ -1,9 +1,9 @@
 # ADR-0014: 跨平台原生 App 架构 (`ateng-solid-app`)、Flutter 双原生选型与最小后端增量决策
 
-- **状态**：`Accepted`（第四阶段架构总蓝图定稿基线；上游底座通用增强 `B92` `#1291` / `B93` `#1292` 已于 `ateng-boot dev` 闭环并无痕刷新本地 `1.2.3-SNAPSHOT` 验真就绪，已解锁 `Spec 12A ~ 12D` 按序实施）
-- **日期**：`2026-12-26`
+- **状态**：`Accepted`（第四阶段架构总蓝图定稿基线；`B92` `#1291` / `B93` `#1292` 已于 `ateng-boot dev` 闭环并刷新本地 `1.2.3-SNAPSHOT`，`Spec 12A ~ 12C` 已完成工程交付、`ateng-solid-app` 已独立建仓，收官详规 [`Spec 12D`](../specs/phase4-spec12d-e2e-and-customize.md) 已定稿待拆单实施）
+- **日期**：`2026-12-26`（修订：`2026-12-28`）
 - **作者**：`Ateng`
-- **关联模块**：`ateng-solid` 根工作区、`ateng-solid-app`（规划独立子仓）、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/README.md)、[`ateng-solid-mp`](../../ateng-solid-mp/README.md)、[`e2e`](../../e2e/README.md)（[`第四阶段架构蓝图`](../specs/phase4-app-blueprint.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0002`](./0002-multi-tenant-bigint-and-package-model.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](./0009-unified-low-conflict-port-scheme.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md)）
+- **关联模块**：`ateng-solid` 根工作区、[`ateng-solid-app`](../../ateng-solid-app/README.md)、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/README.md)、[`ateng-solid-mp`](../../ateng-solid-mp/README.md)、[`e2e`](../../e2e/README.md)（[`第四阶段架构蓝图`](../specs/phase4-app-blueprint.md) · [`Spec 12D`](../specs/phase4-spec12d-e2e-and-customize.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0002`](./0002-multi-tenant-bigint-and-package-model.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](./0009-unified-low-conflict-port-scheme.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md)）
 
 ---
 
@@ -77,7 +77,8 @@
 ## 4. 对上下游与既有 ADR 的影响
 
 - **[`ADR-0004`](./0004-foundation-driven-framework-coevolution.md)**：追加 `2026-12-26` 演进注记，明确 `ateng-solid-app` 豁免前端 `ateng-ui` / `yalc` 门禁，同时后端支付与社交协议继续严守 `ateng-boot` 通用下沉与 `main` 锁版门禁。
-- **[`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md)**：后续 `Spec 12D` 落地脱壳 `SCHEMA_VERSION = '1.4'` 时同步增量登记 `appVariant`、`single-app`、`adapters/app.mjs` 与 `APP_ANCHORS`。
+- **[`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md)**：已随 [`Spec 12D`](../specs/phase4-spec12d-e2e-and-customize.md) 详规定稿同步增量登记脱壳 `SCHEMA_VERSION = '1.4'`、`appVariant`、`single-app`、`adapters/app.mjs`、`APP_ANCHORS` 及 `guards.mjs` 5 项 Dart/原生缺口补齐。
+- **[`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md)**：已随 [`Spec 12D`](../specs/phase4-spec12d-e2e-and-customize.md) 详规定稿同步增量登记原生 App 聚合离线社交协议替身、`--suite app` 零模拟器/零 H5 双切片及非 `prod` 短重认证窗口验收边界。
 - **[`ADR-0009`](./0009-unified-low-conflict-port-scheme.md)**：追加 `2026-12-26` 演进注记，明确原生 `ateng-solid-app` 复用 `28100` 后端入口、不占用 `28003 ~ 28099` Web 预留号段。
 - **[`docs/agents/contracts.md`](../agents/contracts.md)**：增补无冲突多端客户端请求头 `X-Client-App-Id` / `X-Client-Channel`（向下兼容 `X-Mp-App-Id`）及可选 `X-App-Platform` / `X-App-Version`，明确 `/app/**` 同步覆盖 `ateng-solid-app` 原生双端。
 - **[`CONTEXT-MAP.md`](../../CONTEXT-MAP.md)**：更新 `ateng-solid-app` 规划定位、Flutter 技术栈与前端底座豁免边界。
