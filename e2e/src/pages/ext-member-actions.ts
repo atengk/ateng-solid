@@ -3,6 +3,8 @@ import type { AdminLoginResponse, PageResult, SolidApiClient } from '../clients/
 import type {
   MemberAdminDetailVO,
   MemberAdminPageItemVO,
+  MemberAppVersionPlatform,
+  MemberAppVersionVO,
   MemberClientProbeVO,
   MemberClientVO,
   MemberLoginVO,
@@ -20,6 +22,7 @@ import {
   fillTestIdInput,
   filterPageByPlaceholder,
   navigateMenuOrUrl,
+  resolveInputLocator,
   waitForLoginConfigResponse,
   type AdminWebVariant,
 } from './admin-actions';
@@ -143,6 +146,18 @@ export async function verifyMemberExtOffEndpointsRejected(
         `${contextLabel} 网关匿名访问受保护路径 ${protectedPath} 应直返 401，实际 HTTP=${gwRaw.status()} code=${String(gwBody.code)}`,
       ).toBe(true);
     }
+
+    const gwDeleteRaw = await anonApi.fetchRaw('POST', '/app/member/account/delete', {
+      data: { confirmed: true },
+    });
+    const gwDeleteBody = (await gwDeleteRaw.json().catch(() => ({}))) as {
+      code?: number;
+      msg?: string;
+    };
+    expect(
+      gwDeleteRaw.status() === 401 || gwDeleteBody.code === 401,
+      `${contextLabel} 网关匿名访问受保护路径 POST /app/member/account/delete 应直返 401，实际 HTTP=${gwDeleteRaw.status()} code=${String(gwDeleteBody.code)}`,
+    ).toBe(true);
   }
 }
 
@@ -235,6 +250,18 @@ export async function verifyMallExtOffEndpointsRejected(
         `${contextLabel} 网关匿名访问受保护路径 ${protectedPath} 应直返 401，实际 HTTP=${gwRaw.status()} code=${String(gwBody.code)}`,
       ).toBe(true);
     }
+
+    const gwDeleteRaw = await anonApi.fetchRaw('POST', '/app/member/account/delete', {
+      data: { confirmed: true },
+    });
+    const gwDeleteBody = (await gwDeleteRaw.json().catch(() => ({}))) as {
+      code?: number;
+      msg?: string;
+    };
+    expect(
+      gwDeleteRaw.status() === 401 || gwDeleteBody.code === 401,
+      `${contextLabel} 网关匿名访问受保护路径 POST /app/member/account/delete 应直返 401，实际 HTTP=${gwDeleteRaw.status()} code=${String(gwDeleteBody.code)}`,
+    ).toBe(true);
   }
 }
 
@@ -920,4 +947,358 @@ export async function assertMpTenantUnavailableFallback(
   await expect(mpPage.getByText('门店暂不可用')).toBeVisible({ timeout: 15_000 });
   await expect(mpPage.getByText('重新加载')).toBeVisible({ timeout: 10_000 });
   expect(mpPage.url(), '101005 兜底视图严禁循环跳转登录页').not.toContain('/pages/auth/login');
+}
+
+// ==============================================================================
+// 双轨管理端 66200 四渠道终端与 66300 原生 App 三态版本发布 UI 动作（Spec 12A / 12D）
+// ==============================================================================
+
+const MEMBER_CLIENT_CHANNEL_LABELS = {
+  WECHAT_MP: '微信小程序',
+  WECHAT_APP: '微信 App',
+  APPLE: 'Apple 登录',
+  MOBILE_APP: '原生 App 壳',
+} as const;
+
+export type MemberClientChannelType = keyof typeof MEMBER_CLIENT_CHANNEL_LABELS;
+
+async function selectMemberDropdownOption(
+  page: Page,
+  variant: AdminWebVariant,
+  testId: string,
+  optionLabel: string,
+): Promise<void> {
+  const trigger = page.getByTestId(testId);
+  await expect(trigger).toBeVisible({ timeout: 10_000 });
+  await trigger.click();
+  const optionSelector =
+    variant === 'admin-web-vben'
+      ? '.ant-select-dropdown:visible .ant-select-item-option'
+      : '.el-select-dropdown:visible .el-select-dropdown__item';
+  const option = page.locator(optionSelector).filter({ hasText: optionLabel }).first();
+  await expect(option).toBeVisible({ timeout: 10_000 });
+  await option.click();
+}
+
+async function fillMemberNumberInput(page: Page, testId: string, value: number): Promise<void> {
+  const input = await resolveInputLocator(page, testId);
+  await input.fill(String(value));
+  await input.blur();
+}
+
+async function selectMemberRadioOption(
+  page: Page,
+  testId: string,
+  optionLabel: string,
+): Promise<void> {
+  const group = page.getByTestId(testId);
+  await expect(group).toBeVisible({ timeout: 10_000 });
+  await group.getByText(optionLabel, { exact: true }).click();
+}
+
+/**
+ * 在双轨管理端 `66200` 新增四渠道任意类型终端应用，并断言响应体与列表视图零明文密钥/私钥泄漏。
+ */
+export async function createMemberClientByChannelThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  input: {
+    channelType: MemberClientChannelType;
+    clientName: string;
+    appId: string;
+    appSecret?: string;
+    appleTeamId?: string;
+    appleKeyId?: string;
+    applePrivateKeyPem?: string;
+    applePrivateKeySecretAnchor?: string;
+    platformShared?: boolean;
+  },
+): Promise<MemberClientVO> {
+  await page.getByTestId('member-client-add-btn').click();
+  const drawer = page.getByTestId('member-client-form-drawer');
+  await expect(drawer).toBeVisible({ timeout: 10_000 });
+
+  if (input.channelType !== 'WECHAT_MP') {
+    await selectMemberDropdownOption(
+      page,
+      variant,
+      'member-client-channel-select',
+      MEMBER_CLIENT_CHANNEL_LABELS[input.channelType],
+    );
+  }
+
+  await fillTestIdInput(page, 'member-client-name-input', input.clientName);
+  await fillTestIdInput(page, 'member-client-appid-input', input.appId);
+
+  if (input.channelType === 'MOBILE_APP') {
+    await expect(page.getByTestId('member-client-mobile-app-hint')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId('member-client-secret-input')).toHaveCount(0);
+    await expect(page.getByTestId('member-client-apple-pem-input')).toHaveCount(0);
+  } else if (input.channelType === 'APPLE') {
+    await expect(page.getByTestId('member-client-apple-hint')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId('member-client-secret-input')).toHaveCount(0);
+    if (input.appleTeamId) {
+      await fillTestIdInput(page, 'member-client-apple-team-id-input', input.appleTeamId);
+    }
+    if (input.appleKeyId) {
+      await fillTestIdInput(page, 'member-client-apple-key-id-input', input.appleKeyId);
+    }
+    if (input.applePrivateKeyPem) {
+      await fillTestIdInput(page, 'member-client-apple-pem-input', input.applePrivateKeyPem);
+    }
+  } else if (input.appSecret) {
+    await fillTestIdInput(page, 'member-client-secret-input', input.appSecret);
+  }
+
+  if (input.platformShared) {
+    const sharedSwitch = page.getByTestId('member-client-platform-shared-switch');
+    await expect(sharedSwitch).toBeVisible({ timeout: 5_000 });
+    await sharedSwitch.click();
+  }
+
+  const createRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().endsWith('/admin/ext/member/clients') && resp.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  await page.getByTestId('member-client-submit-btn').click();
+  const created = await unwrapResultResponse<MemberClientVO>(
+    await createRespPromise,
+    'POST /admin/ext/member/clients',
+  );
+
+  const leakAnchor = input.appSecret ?? input.applePrivateKeySecretAnchor ?? '';
+  if (leakAnchor) {
+    assertMemberClientSecretNeverLeaked(created, leakAnchor, `新增 ${input.channelType} 响应`);
+  }
+  await expect(drawer).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByTestId(`member-client-edit-btn-${created.id}`)).toBeVisible({
+    timeout: 15_000,
+  });
+  if (leakAnchor) {
+    const tableText = await page.getByTestId('member-clients-table').innerText();
+    assertMemberClientSecretNeverLeaked(tableText, leakAnchor, `终端应用列表文本(${input.channelType})`);
+  }
+  return created;
+}
+
+/**
+ * 在双轨管理端 `66200` 编辑 `APPLE` 终端应用，保持 `.p8` 私钥留空提交并校验掩码保留且零明文泄漏。
+ */
+export async function editAppleClientKeepPrivateKeyThroughUi(
+  page: Page,
+  clientId: string,
+  newClientName: string,
+  originalPrivateKeySecretAnchor: string,
+): Promise<MemberClientVO> {
+  const detailRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/member/clients/${clientId}`) &&
+      resp.request().method() === 'GET',
+    { timeout: 15_000 },
+  );
+  await page.getByTestId(`member-client-edit-btn-${clientId}`).click();
+  const detail = await unwrapResultResponse<MemberClientVO>(
+    await detailRespPromise,
+    'GET /admin/ext/member/clients/{id}',
+  );
+  assertMemberClientSecretNeverLeaked(detail, originalPrivateKeySecretAnchor, '编辑态 Apple 详情响应');
+
+  const drawer = page.getByTestId('member-client-form-drawer');
+  await expect(drawer).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('member-client-apple-pem-masked')).toBeVisible({ timeout: 10_000 });
+  const drawerText = await drawer.innerText();
+  assertMemberClientSecretNeverLeaked(drawerText, originalPrivateKeySecretAnchor, 'Apple 编辑抽屉文本');
+
+  await fillTestIdInput(page, 'member-client-name-input', newClientName);
+  const updateRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/member/clients/${clientId}`) &&
+      resp.request().method() === 'PUT',
+    { timeout: 20_000 },
+  );
+  await page.getByTestId('member-client-submit-btn').click();
+  const updated = await unwrapResultResponse<MemberClientVO>(
+    await updateRespPromise,
+    'PUT /admin/ext/member/clients/{id}',
+  );
+  assertMemberClientSecretNeverLeaked(updated, originalPrivateKeySecretAnchor, '更新态 Apple 响应');
+  expect(updated.clientName).toBe(newClientName);
+  expect(updated.secretMasked).toBeTruthy();
+  await expect(drawer).toBeHidden({ timeout: 10_000 });
+  return updated;
+}
+
+/**
+ * 导航进入后台 `66300` 原生 App 版本发布页并等待列表首刷完成。
+ */
+export async function openExtMemberVersionsPage(page: Page): Promise<void> {
+  const listPromise = page
+    .waitForResponse(
+      (resp) =>
+        resp.url().includes('/admin/ext/member/versions/page') && resp.request().method() === 'GET',
+      { timeout: 15_000 },
+    )
+    .catch(() => null);
+  await navigateMenuOrUrl(page, '版本发布', '/ext/member/versions');
+  await listPromise;
+  await expect(page.getByTestId('ext-member-versions-page')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('member-versions-table')).toBeVisible({ timeout: 15_000 });
+}
+
+/**
+ * 在双轨管理端 `66300` 新增原生 App 版本记录（支持草稿/直接发布）。
+ */
+export async function createAppVersionThroughUi(
+  page: Page,
+  input: {
+    platform: MemberAppVersionPlatform;
+    versionName: string;
+    versionCode: number;
+    minSupportedCode: number;
+    downloadUrl: string;
+    status?: 0 | 1;
+    updateLog?: string;
+    remark?: string;
+  },
+): Promise<MemberAppVersionVO> {
+  await page.getByTestId('member-version-add-btn').click();
+  const dialog = page.getByTestId('member-version-form-dialog');
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+
+  await selectMemberRadioOption(
+    page,
+    'member-version-platform-group',
+    input.platform === 'IOS' ? 'iOS' : 'Android',
+  );
+  await fillTestIdInput(page, 'member-version-name-input', input.versionName);
+  await fillMemberNumberInput(page, 'member-version-code-input', input.versionCode);
+  await fillMemberNumberInput(page, 'member-version-min-code-input', input.minSupportedCode);
+  await fillTestIdInput(page, 'member-version-url-input', input.downloadUrl);
+
+  if (input.status !== undefined) {
+    await selectMemberRadioOption(
+      page,
+      'member-version-status-group',
+      input.status === 0 ? '已发布' : '草稿/下线',
+    );
+  }
+  if (input.updateLog !== undefined) {
+    await fillTestIdInput(page, 'member-version-log-input', input.updateLog);
+  }
+  if (input.remark !== undefined) {
+    await fillTestIdInput(page, 'member-version-remark-input', input.remark);
+  }
+
+  const createRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().endsWith('/admin/ext/member/versions') && resp.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  await page.getByTestId('member-version-submit-btn').click();
+  const created = await unwrapResultResponse<MemberAppVersionVO>(
+    await createRespPromise,
+    'POST /admin/ext/member/versions',
+  );
+  await expect(dialog).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByTestId(`member-version-edit-btn-${created.id}`)).toBeVisible({
+    timeout: 15_000,
+  });
+  return created;
+}
+
+/**
+ * 在双轨管理端 `66300` 编辑既有原生 App 版本记录。
+ */
+export async function editAppVersionThroughUi(
+  page: Page,
+  versionId: string,
+  patch: {
+    versionName?: string;
+    versionCode?: number;
+    minSupportedCode?: number;
+    downloadUrl?: string;
+    updateLog?: string;
+    remark?: string;
+  },
+): Promise<MemberAppVersionVO> {
+  const detailRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/member/versions/${versionId}`) &&
+      resp.request().method() === 'GET',
+    { timeout: 15_000 },
+  );
+  await page.getByTestId(`member-version-edit-btn-${versionId}`).click();
+  await unwrapResultResponse<MemberAppVersionVO>(
+    await detailRespPromise,
+    'GET /admin/ext/member/versions/{id}',
+  );
+
+  const dialog = page.getByTestId('member-version-form-dialog');
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+
+  if (patch.versionName !== undefined) {
+    await fillTestIdInput(page, 'member-version-name-input', patch.versionName);
+  }
+  if (patch.versionCode !== undefined) {
+    await fillMemberNumberInput(page, 'member-version-code-input', patch.versionCode);
+  }
+  if (patch.minSupportedCode !== undefined) {
+    await fillMemberNumberInput(page, 'member-version-min-code-input', patch.minSupportedCode);
+  }
+  if (patch.downloadUrl !== undefined) {
+    await fillTestIdInput(page, 'member-version-url-input', patch.downloadUrl);
+  }
+  if (patch.updateLog !== undefined) {
+    await fillTestIdInput(page, 'member-version-log-input', patch.updateLog);
+  }
+  if (patch.remark !== undefined) {
+    await fillTestIdInput(page, 'member-version-remark-input', patch.remark);
+  }
+
+  const updateRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/member/versions/${versionId}`) &&
+      resp.request().method() === 'PUT',
+    { timeout: 20_000 },
+  );
+  await page.getByTestId('member-version-submit-btn').click();
+  const updated = await unwrapResultResponse<MemberAppVersionVO>(
+    await updateRespPromise,
+    'PUT /admin/ext/member/versions/{id}',
+  );
+  await expect(dialog).toBeHidden({ timeout: 10_000 });
+  return updated;
+}
+
+/**
+ * 在双轨管理端 `66300` 切换应用版本发布/下线状态（发布态额外断言删除按钮禁用）。
+ */
+export async function toggleAppVersionStatusThroughUi(
+  page: Page,
+  versionId: string,
+  targetStatus: 0 | 1,
+): Promise<MemberAppVersionVO> {
+  await page.getByTestId(`member-version-publish-btn-${versionId}`).click();
+  const statusRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/member/versions/${versionId}/status`) &&
+      resp.request().method() === 'PUT',
+    { timeout: 20_000 },
+  );
+  await confirmModalAction(
+    page,
+    targetStatus === 0 ? ['确认发布', '确定'] : ['确认下线', '确定'],
+  );
+  const updated = await unwrapResultResponse<MemberAppVersionVO>(
+    await statusRespPromise,
+    'PUT /admin/ext/member/versions/{id}/status',
+  );
+  expect(updated.status).toBe(targetStatus);
+  if (targetStatus === 0) {
+    await expect(page.getByTestId(`member-version-delete-btn-${versionId}`)).toBeDisabled({
+      timeout: 10_000,
+    });
+  }
+  return updated;
 }
