@@ -1,6 +1,6 @@
 # 第四阶段详细实施规格 — Spec 12C：`ateng-solid-app` 精简精品商城（`EXT:MALL` 13 页）与原生支付闭环
 
-> **文档状态**：`已定稿 · 待审定拆单执行`（追踪规格单：[`atengk/ateng-solid#376`](https://github.com/atengk/ateng-solid/issues/376)；依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；上游前置 `Spec 12A` 后端契约与 `Spec 12B` 纯会员合规骨架均已就绪，已完成 `ateng-solid-app/CONTEXT.md` 领域词汇表同步）。
+> **文档状态**：`已完成工程交付与 1:1 文档收口`（追踪规格单：[`atengk/ateng-solid#376`](https://github.com/atengk/ateng-solid/issues/376)，实施工单 `#377 ~ #382` 全部闭环；按 `/implement-fast` 开发策略本阶段未执行全量 `flutter test` 与本地真连冒烟、未监控远端 CI，相关门禁由 CI 或推送前本地执行 `flutter test --exclude-tags live-backend` 与 `flutter test -P live` 验收）。
 >
 > **上游蓝图、ADR 与一手调研真源**：
 > - [第四阶段跨平台原生 App 架构总蓝图](./phase4-app-blueprint.md)
@@ -12,7 +12,7 @@
 > - [跨端通信协议与数据契约规范](../agents/contracts.md) · [编码规范与架构拆解准则](../agents/coding-standards.md) · [文档 1:1 保真与模块规范](../agents/documentation-specification.md) · [Issue 跟踪器与工单协作规范](../agents/issue-tracker.md)
 > - [Flutter 工具链、插件生态与合规调研](./_research/phase4-app-flutter-stack-and-ecosystem.md) · [`ateng-solid-app` 领域词汇表](../../ateng-solid-app/CONTEXT.md)
 
-已发布追踪规格单 [`atengk/ateng-solid#376`](https://github.com/atengk/ateng-solid/issues/376)（`ready-for-agent`），并已完成 [`ateng-solid-app/CONTEXT.md`](../../ateng-solid-app/CONTEXT.md) 领域术语更新；本文档为 `Spec 12C` 完整工程契约与实施真源。
+追踪规格单 [`atengk/ateng-solid#376`](https://github.com/atengk/ateng-solid/issues/376) 下的全部 6 张子工单（`#377 ~ #382`）已完成工程交付与 1:1 文档收口，并已同步 [`ateng-solid-app/CONTEXT.md`](../../ateng-solid-app/CONTEXT.md) 领域术语；本文档为 `Spec 12C` 完整工程契约与实施真源。
 
 ---
 
