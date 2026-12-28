@@ -24,12 +24,14 @@ const SERVER_CLOUD_ANCHORS = ['ateng-cloud-bom', 'io.github.atengk.cloud.', 'ate
 const ADMIN_WEB_ANCHORS = ['@atengk/core', '@atengk/vue', '@atengk/element-plus', 'AtengTable', 'ATENG_PRO_LAYOUT_KEY'];
 const ADMIN_WEB_VBEN_ANCHORS = ['@vben/preferences', '@vben/layouts', '@vben/request'];
 const MP_ANCHORS = ['@wot-ui/ui', '@dcloudio/uni-app'];
+const APP_ANCHORS = ['sdk: flutter', 'flutter_riverpod', 'go_router', 'dio'];
 const ALL_FOUNDATION_ANCHORS = [
   ...SERVER_BOOT_ANCHORS,
   ...SERVER_CLOUD_ANCHORS,
   ...ADMIN_WEB_ANCHORS,
   ...ADMIN_WEB_VBEN_ANCHORS,
   ...MP_ANCHORS,
+  ...APP_ANCHORS,
 ];
 const PROTECTED_BASE_IMAGE_REGEX =
   /(?:ghcr\.io|registry\.cn-chengdu\.aliyuncs\.com)\/atengk\/(?:openjdk21-jre|nginx-unprivileged)[^\s)"'`<>]*/g;
@@ -46,6 +48,9 @@ const CODE_AND_BUILD_EXTS = new Set([
   '.scss',
   '.html',
   '.json',
+  '.dart',
+  '.kts',
+  '.gradle',
 ]);
 
 const TEXT_SCAN_EXTS = new Set([
@@ -70,6 +75,28 @@ const TEXT_SCAN_EXTS = new Set([
   '.development',
   '.production',
   '.properties',
+  '.dart',
+  '.kt',
+  '.kts',
+  '.gradle',
+  '.swift',
+  '.plist',
+  '.pbxproj',
+  '.xcconfig',
+  '.arb',
+  '.entitlements',
+  '.xcprivacy',
+]);
+
+const APP_IGNORED_FILES = new Set([
+  'pubspec.lock',
+  'Podfile.lock',
+  'dart_defines.local.json',
+  'key.properties',
+  'local.properties',
+  '.flutter-plugins-dependencies',
+  'Generated.xcconfig',
+  'flutter_export_environment.sh',
 ]);
 
 /**
@@ -114,9 +141,9 @@ export function checkGitClean(repoDirs, force = false) {
 /**
  * 探测上游底座未锁版联调依赖（-SNAPSHOT / file:.yalc / link: / .tgz）。
  *
- * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, mpDir?: string }} targets 端目录集合
+ * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, mpDir?: string, appDir?: string }} targets 端目录集合
  * @param {boolean} [allowPrerelease] 是否放行未锁版底座
- * @param {{ serverMode?: string, adminWebVariant?: string, mpVariant?: string }} [profile] 拟保留架构形态
+ * @param {{ serverMode?: string, adminWebVariant?: string, mpVariant?: string, appVariant?: string }} [profile] 拟保留架构形态
  * @returns {{ blocked: boolean, bypassed: boolean, hits: Array<{ file: string, reason: string }> }} 检查结果
  */
 export function checkPrereleaseFoundation(targets, allowPrerelease = false, profile = {}) {
@@ -128,6 +155,7 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
   const keepAdminWeb = adminWebVariant === 'admin-web' || adminWebVariant === 'both';
   const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
   const keepMp = profile.mpVariant !== undefined ? profile.mpVariant === 'mp' : Boolean(targets.mpDir);
+  const keepApp = profile.appVariant !== undefined ? profile.appVariant === 'app' : Boolean(targets.appDir);
   const prunedServerModules = Array.isArray(profile.prunedServerModules)
     ? profile.prunedServerModules.map(m => String(m || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')).filter(Boolean)
     : [];
@@ -211,6 +239,23 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
     }
   }
 
+  if (keepApp && targets.appDir && fs.existsSync(targets.appDir)) {
+    const pubspecPath = path.join(targets.appDir, 'pubspec.yaml');
+    if (fs.existsSync(pubspecPath)) {
+      const uncommented = fs
+        .readFileSync(pubspecPath, 'utf8')
+        .split(/\r?\n/)
+        .filter(line => !/^\s*#/.test(line))
+        .join('\n');
+      if (/^\s*path:\s*\.\.\//m.test(uncommented)) {
+        hits.push({
+          file: toPosix(pubspecPath),
+          reason: '检测到原生 App 工程 pubspec.yaml 包含本地相对路径联调依赖 (path: ../)',
+        });
+      }
+    }
+  }
+
   if (hits.length === 0) {
     return { blocked: false, bypassed: false, hits: [] };
   }
@@ -245,7 +290,8 @@ function stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns) {
       ext === '.ts' ||
       ext === '.mts' ||
       ext === '.jsx' ||
-      ext === '.tsx'
+      ext === '.tsx' ||
+      ext === '.dart'
     ) {
       working = stripJsMarkerBlocks(working, stripMarkerIds);
     }
@@ -281,6 +327,15 @@ function countAnchorsInDir(
     'logs',
     'tmp',
     '.agents',
+    '.dart_tool',
+    'build',
+    'coverage',
+    '.gradle',
+    'Pods',
+    '.symlinks',
+    'ephemeral',
+    'DerivedData',
+    '.fvm',
   ]);
   for (const file of walkFiles(dir, ignoreDirs)) {
     const absPosix = toPosix(path.resolve(file));
@@ -291,6 +346,8 @@ function countAnchorsInDir(
       base === 'application-local.yml' ||
       base === 'application-cloud-local.yml' ||
       base === '.env.local' ||
+      APP_IGNORED_FILES.has(base) ||
+      /^GeneratedPluginRegistrant\./.test(base) ||
       relPosix === '/src/pages.json' ||
       relPosix === '/src/manifest.json' ||
       relPosix === '/src/types/uni-pages.d.ts'
@@ -344,6 +401,7 @@ export function captureFoundationSnapshot(scanSpec) {
   const keepAdminWeb = scanSpec.keepAdminWeb !== false && Boolean(scanSpec.adminWebDir);
   const keepAdminWebVben = Boolean(scanSpec.keepAdminWebVben) && Boolean(scanSpec.adminWebVbenDir);
   const keepMp = Boolean(scanSpec.keepMp) && Boolean(scanSpec.mpDir);
+  const keepApp = Boolean(scanSpec.keepApp) && Boolean(scanSpec.appDir);
   const prunedSpecs = Array.isArray(scanSpec.prunedExtensionSpecs) ? scanSpec.prunedExtensionSpecs : [];
   const prunedSharedAssets = Array.isArray(scanSpec.prunedSharedAssets) ? scanSpec.prunedSharedAssets : [];
   const stripMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs, prunedSharedAssets);
@@ -380,6 +438,14 @@ export function captureFoundationSnapshot(scanSpec) {
     initKeys(MP_ANCHORS);
     countAnchorsInDir(scanSpec.mpDir, MP_ANCHORS, counts, {
       skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'mp', prunedSharedAssets),
+      stripMarkerIds,
+      stripPatterns,
+    });
+  }
+  if (keepApp) {
+    initKeys(APP_ANCHORS);
+    countAnchorsInDir(scanSpec.appDir, APP_ANCHORS, counts, {
+      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'app', prunedSharedAssets),
       stripMarkerIds,
       stripPatterns,
     });
@@ -421,6 +487,8 @@ function shouldScanTextFile(filePath, keepCustomizer, mode = 'full') {
     base === 'application-local.yml' ||
     base === 'application-cloud-local.yml' ||
     base === '.env.local' ||
+    APP_IGNORED_FILES.has(base) ||
+    /^GeneratedPluginRegistrant\./.test(base) ||
     posix.endsWith('.iml')
   ) {
     return false;
@@ -467,12 +535,22 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     'tmp',
     'playwright-report',
     'test-results',
+    '.dart_tool',
+    'build',
+    'coverage',
+    '.gradle',
+    'Pods',
+    '.symlinks',
+    'ephemeral',
+    'DerivedData',
+    '.fvm',
   ]);
   const keepCustomizer = Boolean(options.keepCustomizer);
 
   const fullChecks = [
     /\bateng-solid\b/g,
     /\bateng_solid\b/g,
+    /\bateng_solid_app\b/g,
     /io\.github\.atengk\.solid\b/g,
     /io\/github\/atengk\/solid\b/g,
     /\bateng\.solid\b/g,
@@ -482,6 +560,8 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     /\bapps\/web-solid\b/g,
     /\bsolid-vben-/g,
     /(?<![-a-zA-Z0-9_])solid-mp(?![a-zA-Z0-9_])/g,
+    /(?<![-a-zA-Z0-9_])solid[-_]app(?![a-zA-Z0-9_])/g,
+    /\batengsolid\b/g,
     /(?<![-.\w])solid-ext-[a-z0-9-]+(?![-.\w])/g,
     /\bateng-solid-vben-storage-key\b/g,
     /\bSOLID_[A-Z0-9_]+\b/g,

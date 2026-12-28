@@ -31,6 +31,9 @@ function buildActiveStackBullets(id) {
   if (id.keepMp) {
     lines.push(`- 移动端小程序 / H5（28002）：[\`${id.mpRepoName}\`](./${id.mpRepoName})（Node 22+ / pnpm 11+ / UniApp Vue 3 / \`@wot-ui/ui\` v2 / UnoCSS）`);
   }
+  if (id.keepApp) {
+    lines.push(`- 跨平台原生 App（Android + iOS）：[\`${id.appRepoName}\`](./${id.appRepoName})（Flutter / Dart 3 / Riverpod / GoRouter / Dio，包名 \`${id.appDartPackage}\`）`);
+  }
   return lines;
 }
 
@@ -47,6 +50,7 @@ export function renderRootAgentsMd(id) {
   if (id.keepAdminWeb) activeRepos.push(`\`${id.adminWebRepoName}\``);
   if (id.keepAdminWebVben) activeRepos.push(`\`${id.adminWebVbenRepoName}\``);
   if (id.keepMp) activeRepos.push(`\`${id.mpRepoName}\``);
+  if (id.keepApp) activeRepos.push(`\`${id.appRepoName}\``);
 
   const repoRule = isMono
     ? `- **单仓统一管理（Monorepo）**：留存子工程同处单一 Git 仓库（${activeRepos.join('、')}），统一使用 \`dev\`（日常开发）+ \`main\`（只读发布）与 Conventional Commits；未获明确指令前改动保留工作区，暂存显式指定路径（禁 \`git add .\`/\`-A\`）。`
@@ -62,6 +66,7 @@ export function renderRootAgentsMd(id) {
     id.keepAdminWeb ? '`ateng-ui`' : '',
     id.keepAdminWebVben ? 'Vue Vben Admin v5' : '',
     id.keepMp ? 'UniApp + Wot UI v2' : '',
+    id.keepApp ? 'Flutter' : '',
   ]
     .filter(Boolean)
     .join(' 与 ');
@@ -71,6 +76,7 @@ export function renderRootAgentsMd(id) {
   if (id.keepAdminWeb) versionSources.push(`\`${id.adminWebRepoName}/package.json\``);
   if (id.keepAdminWebVben) versionSources.push(`\`${id.adminWebVbenRepoName}/package.json\``);
   if (id.keepMp) versionSources.push(`\`${id.mpRepoName}/package.json\``);
+  if (id.keepApp) versionSources.push(`\`${id.appRepoName}/pubspec.yaml\``);
 
   const targets = [
     id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp) ? 'all' : '',
@@ -78,6 +84,7 @@ export function renderRootAgentsMd(id) {
     id.keepAdminWeb ? 'admin-web' : '',
     id.keepAdminWebVben ? 'admin-web-vben' : '',
     id.keepMp ? 'mp' : '',
+    id.keepApp ? 'app' : '',
   ]
     .filter(Boolean)
     .join('|');
@@ -89,6 +96,7 @@ export function renderRootAgentsMd(id) {
     id.keepAdminWeb ? `[\`${id.adminWebRepoName}/AGENTS.md\`](./${id.adminWebRepoName}/AGENTS.md)` : '',
     id.keepAdminWebVben ? `[\`${id.adminWebVbenRepoName}/AGENTS.md\`](./${id.adminWebVbenRepoName}/AGENTS.md)` : '',
     id.keepMp ? `[\`${id.mpRepoName}/AGENTS.md\`](./${id.mpRepoName}/AGENTS.md)` : '',
+    id.keepApp ? `[\`${id.appRepoName}/AGENTS.md\`](./${id.appRepoName}/AGENTS.md)` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -160,6 +168,9 @@ export function renderRootReadmeMd(id) {
   if (id.keepMp) {
     repoRows.push(`| [\`${id.mpRepoName}\`](./${id.mpRepoName}) | 移动端小程序与 H5 消费端工程 | Node 22+ / pnpm 11+ / UniApp Vue 3 / \`@wot-ui/ui\` v2 / UnoCSS |`);
   }
+  if (id.keepApp) {
+    repoRows.push(`| [\`${id.appRepoName}\`](./${id.appRepoName}) | 跨平台原生 App 消费端工程（Android + iOS） | Flutter / Dart 3 / Riverpod / GoRouter / Dio |`);
+  }
   if (id.keepE2e) {
     repoRows.push(`| [\`e2e\`](./e2e) | 全栈双驱动 E2E 结合测试套件 | Node 22+ / Playwright / Vitest |`);
   }
@@ -186,6 +197,9 @@ export function renderRootReadmeMd(id) {
   if (id.keepMp) {
     copySteps.push(`cp ${id.mpRepoName}/.env.example ${id.mpRepoName}/.env.local`);
   }
+  if (id.keepApp) {
+    copySteps.push(`cp ${id.appRepoName}/config/dart_defines.example.json ${id.appRepoName}/config/dart_defines.local.json`);
+  }
 
   const testCmds = [];
   if (id.keepServer) {
@@ -199,6 +213,9 @@ export function renderRootReadmeMd(id) {
   }
   if (id.keepMp) {
     testCmds.push(`- 移动端小程序五步门禁：\`cd ${id.mpRepoName} && pnpm typecheck && pnpm lint && pnpm test && pnpm build:h5 && pnpm build:mp-weixin && pnpm check:size\``);
+  }
+  if (id.keepApp) {
+    testCmds.push(`- 原生 App 离线门禁：\`cd ${id.appRepoName} && flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze --fatal-infos && flutter test --exclude-tags live-backend\``);
   }
 
   const securityTip = id.keepServer
@@ -263,6 +280,9 @@ export function renderRootContextMapMd(id) {
   if (id.keepMp) {
     contexts.push(`- **[MiniProgram 移动端消费端](./${id.mpRepoName}/CONTEXT.md)**（\`${id.mpRepoName}\`）：UniApp Vue 3 + \`@wot-ui/ui\` v2 + UnoCSS 小程序与 H5 消费端，品牌真源收敛于 \`src/config/brand.ts\`。`);
   }
+  if (id.keepApp) {
+    contexts.push(`- **[Native App 跨平台原生端](./${id.appRepoName}/CONTEXT.md)**（\`${id.appRepoName}\`）：Flutter Android + iOS 双原生消费端（Android \`${id.appAndroidId}\` / iOS \`${id.appIosBundleId}\`），品牌真源收敛于 \`lib/core/config/brand_config.dart\`。`);
+  }
   if (id.keepE2e) {
     contexts.push(`- **[E2E 全栈测试套件](./e2e/CONTEXT.md)**（\`e2e/\`）：跨端黑盒双驱动验收测试。`);
   }
@@ -295,6 +315,7 @@ export function renderRootLlmsTxt(id) {
   if (id.keepAdminWeb) versionSources.push(`[${id.adminWebRepoName}/package.json](./${id.adminWebRepoName}/package.json)`);
   if (id.keepAdminWebVben) versionSources.push(`[${id.adminWebVbenRepoName}/package.json](./${id.adminWebVbenRepoName}/package.json)`);
   if (id.keepMp) versionSources.push(`[${id.mpRepoName}/package.json](./${id.mpRepoName}/package.json)`);
+  if (id.keepApp) versionSources.push(`[${id.appRepoName}/pubspec.yaml](./${id.appRepoName}/pubspec.yaml)`);
 
   const subLinks = [];
   if (id.keepServer) {
@@ -308,6 +329,9 @@ export function renderRootLlmsTxt(id) {
   }
   if (id.keepMp) {
     subLinks.push(`- [${id.mpRepoName} AI 索引](./${id.mpRepoName}/llms.txt) | [小程序规范](./${id.mpRepoName}/AGENTS.md)`);
+  }
+  if (id.keepApp) {
+    subLinks.push(`- [${id.appRepoName} AI 索引](./${id.appRepoName}/llms.txt) | [原生 App 规范](./${id.appRepoName}/AGENTS.md)`);
   }
 
   return `# ${id.projectSlug}
@@ -353,7 +377,7 @@ export function renderExtensionGuideMd(id) {
 
 | 层级 | 工程载体 | 职责边界 |
 | :--- | :--- | :--- |
-| **底层基础设施** | ${[id.keepServer ? '`ateng-boot`' : '', id.keepCloud ? '`ateng-cloud`' : '', id.keepAdminWeb ? '`@atengk/*`' : '', id.keepAdminWebVben ? '`@vben/*`' : '', id.keepMp ? '`@wot-ui/ui` / UniApp' : ''].filter(Boolean).join(' / ')} | 提供通用基础能力与 UI 套件；按配置与 SPI 消费，不篡改上游版本锁 |
+| **底层基础设施** | ${[id.keepServer ? '`ateng-boot`' : '', id.keepCloud ? '`ateng-cloud`' : '', id.keepAdminWeb ? '`@atengk/*`' : '', id.keepAdminWebVben ? '`@vben/*`' : '', id.keepMp ? '`@wot-ui/ui` / UniApp' : '', id.keepApp ? 'Flutter / Dart 3' : ''].filter(Boolean).join(' / ')} | 提供通用基础能力与 UI 套件；按配置与 SPI 消费，不篡改上游版本锁 |
 | **通用管理内核** | ${id.keepServer ? `\`${id.moduleNames.common}\` / \`${id.moduleNames.security}\` / \`${id.moduleNames.system}\` / \`${id.moduleNames.auth}\` 与` : ''}管理端基础页 | 承载认证、RBAC、组织架构、多租户、动态字典与审计日志；尽量保持内核稳定与最小修改 |
 | **项目二开业务域** | 后端 \`biz-*\` 模块与前端独立业务模块/视图 | 承载具体业务领域逻辑、业务表（\`biz_*\`）与业务页面 |`,
   ];
@@ -401,6 +425,22 @@ export function renderExtensionGuideMd(id) {
 3. **品牌单源**：文案、标题、主色与存储键前缀统一引用 \`src/config/brand.ts\`（前缀 \`${id.mpStoragePrefix}-\`）；真实微信 AppID 仅写本地 \`.env.local\`。`);
   }
 
+  if (id.keepApp) {
+    const idx =
+      (id.keepServer ? 1 : 0) +
+      (id.keepAdminWeb ? 1 : 0) +
+      (id.keepAdminWebVben ? 1 : 0) +
+      (id.keepMp ? 1 : 0) +
+      2;
+    sections.push(`---
+
+## ${idx}. 跨平台原生 App 端（\`${id.appRepoName}\`）扩展建议
+
+1. **纯手写与生态隔离**：延续纯手写 Riverpod + Dart 3 不可变模型，严禁引入 \`@atengk/*\` 或 \`build_runner\`。
+2. **原生标识与品牌单源**：Android \`${id.appAndroidId}\`、iOS \`${id.appIosBundleId}\` 与 URL Scheme \`${id.appUrlScheme}\` 已完成独立配置；实例品牌与备案号集中维护在 \`lib/core/config/brand_config.dart\`（存储前缀 \`${id.appStoragePrefix}_\`）。
+3. **本地敏感文件隔离**：\`config/dart_defines.local.json\`、\`android/key.properties\`、\`android/local.properties\` 严禁提交版本库。`);
+  }
+
   return `${sections.join('\n\n')}\n`;
 }
 
@@ -421,7 +461,8 @@ export function renderIssueTrackerMd(id) {
   if (id.keepAdminWeb) scopes.push(`   - \`[admin-web]\`：自研前端 \`${id.adminWebRepoName}\` 变更；`);
   if (id.keepAdminWebVben) scopes.push(`   - \`[admin-web-vben]\`：VBen 前端 \`${id.adminWebVbenRepoName}\` 变更；`);
   if (id.keepMp) scopes.push(`   - \`[mp]\`：移动端小程序 \`${id.mpRepoName}\` 变更；`);
-  if (id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp)) {
+  if (id.keepApp) scopes.push(`   - \`[app]\`：跨平台原生 App \`${id.appRepoName}\` 变更；`);
+  if (id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepApp)) {
     scopes.push(`   - \`[fullstack]\`：跨端联调与发布配置任务。`);
   }
 
@@ -609,6 +650,43 @@ ${extLine}
 }
 
 /**
+ * 构建跨平台原生 App 工程二开态 AGENTS.md。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} Markdown 正文
+ */
+export function renderAppAgentsMd(id) {
+  const extLine = id.keepMallInApp
+    ? '- **扩展形态**：已保留精简示范商城扩展（`lib/features/mall`、`test/features/mall` 与 `test/live/live_mall_smoke_test.dart`）；新增或调整商城挂载点时保持 `EXT:MALL:START/END` 围栏完整。'
+    : '- **扩展形态**：已单裁商城扩展，当前为纯会员双栏底栏壳态（首页与个人中心）。';
+  const pruneStep = id.keepMallInApp ? '、`bash scripts/check-mall-prune.sh`' : '';
+
+  return `# ${id.appRepoName} 跨平台原生 App 工程规范 (AGENTS.md)
+
+\`${id.appRepoName}\` 是 **${id.appDisplayName}** 基于 Flutter / Dart 3 / Riverpod / GoRouter / Dio 的跨平台原生消费端工程（Android + iOS 双原生合规上架骨架）。依赖版本真源见根目录 [\`pubspec.yaml\`](./pubspec.yaml)（Dart 包名 \`${id.appDartPackage}\`）。
+
+---
+
+## 1. 原生标识、生态隔离与合规红线
+
+- **标识真源**：Android \`${id.appAndroidId}\` · iOS \`${id.appIosBundleId}\` · URL Scheme \`${id.appUrlScheme}\` · 本地存储前缀 \`${id.appStoragePrefix}_\`。
+- **严禁引入 \`@atengk/*\` 与代码生成框架**：延续纯手写 Riverpod 与 Dart 3 不可变模型，禁引 \`build_runner\` / \`freezed\` / \`json_serializable\`。
+- **隐私冷启动与凭据隔离**：同意隐私政策前严禁发起任何联网请求或初始化三方 SDK；\`config/dart_defines.local.json\`、\`android/key.properties\` 与证书私钥严禁入库。
+- **品牌与备案单源**：标题、主色、Logo 模式与工信部双备案槽位收口于 \`lib/core/config/brand_config.dart\`。
+${extLine}
+- **代码署名**：新建文件使用 \`@author ${id.authorName}\`。
+
+---
+
+## 2. 协议与离线门禁
+
+- **统一接口契约**：直连后端 \`/app/**\`（请求头 \`satoken-app\` 与无感 \`X-Tenant-Id\`），所有雪花主键声明为 \`String\`。
+- **离线验证门禁**：推送前执行一次 \`flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze --fatal-infos && flutter test --exclude-tags live-backend\`${pruneStep}。
+- **规范索引**：[\`docs/agents/contracts.md\`](./docs/agents/contracts.md) · [\`docs/agents/coding-standards.md\`](./docs/agents/coding-standards.md) · [\`docs/agents/extension-guide.md\`](./docs/agents/extension-guide.md) · [\`llms.txt\`](./llms.txt)
+`;
+}
+
+/**
  * 构建 Monorepo 路径过滤聚合 CI 工作流（按保留端动态生成 Job）。
  *
  * @param {object} id 派生标识对象
@@ -751,6 +829,44 @@ export function renderMonorepoCiYaml(id) {
           pnpm run check:size`);
   }
 
+  if (id.keepApp) {
+    const pruneCmd = id.keepMallInApp ? '\n          bash scripts/check-mall-prune.sh' : '';
+    outputs.push(`      app_changed: \${{ steps.filter.outputs.app_changed }}`);
+    filters.push(`            app_changed:\n              - '${id.appRepoName}/**'`);
+    jobs.push(`  app-ci:
+    name: 原生 App 离线门禁与 Debug APK 构建 (${id.appRepoName})
+    runs-on: ubuntu-latest
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.app_changed == 'true'
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 配置 Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: 安装依赖并执行格式 / 静态分析 / 离线单测 / Debug APK 构建
+        working-directory: ${id.appRepoName}
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze --fatal-infos
+          flutter test --exclude-tags live-backend
+          flutter build apk --debug${pruneCmd}`);
+  }
+
   outputs.push(`      scripts: \${{ steps.filter.outputs.scripts }}`);
   filters.push(`            scripts:\n              - 'scripts/**'\n              - '.githooks/**'\n              - '.github/workflows/**'`);
 
@@ -759,6 +875,7 @@ export function renderMonorepoCiYaml(id) {
   if (id.keepAdminWeb) allCheckNeeds.push('admin-web-check');
   if (id.keepAdminWebVben) allCheckNeeds.push('admin-web-vben-check');
   if (id.keepMp) allCheckNeeds.push('mp-ci');
+  if (id.keepApp) allCheckNeeds.push('app-ci');
   const allCheckChecks = allCheckNeeds
     .map(name => `"\${{ needs.${name}.result }}"`)
     .join(' ');
@@ -849,9 +966,13 @@ export function renderMonorepoWorkspaceSh(id) {
   const chmodServerScripts = id.keepServer
     ? `  if [[ -d "$ROOT_DIR/${id.serverRepoName}/scripts" ]]; then\n    chmod +x "$ROOT_DIR/${id.serverRepoName}/scripts/"*.sh 2>/dev/null || true\n  fi\n`
     : '';
+  const chmodAppScripts = id.keepApp
+    ? `  if [[ -d "$ROOT_DIR/${id.appRepoName}/scripts" ]]; then\n    chmod +x "$ROOT_DIR/${id.appRepoName}/scripts/"*.sh 2>/dev/null || true\n  fi\n`
+    : '';
   const tools = [];
   if (id.keepServer) tools.push('java', 'mvn');
   if (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp) tools.push('node', 'pnpm');
+  if (id.keepApp) tools.push('flutter', 'dart');
 
   return `#!/usr/bin/env bash
 # ==============================================================================
@@ -876,7 +997,7 @@ cmd_init() {
   if [[ -d "$ROOT_DIR/scripts" ]]; then
     chmod +x "$ROOT_DIR/scripts/"*.sh 2>/dev/null || true
   fi
-${chmodServerScripts}  for cmd in ${tools.join(' ')}; do
+${chmodServerScripts}${chmodAppScripts}  for cmd in ${tools.join(' ')}; do
     if command -v "$cmd" >/dev/null 2>&1; then
       log_ok "工具就绪: $cmd"
     else

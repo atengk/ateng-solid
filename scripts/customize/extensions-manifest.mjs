@@ -51,6 +51,12 @@ import path from 'node:path';
  * @property {string[]} [adminWebVben.cspellWords] 需从 VBen `cspell.json` 清理的扩展专有词条
  * @property {string[]} [adminWebVben.packageDependencies] 仅归属该扩展的 VBen 前端可选 npm 依赖包名列表（裁剪时从 `package.json` 与 `apps/web-solid/package.json` 精准移除）
  * @property {string[]} [adminWebVben.packageScripts] 仅归属该扩展的 VBen 前端 `package.json` `scripts` 键名列表（裁剪时从 `package.json` 与 `apps/web-solid/package.json` 精准移除）
+ * @property {object} [mp] 移动端小程序与 H5 消费端资产声明
+ * @property {object} [app] 跨平台原生 App 消费端资产声明（Flutter Android + iOS）
+ * @property {string[]} [app.moduleDirs] 原生 App 模块目录列表（如 `['lib/features/mall', 'test/features/mall']`）
+ * @property {string[]} [app.extraPaths] 原生 App 额外文件/目录列表
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [app.dartMarkerBlocks] Dart `// === EXT:<MARKER>:START/END ===` 围栏块清单
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [app.yamlMarkerBlocks] YAML `# === EXT:<MARKER>:START/END ===` 围栏块清单
  * @property {object} [compose] 容器编排资产声明
  * @property {string[]} [compose.markerIds] Compose/Env 围栏标记 ID（`# === EXT:<MARKER>:START ===`）
  * @property {string[]} [compose.envVars] 需从 `.env.example` 清理的扩展专属环境变量名
@@ -2315,23 +2321,34 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
             'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
           markerId: 'MEMBER_CFG',
         },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtAuthSocialAssemblyIntegrationTest.java',
+          markerId: 'MEMBER_CFG',
+        },
       ],
       gatewayRouteIds: ['solid-ext-member-app-auth', 'solid-ext-member-app', 'solid-ext-member-admin'],
       gatewayExcludePaths: [
         '/app/auth/boot-config',
         '/app/auth/tenants',
         '/app/auth/wx-mp/login',
+        '/app/auth/wx-app/login',
+        '/app/auth/apple/login',
         '/app/auth/sms/send',
         '/app/auth/sms/login',
         '/app/auth/mock/login',
+        '/app/auth/app-version/check',
       ],
       securityExcludePaths: [
         '/app/auth/boot-config',
         '/app/auth/tenants',
         '/app/auth/wx-mp/login',
+        '/app/auth/wx-app/login',
+        '/app/auth/apple/login',
         '/app/auth/sms/send',
         '/app/auth/sms/login',
         '/app/auth/mock/login',
+        '/app/auth/app-version/check',
         '/app/auth/logout',
       ],
     },
@@ -2485,6 +2502,17 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
         { fileRelPath: 'src/pages/mine/index.vue', markerId: 'MALL' },
       ],
     },
+    app: {
+      moduleDirs: ['lib/features/mall', 'test/features/mall'],
+      extraPaths: ['test/live/live_mall_smoke_test.dart'],
+      dartMarkerBlocks: [
+        { fileRelPath: 'lib/app/mall_wiring.dart', markerId: 'MALL' },
+        { fileRelPath: 'lib/app/router/app_routes.dart', markerId: 'MALL' },
+        { fileRelPath: 'lib/app/router/app_router.dart', markerId: 'MALL' },
+        { fileRelPath: 'lib/features/member/providers/legal_docs_provider.dart', markerId: 'MALL' },
+      ],
+      yamlMarkerBlocks: [{ fileRelPath: 'pubspec.yaml', markerId: 'MALL' }],
+    },
     e2e: {
       extraPaths: [
         'e2e/src/clients/ext-mall-api-client.ts',
@@ -2566,6 +2594,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
     const adminWeb = raw.adminWeb && typeof raw.adminWeb === 'object' ? raw.adminWeb : {};
     const adminWebVben = raw.adminWebVben && typeof raw.adminWebVben === 'object' ? raw.adminWebVben : {};
     const mp = raw.mp && typeof raw.mp === 'object' ? raw.mp : {};
+    const app = raw.app && typeof raw.app === 'object' ? raw.app : {};
     const e2e = raw.e2e && typeof raw.e2e === 'object' ? raw.e2e : {};
     const compose = raw.compose && typeof raw.compose === 'object' ? raw.compose : {};
 
@@ -2612,6 +2641,8 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
     const adminWebVbenNginxMarkers = normalizeMarkerBlocks(adminWebVben, 'nginxMarkerBlocks');
     const mpJsMarkers = normalizeMarkerBlocks(mp, 'jsMarkerBlocks');
     const mpHtmlMarkers = normalizeMarkerBlocks(mp, 'htmlMarkerBlocks');
+    const appDartMarkers = normalizeMarkerBlocks(app, 'dartMarkerBlocks');
+    const appYamlMarkers = normalizeMarkerBlocks(app, 'yamlMarkerBlocks');
 
     const classSuffixes = toStringArray(server.classSuffixes || server.classNames).map(normalizeClassSuffix).filter(Boolean);
     const runtimeToggleEnvVars = toStringArray(raw.runtimeToggleEnvVars);
@@ -2636,6 +2667,8 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         ...adminWebVbenNginxMarkers.map(b => b.markerId).filter(Boolean),
         ...mpJsMarkers.map(b => b.markerId).filter(Boolean),
         ...mpHtmlMarkers.map(b => b.markerId).filter(Boolean),
+        ...appDartMarkers.map(b => b.markerId).filter(Boolean),
+        ...appYamlMarkers.map(b => b.markerId).filter(Boolean),
         ...toStringArray(compose.markerIds),
       ]),
     );
@@ -2687,6 +2720,12 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         extraPaths: toStringArray(mp.extraPaths),
         jsMarkerBlocks: mpJsMarkers,
         htmlMarkerBlocks: mpHtmlMarkers,
+      },
+      app: {
+        moduleDirs: toStringArray(app.moduleDirs),
+        extraPaths: toStringArray(app.extraPaths),
+        dartMarkerBlocks: appDartMarkers,
+        yamlMarkerBlocks: appYamlMarkers,
       },
       e2e: {
         extraPaths: toStringArray(e2e.extraPaths),
@@ -2975,6 +3014,10 @@ export function collectExtensionExclusionPaths(prunedSpecs = [], targetScope = '
     if (targetScope === 'all' || targetScope === 'mp') {
       for (const d of spec.mp?.moduleDirs || []) addPath(d);
       for (const p of spec.mp?.extraPaths || []) addPath(p);
+    }
+    if (targetScope === 'all' || targetScope === 'app') {
+      for (const d of spec.app?.moduleDirs || []) addPath(d);
+      for (const p of spec.app?.extraPaths || []) addPath(p);
     }
   }
   for (const asset of prunedSharedAssets) {
@@ -3564,7 +3607,7 @@ export function buildExtensionRouteReplacements(specs = [], projectSlug = '') {
  *
  * @param {string} frontendDir 前端工程根目录
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
- * @param {'adminWeb'|'adminWebVben'|'mp'} targetKey 前端声明字段名
+ * @param {'adminWeb'|'adminWebVben'|'mp'|'app'} targetKey 前端声明字段名
  * @param {import('./fs-ops.mjs').OpRecorder} ops 操作记录器
  * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  */
@@ -3601,6 +3644,12 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       list.push(blk.markerId);
       jsMarkersByFile.set(blk.fileRelPath, list);
     }
+    for (const blk of section.dartMarkerBlocks || []) {
+      if (!blk?.fileRelPath || !blk?.markerId) continue;
+      const list = jsMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      jsMarkersByFile.set(blk.fileRelPath, list);
+    }
     for (const blk of section.htmlMarkerBlocks || []) {
       if (!blk?.fileRelPath || !blk?.markerId) continue;
       const list = htmlMarkersByFile.get(blk.fileRelPath) || [];
@@ -3608,6 +3657,12 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       htmlMarkersByFile.set(blk.fileRelPath, list);
     }
     for (const blk of section.nginxMarkerBlocks || []) {
+      if (!blk?.fileRelPath || !blk?.markerId) continue;
+      const list = nginxMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      nginxMarkersByFile.set(blk.fileRelPath, list);
+    }
+    for (const blk of section.yamlMarkerBlocks || []) {
       if (!blk?.fileRelPath || !blk?.markerId) continue;
       const list = nginxMarkersByFile.get(blk.fileRelPath) || [];
       list.push(blk.markerId);

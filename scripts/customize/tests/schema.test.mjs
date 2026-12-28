@@ -65,13 +65,14 @@ const SAMPLE_EXT_MANIFEST = [
   { id: 'notice', label: '站内信', requiresExtensions: ['file'] },
 ];
 
-test('validates schemaVersion 1.3, defaults example to none, and keeps 1.1 compatibility default all', () => {
-  assert.equal(SCHEMA_VERSION, '1.3');
-  assert.deepEqual(SUPPORTED_SCHEMA_VERSIONS, ['1.0', '1.1', '1.2', '1.3']);
+test('validates schemaVersion 1.4, defaults example to none, and keeps 1.1 compatibility default all', () => {
+  assert.equal(SCHEMA_VERSION, '1.4');
+  assert.deepEqual(SUPPORTED_SCHEMA_VERSIONS, ['1.0', '1.1', '1.2', '1.3', '1.4']);
 
   const example = generateExampleConfig();
-  assert.equal(example.schemaVersion, '1.3');
+  assert.equal(example.schemaVersion, '1.4');
   assert.equal(example.mpVariant, 'none');
+  assert.equal(example.appVariant, 'none');
   assert.equal(example.extensions, 'none');
 
   const exampleRes = validateAndNormalizeInput(example, {

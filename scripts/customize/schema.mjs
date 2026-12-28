@@ -9,16 +9,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OFFICIAL_EXTENSIONS, parseExtensionSelection } from './extensions-manifest.mjs';
 
-export const SCHEMA_VERSION = '1.3';
-export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2', '1.3'];
+export const SCHEMA_VERSION = '1.4';
+export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4'];
 export const VALID_MODES = ['full', 'brand'];
 export const VALID_TOPOLOGIES = ['polyrepo', 'monorepo', 'single'];
 export const VALID_SERVER_MODES = ['monolith', 'cloud', 'both', 'none'];
 export const VALID_ADMIN_WEB_VARIANTS = ['admin-web', 'admin-web-vben', 'both', 'none'];
 export const VALID_MP_VARIANTS = ['mp', 'none'];
+export const VALID_APP_VARIANTS = ['app', 'none'];
 
 const SLUG_REGEX = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 const JAVA_SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/;
+export const APP_UNIFIED_SEGMENT_REGEX = /^[a-z][a-z0-9]*$/;
+export const APP_ANDROID_SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/;
+export const APP_IOS_SEGMENT_REGEX = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
+export const DART_PACKAGE_REGEX = /^[a-z][a-z0-9_]{1,63}$/;
+export const APP_SCHEME_REGEX = /^[a-z][a-z0-9]{2,31}$/;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 const PASCAL_PREFIX_REGEX = /^[A-Z][A-Za-z0-9]{1,31}$/;
 const CONFIG_PREFIX_REGEX = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){0,4}$/;
@@ -94,6 +100,298 @@ export const JAVA_KEYWORDS = new Set([
   'yield',
   '_',
 ]);
+
+export const KOTLIN_KEYWORDS = new Set([
+  'as',
+  'break',
+  'class',
+  'continue',
+  'do',
+  'else',
+  'false',
+  'for',
+  'fun',
+  'if',
+  'in',
+  'interface',
+  'is',
+  'null',
+  'object',
+  'package',
+  'return',
+  'super',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typealias',
+  'typeof',
+  'val',
+  'var',
+  'when',
+  'while',
+]);
+
+export const DART_KEYWORDS = new Set([
+  'abstract',
+  'as',
+  'assert',
+  'async',
+  'await',
+  'base',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'continue',
+  'covariant',
+  'default',
+  'deferred',
+  'do',
+  'dynamic',
+  'else',
+  'enum',
+  'export',
+  'extends',
+  'extension',
+  'external',
+  'factory',
+  'false',
+  'final',
+  'finally',
+  'for',
+  'function',
+  'get',
+  'hide',
+  'if',
+  'implements',
+  'import',
+  'in',
+  'interface',
+  'is',
+  'late',
+  'library',
+  'mixin',
+  'new',
+  'null',
+  'of',
+  'on',
+  'operator',
+  'part',
+  'required',
+  'rethrow',
+  'return',
+  'sealed',
+  'set',
+  'show',
+  'static',
+  'super',
+  'switch',
+  'sync',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'type',
+  'typedef',
+  'var',
+  'void',
+  'when',
+  'with',
+  'while',
+  'yield',
+]);
+
+/**
+ * 从 Java 根包名派生双端合法的默认原生应用 ID（去除下划线，末段非 app 且段数不足 5 时追加 .app）。
+ *
+ * @param {string} javaPackage 合法 Java 根包名
+ * @returns {string} 派生的默认应用 ID；无 javaPackage 时返回空串
+ */
+export function deriveDefaultAppIdFromJavaPackage(javaPackage) {
+  const trimmed = String(javaPackage || '').trim().toLowerCase();
+  if (!trimmed) {
+    return '';
+  }
+  const normalizedSegments = trimmed
+    .split('.')
+    .map(seg => seg.replaceAll('_', '').trim())
+    .filter(Boolean);
+  if (normalizedSegments.length === 0) {
+    return '';
+  }
+  if (normalizedSegments.at(-1) !== 'app' && normalizedSegments.length < 5) {
+    normalizedSegments.push('app');
+  }
+  return normalizedSegments.slice(0, 5).join('.');
+}
+
+function checkCommonAppIdNamespace(trimmed, label, mode, errors) {
+  const lower = trimmed.toLowerCase();
+  if (lower === 'com.example' || lower.startsWith('com.example.')) {
+    errors.push(`${label} 禁止使用占位命名空间 com.example.*: ${trimmed}`);
+  }
+  if (
+    lower === 'io.github.atengk.boot' ||
+    lower.startsWith('io.github.atengk.boot.') ||
+    lower === 'io.github.atengk.cloud' ||
+    lower.startsWith('io.github.atengk.cloud.')
+  ) {
+    errors.push(`${label} 禁止占用上游底座命名空间: ${trimmed}`);
+  }
+  if (mode === 'full' && (lower === 'io.github.atengk' || lower.startsWith('io.github.atengk.'))) {
+    errors.push(`full 模式下 ${label} 不能继续使用 io.github.atengk.*: ${trimmed}`);
+  }
+}
+
+/**
+ * 校验统一双端应用 ID（2~5 段纯小写字母数字交集，严禁 `-` 与 `_`）。
+ *
+ * @param {string} appId 待校验统一应用 ID
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateAppUnifiedId(appId, mode) {
+  const errors = [];
+  const trimmed = String(appId || '').trim();
+  if (!trimmed) {
+    errors.push('appId 不能为空');
+    return errors;
+  }
+  const segments = trimmed.split('.');
+  if (segments.length < 2 || segments.length > 5) {
+    errors.push(`appId 段数须在 2~5 段之间（当前: ${trimmed}）`);
+  }
+  for (const seg of segments) {
+    if (!APP_UNIFIED_SEGMENT_REGEX.test(seg)) {
+      errors.push(`appId 含非法段 "${seg}"（双端统一 ID 仅限小写字母开头、小写字母与数字，严禁 - 或 _）`);
+    } else if (JAVA_KEYWORDS.has(seg) || KOTLIN_KEYWORDS.has(seg)) {
+      errors.push(`appId 含 Java/Kotlin 保留关键字 "${seg}"`);
+    }
+  }
+  checkCommonAppIdNamespace(trimmed, 'appId', mode, errors);
+  return errors;
+}
+
+/**
+ * 校验 Android 独立覆写应用 ID（允许 `_`，严禁 `-`）。
+ *
+ * @param {string} androidId 待校验 Android applicationId/namespace
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateAppAndroidId(androidId, mode) {
+  const errors = [];
+  const trimmed = String(androidId || '').trim();
+  if (!trimmed) {
+    errors.push('appAndroidId 不能为空');
+    return errors;
+  }
+  if (trimmed.includes('-')) {
+    errors.push(`appAndroidId 严禁包含连字符 "-"（当前: ${trimmed}）`);
+  }
+  const segments = trimmed.split('.');
+  if (segments.length < 2 || segments.length > 5) {
+    errors.push(`appAndroidId 段数须在 2~5 段之间（当前: ${trimmed}）`);
+  }
+  for (const seg of segments) {
+    if (!APP_ANDROID_SEGMENT_REGEX.test(seg)) {
+      errors.push(`appAndroidId 含非法段 "${seg}"（仅限小写字母开头、小写字母/数字/下划线）`);
+    } else if (JAVA_KEYWORDS.has(seg) || KOTLIN_KEYWORDS.has(seg)) {
+      errors.push(`appAndroidId 含 Java/Kotlin 保留关键字 "${seg}"`);
+    }
+  }
+  checkCommonAppIdNamespace(trimmed, 'appAndroidId', mode, errors);
+  return errors;
+}
+
+/**
+ * 校验 iOS 独立覆写 Bundle Identifier（允许 `-`，严禁 `_`）。
+ *
+ * @param {string} bundleId 待校验 iOS PRODUCT_BUNDLE_IDENTIFIER
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateAppIosBundleId(bundleId, mode) {
+  const errors = [];
+  const trimmed = String(bundleId || '').trim();
+  if (!trimmed) {
+    errors.push('appIosBundleId 不能为空');
+    return errors;
+  }
+  if (trimmed.includes('_')) {
+    errors.push(`appIosBundleId 严禁包含下划线 "_"（防止 App Store 拒收，当前: ${trimmed}）`);
+  }
+  if (trimmed.includes('--')) {
+    errors.push(`appIosBundleId 禁止出现连续连字符 "--"（当前: ${trimmed}）`);
+  }
+  const segments = trimmed.split('.');
+  if (segments.length < 2 || segments.length > 5) {
+    errors.push(`appIosBundleId 段数须在 2~5 段之间（当前: ${trimmed}）`);
+  }
+  for (const seg of segments) {
+    if (!APP_IOS_SEGMENT_REGEX.test(seg)) {
+      errors.push(`appIosBundleId 含非法段 "${seg}"（仅限小写字母开头、小写字母/数字/单连字符且不得以连字符结尾）`);
+    }
+  }
+  checkCommonAppIdNamespace(trimmed, 'appIosBundleId', mode, errors);
+  return errors;
+}
+
+/**
+ * 校验原生 App Dart 包名（snake_case + Dart 保留字黑名单）。
+ *
+ * @param {string} pkgName 待校验 Dart 包名
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateAppDartPackage(pkgName, mode) {
+  const errors = [];
+  const trimmed = String(pkgName || '').trim();
+  if (!trimmed) {
+    errors.push('appDartPackage 不能为空');
+    return errors;
+  }
+  if (!DART_PACKAGE_REGEX.test(trimmed)) {
+    errors.push(`appDartPackage 格式非法（须匹配 ^[a-z][a-z0-9_]{1,63}$）: ${trimmed}`);
+  } else if (DART_KEYWORDS.has(trimmed)) {
+    errors.push(`appDartPackage 禁止使用 Dart 保留关键字: ${trimmed}`);
+  }
+  if (
+    mode === 'full' &&
+    (trimmed === 'ateng_solid_app' ||
+      trimmed.includes('ateng_solid') ||
+      trimmed.includes('ateng_boot') ||
+      trimmed.includes('ateng_cloud'))
+  ) {
+    errors.push(`full 模式下 appDartPackage 禁止保留上游包名标识: ${trimmed}`);
+  }
+  return errors;
+}
+
+/**
+ * 校验原生 App 自定义 URL Scheme（紧凑小写字母数字，full 模式禁含 atengsolid）。
+ *
+ * @param {string} scheme 待校验 URL Scheme
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateAppUrlScheme(scheme, mode) {
+  const errors = [];
+  const trimmed = String(scheme || '').trim();
+  if (!trimmed) {
+    errors.push('appUrlScheme 不能为空');
+    return errors;
+  }
+  if (!APP_SCHEME_REGEX.test(trimmed)) {
+    errors.push(`appUrlScheme 格式非法（须匹配 ^[a-z][a-z0-9]{2,31}$）: ${trimmed}`);
+  }
+  if (mode === 'full' && trimmed.includes('atengsolid')) {
+    errors.push(`full 模式下 appUrlScheme 禁止包含原厂标识 atengsolid: ${trimmed}`);
+  }
+  return errors;
+}
 
 /**
  * 校验口令是否符合服务端 PasswordPolicyValidator 复杂度基线（8~20 位、禁空白控制符、>=3 类字符）。
@@ -184,6 +482,7 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   const contextMode = context.contextMode || 'workspace';
   const hasServer = context.hasServer !== false;
   const hasMp = Boolean(context.hasMp);
+  const hasApp = Boolean(context.hasApp);
   const baseDir = context.baseDir || process.cwd();
   const overrides = rawInput.overrides && typeof rawInput.overrides === 'object' ? rawInput.overrides : {};
   const opts = rawInput.options && typeof rawInput.options === 'object' ? rawInput.options : {};
@@ -223,6 +522,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   } else if (contextMode === 'single-mp') {
     defaultServerMode = 'none';
     defaultAdminWebVariant = 'none';
+  } else if (contextMode === 'single-app') {
+    defaultServerMode = 'none';
+    defaultAdminWebVariant = 'none';
   }
 
   const serverMode = String(pick('serverMode', defaultServerMode)).trim();
@@ -245,6 +547,16 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     errors.push(`mpVariant 必须为 ${VALID_MP_VARIANTS.join(' / ')} 之一（当前: ${rawMpTrimmed}）`);
   }
 
+  const rawAppCandidate = pick('appVariant', undefined);
+  const rawAppTrimmed =
+    rawAppCandidate !== undefined && rawAppCandidate !== null && String(rawAppCandidate).trim() !== ''
+      ? String(rawAppCandidate).trim().toLowerCase()
+      : null;
+  const appVariantExplicit = rawAppTrimmed !== null;
+  if (appVariantExplicit && !VALID_APP_VARIANTS.includes(rawAppTrimmed)) {
+    errors.push(`appVariant 必须为 ${VALID_APP_VARIANTS.join(' / ')} 之一（当前: ${rawAppTrimmed}）`);
+  }
+
   const extensionsManifest = context.extensionsManifest ?? OFFICIAL_EXTENSIONS;
   const manifestHasMember =
     Array.isArray(extensionsManifest) &&
@@ -264,7 +576,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   } else if (
     contextMode === 'single-server' ||
     contextMode === 'single-admin-web' ||
-    contextMode === 'single-admin-web-vben'
+    contextMode === 'single-admin-web-vben' ||
+    contextMode === 'single-app'
   ) {
     mpVariant = mpVariantExplicit ? rawMpTrimmed : 'none';
   } else if (mpVariantExplicit) {
@@ -284,13 +597,42 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     mpVariant = 'mp';
   }
 
+  let appVariant = 'none';
+  let appAutoPrunedWithoutMember = false;
+  if (contextMode === 'single-app') {
+    appVariant = appVariantExplicit ? rawAppTrimmed : 'app';
+  } else if (
+    contextMode === 'single-server' ||
+    contextMode === 'single-admin-web' ||
+    contextMode === 'single-admin-web-vben' ||
+    contextMode === 'single-mp'
+  ) {
+    appVariant = appVariantExplicit ? rawAppTrimmed : 'none';
+  } else if (appVariantExplicit) {
+    appVariant = rawAppTrimmed;
+  } else if (!hasApp) {
+    appVariant = 'none';
+  } else if (
+    serverMode !== 'none' &&
+    extSelection.valid &&
+    manifestHasMember &&
+    !extSelection.selectedIds.includes('member')
+  ) {
+    // 兼容 1.0~1.3 旧清单与旧 CLI 命令（未显式传入 appVariant 且排除了 member 时自动收敛为 none）
+    appVariant = 'none';
+    appAutoPrunedWithoutMember = true;
+  } else {
+    appVariant = 'app';
+  }
+
   if (
     contextMode === 'workspace' &&
     serverMode === 'none' &&
     adminWebVariant === 'none' &&
-    mpVariant === 'none'
+    mpVariant === 'none' &&
+    appVariant === 'none'
   ) {
-    errors.push('后端、管理后台前端与移动端小程序三端不能同时为 none（工作区至少需保留一端）');
+    errors.push('后端、管理后台前端、移动端小程序与原生 App 四端不能同时为 none（工作区至少需保留一端）');
   }
   if (
     contextMode === 'workspace' &&
@@ -303,6 +645,17 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   ) {
     errors.push('保留移动端小程序（mpVariant=mp）且开启后端时，extensions 必须包含 member');
   }
+  if (
+    contextMode === 'workspace' &&
+    appVariantExplicit &&
+    appVariant === 'app' &&
+    serverMode !== 'none' &&
+    extSelection.valid &&
+    manifestHasMember &&
+    !extSelection.selectedIds.includes('member')
+  ) {
+    errors.push('保留跨平台原生 App（appVariant=app）且开启后端时，extensions 必须包含 member');
+  }
   if (contextMode === 'single-server') {
     if (serverMode === 'none') {
       errors.push('后端单仓模式下 serverMode 不能为 none（须为 monolith / cloud / both）');
@@ -312,6 +665,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
     if (mpVariant !== 'none') {
       errors.push('后端单仓模式下不支持指定小程序形态 mpVariant=mp');
+    }
+    if (appVariant !== 'none') {
+      errors.push('后端单仓模式下不支持指定原生 App 形态 appVariant=app');
     }
   } else if (contextMode === 'single-admin-web') {
     if (serverMode !== 'none') {
@@ -323,6 +679,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (mpVariant !== 'none') {
       errors.push('自研前端单仓模式下不支持指定小程序形态 mpVariant=mp');
     }
+    if (appVariant !== 'none') {
+      errors.push('自研前端单仓模式下不支持指定原生 App 形态 appVariant=app');
+    }
   } else if (contextMode === 'single-admin-web-vben') {
     if (serverMode !== 'none') {
       errors.push('VBen 前端单仓模式下不支持指定后端形态 serverMode');
@@ -332,6 +691,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
     if (mpVariant !== 'none') {
       errors.push('VBen 前端单仓模式下不支持指定小程序形态 mpVariant=mp');
+    }
+    if (appVariant !== 'none') {
+      errors.push('VBen 前端单仓模式下不支持指定原生 App 形态 appVariant=app');
     }
   } else if (contextMode === 'single-mp') {
     if (serverMode !== 'none') {
@@ -343,8 +705,27 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (mpVariant !== 'mp') {
       errors.push('小程序单仓模式下 mpVariant 必须为 mp');
     }
+    if (appVariant !== 'none') {
+      errors.push('小程序单仓模式下不支持指定原生 App 形态 appVariant=app');
+    }
     if (extSelection.valid && manifestHasMember && !extSelection.selectedIds.includes('member')) {
       errors.push('小程序单仓模式必须保留 member 扩展（可传 --extensions member 单裁商城，禁止 --extensions none）');
+    }
+  } else if (contextMode === 'single-app') {
+    if (serverMode !== 'none') {
+      errors.push('原生 App 单仓模式下不支持指定后端形态 serverMode');
+    }
+    if (adminWebVariant !== 'none') {
+      errors.push('原生 App 单仓模式下不支持指定管理后台前端变体 adminWebVariant');
+    }
+    if (mpVariant !== 'none') {
+      errors.push('原生 App 单仓模式下不支持指定小程序形态 mpVariant=mp');
+    }
+    if (appVariant !== 'app') {
+      errors.push('原生 App 单仓模式下 appVariant 必须为 app');
+    }
+    if (extSelection.valid && manifestHasMember && !extSelection.selectedIds.includes('member')) {
+      errors.push('原生 App 单仓模式必须保留 member 扩展（可传 --extensions member 单裁商城，禁止 --extensions none）');
     }
   }
 
@@ -372,10 +753,15 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   }
 
   const mpAppTitleOverride = String(pick('mpAppTitle', '')).trim();
+  const appDisplayNameOverride = String(pick('appDisplayName', '')).trim();
   const rawAppTitle = String(pick('appTitle', '')).trim();
   const appTitle =
     rawAppTitle ||
-    (contextMode === 'single-mp' && brandShortName ? mpAppTitleOverride || `${brandShortName} 商城` : '');
+    (contextMode === 'single-mp' && brandShortName
+      ? mpAppTitleOverride || `${brandShortName} 商城`
+      : contextMode === 'single-app' && brandShortName
+        ? appDisplayNameOverride || `${brandShortName} 商城`
+        : '');
   if (!appTitle || appTitle.length > 64) {
     errors.push('appTitle 必须为 1~64 字符的非空字符串');
   }
@@ -402,6 +788,69 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   const mpAppIdOverride = String(pick('mpAppId', '')).trim();
   if (mpAppIdOverride && !WX_APPID_REGEX.test(mpAppIdOverride)) {
     errors.push('mpAppId 格式非法（须为标准 18 位微信小程序 AppID，匹配 ^wx[0-9a-f]{16}$）');
+  }
+
+  const appRepoNameOverride = String(pick('appRepoName', '')).trim();
+  if (appRepoNameOverride) {
+    if (mode === 'full') {
+      validateSlugField(appRepoNameOverride, 'appRepoName', errors);
+    } else if (!SLUG_REGEX.test(appRepoNameOverride) || appRepoNameOverride.includes('--')) {
+      errors.push(`appRepoName 格式非法（须为 3~32 位小写字母数字及单连字符）: ${appRepoNameOverride}`);
+    }
+  }
+
+  if (appDisplayNameOverride && appDisplayNameOverride.length > 64) {
+    errors.push('appDisplayName 长度不能超过 64 个字符');
+  }
+
+  const appDartPackageOverride = String(pick('appDartPackage', '')).trim();
+  if (appDartPackageOverride) {
+    errors.push(...validateAppDartPackage(appDartPackageOverride, mode));
+  }
+
+  const appIdOverride = String(pick('appId', '')).trim();
+  if (appIdOverride) {
+    errors.push(...validateAppUnifiedId(appIdOverride, mode));
+  }
+
+  const appAndroidIdOverride = String(pick('appAndroidId', '')).trim();
+  if (appAndroidIdOverride) {
+    errors.push(...validateAppAndroidId(appAndroidIdOverride, mode));
+  }
+
+  const appIosBundleIdOverride = String(pick('appIosBundleId', '')).trim();
+  if (appIosBundleIdOverride) {
+    errors.push(...validateAppIosBundleId(appIosBundleIdOverride, mode));
+  }
+
+  const appUrlSchemeOverride = String(pick('appUrlScheme', '')).trim();
+  if (appUrlSchemeOverride) {
+    errors.push(...validateAppUrlScheme(appUrlSchemeOverride, mode));
+  }
+
+  if (mode === 'full' && appVariant === 'app') {
+    const hasBothPlatformOverrides = Boolean(appAndroidIdOverride && appIosBundleIdOverride);
+    if (!javaPackage && !appIdOverride && !hasBothPlatformOverrides) {
+      errors.push(
+        'full 模式下保留原生 App 且未提供 javaPackage（serverMode=none 或 single-app）时，必须显式传入 --app-id（或同时提供 --app-android-id 与 --app-ios-bundle-id），严禁默放 com.example.*',
+      );
+    } else if (javaPackage && !appIdOverride && !hasBothPlatformOverrides) {
+      const derivedAppId = deriveDefaultAppIdFromJavaPackage(javaPackage);
+      if (derivedAppId) {
+        if (!appAndroidIdOverride) {
+          errors.push(...validateAppAndroidId(derivedAppId, mode));
+        }
+        if (!appIosBundleIdOverride) {
+          errors.push(...validateAppIosBundleId(derivedAppId, mode));
+        }
+      }
+    }
+    if (!appDartPackageOverride && projectSlug) {
+      errors.push(...validateAppDartPackage(`${projectSlug.replaceAll('-', '_')}_app`, mode));
+    }
+    if (!appUrlSchemeOverride && projectSlug) {
+      errors.push(...validateAppUrlScheme(projectSlug.replaceAll('-', ''), mode));
+    }
   }
 
   if (mode === 'full' && adminWebVariant === 'both') {
@@ -479,6 +928,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     mpVariant,
     mpVariantExplicit,
     mpAutoPrunedWithoutMember,
+    appVariant,
+    appVariantExplicit,
+    appAutoPrunedWithoutMember,
     extensions: extSelection.selectedIds,
     extensionsSpec: extSelection.selectionMode,
     extensionsExplicit: extSelection.explicit,
@@ -495,6 +947,13 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
       mpRepoName: mpRepoNameOverride,
       mpAppTitle: mpAppTitleOverride,
       mpAppId: mpAppIdOverride,
+      appRepoName: appRepoNameOverride,
+      appDartPackage: appDartPackageOverride,
+      appDisplayName: appDisplayNameOverride,
+      appId: appIdOverride,
+      appAndroidId: appAndroidIdOverride,
+      appIosBundleId: appIosBundleIdOverride,
+      appUrlScheme: appUrlSchemeOverride,
       classPrefix: classPrefixOverride,
       configPrefix: configPrefixOverride,
       envPrefix: envPrefixOverride,
@@ -546,6 +1005,7 @@ export function generateExampleConfig() {
     serverMode: 'monolith',
     adminWebVariant: 'admin-web',
     mpVariant: 'none',
+    appVariant: 'none',
     extensions: 'none',
     projectSlug: 'acme-erp',
     javaPackage: 'com.acme.erp',
@@ -560,6 +1020,13 @@ export function generateExampleConfig() {
       mpRepoName: '',
       mpAppTitle: '',
       mpAppId: '',
+      appRepoName: '',
+      appDartPackage: '',
+      appDisplayName: '',
+      appId: '',
+      appAndroidId: '',
+      appIosBundleId: '',
+      appUrlScheme: '',
       classPrefix: '',
       configPrefix: '',
       envPrefix: '',

@@ -1210,7 +1210,7 @@ test('E2E-EXT-7: promptInteractive defaults extensions selection to none when us
     { mode: 'workspace' },
     { input, output, extensionsManifest: SYNTHETIC_EXTENSIONS },
   );
-  for (let i = 0; i < 13; i += 1) {
+  for (let i = 0; i < 14; i += 1) {
     await new Promise(resolve => setImmediate(resolve));
     input.write('\n');
   }
@@ -1221,6 +1221,7 @@ test('E2E-EXT-7: promptInteractive defaults extensions selection to none when us
   assert.equal(collected.serverMode, 'monolith');
   assert.equal(collected.adminWebVariant, 'admin-web');
   assert.equal(collected.mpVariant, 'none');
+  assert.equal(collected.appVariant, 'none');
 });
 
 test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID_S3_PRESIGN_ENDPOINT across full/brand env templates', () => {
@@ -11770,7 +11771,7 @@ test('REAL-EXT-41: real workspace v1.3 full matrix covers mp retention, legacy v
     // 1. 全端含 mp + member,mall + --keep-e2e + --mp-appid
     assert.equal(resFullMp.exitCode, 0);
     assert.equal(resFullMp.report.ok, true);
-    assert.equal(resFullMp.report.schemaVersion, '1.3');
+    assert.equal(resFullMp.report.schemaVersion, '1.4');
     assert.equal(resFullMp.report.stackProfile.mpVariant, 'mp');
     assert.equal(resFullMp.report.derivedIdentity.mpRepoName, 'acme-shop-mp');
     assert.equal(resFullMp.report.derivedIdentity.mpAppTitle, 'Acme Shop 商城');
@@ -11942,7 +11943,7 @@ test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, pru
     ]);
     assert.equal(okRes.exitCode, 0);
     assert.equal(okRes.report.ok, true);
-    assert.equal(okRes.report.schemaVersion, '1.3');
+    assert.equal(okRes.report.schemaVersion, '1.4');
     assert.equal(okRes.report.derivedIdentity.mpAppTitle, 'Nova');
     assert.equal(okRes.report.derivedIdentity.mpRepoName, 'nova-member-mp');
     assert.equal(okRes.report.guardReport.foundationIntegrityOk, true);

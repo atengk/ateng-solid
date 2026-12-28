@@ -195,7 +195,26 @@ export class OpRecorder {
  * @param {Set<string>} [ignoreDirs] 跳过目录名集合
  * @returns {string[]} 绝对文件路径列表
  */
-export function walkFiles(rootDir, ignoreDirs = new Set(['.git', 'node_modules', 'target', 'dist', '.yalc', '.idea'])) {
+export function walkFiles(
+  rootDir,
+  ignoreDirs = new Set([
+    '.git',
+    'node_modules',
+    'target',
+    'dist',
+    '.yalc',
+    '.idea',
+    '.dart_tool',
+    'build',
+    'coverage',
+    '.gradle',
+    'Pods',
+    '.symlinks',
+    'ephemeral',
+    'DerivedData',
+    '.fvm',
+  ]),
+) {
   if (!fs.existsSync(rootDir)) return [];
   const results = [];
   const stack = [path.resolve(rootDir)];
@@ -590,9 +609,15 @@ export function cleanupCustomizerTools(context, id, ops) {
       ? id.keepMp && context.mpDir
         ? path.join(context.rootDir, id.mpRepoName)
         : ''
-      : id.mpDir;
+      : context.mpDir;
+  const appFinalDir =
+    context.mode === 'workspace'
+      ? id.keepApp && context.appDir
+        ? path.join(context.rootDir, id.appRepoName)
+        : ''
+      : context.appDir;
 
-  const targets = [context.rootDir, serverFinalDir, webFinalDir, vbenFinalDir, mpFinalDir].filter(Boolean);
+  const targets = [context.rootDir, serverFinalDir, webFinalDir, vbenFinalDir, mpFinalDir, appFinalDir].filter(Boolean);
   for (const base of targets) {
     ops.deleteFile(path.join(base, 'scripts', 'customize.sh'));
     ops.deleteDir(path.join(base, 'scripts', 'customize'));

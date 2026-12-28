@@ -14,6 +14,9 @@ import {
   normalizeSharedFoundationAssets,
   resolvePrunedSharedAssets,
 } from './extensions-manifest.mjs';
+import { deriveDefaultAppIdFromJavaPackage } from './schema.mjs';
+
+export { deriveDefaultAppIdFromJavaPackage };
 
 /**
  * 将 kebab-case 标识转为 PascalCase（如 acme-erp -> AcmeErp）。
@@ -237,6 +240,9 @@ export function deriveIdentity(config, context = {}) {
     mpVariant = 'none',
     mpVariantExplicit = false,
     mpAutoPrunedWithoutMember = false,
+    appVariant = 'none',
+    appVariantExplicit = false,
+    appAutoPrunedWithoutMember = false,
     overrides,
     options,
   } = config;
@@ -268,9 +274,11 @@ export function deriveIdentity(config, context = {}) {
   const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
   const keepBothFrontends = adminWebVariant === 'both';
   const keepMp = mpVariant === 'mp';
+  const keepApp = appVariant === 'app';
   const hasAnyAdminWeb = keepAdminWeb || keepAdminWebVben;
-  const hasAnyFrontend = hasAnyAdminWeb || keepMp;
+  const hasAnyFrontend = hasAnyAdminWeb || keepMp || keepApp;
   const keepMallInMp = isFull ? selectedIdSet.has('mall') : true;
+  const keepMallInApp = isFull ? selectedIdSet.has('mall') : true;
   const keepE2e = Boolean(options.keepE2e);
 
   const artifactPrefix = overrides.artifactPrefix || projectSlug;
@@ -296,6 +304,17 @@ export function deriveIdentity(config, context = {}) {
   const mpAppTitle = overrides.mpAppTitle || (keepMallInMp ? `${brandShortName} 商城` : brandShortName);
   const mpAppId = overrides.mpAppId || '';
   const mpStoragePrefix = `${storagePrefix}-mp`;
+
+  const appRepoName = isFull ? overrides.appRepoName || `${artifactPrefix}-app` : 'ateng-solid-app';
+  const appDartPackage = isFull ? overrides.appDartPackage || `${snake}_app` : 'ateng_solid_app';
+  const appDisplayName = overrides.appDisplayName || (keepMallInApp ? `${brandShortName} 商城` : brandShortName);
+  const appStoragePrefix = isFull ? `${slugToSnake(storagePrefix)}_app` : 'solid_app';
+  const appUrlScheme = isFull ? overrides.appUrlScheme || projectSlug.replaceAll('-', '') : 'atengsolid';
+  const appId = isFull
+    ? overrides.appId || deriveDefaultAppIdFromJavaPackage(javaPackage)
+    : 'io.github.atengk.solid.app';
+  const appAndroidId = isFull ? overrides.appAndroidId || appId : 'io.github.atengk.solid.app';
+  const appIosBundleId = isFull ? overrides.appIosBundleId || appId : 'io.github.atengk.solid.app';
 
   const vbenAppDir = isFull ? 'apps/web-admin' : 'apps/web-solid';
   const vbenAppPkgName = isFull ? `@${projectSlug}/web-admin` : '@ateng-solid/web-solid';
@@ -355,6 +374,9 @@ export function deriveIdentity(config, context = {}) {
     mpVariant,
     mpVariantExplicit: Boolean(mpVariantExplicit),
     mpAutoPrunedWithoutMember: Boolean(mpAutoPrunedWithoutMember),
+    appVariant,
+    appVariantExplicit: Boolean(appVariantExplicit),
+    appAutoPrunedWithoutMember: Boolean(appAutoPrunedWithoutMember),
     extensionsSpec: config.extensionsSpec || 'all',
     extensionsExplicit: Boolean(config.extensionsExplicit),
     selectedExtensions: selectedExtensionSpecs.map(spec => spec.id),
@@ -375,6 +397,8 @@ export function deriveIdentity(config, context = {}) {
     keepBothFrontends,
     keepMp,
     keepMallInMp,
+    keepApp,
+    keepMallInApp,
     hasAnyAdminWeb,
     hasAnyFrontend,
     keepE2e,
@@ -391,6 +415,14 @@ export function deriveIdentity(config, context = {}) {
     mpAppTitle,
     mpAppId,
     mpStoragePrefix,
+    appRepoName,
+    appDartPackage,
+    appDisplayName,
+    appStoragePrefix,
+    appUrlScheme,
+    appId,
+    appAndroidId,
+    appIosBundleId,
     vbenAppDir,
     vbenAppPkgName,
     vbenNamespace,

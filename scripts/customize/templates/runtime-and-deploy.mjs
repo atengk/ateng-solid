@@ -17,6 +17,7 @@ function renderHelpText(id, flags) {
     targets.push(vbenTarget);
   }
   if (id.keepMp) targets.push('mp');
+  if (id.keepApp) targets.push('app');
   const targetUsage = targets.join('|');
 
   const subcmds = [
@@ -47,6 +48,9 @@ function renderHelpText(id, flags) {
   }
   if (id.keepMp) {
     aliases.push(`  mp                ${id.mpRepoName} 移动端小程序 / H5（别名: mini-program，默认端口 28002）`);
+  }
+  if (id.keepApp) {
+    aliases.push(`  app               ${id.appRepoName} 跨平台原生 App（别名: flutter, native-app，非 Web 服务目标）`);
   }
 
   const opts = [];
@@ -83,6 +87,9 @@ function renderHelpText(id, flags) {
     opts.push(`      --web-args "<args>"     自定义前端 Vite 启动参数（覆盖 ${id.envPrefix}_WEB_ARGS）`);
   }
   opts.push('      --build                 启动或重启前先构建产物');
+  if (id.keepApp) {
+    opts.push('      --apk                   build app 时附加执行 flutter build apk --debug');
+  }
   if (id.keepServer) {
     opts.push('      --clean                 后端构建时执行 clean package');
   }
@@ -1353,6 +1360,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepAdminWeb) pathVars.push(`ADMIN_WEB_DIR="$ROOT_DIR/${id.adminWebRepoName}"`);
   if (id.keepAdminWebVben) pathVars.push(`ADMIN_WEB_VBEN_DIR="$ROOT_DIR/${id.adminWebVbenRepoName}"`);
   if (id.keepMp) pathVars.push(`MP_DIR="$ROOT_DIR/${id.mpRepoName}"`);
+  if (id.keepApp) pathVars.push(`APP_DIR="$ROOT_DIR/${id.appRepoName}"`);
 
   const optModeInit =
     id.serverMode === 'cloud'
@@ -1379,11 +1387,15 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepMp) {
     normalizeBranches.push("    mp|mini-program) printf 'mp' ;;");
   }
+  if (id.keepApp) {
+    normalizeBranches.push("    app|flutter|native-app) printf 'app' ;;");
+  }
 
   const targetAcceptTokens = ['all'];
   if (id.keepServer) targetAcceptTokens.push('server', 'srv', 'backend');
   if (hasAnyAdminWeb) targetAcceptTokens.push('admin-web', 'web', 'admin', 'frontend', 'admin-web-vben', 'vben', 'web-vben');
   if (id.keepMp) targetAcceptTokens.push('mp', 'mini-program');
+  if (id.keepApp) targetAcceptTokens.push('app', 'flutter', 'native-app');
 
   const logEntriesBuilder = [];
   if (id.keepServer) {
@@ -1485,6 +1497,11 @@ export function renderWorkspaceRuntimeSh(id) {
         log_warn "${id.mpRepoName} 尚未就绪"
       fi`);
   }
+  if (id.keepApp) {
+    statusAllBody.push(`      if [[ -d "$APP_DIR" ]]; then
+        app_status
+      fi`);
+  }
 
   const buildAllBody = [];
   if (id.keepServer) buildAllBody.push('      invoke_server build');
@@ -1495,6 +1512,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepAdminWeb) checkAllBody.push('      web_check "admin-web" || check_ok=false');
   if (id.keepAdminWebVben) checkAllBody.push(`      web_check "${vbenTarget}" || check_ok=false`);
   if (id.keepMp) checkAllBody.push('      web_check "mp" || check_ok=false');
+  if (id.keepApp) checkAllBody.push('      if [[ -d "$APP_DIR" ]]; then app_check "true" || true; fi');
   checkAllBody.push('      [[ "$check_ok" == "true" ]] || exit 1');
 
   const proxyWarningHelper =
@@ -1577,6 +1595,9 @@ export function renderWorkspaceRuntimeSh(id) {
         OPT_WEB_ARGS="$2"; OPT_WEB_ARGS_SET=true; shift 2 ;;
       --preview) OPT_PREVIEW=true; shift ;;`);
   }
+  if (id.keepApp) {
+    optCaseClauses.push('      --apk) OPT_APK=true; shift ;;');
+  }
   if (hasE2e) {
     optCaseClauses.push(`      --smoke) OPT_TEST_SMOKE=true; shift ;;
       --with-unit) OPT_TEST_WITH_UNIT=true; shift ;;
@@ -1639,6 +1660,7 @@ RESOLVED_WEB_ARGS_ARR=()
 LOG_STREAM_PIDS=()
 LOG_STREAM_WINPIDS=()
 OPT_BUILD=false
+OPT_APK=false
 OPT_CLEAN=false
 OPT_WITH_TESTS=false
 OPT_PREVIEW=false
@@ -1776,6 +1798,84 @@ ${id.keepServer ? renderServerRuntimeSection(id) : ''}
 
 ${hasAnyWeb ? renderWebRuntimeSection(id, flags) : ''}
 
+${id.keepApp ? `ensure_app_repo() {
+  if [[ ! -d "$APP_DIR" || ! -f "$APP_DIR/pubspec.yaml" ]]; then
+    log_err "未找到原生 App 工程目录: $APP_DIR"
+    exit 1
+  fi
+}
+
+app_reject_lifecycle() {
+  local action="$1"
+  log_err "原生 App 目标 app 不支持 \${action} 后台进程托管（Android/iOS 客户端需通过模拟器或真机运行）"
+  printf "  - 离线巡检: bash ${scriptCmd} check app\\n" >&2
+  printf "  - 离线构建门禁: bash ${scriptCmd} build app [--apk]\\n" >&2
+  exit 1
+}
+
+app_check() {
+  local allow_missing_sdk="\${1:-false}"
+  ensure_app_repo
+  printf "\\n%b=== ${id.appRepoName} 原生工程环境巡检 ===%b\\n" "\${C_BOLD}" "\${C_RESET}"
+  log_ok "已检测到 pubspec.yaml: $APP_DIR/pubspec.yaml"
+  local missing_sdk=false
+  if command -v flutter >/dev/null 2>&1; then
+    log_ok "Flutter SDK 就绪: $(flutter --version 2>/dev/null | head -n 1 | tr -d '\\r')"
+  else
+    missing_sdk=true
+    if [[ "$allow_missing_sdk" == "true" ]]; then
+      log_warn "未检测到 flutter 命令（可选原生端，check all 仅告警放行）"
+    else
+      log_err "未检测到 flutter 命令，请先安装 Flutter SDK 并加入 PATH"
+    fi
+  fi
+  if command -v dart >/dev/null 2>&1; then
+    log_ok "Dart SDK 就绪: $(dart --version 2>&1 | head -n 1 | tr -d '\\r')"
+  else
+    missing_sdk=true
+    if [[ "$allow_missing_sdk" == "true" ]]; then
+      log_warn "未检测到 dart 命令（可选原生端，check all 仅告警放行）"
+    else
+      log_err "未检测到 dart 命令，请先安装 Dart SDK"
+    fi
+  fi
+  if [[ "$missing_sdk" == "true" && "$allow_missing_sdk" != "true" ]]; then
+    return 1
+  fi
+  return 0
+}
+
+app_build() {
+  ensure_app_repo
+  if ! command -v flutter >/dev/null 2>&1 || ! command -v dart >/dev/null 2>&1; then
+    log_err "构建 ${id.appRepoName} 需要本机安装 flutter 与 dart SDK"
+    exit 1
+  fi
+  cd "$APP_DIR" || exit 1
+  flutter pub get
+  dart format --output=none --set-exit-if-changed .
+  flutter analyze --fatal-infos
+  flutter test --exclude-tags live-backend${id.keepMallInApp ? '\n  bash scripts/check-mall-prune.sh' : ''}
+  if [[ "$OPT_APK" == "true" ]]; then
+    flutter build apk --debug
+  fi
+  log_ok "${id.appRepoName} 离线门禁与构建完成"
+}
+
+app_status() {
+  printf "\\n%b=== ${id.appRepoName} Status ===%b\\n" "\${C_BOLD}" "\${C_RESET}"
+  if [[ ! -d "$APP_DIR" || ! -f "$APP_DIR/pubspec.yaml" ]]; then
+    printf "%b[MISSING]%b ${id.appRepoName} 尚未就绪\\n" "\${C_YELLOW}" "\${C_RESET}"
+    return 0
+  fi
+  local sdk_state="SDK未安装"
+  if command -v flutter >/dev/null 2>&1 && command -v dart >/dev/null 2>&1; then
+    sdk_state="$(flutter --version 2>/dev/null | head -n 1 | tr -d '\\r')"
+    [[ -z "$sdk_state" ]] && sdk_state="SDK已就绪"
+  fi
+  printf "%b[READY]%b ${id.appRepoName} (非 Web 原生客户端，%s)\\n" "\${C_GREEN}" "\${C_RESET}" "$sdk_state"
+}` : ''}
+
 ${proxyWarningHelper}
 
 tail_stream_with_tag() {
@@ -1838,6 +1938,7 @@ ${startAllBody.join('\n')}
       ;;
     ${id.keepServer ? 'server)\n      invoke_server start\n      ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern})\n      web_start "$TARGET"\n      ;;` : ''}
+    ${id.keepApp ? 'app)\n      app_reject_lifecycle "start"\n      ;;' : ''}
   esac
 }
 
@@ -1848,6 +1949,7 @@ ${stopAllBody.join('\n')}
       ;;
     ${id.keepServer ? 'server)\n      invoke_server stop\n      ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern})\n      web_stop "$TARGET"\n      ;;` : ''}
+    ${id.keepApp ? 'app)\n      app_reject_lifecycle "stop"\n      ;;' : ''}
   esac
 }
 
@@ -1856,6 +1958,7 @@ cmd_restart() {
     log_err "--fg 前台模式仅支持单服务调试"
     exit 1
   fi
+  ${id.keepApp ? 'if [[ "$TARGET" == "app" ]]; then app_reject_lifecycle "restart"; fi' : ''}
   cmd_stop
   cmd_start
 }
@@ -1867,6 +1970,7 @@ ${statusAllBody.join('\n')}
       ;;
     ${id.keepServer ? 'server)\n      invoke_server status\n      ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern})\n      web_status "$TARGET"\n      ;;` : ''}
+    ${id.keepApp ? 'app)\n      app_status\n      ;;' : ''}
   esac
 }
 
@@ -1875,6 +1979,7 @@ cmd_logs() {
     all) cmd_logs_all ;;
     ${id.keepServer ? 'server) invoke_server logs ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern}) web_logs "$TARGET" ;;` : ''}
+    ${id.keepApp ? 'app) app_reject_lifecycle "logs" ;;' : ''}
   esac
 }
 
@@ -1885,6 +1990,7 @@ ${buildAllBody.join('\n')}
       ;;
     ${id.keepServer ? 'server) invoke_server build ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern}) web_build "$TARGET" ;;` : ''}
+    ${id.keepApp ? 'app) app_build ;;' : ''}
   esac
 }
 
@@ -1895,6 +2001,7 @@ ${checkAllBody.join('\n')}
       ;;
     ${id.keepServer ? 'server) invoke_server check ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern}) web_check "$TARGET" ;;` : ''}
+    ${id.keepApp ? 'app) app_check "false" ;;' : ''}
   esac
 }
 
