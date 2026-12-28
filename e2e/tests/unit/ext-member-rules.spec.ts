@@ -24,20 +24,28 @@ import {
  */
 
 describe('ext-member 契约常量完整性', () => {
-  it('锁定 3 张物理表、11 个菜单权限节点、双端关闭态路由及全量错误码', () => {
+  it('锁定 4 张物理表、16 个菜单权限节点、双端关闭态路由及全量错误码', () => {
     expect(EXT_MEMBER_TABLES).toEqual([
       'ext_member_user',
       'ext_member_identity',
       'ext_member_client',
+      'ext_member_app_version',
     ]);
-    expect(EXT_MEMBER_MENU_IDS).toHaveLength(11);
+    expect(EXT_MEMBER_MENU_IDS).toHaveLength(16);
     expect(EXT_MEMBER_MENU_IDS[0]).toBe('66000');
-    expect(EXT_MEMBER_MENU_IDS[EXT_MEMBER_MENU_IDS.length - 1]).toBe('66205');
-    expect(EXT_MEMBER_ADMIN_ROUTES).toEqual(['/ext/member/users', '/ext/member/clients']);
+    expect(EXT_MEMBER_MENU_IDS[EXT_MEMBER_MENU_IDS.length - 1]).toBe('66304');
+    expect(EXT_MEMBER_ADMIN_ROUTES).toEqual([
+      '/ext/member/users',
+      '/ext/member/clients',
+      '/ext/member/versions',
+    ]);
     expect(EXT_MALL_ADMIN_ROUTES).toHaveLength(5);
     expect(EXT_MEMBER_CODES.MEMBER_NOT_FOUND).toBe(127001);
     expect(EXT_MEMBER_CODES.EXTENSION_NOT_GRANTED).toBe(127023);
-    expect(Object.keys(EXT_MEMBER_CODES)).toHaveLength(23);
+    expect(EXT_MEMBER_CODES.IDENTITY_ALREADY_BOUND).toBe(127024);
+    expect(EXT_MEMBER_CODES.ACCOUNT_DELETE_REAUTH_REQUIRED).toBe(127027);
+    expect(EXT_MEMBER_CODES.IDENTITY_NOT_FOUND).toBe(127034);
+    expect(Object.keys(EXT_MEMBER_CODES)).toHaveLength(34);
   });
 });
 
@@ -48,6 +56,9 @@ describe('短信验证码 Redis 键与值解析', () => {
     );
     expect(buildMemberSmsCodeRedisKey('BIND_PHONE', '0', '13912345678')).toBe(
       'member:sms:bind_phone:0:13912345678',
+    );
+    expect(buildMemberSmsCodeRedisKey('DELETE_ACCOUNT', '10086', '13912345678')).toBe(
+      'member:sms:delete_account:10086:13912345678',
     );
     expect(() => buildMemberSmsCodeRedisKey('LOGIN', 'abc', '13800138000')).toThrow(/非法租户/);
     expect(() => buildMemberSmsCodeRedisKey('LOGIN', '0', '12345')).toThrow(/非法 11 位手机号/);

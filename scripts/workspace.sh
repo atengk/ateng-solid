@@ -159,6 +159,24 @@ check_toolchain() {
   else
     log_warn "未检测到 pnpm 命令（前端基线要求 pnpm 11+）"
   fi
+
+  # ateng-solid-app 为可选原生端，缺失 Flutter SDK 时仅告警不阻断纯 Java / Vue 初始化
+  if [[ -d "$ROOT_DIR/ateng-solid-app" ]]; then
+    if command -v flutter >/dev/null 2>&1; then
+      local fver
+      fver="$(flutter --version 2>/dev/null | head -n 1 | tr -d '\r')"
+      log_ok "Flutter（可选原生端）: ${fver:-已就绪}"
+    else
+      log_warn "检测到 ateng-solid-app 但未安装 flutter 命令（可选原生端，不阻断 init）"
+    fi
+    if command -v dart >/dev/null 2>&1; then
+      local dver
+      dver="$(dart --version 2>&1 | head -n 1 | tr -d '\r')"
+      log_ok "Dart（可选原生端）: ${dver:-已就绪}"
+    else
+      log_warn "检测到 ateng-solid-app 但未安装 dart 命令（可选原生端，不阻断 init）"
+    fi
+  fi
 }
 
 sync_rules() {

@@ -27,7 +27,7 @@ import { unwrapResultResponse } from './org-ui-shared';
 
 /**
  * `ext-member` 与 `ext-mall` 扩展闭环动作适配器：
- * 1. `ext=off` 纯内核零回归门禁（会员与商城端点拒止 + 双端管理端 2+5 页路由 404 校验）；
+ * 1. `ext=off` 纯内核零回归门禁（会员与商城端点拒止 + 双端管理端 3+5 页路由 404 校验）；
  * 2. 双轨管理端（`admin-web` / `admin-web-vben`）终端应用配置（`66200`）与会员管理（`66100`）UI 协同动作；
  * 3. `390×844` 手机视口 H5 纯会员壳态底栏、模拟/短信登录、资料头像、平台切店与 `101005` 停用兜底视图校验。
  *
@@ -67,13 +67,21 @@ export async function verifyMemberExtOffEndpointsRejected(
   contextLabel: string,
   options: { checkGatewayAnonymous?: boolean } = {},
 ): Promise<void> {
-  for (const adminGetPath of ['/admin/ext/member/users/page', '/admin/ext/member/clients/page']) {
+  for (const adminGetPath of [
+    '/admin/ext/member/users/page',
+    '/admin/ext/member/clients/page',
+    '/admin/ext/member/versions/page',
+  ]) {
     const raw = await authApi.fetchRaw('GET', adminGetPath);
     const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
     assertExtOffRejected(raw.status(), body.code, body.msg, false, `${contextLabel} GET ${adminGetPath}`);
   }
 
-  for (const appGetPath of ['/app/auth/boot-config', '/app/auth/tenants']) {
+  for (const appGetPath of [
+    '/app/auth/boot-config',
+    '/app/auth/tenants',
+    '/app/auth/app-version/check?platform=ANDROID&versionCode=1',
+  ]) {
     const anonRaw = await anonApi.fetchRaw('GET', appGetPath);
     const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
     assertExtOffRejected(
@@ -90,6 +98,9 @@ export async function verifyMemberExtOffEndpointsRejected(
     { path: '/app/auth/sms/send', data: { phone: '13800138000', scene: 'LOGIN' } },
     { path: '/app/auth/sms/login', data: { phone: '13800138000', code: '123456' } },
     { path: '/app/auth/wx-mp/login', data: { jsCode: 'ext-off-probe' } },
+    { path: '/app/auth/wx-app/login', data: { code: 'ext-off-probe' } },
+    { path: '/app/auth/apple/login', data: { identityToken: 'ext-off-probe' } },
+    { path: '/app/member/account/delete', data: { confirmed: true } },
   ]) {
     const anonRaw = await anonApi.fetchRaw('POST', appPost.path, { data: appPost.data });
     const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
@@ -102,21 +113,28 @@ export async function verifyMemberExtOffEndpointsRejected(
     );
   }
 
-  const profileRaw = await anonApi.fetchRaw('GET', '/app/member/profile');
-  const profileBody = (await profileRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
-  assertExtOffRejected(
-    profileRaw.status(),
-    profileBody.code,
-    profileBody.msg,
-    true,
-    `${contextLabel} 匿名 GET /app/member/profile`,
-  );
+  for (const protectedGetPath of ['/app/member/profile', '/app/member/identities']) {
+    const protectedRaw = await anonApi.fetchRaw('GET', protectedGetPath);
+    const protectedBody = (await protectedRaw.json().catch(() => ({}))) as {
+      code?: number;
+      msg?: string;
+    };
+    assertExtOffRejected(
+      protectedRaw.status(),
+      protectedBody.code,
+      protectedBody.msg,
+      true,
+      `${contextLabel} 匿名 GET ${protectedGetPath}`,
+    );
+  }
 
   if (options.checkGatewayAnonymous) {
     for (const protectedPath of [
       '/admin/ext/member/users/page',
       '/admin/ext/member/clients/page',
+      '/admin/ext/member/versions/page',
       '/app/member/profile',
+      '/app/member/identities',
     ]) {
       const gwRaw = await anonApi.fetchRaw('GET', protectedPath);
       const gwBody = (await gwRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
@@ -129,7 +147,7 @@ export async function verifyMemberExtOffEndpointsRejected(
 }
 
 /**
- * 校验 `ext=off` 纯内核模式下双轨管理端直访会员中心 2 页均落入 `404` 兜底页且零会员组件挂载。
+ * 校验 `ext=off` 纯内核模式下双轨管理端直访会员中心 3 页（含 `66300` App 版本发布）均落入 `404` 兜底页且零会员组件挂载。
  *
  * @param page Playwright 页面实例
  */

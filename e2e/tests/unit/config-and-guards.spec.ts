@@ -167,4 +167,32 @@ describe('e2e config loader and safety guards', () => {
       }),
     ).toThrow(/E2E_ALLOW_REMOTE/);
   });
+
+  it('loads nativeAppSocialMockUrl default, override, and enforces local safety guard', () => {
+    const defaults = loadE2eConfig({
+      env: {},
+      dotEnvContent: '',
+      localYamlContent: '',
+    });
+    expect(defaults.nativeAppSocialMockUrl).toBe('');
+
+    const overridden = loadE2eConfig({
+      env: {
+        E2E_NATIVE_APP_SOCIAL_MOCK_URL: 'http://127.0.0.1:29600/',
+      },
+      dotEnvContent: '',
+      localYamlContent: '',
+    });
+    expect(overridden.nativeAppSocialMockUrl).toBe('http://127.0.0.1:29600');
+
+    expect(() =>
+      loadE2eConfig({
+        env: {
+          E2E_NATIVE_APP_SOCIAL_MOCK_URL: 'https://appleid.apple.com',
+        },
+        dotEnvContent: '',
+        localYamlContent: '',
+      }),
+    ).toThrow(/E2E_ALLOW_REMOTE/);
+  });
 });

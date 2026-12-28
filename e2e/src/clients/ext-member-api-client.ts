@@ -4,7 +4,7 @@ import type { MemberSmsScene } from '../core/ext-member-rules';
 
 /**
  * `ext-member` 双端强类型接口客户端：
- * 覆盖 14 个 `/admin/ext/member/**` 运营接口与 `/app/auth/**`、`/app/member/**` C 端接口，
+ * 覆盖 20 个 `/admin/ext/member/**` 运营接口（含 `66300` App 版本发布）与 `/app/auth/**`、`/app/member/**` C 端接口，
  * 全量雪花 ID 与 `tenantId` 均保持十进制字符串，C 端令牌统一经裸 `satoken-app` 头透传。
  *
  * @author Ateng
@@ -17,6 +17,8 @@ export interface MemberClientVO {
   channelType: string;
   clientName: string;
   appId: string;
+  appleTeamId?: string | null;
+  appleKeyId?: string | null;
   secretMasked?: string | null;
   publicConfigJson?: string | null;
   platformShared: number;
@@ -31,22 +33,86 @@ export interface MemberClientCreateInput {
   channelType: string;
   clientName: string;
   appId: string;
-  appSecret: string;
+  appSecret?: string;
+  appleTeamId?: string;
+  appleKeyId?: string;
+  applePrivateKeyPem?: string;
+  publicConfigJson?: string;
+  platformShared?: number;
+  isDefault?: number;
+  status?: number;
+  remark?: string;
+}
+
+export interface MemberClientUpdateInput {
+  channelType?: string;
+  appId?: string;
+  clientName: string;
+  appSecret?: string;
+  appleTeamId?: string;
+  appleKeyId?: string;
+  applePrivateKeyPem?: string;
   publicConfigJson?: string;
   platformShared?: number;
   isDefault?: number;
   remark?: string;
 }
 
-export interface MemberClientUpdateInput {
-  channelType: string;
-  appId: string;
-  clientName: string;
-  appSecret?: string;
-  publicConfigJson?: string;
-  platformShared?: number;
-  isDefault?: number;
+export type MemberAppVersionPlatform = 'ANDROID' | 'IOS';
+
+export interface MemberAppVersionVO {
+  id: string;
+  tenantId: string;
+  platform: MemberAppVersionPlatform | string;
+  versionName: string;
+  versionCode: number;
+  minSupportedCode: number;
+  updateLog?: string | null;
+  downloadUrl: string;
+  status: number;
+  publishTime?: string | null;
+  remark?: string | null;
+  createTime?: string | null;
+  updateTime?: string | null;
+}
+
+export interface MemberAppVersionCreateInput {
+  platform: MemberAppVersionPlatform | string;
+  versionName: string;
+  versionCode: number;
+  minSupportedCode: number;
+  updateLog?: string;
+  downloadUrl: string;
+  status?: 0 | 1;
   remark?: string;
+}
+
+export interface MemberAppVersionUpdateInput {
+  platform?: MemberAppVersionPlatform | string;
+  versionName: string;
+  versionCode: number;
+  minSupportedCode: number;
+  updateLog?: string;
+  downloadUrl: string;
+  status?: 0 | 1;
+  remark?: string;
+}
+
+export interface MemberAppVersionCheckDTO {
+  updateType: 'UP_TO_DATE' | 'OPTIONAL' | 'FORCE' | string;
+  latestVersionName?: string | null;
+  latestVersionCode?: number | null;
+  minSupportedCode?: number | null;
+  updateLog?: string | null;
+  downloadUrl?: string | null;
+  publishTime?: string | null;
+}
+
+export interface MemberBoundIdentityVO {
+  channelType: string;
+  boundTime?: string | null;
+  lastLoginTime?: string | null;
+  unbindable: boolean;
 }
 
 export interface MemberClientProbeVO {
@@ -99,6 +165,8 @@ export interface MemberBootConfigDTO {
   tenantName?: string | null;
   clientMode?: string | null;
   wechatMpEnabled: boolean;
+  wechatAppEnabled: boolean;
+  appleLoginEnabled: boolean;
   smsLoginEnabled: boolean;
   mallEnabled: boolean;
   mockLoginEnabled: boolean;
@@ -291,6 +359,68 @@ export class ExtMemberAdminApiClient {
       `/admin/ext/member/users/${encodeURIComponent(id)}/kickout`,
     );
   }
+
+  async pageVersions(
+    params: {
+      current?: number;
+      size?: number;
+      platform?: MemberAppVersionPlatform | string;
+      status?: 0 | 1;
+      keyword?: string;
+    } = {},
+  ): Promise<PageResult<MemberAppVersionVO>> {
+    return this.api.call<PageResult<MemberAppVersionVO>>(
+      'GET',
+      '/admin/ext/member/versions/page',
+      { params },
+    );
+  }
+
+  async getVersionDetail(id: string): Promise<MemberAppVersionVO> {
+    return this.api.call<MemberAppVersionVO>(
+      'GET',
+      `/admin/ext/member/versions/${encodeURIComponent(id)}`,
+    );
+  }
+
+  async createVersion(input: MemberAppVersionCreateInput): Promise<MemberAppVersionVO> {
+    return this.api.call<MemberAppVersionVO>('POST', '/admin/ext/member/versions', {
+      data: input,
+    });
+  }
+
+  async updateVersion(
+    id: string,
+    input: MemberAppVersionUpdateInput,
+  ): Promise<MemberAppVersionVO> {
+    return this.api.call<MemberAppVersionVO>(
+      'PUT',
+      `/admin/ext/member/versions/${encodeURIComponent(id)}`,
+      { data: input },
+    );
+  }
+
+  async updateVersionStatus(id: string, status: 0 | 1): Promise<MemberAppVersionVO> {
+    return this.api.call<MemberAppVersionVO>(
+      'PUT',
+      `/admin/ext/member/versions/${encodeURIComponent(id)}/status`,
+      { data: { status } },
+    );
+  }
+
+  async deleteVersion(id: string): Promise<void> {
+    await this.api.call<void>('DELETE', `/admin/ext/member/versions/${encodeURIComponent(id)}`);
+  }
+}
+
+export interface ExtMemberAppApiClientOptions {
+  appToken?: string;
+  tenantId?: string;
+  mpAppId?: string;
+  clientAppId?: string;
+  clientChannel?: string;
+  appPlatform?: string;
+  appVersion?: string;
 }
 
 /**
@@ -302,40 +432,60 @@ export class ExtMemberAppApiClient {
   private readonly appToken: string;
   private readonly tenantId: string;
   private readonly mpAppId: string;
+  private readonly clientAppId: string;
+  private readonly clientChannel: string;
+  private readonly appPlatform: string;
+  private readonly appVersion: string;
 
   constructor(
     request: APIRequestContext,
     baseUrl: string,
-    options: { appToken?: string; tenantId?: string; mpAppId?: string } = {},
+    options: ExtMemberAppApiClientOptions = {},
   ) {
     this.request = request;
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.appToken = options.appToken ?? '';
     this.tenantId = options.tenantId ?? '';
     this.mpAppId = options.mpAppId ?? '';
+    this.clientAppId = options.clientAppId ?? '';
+    this.clientChannel = options.clientChannel ?? '';
+    this.appPlatform = options.appPlatform ?? '';
+    this.appVersion = options.appVersion ?? '';
+  }
+
+  private cloneWith(overrides: ExtMemberAppApiClientOptions): ExtMemberAppApiClient {
+    return new ExtMemberAppApiClient(this.request, this.baseUrl, {
+      appToken: this.appToken,
+      tenantId: this.tenantId,
+      mpAppId: this.mpAppId,
+      clientAppId: this.clientAppId,
+      clientChannel: this.clientChannel,
+      appPlatform: this.appPlatform,
+      appVersion: this.appVersion,
+      ...overrides,
+    });
   }
 
   withSession(appToken: string): ExtMemberAppApiClient {
-    return new ExtMemberAppApiClient(this.request, this.baseUrl, {
-      appToken,
-      tenantId: this.tenantId,
-      mpAppId: this.mpAppId,
-    });
+    return this.cloneWith({ appToken });
   }
 
   withTenant(tenantId: string): ExtMemberAppApiClient {
-    return new ExtMemberAppApiClient(this.request, this.baseUrl, {
-      appToken: this.appToken,
-      tenantId,
-      mpAppId: this.mpAppId,
-    });
+    return this.cloneWith({ tenantId });
   }
 
   withMpAppId(mpAppId: string): ExtMemberAppApiClient {
-    return new ExtMemberAppApiClient(this.request, this.baseUrl, {
-      appToken: this.appToken,
-      tenantId: this.tenantId,
-      mpAppId,
+    return this.cloneWith({ mpAppId });
+  }
+
+  withClientApp(clientAppId: string, clientChannel = 'MOBILE_APP'): ExtMemberAppApiClient {
+    return this.cloneWith({ clientAppId, clientChannel });
+  }
+
+  withAppPlatform(appPlatform: string, appVersion?: string): ExtMemberAppApiClient {
+    return this.cloneWith({
+      appPlatform,
+      appVersion: appVersion ?? this.appVersion,
     });
   }
 
@@ -346,6 +496,18 @@ export class ExtMemberAppApiClient {
     }
     if (this.mpAppId) {
       headers['X-Mp-App-Id'] = this.mpAppId;
+    }
+    if (this.clientAppId) {
+      headers['X-Client-App-Id'] = this.clientAppId;
+    }
+    if (this.clientChannel) {
+      headers['X-Client-Channel'] = this.clientChannel;
+    }
+    if (this.appPlatform) {
+      headers['X-App-Platform'] = this.appPlatform;
+    }
+    if (this.appVersion) {
+      headers['X-App-Version'] = this.appVersion;
     }
     if (this.appToken) {
       headers['satoken-app'] = this.appToken;
@@ -455,12 +617,12 @@ export class ExtMemberAppApiClient {
     return this.call<MemberLoginVO>('POST', '/app/auth/mock/login', { data: input });
   }
 
-  async sendSmsCode(input: { phone: string; scene: MemberSmsScene }): Promise<MemberSmsSendVO> {
+  async sendSmsCode(input: { phone?: string; scene: MemberSmsScene }): Promise<MemberSmsSendVO> {
     return this.call<MemberSmsSendVO>('POST', '/app/auth/sms/send', { data: input });
   }
 
   async sendSmsCodeExpectError(
-    input: { phone: string; scene: MemberSmsScene },
+    input: { phone?: string; scene: MemberSmsScene },
     expectedCodes: number[],
   ): Promise<ResultEnvelope<unknown>> {
     return this.callExpectBizError('POST', '/app/auth/sms/send', expectedCodes, { data: input });
@@ -494,6 +656,64 @@ export class ExtMemberAppApiClient {
     expectedCodes: number[],
   ): Promise<ResultEnvelope<unknown>> {
     return this.callExpectBizError('POST', '/app/auth/wx-mp/login', expectedCodes, { data: input });
+  }
+
+  async loginByWechatApp(input: {
+    code: string;
+    appId?: string;
+    deviceType?: string;
+  }): Promise<MemberLoginVO> {
+    return this.call<MemberLoginVO>('POST', '/app/auth/wx-app/login', { data: input });
+  }
+
+  async loginByWechatAppExpectError(
+    input: { code: string; appId?: string; deviceType?: string },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError('POST', '/app/auth/wx-app/login', expectedCodes, {
+      data: input,
+    });
+  }
+
+  async loginByApple(input: {
+    identityToken: string;
+    authorizationCode?: string;
+    rawNonce?: string;
+    nonce?: string;
+    nickname?: string;
+    appId?: string;
+    deviceType?: string;
+  }): Promise<MemberLoginVO> {
+    return this.call<MemberLoginVO>('POST', '/app/auth/apple/login', { data: input });
+  }
+
+  async loginByAppleExpectError(
+    input: {
+      identityToken: string;
+      authorizationCode?: string;
+      rawNonce?: string;
+      nonce?: string;
+      nickname?: string;
+      appId?: string;
+      deviceType?: string;
+    },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError('POST', '/app/auth/apple/login', expectedCodes, { data: input });
+  }
+
+  async checkAppVersion(params: {
+    platform: MemberAppVersionPlatform | string;
+    versionCode: number;
+  }): Promise<MemberAppVersionCheckDTO> {
+    return this.call<MemberAppVersionCheckDTO>('GET', '/app/auth/app-version/check', { params });
+  }
+
+  async checkAppVersionExpectError(
+    params: { platform?: string; versionCode?: number },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError('GET', '/app/auth/app-version/check', expectedCodes, { params });
   }
 
   async logout(): Promise<void> {
@@ -561,6 +781,83 @@ export class ExtMemberAppApiClient {
     expectedCodes: number[],
   ): Promise<ResultEnvelope<unknown>> {
     return this.callExpectBizError('POST', '/app/member/bind-wx-phone', expectedCodes, {
+      data: input,
+    });
+  }
+
+  async listIdentities(): Promise<MemberBoundIdentityVO[]> {
+    return this.call<MemberBoundIdentityVO[]>('GET', '/app/member/identities');
+  }
+
+  async listIdentitiesExpectError(expectedCodes: number[]): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError('GET', '/app/member/identities', expectedCodes);
+  }
+
+  async bindWechatApp(input: { code: string; appId?: string }): Promise<MemberBoundIdentityVO[]> {
+    return this.call<MemberBoundIdentityVO[]>('POST', '/app/member/bind-wx-app', { data: input });
+  }
+
+  async bindWechatAppExpectError(
+    input: { code: string; appId?: string },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError('POST', '/app/member/bind-wx-app', expectedCodes, {
+      data: input,
+    });
+  }
+
+  async bindApple(input: {
+    identityToken: string;
+    authorizationCode?: string;
+    rawNonce?: string;
+    nonce?: string;
+    appId?: string;
+  }): Promise<MemberBoundIdentityVO[]> {
+    return this.call<MemberBoundIdentityVO[]>('POST', '/app/member/bind-apple', { data: input });
+  }
+
+  async bindAppleExpectError(
+    input: {
+      identityToken: string;
+      authorizationCode?: string;
+      rawNonce?: string;
+      nonce?: string;
+      appId?: string;
+    },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError('POST', '/app/member/bind-apple', expectedCodes, {
+      data: input,
+    });
+  }
+
+  async unbindIdentity(channelType: string): Promise<MemberBoundIdentityVO[]> {
+    return this.call<MemberBoundIdentityVO[]>(
+      'DELETE',
+      `/app/member/identities/${encodeURIComponent(channelType)}`,
+    );
+  }
+
+  async unbindIdentityExpectError(
+    channelType: string,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError(
+      'DELETE',
+      `/app/member/identities/${encodeURIComponent(channelType)}`,
+      expectedCodes,
+    );
+  }
+
+  async deleteAccount(input: { confirmed: boolean; smsCode?: string }): Promise<void> {
+    await this.call<void>('POST', '/app/member/account/delete', { data: input });
+  }
+
+  async deleteAccountExpectError(
+    input: { confirmed: boolean; smsCode?: string },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError('POST', '/app/member/account/delete', expectedCodes, {
       data: input,
     });
   }

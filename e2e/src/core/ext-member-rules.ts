@@ -12,6 +12,7 @@ export const EXT_MEMBER_TABLES = [
   'ext_member_user',
   'ext_member_identity',
   'ext_member_client',
+  'ext_member_app_version',
 ] as const;
 
 export const EXT_MEMBER_MENU_IDS = [
@@ -26,9 +27,18 @@ export const EXT_MEMBER_MENU_IDS = [
   '66203',
   '66204',
   '66205',
+  '66300',
+  '66301',
+  '66302',
+  '66303',
+  '66304',
 ] as const;
 
-export const EXT_MEMBER_ADMIN_ROUTES = ['/ext/member/users', '/ext/member/clients'] as const;
+export const EXT_MEMBER_ADMIN_ROUTES = [
+  '/ext/member/users',
+  '/ext/member/clients',
+  '/ext/member/versions',
+] as const;
 
 export const EXT_MALL_ADMIN_ROUTES = [
   '/ext/mall/banners',
@@ -40,7 +50,7 @@ export const EXT_MALL_ADMIN_ROUTES = [
 
 export const EXT_MEMBER_EXACT_PHONE_PLACEHOLDER = '输入完整 11 位手机号精确查询';
 
-/** `ExtMemberResultCode` 全量错误码（`127001 ~ 127023`）。 */
+/** `ExtMemberResultCode` 全量错误码（`127001 ~ 127034`）。 */
 export const EXT_MEMBER_CODES = {
   MEMBER_NOT_FOUND: 127001,
   MEMBER_DISABLED: 127002,
@@ -65,16 +75,27 @@ export const EXT_MEMBER_CODES = {
   MOCK_LOGIN_DISABLED: 127021,
   PUBLIC_TENANT_LIST_DISABLED: 127022,
   EXTENSION_NOT_GRANTED: 127023,
+  IDENTITY_ALREADY_BOUND: 127024,
+  CANNOT_UNBIND_LAST_CREDENTIAL: 127025,
+  ACCOUNT_DELETE_BLOCKED: 127026,
+  ACCOUNT_DELETE_REAUTH_REQUIRED: 127027,
+  APP_VERSION_NOT_FOUND: 127028,
+  VERSION_PUBLISHED_CANNOT_DELETE: 127029,
+  APP_VERSION_DUPLICATE: 127030,
+  APP_VERSION_INVALID: 127031,
+  APPLE_LOGIN_FAILED: 127032,
+  WECHAT_APP_LOGIN_FAILED: 127033,
+  IDENTITY_NOT_FOUND: 127034,
 } as const;
 
 export const PNG_MAGIC_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
-export type MemberSmsScene = 'LOGIN' | 'BIND_PHONE';
+export type MemberSmsScene = 'LOGIN' | 'BIND_PHONE' | 'DELETE_ACCOUNT';
 
 /**
  * 拼装 C 端一次性短信验证码 Redis 物理键（不含应用全局键前缀）。
  *
- * @param scene    业务场景（`LOGIN` 或 `BIND_PHONE`）
+ * @param scene    业务场景（`LOGIN`、`BIND_PHONE` 或 `DELETE_ACCOUNT`）
  * @param tenantId 归属租户 ID（字符串）
  * @param phone    11 位手机号
  * @return Redis 逻辑键 `member:sms:{scene}:{tenantId}:{phone}`

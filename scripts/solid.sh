@@ -7,16 +7,17 @@
 #   - admin-web      统筹管理 ateng-solid-admin-web（Vite dev / preview / build）
 #   - admin-web-vben 统筹管理 ateng-solid-admin-web-vben（VBen v5 Monorepo dev / preview / build）
 #   - mp             统筹管理 ateng-solid-mp（UniApp 微信小程序 / H5 预览与构建）
+#   - app            统筹管理 ateng-solid-app（Flutter Android/iOS 原生端静态巡检与离线构建）
 #
 # 支持子命令：
-#   start   [all|server|admin-web|admin-web-vben|mp] [选项] [-- <单端运行参数...>]
-#   stop    [all|server|admin-web|admin-web-vben|mp] [--force]
-#   restart [all|server|admin-web|admin-web-vben|mp] [选项] [-- <单端运行参数...>]
-#   status  [all|server|admin-web|admin-web-vben|mp]
-#   logs    [all|server|admin-web|admin-web-vben|mp] [-f|--follow] [-n|--lines 100] [--error]
-#   build   [all|server|admin-web|admin-web-vben|mp] [--clean] [--with-tests]
-#   check   [all|server|admin-web|admin-web-vben|mp] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
+#   start   [all|server|admin-web|admin-web-vben|mp|app] [选项] [-- <单端运行参数...>]
+#   stop    [all|server|admin-web|admin-web-vben|mp|app] [--force]
+#   restart [all|server|admin-web|admin-web-vben|mp|app] [选项] [-- <单端运行参数...>]
+#   status  [all|server|admin-web|admin-web-vben|mp|app]
+#   logs    [all|server|admin-web|admin-web-vben|mp|app] [-f|--follow] [-n|--lines 100] [--error]
+#   build   [all|server|admin-web|admin-web-vben|mp|app] [--clean] [--with-tests] [--apk]
+#   check   [all|server|admin-web|admin-web-vben|mp|app] [选项]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -34,6 +35,7 @@ CLOUD_SCRIPT="$SERVER_DIR/scripts/cloud.sh"
 ADMIN_WEB_DIR="$ROOT_DIR/ateng-solid-admin-web"
 ADMIN_WEB_VBEN_DIR="$ROOT_DIR/ateng-solid-admin-web-vben"
 MP_DIR="$ROOT_DIR/ateng-solid-mp"
+APP_DIR="$ROOT_DIR/ateng-solid-app"
 
 LOG_DIR="${SOLID_LOG_DIR:-$ROOT_DIR/logs}"
 PID_DIR="${SOLID_PID_DIR:-$ROOT_DIR/tmp/run}"
@@ -66,6 +68,7 @@ LOG_STREAM_WINPIDS=()
 OPT_BUILD=false
 OPT_CLEAN=false
 OPT_WITH_TESTS=false
+OPT_APK=false
 OPT_PREVIEW=false
 OPT_FG=false
 OPT_FORCE=false
@@ -110,7 +113,7 @@ log_err() { printf "%b[ERROR]%b %s\n" "${C_RED}" "${C_RESET}" "$1" >&2; }
 
 show_help() {
   cat <<'EOF'
-用法: bash scripts/solid.sh [子命令] [目标: all|server|admin-web|admin-web-vben|mp] [选项] [-- <单端运行参数...>]
+用法: bash scripts/solid.sh [子命令] [目标: all|server|admin-web|admin-web-vben|mp|app] [选项] [-- <单端运行参数...>]
 
 无子命令时默认显示本帮助说明（查询状态请显式执行 status）。
 
@@ -131,6 +134,7 @@ show_help() {
   admin-web         ateng-solid-admin-web 自研管理后台（兼容别名: web, admin）
   admin-web-vben    ateng-solid-admin-web-vben VBen 生态版后台（兼容别名: vben, web-vben）
   mp                ateng-solid-mp 移动端小程序/H5（兼容别名: mini-program，默认端口 28002）
+  app               ateng-solid-app Flutter 原生端（兼容别名: flutter，仅支持 check/build/status，无本地 Web 端口）
 
 常用选项（所有带值选项均同时支持 --opt val 与 --opt=val 写法）:
   -m, --mode <monolith|cloud> 后端运行模式（默认: monolith 单体；cloud 为微服务三壳，兼容 SOLID_SERVER_MODE）
@@ -147,6 +151,7 @@ show_help() {
       --build                 启动或重启前先构建产物
       --clean                 后端构建时执行 clean package
       --with-tests            构建时执行测试/门禁（后端 mvn test；前端 typecheck+lint+test+build）
+      --apk                   build app 时额外执行 flutter build apk --debug
       --preview               前端改用 pnpm preview 验证生产 dist 构建产物
       --fg                    单服务前台调试模式（不可与 all 或 cloud 后端混用）
       --force                 stop/restart 时强制清理未纳管的端口占用进程
@@ -157,7 +162,7 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
       --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
@@ -359,11 +364,16 @@ validate_runtime_args() {
     esac
   fi
 
+  if [[ "$OPT_APK" == "true" && ( "$ACTION" != "build" || "$TARGET" != "app" ) ]]; then
+    log_err "--apk 仅支持与 build app 子命令组合使用（当前: $ACTION $TARGET）"
+    exit 1
+  fi
+
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp) ;;
+      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app) ;;
       *)
-        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center、ext-audit-diff、ext-sso-server、ext-workflow、ext-pay、ext-document、ext-i18n、ext-ai、ext-member、ext-mall 或 mp（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center、ext-audit-diff、ext-sso-server、ext-workflow、ext-pay、ext-document、ext-i18n、ext-ai、ext-member、ext-mall、mp 或 app（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -385,7 +395,7 @@ validate_runtime_args() {
     OPT_MODE="cloud"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" ) ]]; then
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" ) ]]; then
     log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
     exit 1
   fi
@@ -1328,6 +1338,132 @@ web_logs() {
   fi
 }
 
+# ==============================================================================
+# 非 Web 原生 Flutter App（ateng-solid-app）独立静态函数族
+# ==============================================================================
+
+ensure_app_repo() {
+  if [[ ! -d "$APP_DIR" || ! -f "$APP_DIR/pubspec.yaml" ]]; then
+    log_err "未找到原生 App 工程目录: $APP_DIR（若未检出子仓，请先运行 bash scripts/workspace.sh sync）"
+    exit 1
+  fi
+}
+
+print_app_native_guidance() {
+  local subcmd="$1"
+  local srv_port
+  srv_port="$(resolve_server_port)"
+  log_err "ateng-solid-app 为 Flutter 原生端，无本地 HTTP Dev Server 端口或后台守护进程，不支持 solid.sh ${subcmd} app"
+  printf "  请进入 ateng-solid-app/ 按需执行原生调试或测试命令：\n" >&2
+  printf "  - 启动调试: flutter run --dart-define-from-file=config/dart_defines.local.json\n" >&2
+  printf "  - 离线单测: flutter test --exclude-tags live-backend\n" >&2
+  printf "  - 真连冒烟: SOLID_LIVE_API_BASE_URL=http://127.0.0.1:%s flutter test -P live\n" "$srv_port" >&2
+  printf "  - 全栈协议验收: bash scripts/solid.sh test all --suite app（零依赖 28002 与模拟器）\n" >&2
+  printf "  - 静态巡检与构建: bash scripts/solid.sh check app | bash scripts/solid.sh build app [--apk]\n" >&2
+  exit 1
+}
+
+app_check() {
+  local allow_missing_sdk="${1:-false}"
+  ensure_app_repo
+  printf "\n%b=== ateng-solid-app 原生工程环境巡检 ===%b\n" "${C_BOLD}" "${C_RESET}"
+  log_ok "已检测到 pubspec.yaml: $APP_DIR/pubspec.yaml"
+
+  local missing_sdk=false
+  if command -v flutter >/dev/null 2>&1; then
+    local fver
+    fver="$(flutter --version 2>/dev/null | head -n 1 | tr -d '\r')"
+    log_ok "Flutter SDK 就绪: ${fver:-已安装}"
+  else
+    missing_sdk=true
+    if [[ "$allow_missing_sdk" == "true" ]]; then
+      log_warn "未检测到 flutter 命令（可选原生端，check all 仅告警放行）"
+    else
+      log_err "未检测到 flutter 命令，请先安装 Flutter SDK 并加入 PATH"
+    fi
+  fi
+
+  if command -v dart >/dev/null 2>&1; then
+    local dver
+    dver="$(dart --version 2>&1 | head -n 1 | tr -d '\r')"
+    log_ok "Dart SDK 就绪: ${dver:-已安装}"
+  else
+    missing_sdk=true
+    if [[ "$allow_missing_sdk" == "true" ]]; then
+      log_warn "未检测到 dart 命令（可选原生端，check all 仅告警放行）"
+    else
+      log_err "未检测到 dart 命令，请先安装 Dart SDK（通常随 Flutter SDK 提供）"
+    fi
+  fi
+
+  if [[ -f "$APP_DIR/.dart_tool/package_config.json" ]]; then
+    log_ok "Dart 依赖已解析 (.dart_tool/package_config.json)"
+  else
+    log_warn "未检测到 .dart_tool/package_config.json（请进入 ateng-solid-app 执行 flutter pub get）"
+  fi
+
+  if [[ -f "$APP_DIR/config/dart_defines.local.json" ]]; then
+    log_ok "已检测到本地运行定义: config/dart_defines.local.json"
+  else
+    log_warn "未检测到 config/dart_defines.local.json（请复制 config/dart_defines.example.json 后按需覆写）"
+  fi
+
+  local srv_port
+  srv_port="$(resolve_server_port)"
+  log_info "建议调试后端基址: iOS/adb reverse http://127.0.0.1:${srv_port} | Android 模拟器 http://10.0.2.2:${srv_port}"
+
+  if [[ "$missing_sdk" == "true" && "$allow_missing_sdk" != "true" ]]; then
+    return 1
+  fi
+  return 0
+}
+
+app_build() {
+  ensure_app_repo
+  if ! command -v flutter >/dev/null 2>&1 || ! command -v dart >/dev/null 2>&1; then
+    log_err "构建 ateng-solid-app 需要本机安装 flutter 与 dart SDK"
+    exit 1
+  fi
+
+  cd "$APP_DIR" || exit 1
+  log_info "正在拉取 ateng-solid-app 依赖 (flutter pub get)..."
+  flutter pub get
+  log_info "正在执行格式校验 (dart format --output=none --set-exit-if-changed .)..."
+  dart format --output=none --set-exit-if-changed .
+  log_info "正在执行严格静态分析 (flutter analyze --fatal-infos)..."
+  flutter analyze --fatal-infos
+  log_info "正在执行离线单元与组件测试 (flutter test --exclude-tags live-backend)..."
+  flutter test --exclude-tags live-backend
+  log_info "正在执行 EXT:MALL 裁剪边界校验 (bash scripts/check-mall-prune.sh)..."
+  bash scripts/check-mall-prune.sh
+  if [[ "$OPT_APK" == "true" ]]; then
+    log_info "正在构建 Android Debug APK (flutter build apk --debug)..."
+    flutter build apk --debug
+  fi
+  log_ok "ateng-solid-app 离线门禁与构建完成"
+}
+
+app_status() {
+  local srv_port
+  srv_port="$(resolve_server_port)"
+  printf "\n%b=== ateng-solid-app Status ===%b\n" "${C_BOLD}" "${C_RESET}"
+  if [[ ! -d "$APP_DIR" || ! -f "$APP_DIR/pubspec.yaml" ]]; then
+    printf "%b[MISSING]%b ateng-solid-app 尚未检出（执行 bash scripts/workspace.sh sync 拉取）\n" "${C_YELLOW}" "${C_RESET}"
+    return 0
+  fi
+
+  local sdk_state="SDK未安装"
+  if command -v flutter >/dev/null 2>&1 && command -v dart >/dev/null 2>&1; then
+    sdk_state="$(flutter --version 2>/dev/null | head -n 1 | tr -d '\r')"
+    [[ -z "$sdk_state" ]] && sdk_state="SDK已就绪"
+  fi
+  local deps_state="待执行 flutter pub get"
+  [[ -f "$APP_DIR/.dart_tool/package_config.json" ]] && deps_state="依赖已就绪"
+  printf "%b[NATIVE]%b ateng-solid-app（无本地 Web 监听端口/后台 PID）\n" "${C_CYAN}" "${C_RESET}"
+  printf "         toolchain: %s | %s\n" "$sdk_state" "$deps_state"
+  printf "         debug api: http://127.0.0.1:%s（iOS / adb reverse） | http://10.0.2.2:%s（Android 模拟器）\n" "$srv_port" "$srv_port"
+}
+
 tail_stream_with_tag() {
   local tag="$1"
   local color="$2"
@@ -1493,6 +1629,9 @@ cmd_start() {
     admin-web|admin-web-vben|mp)
       web_start "$TARGET"
       ;;
+    app)
+      print_app_native_guidance "start"
+      ;;
   esac
 }
 
@@ -1518,10 +1657,16 @@ cmd_stop() {
     admin-web|admin-web-vben|mp)
       web_stop "$TARGET"
       ;;
+    app)
+      print_app_native_guidance "stop"
+      ;;
   esac
 }
 
 cmd_restart() {
+  if [[ "$TARGET" == "app" ]]; then
+    print_app_native_guidance "restart"
+  fi
   if [[ "$OPT_FG" == "true" && "$TARGET" == "all" ]]; then
     log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web、admin-web-vben 或 mp"
     exit 1
@@ -1550,12 +1695,18 @@ cmd_status() {
       if [[ -d "$MP_DIR" ]]; then
         web_status "mp"
       fi
+      if [[ -d "$APP_DIR" ]]; then
+        app_status
+      fi
       ;;
     server)
       invoke_server status
       ;;
     admin-web|admin-web-vben|mp)
       web_status "$TARGET"
+      ;;
+    app)
+      app_status
       ;;
   esac
 }
@@ -1571,6 +1722,9 @@ cmd_logs() {
     admin-web|admin-web-vben|mp)
       web_logs "$TARGET"
       ;;
+    app)
+      print_app_native_guidance "logs"
+      ;;
   esac
 }
 
@@ -1585,6 +1739,9 @@ cmd_build() {
       ;;
     admin-web|admin-web-vben|mp)
       web_build "$TARGET"
+      ;;
+    app)
+      app_build
       ;;
   esac
 }
@@ -1610,6 +1767,10 @@ cmd_check() {
       if [[ -d "$MP_DIR" ]]; then
         web_check "mp" || web_ok=false
       fi
+      if [[ -d "$APP_DIR" ]]; then
+        # check all 模式下缺 Flutter SDK 仅告警不置失败
+        app_check "true" || true
+      fi
       if [[ "$srv_ok" != "true" || "$web_ok" != "true" ]]; then
         exit 1
       fi
@@ -1619,6 +1780,9 @@ cmd_check() {
       ;;
     admin-web|admin-web-vben|mp)
       web_check "$TARGET"
+      ;;
+    app)
+      app_check "false"
       ;;
   esac
 }
@@ -1667,6 +1831,11 @@ TEST_WECHAT_MP_MOCK_WINPID=""
 TEST_WECHAT_MP_MOCK_READY_FILE=""
 TEST_WECHAT_MP_MOCK_STARTED=false
 TEST_WECHAT_MP_MOCK_URL=""
+TEST_NATIVE_APP_SOCIAL_MOCK_PID=""
+TEST_NATIVE_APP_SOCIAL_MOCK_WINPID=""
+TEST_NATIVE_APP_SOCIAL_MOCK_READY_FILE=""
+TEST_NATIVE_APP_SOCIAL_MOCK_STARTED=false
+TEST_NATIVE_APP_SOCIAL_MOCK_URL=""
 TEST_ACTIVE_SLICE_SUITE=""
 
 stop_webhook_mock_receiver() {
@@ -2154,6 +2323,103 @@ start_wechat_mp_mock_server() {
   log_ok "本地离线微信协议替身已就绪: $TEST_WECHAT_MP_MOCK_URL"
 }
 
+stop_native_app_social_mock_server() {
+  local msys_pid="$TEST_NATIVE_APP_SOCIAL_MOCK_PID"
+  local winpid="$TEST_NATIVE_APP_SOCIAL_MOCK_WINPID"
+  local ready_file="$TEST_NATIVE_APP_SOCIAL_MOCK_READY_FILE"
+  local started="$TEST_NATIVE_APP_SOCIAL_MOCK_STARTED"
+
+  TEST_NATIVE_APP_SOCIAL_MOCK_PID=""
+  TEST_NATIVE_APP_SOCIAL_MOCK_WINPID=""
+  TEST_NATIVE_APP_SOCIAL_MOCK_READY_FILE=""
+  TEST_NATIVE_APP_SOCIAL_MOCK_STARTED=false
+
+  [[ -n "$ready_file" ]] && rm -f "$ready_file" "${ready_file}.tmp"
+  if [[ "$started" != "true" ]]; then
+    return 0
+  fi
+  unset E2E_NATIVE_APP_SOCIAL_MOCK_URL || true
+  if [[ -n "$msys_pid" ]] || [[ -n "$winpid" ]]; then
+    if is_pid_alive "$msys_pid" "$winpid"; then
+      log_info "正在停止本地原生 App 聚合离线社交协议替身进程..."
+      stop_process_tree "$msys_pid" "$winpid" "" 5
+    fi
+  fi
+}
+
+start_native_app_social_mock_server() {
+  local e2e_dir="$1"
+
+  if [[ -n "${E2E_NATIVE_APP_SOCIAL_MOCK_URL:-}" ]]; then
+    TEST_NATIVE_APP_SOCIAL_MOCK_URL="${E2E_NATIVE_APP_SOCIAL_MOCK_URL%/}"
+    TEST_NATIVE_APP_SOCIAL_MOCK_STARTED=false
+    export E2E_NATIVE_APP_SOCIAL_MOCK_URL="$TEST_NATIVE_APP_SOCIAL_MOCK_URL"
+    log_ok "复用外部预置原生 App 聚合离线社交协议替身: $TEST_NATIVE_APP_SOCIAL_MOCK_URL"
+    return 0
+  fi
+
+  local mock_script="$e2e_dir/src/mocks/native-app-social-mock-server.ts"
+  if [[ ! -f "$mock_script" ]]; then
+    log_err "未找到本地原生 App 聚合离线社交协议替身脚本: $mock_script"
+    exit 1
+  fi
+
+  mkdir -p "$LOG_DIR" "$PID_DIR"
+  local ready_file="$PID_DIR/.native-app-social-mock-server.ready.json"
+  local mock_log="$LOG_DIR/native-app-social-mock-server.log"
+  local node_script="$mock_script"
+  local node_ready="$ready_file"
+  if is_windows && command -v cygpath >/dev/null 2>&1; then
+    node_script="$(cygpath -m "$mock_script")"
+    node_ready="$(cygpath -m "$ready_file")"
+  fi
+  rm -f "$ready_file" "${ready_file}.tmp"
+
+  register_test_cleanup_trap
+  nohup node "$node_script" \
+    --host=127.0.0.1 \
+    --port=0 \
+    --ready-file="$node_ready" \
+    > "$mock_log" 2>&1 < /dev/null &
+  TEST_NATIVE_APP_SOCIAL_MOCK_PID="$!"
+  TEST_NATIVE_APP_SOCIAL_MOCK_READY_FILE="$ready_file"
+  TEST_NATIVE_APP_SOCIAL_MOCK_STARTED=true
+  if is_windows; then
+    TEST_NATIVE_APP_SOCIAL_MOCK_WINPID="$(get_winpid_for_msys_pid "$TEST_NATIVE_APP_SOCIAL_MOCK_PID" || true)"
+  fi
+
+  local wait_i=0
+  while [[ "$wait_i" -lt 15 ]]; do
+    if [[ -s "$ready_file" ]]; then
+      break
+    fi
+    if ! is_pid_alive "$TEST_NATIVE_APP_SOCIAL_MOCK_PID" "$TEST_NATIVE_APP_SOCIAL_MOCK_WINPID"; then
+      log_err "本地原生 App 聚合离线社交协议替身启动失败，末尾日志 ($mock_log)："
+      [[ -f "$mock_log" ]] && tail -n 20 "$mock_log" >&2 || true
+      stop_native_app_social_mock_server
+      exit 1
+    fi
+    sleep 1
+    wait_i=$((wait_i + 1))
+  done
+
+  if [[ ! -s "$ready_file" ]]; then
+    log_err "等待本地原生 App 聚合离线社交协议替身就绪超时 (${mock_log})"
+    stop_native_app_social_mock_server
+    exit 1
+  fi
+
+  TEST_NATIVE_APP_SOCIAL_MOCK_URL="$(node -e 'const fs=require("node:fs");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));process.stdout.write((d.baseUrl||"").replace(/\/+$/,""));' "$node_ready")"
+  if [[ -z "$TEST_NATIVE_APP_SOCIAL_MOCK_URL" ]]; then
+    log_err "解析本地原生 App 聚合离线社交协议替身就绪文件 baseUrl 失败: $ready_file"
+    stop_native_app_social_mock_server
+    exit 1
+  fi
+
+  export E2E_NATIVE_APP_SOCIAL_MOCK_URL="$TEST_NATIVE_APP_SOCIAL_MOCK_URL"
+  log_ok "本地原生 App 聚合离线社交协议替身已就绪: $TEST_NATIVE_APP_SOCIAL_MOCK_URL"
+}
+
 stop_social_mock_idp() {
   local msys_pid="$TEST_MOCK_IDP_PID"
   local winpid="$TEST_MOCK_IDP_WINPID"
@@ -2361,6 +2627,8 @@ invoke_server_for_mode_with_flags() {
   local ext_mall_allow_mock_in_prod_arg="${55:-}"
   local ext_mall_order_expire_seconds_override_arg="${56:-}"
   local ext_mall_scheduler_fixed_delay_ms_arg="${57:-}"
+  local ext_member_native_social_base_url_arg="${58:-}"
+  local ext_member_account_delete_reauth_window_arg="${59:-}"
   local active_suite="${TEST_ACTIVE_SLICE_SUITE:-$OPT_TEST_SUITE}"
   local prev_mode="$OPT_MODE"
   local prev_server_args="$OPT_SERVER_ARGS"
@@ -2527,20 +2795,29 @@ invoke_server_for_mode_with_flags() {
   local ext_member_sms_enabled_val="${ext_member_sms_enabled_arg:-${SOLID_EXT_MEMBER_SMS_ENABLED:-false}}"
   local ext_member_sms_dev_log_only_val="${ext_member_sms_dev_log_only_arg:-${SOLID_EXT_MEMBER_SMS_DEV_LOG_ONLY:-false}}"
   local ext_member_wechat_api_base_url_val="${ext_member_wechat_api_base_url_arg:-${TEST_WECHAT_MP_MOCK_URL:-}}"
-  if [[ "$active_suite" == "ext-member" || "$active_suite" == "ext-mall" ]]; then
+  local ext_member_native_social_base_url_val="${ext_member_native_social_base_url_arg:-}"
+  local ext_member_account_delete_reauth_window_val="${ext_member_account_delete_reauth_window_arg:-}"
+  if [[ "$active_suite" == "ext-member" || "$active_suite" == "ext-mall" || "$active_suite" == "app-member" || "$active_suite" == "app-mall" ]]; then
     [[ -z "$ext_member_arg" ]] && ext_member_val="true"
     [[ -z "$ext_member_mock_login_arg" ]] && ext_member_mock_login_val="true"
     [[ -z "$ext_member_allow_mock_in_prod_arg" ]] && ext_member_allow_mock_in_prod_val="false"
     [[ -z "$ext_member_allow_public_tenant_list_arg" ]] && ext_member_allow_public_tenant_list_val="true"
     [[ -z "$ext_member_sms_enabled_arg" ]] && ext_member_sms_enabled_val="true"
     [[ -z "$ext_member_sms_dev_log_only_arg" ]] && ext_member_sms_dev_log_only_val="true"
+    if [[ -z "$ext_member_native_social_base_url_arg" ]]; then
+      ext_member_native_social_base_url_val="${TEST_NATIVE_APP_SOCIAL_MOCK_URL:-}"
+    fi
+    if [[ -z "$ext_member_account_delete_reauth_window_arg" && ( "$active_suite" == "ext-member" || "$active_suite" == "app-member" || "$active_suite" == "app-mall" ) ]]; then
+      ext_member_account_delete_reauth_window_val="5s"
+    fi
   fi
   local ext_mall_val="${ext_mall_arg:-${SOLID_EXT_MALL_ENABLED:-false}}"
   local ext_mall_mock_pay_val="${ext_mall_mock_pay_arg:-${SOLID_EXT_MALL_MOCK_PAY_ENABLED:-false}}"
   local ext_mall_allow_mock_in_prod_val="${ext_mall_allow_mock_in_prod_arg:-${SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD:-false}}"
   local ext_mall_order_expire_seconds_override_val="${ext_mall_order_expire_seconds_override_arg:-0}"
   local ext_mall_scheduler_fixed_delay_ms_val="${ext_mall_scheduler_fixed_delay_ms_arg:-60000}"
-  if [[ "$active_suite" == "ext-mall" ]]; then
+  if [[ "$active_suite" == "ext-mall" || "$active_suite" == "app-mall" ]]; then
+    [[ -z "$ext_pay_arg" && -z "${SOLID_EXT_PAY_ENABLED:-}" ]] && ext_pay_val="true"
     [[ -z "$ext_mall_arg" ]] && ext_mall_val="true"
     [[ -z "$ext_mall_mock_pay_arg" ]] && ext_mall_mock_pay_val="true"
     [[ -z "$ext_mall_allow_mock_in_prod_arg" ]] && ext_mall_allow_mock_in_prod_val="false"
@@ -2723,6 +3000,29 @@ invoke_server_for_mode_with_flags() {
     fi
     if [[ -n "$ext_member_wechat_api_base_url_val" && "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.wechat.mp.api-base-url="* ]]; then
       flag_args="${flag_args} --ateng.boot.wechat.mp.api-base-url=${ext_member_wechat_api_base_url_val}"
+    fi
+    if [[ -n "$ext_member_native_social_base_url_val" ]]; then
+      if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.member.wechat-open-base-url="* ]]; then
+        flag_args="${flag_args} --ateng.solid.ext.member.wechat-open-base-url=${ext_member_native_social_base_url_val}"
+      fi
+      if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.member.apple.issuer-uri="* ]]; then
+        flag_args="${flag_args} --ateng.solid.ext.member.apple.issuer-uri=${ext_member_native_social_base_url_val}"
+      fi
+      if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.member.apple.jwks-uri="* ]]; then
+        flag_args="${flag_args} --ateng.solid.ext.member.apple.jwks-uri=${ext_member_native_social_base_url_val}/auth/keys"
+      fi
+      if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.member.apple.token-uri="* ]]; then
+        flag_args="${flag_args} --ateng.solid.ext.member.apple.token-uri=${ext_member_native_social_base_url_val}/auth/token"
+      fi
+      if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.member.apple.revocation-uri="* ]]; then
+        flag_args="${flag_args} --ateng.solid.ext.member.apple.revocation-uri=${ext_member_native_social_base_url_val}/auth/revoke"
+      fi
+      if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.member.apple.allow-insecure-http="* ]]; then
+        flag_args="${flag_args} --ateng.solid.ext.member.apple.allow-insecure-http=true"
+      fi
+    fi
+    if [[ -n "$ext_member_account_delete_reauth_window_val" && "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.member.account-delete-reauth-window="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.member.account-delete-reauth-window=${ext_member_account_delete_reauth_window_val}"
     fi
   fi
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.mall.enabled="* ]]; then
@@ -2988,7 +3288,7 @@ cleanup_test_server_state() {
     restart)
       log_info "正在还原后端开关配置并重启服务 (captcha=$TEST_RESTORE_CAPTCHA, tenant=$TEST_RESTORE_TENANT)..."
       OPT_BUILD=false
-      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" "${SOLID_EXT_I18N_ENABLED:-false}" "${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}" "${SOLID_EXT_AI_ENABLED:-false}" "${SOLID_EXT_AI_VECTOR_MODE:-db}" "${SOLID_EXT_AI_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS:-}" "${SOLID_EXT_MEMBER_ENABLED:-false}" "${SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED:-false}" "${SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_MEMBER_ALLOW_PUBLIC_TENANT_LIST:-false}" "${SOLID_EXT_MEMBER_SMS_ENABLED:-false}" "${SOLID_EXT_MEMBER_SMS_DEV_LOG_ONLY:-false}" "" "${SOLID_EXT_MALL_ENABLED:-false}" "${SOLID_EXT_MALL_MOCK_PAY_ENABLED:-false}" "${SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD:-false}" "0" "60000" || {
+      invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" restart "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" "${SOLID_EXT_I18N_ENABLED:-false}" "${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}" "${SOLID_EXT_AI_ENABLED:-false}" "${SOLID_EXT_AI_VECTOR_MODE:-db}" "${SOLID_EXT_AI_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS:-}" "${SOLID_EXT_MEMBER_ENABLED:-false}" "${SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED:-false}" "${SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_MEMBER_ALLOW_PUBLIC_TENANT_LIST:-false}" "${SOLID_EXT_MEMBER_SMS_ENABLED:-false}" "${SOLID_EXT_MEMBER_SMS_DEV_LOG_ONLY:-false}" "" "${SOLID_EXT_MALL_ENABLED:-false}" "${SOLID_EXT_MALL_MOCK_PAY_ENABLED:-false}" "${SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD:-false}" "0" "60000" "" "" || {
         log_warn "还原重启后端服务失败，请手动检查服务状态"
       }
       ;;
@@ -2998,7 +3298,7 @@ cleanup_test_server_state() {
       invoke_server_for_mode_with_flags "${started_srv_mode:-$OPT_MODE}" stop "" "" || {
         log_warn "停止临时切换模式后端失败，请手动检查服务状态"
       }
-      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" "${SOLID_EXT_I18N_ENABLED:-false}" "${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}" "${SOLID_EXT_AI_ENABLED:-false}" "${SOLID_EXT_AI_VECTOR_MODE:-db}" "${SOLID_EXT_AI_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS:-}" "${SOLID_EXT_MEMBER_ENABLED:-false}" "${SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED:-false}" "${SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_MEMBER_ALLOW_PUBLIC_TENANT_LIST:-false}" "${SOLID_EXT_MEMBER_SMS_ENABLED:-false}" "${SOLID_EXT_MEMBER_SMS_DEV_LOG_ONLY:-false}" "" "${SOLID_EXT_MALL_ENABLED:-false}" "${SOLID_EXT_MALL_MOCK_PAY_ENABLED:-false}" "${SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD:-false}" "0" "60000" || {
+      invoke_server_for_mode_with_flags "$restore_prev_mode" start "$TEST_RESTORE_CAPTCHA" "$TEST_RESTORE_TENANT" "${SOLID_EXT_FILE_ENABLED:-false}" "${SOLID_EXT_NOTICE_ENABLED:-false}" "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-false}" "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENABLED:-false}" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY:-OPTIONAL}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" "${SOLID_EXT_I18N_ENABLED:-false}" "${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}" "${SOLID_EXT_AI_ENABLED:-false}" "${SOLID_EXT_AI_VECTOR_MODE:-db}" "${SOLID_EXT_AI_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS:-}" "${SOLID_EXT_MEMBER_ENABLED:-false}" "${SOLID_EXT_MEMBER_MOCK_LOGIN_ENABLED:-false}" "${SOLID_EXT_MEMBER_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_MEMBER_ALLOW_PUBLIC_TENANT_LIST:-false}" "${SOLID_EXT_MEMBER_SMS_ENABLED:-false}" "${SOLID_EXT_MEMBER_SMS_DEV_LOG_ONLY:-false}" "" "${SOLID_EXT_MALL_ENABLED:-false}" "${SOLID_EXT_MALL_MOCK_PAY_ENABLED:-false}" "${SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD:-false}" "0" "60000" "" "" || {
         log_warn "还原初始后端模式 ($restore_prev_mode) 失败，请手动检查服务状态"
       }
       ;;
@@ -3009,6 +3309,7 @@ cleanup_test_server_state() {
   stop_gotenberg_mock_server
   stop_openai_mock_server
   stop_wechat_mp_mock_server
+  stop_native_app_social_mock_server
 }
 
 run_orchestration_cli() {
@@ -3062,7 +3363,7 @@ prepare_test_server_flags() {
   local action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
   IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
 
-  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$active_suite" == "ext-auth-social" || "$active_suite" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$active_suite" == "ext-open-platform" || "$active_suite" == "ext-screen" || "$active_suite" == "ext-message" || "$active_suite" == "ext-task-center" || "$active_suite" == "ext-audit-diff" || "$active_suite" == "ext-sso-server" || "$active_suite" == "ext-workflow" || "$active_suite" == "ext-pay" || "$active_suite" == "ext-document" || "$active_suite" == "ext-i18n" || "$active_suite" == "ext-ai" || "$active_suite" == "ext-member" || "$active_suite" == "ext-mall" ) ]]; then
+  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$active_suite" == "ext-auth-social" || "$active_suite" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$active_suite" == "ext-open-platform" || "$active_suite" == "ext-screen" || "$active_suite" == "ext-message" || "$active_suite" == "ext-task-center" || "$active_suite" == "ext-audit-diff" || "$active_suite" == "ext-sso-server" || "$active_suite" == "ext-workflow" || "$active_suite" == "ext-pay" || "$active_suite" == "ext-document" || "$active_suite" == "ext-i18n" || "$active_suite" == "ext-ai" || "$active_suite" == "ext-member" || "$active_suite" == "ext-mall" || "$active_suite" == "app-member" || "$active_suite" == "app-mall" ) ]]; then
     action="restart"
     restore_mode="restart"
     target_captcha="${desired_captcha:-${cur_captcha:-false}}"
@@ -3124,7 +3425,7 @@ prepare_test_server_flags() {
       local flag_ext_document="" flag_ext_document_upload_mode="" flag_ext_document_gotenberg_enabled="" flag_ext_document_gotenberg_url=""
       local flag_ext_i18n="" flag_ext_i18n_default_locale=""
       local flag_ext_ai="" flag_ext_ai_vector_mode="" flag_ext_ai_upload_mode="" flag_ext_ai_allowed_internal_hosts=""
-      local flag_ext_member="" flag_ext_member_mock_login="" flag_ext_member_allow_mock_in_prod="" flag_ext_member_allow_public_tenant_list="" flag_ext_member_sms_enabled="" flag_ext_member_sms_dev_log_only="" flag_ext_member_wechat_api_base_url=""
+      local flag_ext_member="" flag_ext_member_mock_login="" flag_ext_member_allow_mock_in_prod="" flag_ext_member_allow_public_tenant_list="" flag_ext_member_sms_enabled="" flag_ext_member_sms_dev_log_only="" flag_ext_member_wechat_api_base_url="" flag_ext_member_native_social_base_url="" flag_ext_member_account_delete_reauth_window=""
       local flag_ext_mall="" flag_ext_mall_mock_pay="" flag_ext_mall_allow_mock_in_prod="" flag_ext_mall_order_expire_seconds_override="" flag_ext_mall_scheduler_fixed_delay_ms=""
       if [[ "$active_suite" == "ext-file" ]]; then
         flag_ext_file="${SOLID_EXT_FILE_ENABLED:-true}"
@@ -3195,7 +3496,7 @@ prepare_test_server_flags() {
         flag_ext_ai_vector_mode="${SOLID_EXT_AI_VECTOR_MODE:-db}"
         flag_ext_ai_upload_mode="${SOLID_EXT_AI_UPLOAD_MODE:-AUTO}"
         flag_ext_ai_allowed_internal_hosts="${SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS:-127.0.0.1,localhost}"
-      elif [[ "$active_suite" == "ext-member" ]]; then
+      elif [[ "$active_suite" == "ext-member" || "$active_suite" == "app-member" ]]; then
         flag_ext_member="true"
         flag_ext_member_mock_login="true"
         flag_ext_member_allow_mock_in_prod="false"
@@ -3203,8 +3504,10 @@ prepare_test_server_flags() {
         flag_ext_member_sms_enabled="true"
         flag_ext_member_sms_dev_log_only="true"
         flag_ext_member_wechat_api_base_url="${TEST_WECHAT_MP_MOCK_URL:-}"
+        flag_ext_member_native_social_base_url="${TEST_NATIVE_APP_SOCIAL_MOCK_URL:-}"
+        flag_ext_member_account_delete_reauth_window="5s"
         flag_ext_mall="false"
-      elif [[ "$active_suite" == "ext-mall" ]]; then
+      elif [[ "$active_suite" == "ext-mall" || "$active_suite" == "app-mall" ]]; then
         flag_ext_member="true"
         flag_ext_member_mock_login="true"
         flag_ext_member_allow_mock_in_prod="false"
@@ -3212,6 +3515,8 @@ prepare_test_server_flags() {
         flag_ext_member_sms_enabled="true"
         flag_ext_member_sms_dev_log_only="true"
         flag_ext_member_wechat_api_base_url="${TEST_WECHAT_MP_MOCK_URL:-}"
+        flag_ext_member_native_social_base_url="${TEST_NATIVE_APP_SOCIAL_MOCK_URL:-}"
+        flag_ext_member_account_delete_reauth_window="5s"
         flag_ext_pay="true"
         flag_ext_pay_allow_mock_in_prod="false"
         flag_ext_pay_public_notify_base_url="${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}"
@@ -3222,7 +3527,7 @@ prepare_test_server_flags() {
         flag_ext_mall_scheduler_fixed_delay_ms="5000"
       fi
       log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
-      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy" "$flag_ext_open_platform" "$flag_ext_screen" "$flag_ext_screen_rt" "$flag_ext_screen_demo" "$flag_ext_message" "$flag_ext_task_center" "$flag_ext_task_center_upload_mode" "$flag_ext_audit_diff" "$flag_ext_audit_diff_retention_days" "$flag_ext_sso_server" "$flag_ext_sso_server_issuer" "$flag_ext_sso_server_admin_origin" "$flag_ext_sso_server_allow_insecure_http" "$flag_ext_workflow" "$flag_ext_workflow_upload_mode" "$flag_ext_workflow_notice_enabled" "$flag_ext_pay" "$flag_ext_pay_allow_mock_in_prod" "$flag_ext_pay_public_notify_base_url" "$flag_ext_document" "$flag_ext_document_upload_mode" "$flag_ext_document_gotenberg_enabled" "$flag_ext_document_gotenberg_url" "$flag_ext_i18n" "$flag_ext_i18n_default_locale" "$flag_ext_ai" "$flag_ext_ai_vector_mode" "$flag_ext_ai_upload_mode" "$flag_ext_ai_allowed_internal_hosts" "$flag_ext_member" "$flag_ext_member_mock_login" "$flag_ext_member_allow_mock_in_prod" "$flag_ext_member_allow_public_tenant_list" "$flag_ext_member_sms_enabled" "$flag_ext_member_sms_dev_log_only" "$flag_ext_member_wechat_api_base_url" "$flag_ext_mall" "$flag_ext_mall_mock_pay" "$flag_ext_mall_allow_mock_in_prod" "$flag_ext_mall_order_expire_seconds_override" "$flag_ext_mall_scheduler_fixed_delay_ms"
+      invoke_server_for_mode_with_flags "$OPT_MODE" restart "$target_captcha" "$target_tenant" "$flag_ext_file" "$flag_ext_notice" "$flag_ext_notice_rt" "$flag_ext_openapi" "$flag_ext_auth_otp" "$flag_ext_auth_otp_sms" "$flag_ext_auth_otp_email" "$flag_ext_job_local" "$flag_ext_job_local_demo" "$flag_ext_auth_social" "$flag_ext_auth_mfa" "$flag_ext_auth_mfa_policy" "$flag_ext_open_platform" "$flag_ext_screen" "$flag_ext_screen_rt" "$flag_ext_screen_demo" "$flag_ext_message" "$flag_ext_task_center" "$flag_ext_task_center_upload_mode" "$flag_ext_audit_diff" "$flag_ext_audit_diff_retention_days" "$flag_ext_sso_server" "$flag_ext_sso_server_issuer" "$flag_ext_sso_server_admin_origin" "$flag_ext_sso_server_allow_insecure_http" "$flag_ext_workflow" "$flag_ext_workflow_upload_mode" "$flag_ext_workflow_notice_enabled" "$flag_ext_pay" "$flag_ext_pay_allow_mock_in_prod" "$flag_ext_pay_public_notify_base_url" "$flag_ext_document" "$flag_ext_document_upload_mode" "$flag_ext_document_gotenberg_enabled" "$flag_ext_document_gotenberg_url" "$flag_ext_i18n" "$flag_ext_i18n_default_locale" "$flag_ext_ai" "$flag_ext_ai_vector_mode" "$flag_ext_ai_upload_mode" "$flag_ext_ai_allowed_internal_hosts" "$flag_ext_member" "$flag_ext_member_mock_login" "$flag_ext_member_allow_mock_in_prod" "$flag_ext_member_allow_public_tenant_list" "$flag_ext_member_sms_enabled" "$flag_ext_member_sms_dev_log_only" "$flag_ext_member_wechat_api_base_url" "$flag_ext_mall" "$flag_ext_mall_mock_pay" "$flag_ext_mall_allow_mock_in_prod" "$flag_ext_mall_order_expire_seconds_override" "$flag_ext_mall_scheduler_fixed_delay_ms" "$flag_ext_member_native_social_base_url" "$flag_ext_member_account_delete_reauth_window"
       TEST_DETECTED_CAPTCHA="${target_captcha:-true}"
       TEST_DETECTED_TENANT="${target_tenant:-false}"
       ;;
@@ -3302,6 +3607,9 @@ ensure_test_mp_running() {
 }
 
 cmd_test() {
+  if [[ "$TARGET" == "app" ]]; then
+    print_app_native_guidance "test"
+  fi
   if [[ "$TARGET" == "server" ]]; then
     log_err "test 子命令需要面向前端结合测试，请指定 all、admin-web 或 admin-web-vben"
     exit 1
@@ -3361,12 +3669,12 @@ cmd_test() {
   local initial_desired_tenant="" initial_desired_captcha=""
   if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
     initial_desired_tenant="$OPT_TEST_TENANT"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" ]]; then
     initial_desired_tenant="true"
   fi
   if [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]]; then
     initial_desired_captcha="$OPT_TEST_CAPTCHA"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" ]]; then
     initial_desired_captcha="false"
   elif [[ "$OPT_TEST_SUITE" == "ext-auth-otp" ]]; then
     initial_desired_captcha="true"
@@ -3390,9 +3698,14 @@ cmd_test() {
   if [[ "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "mp" ]]; then
     start_wechat_mp_mock_server "$e2e_dir"
   fi
+  if [[ "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" ]]; then
+    start_native_app_social_mock_server "$e2e_dir"
+  fi
 
   if [[ "$OPT_TEST_SUITE" == "mp" ]]; then
     TEST_ACTIVE_SLICE_SUITE="ext-member"
+  elif [[ "$OPT_TEST_SUITE" == "app" ]]; then
+    TEST_ACTIVE_SLICE_SUITE="app-member"
   fi
 
   if [[ "$OPT_TEST_TENANT" != "matrix" && "$OPT_TEST_CAPTCHA" != "matrix" ]]; then
@@ -3434,6 +3747,11 @@ cmd_test() {
       log_info "正在切换后端至 mp 聚合第二切片 (ext-mall + ext-member + ext-pay + 25s 超时覆写)..."
       prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "${step_captcha:-false}" "${step_tenant:-true}"
     fi
+    if [[ "$OPT_TEST_SUITE" == "app" && "$grep_pattern" == "@app-mall" && "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
+      TEST_ACTIVE_SLICE_SUITE="app-mall"
+      log_info "正在切换后端至 app 聚合第二切片 (app-mall + ext-member + ext-pay + 25s 超时覆写，零启动 28002)..."
+      prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "${step_captcha:-false}" "${step_tenant:-true}"
+    fi
     strict_flag="false"
     [[ "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_TENANT" == "matrix" ]] && strict_flag="true"
     if [[ "$OPT_TEST_SUITE" == "ext-auth-mfa" && "$grep_pattern" == "@ext-auth-mfa-enforce" && "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
@@ -3446,7 +3764,7 @@ cmd_test() {
         "${SOLID_EXT_OPENAPI_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_ENABLED:-false}" "${SOLID_EXT_AUTH_OTP_SMS_ENABLED:-false}" \
         "${SOLID_EXT_AUTH_OTP_EMAIL_ENABLED:-false}" "${SOLID_EXT_JOB_LOCAL_ENABLED:-false}" \
         "${SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED:-false}" "${SOLID_EXT_AUTH_SOCIAL_ENABLED:-false}" \
-        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" "${SOLID_EXT_I18N_ENABLED:-false}" "${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}" "${SOLID_EXT_AI_ENABLED:-false}" "${SOLID_EXT_AI_VECTOR_MODE:-db}" "${SOLID_EXT_AI_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS:-}" "false" "false" "false" "false" "false" "false" "" "false" "false" "false" "0" "60000" || {
+        "true" "${SOLID_EXT_AUTH_MFA_ENFORCE_POLICY_SLICE2:-ALL_USERS}" "${SOLID_EXT_OPEN_PLATFORM_ENABLED:-false}" "${SOLID_EXT_SCREEN_ENABLED:-false}" "${SOLID_EXT_SCREEN_REALTIME_ENABLED:-false}" "${SOLID_EXT_SCREEN_DEMO_METRICS_ENABLED:-false}" "${SOLID_EXT_MESSAGE_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_ENABLED:-false}" "${SOLID_EXT_TASK_CENTER_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}" "${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}" "${SOLID_EXT_SSO_SERVER_ENABLED:-false}" "${SOLID_EXT_SSO_SERVER_ISSUER:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN:-http://localhost:28000}" "${SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP:-false}" "${SOLID_EXT_WORKFLOW_ENABLED:-false}" "${SOLID_EXT_WORKFLOW_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_WORKFLOW_NOTICE_ENABLED:-true}" "${SOLID_EXT_PAY_ENABLED:-false}" "${SOLID_EXT_PAY_ALLOW_MOCK_IN_PROD:-false}" "${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}" "${SOLID_EXT_DOCUMENT_ENABLED:-false}" "${SOLID_EXT_DOCUMENT_UPLOAD_MODE:-AUTO}" "${SOLID_DOCUMENT_GOTENBERG_ENABLED:-false}" "${SOLID_DOCUMENT_GOTENBERG_URL:-}" "${SOLID_EXT_I18N_ENABLED:-false}" "${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}" "${SOLID_EXT_AI_ENABLED:-false}" "${SOLID_EXT_AI_VECTOR_MODE:-db}" "${SOLID_EXT_AI_UPLOAD_MODE:-AUTO}" "${SOLID_EXT_AI_ALLOWED_INTERNAL_HOSTS:-}" "false" "false" "false" "false" "false" "false" "" "false" "false" "false" "0" "60000" "" "" || {
         test_rc=$?
         break
       }
@@ -3469,6 +3787,7 @@ normalize_target() {
     admin-web|web|admin|frontend) printf 'admin-web' ;;
     admin-web-vben|vben|web-vben) printf 'admin-web-vben' ;;
     mp|mini-program) printf 'mp' ;;
+    app|flutter) printf 'app' ;;
     *) return 1 ;;
   esac
 }
@@ -3524,7 +3843,7 @@ parse_args() {
           exit 1
         fi
         ;;
-      all|server|srv|backend|admin-web|web|admin|frontend|admin-web-vben|vben|web-vben|mp|mini-program)
+      all|server|srv|backend|admin-web|web|admin|frontend|admin-web-vben|vben|web-vben|mp|mini-program|app|flutter)
         if [[ -z "$TARGET" ]]; then
           TARGET="$(normalize_target "$1")"
           shift
@@ -3614,6 +3933,10 @@ parse_args() {
         ;;
       --with-tests)
         OPT_WITH_TESTS=true
+        shift
+        ;;
+      --apk)
+        OPT_APK=true
         shift
         ;;
       --preview)

@@ -22,6 +22,7 @@ export interface E2eRuntimeConfig {
   vbenWebUrl: string;
   mpWebUrl: string;
   wechatMpMockUrl: string;
+  nativeAppSocialMockUrl: string;
   apiBaseUrl: string;
   cloudAuthUrl: string;
   cloudSystemUrl: string;
@@ -248,6 +249,7 @@ export function loadE2eConfig(options: LoadE2eConfigOptions = {}): E2eRuntimeCon
   const vbenWebUrl = pick(['E2E_VBEN_WEB_URL'], [], 'http://localhost:28001');
   const mpWebUrl = pick(['E2E_MP_WEB_URL'], [], 'http://localhost:28002').replace(/\/+$/, '');
   const wechatMpMockUrl = pick(['E2E_WECHAT_MP_MOCK_URL'], [], '').replace(/\/+$/, '');
+  const nativeAppSocialMockUrl = pick(['E2E_NATIVE_APP_SOCIAL_MOCK_URL'], [], '').replace(/\/+$/, '');
   const apiBaseUrl = pick(['E2E_API_BASE_URL'], [], 'http://127.0.0.1:28100');
   const cloudAuthUrl = pick(['E2E_CLOUD_AUTH_URL'], [], 'http://127.0.0.1:28101');
   const cloudSystemUrl = pick(['E2E_CLOUD_SYSTEM_URL'], [], 'http://127.0.0.1:28102');
@@ -259,6 +261,9 @@ export function loadE2eConfig(options: LoadE2eConfigOptions = {}): E2eRuntimeCon
     assertSafeTargetUrl(mpWebUrl, allowRemote);
     if (wechatMpMockUrl) {
       assertSafeTargetUrl(wechatMpMockUrl, allowRemote);
+    }
+    if (nativeAppSocialMockUrl) {
+      assertSafeTargetUrl(nativeAppSocialMockUrl, allowRemote);
     }
     assertSafeTargetUrl(apiBaseUrl, allowRemote);
     assertSafeTargetUrl(cloudAuthUrl, allowRemote);
@@ -279,6 +284,7 @@ export function loadE2eConfig(options: LoadE2eConfigOptions = {}): E2eRuntimeCon
     vbenWebUrl,
     mpWebUrl,
     wechatMpMockUrl,
+    nativeAppSocialMockUrl,
     apiBaseUrl,
     cloudAuthUrl,
     cloudSystemUrl,
