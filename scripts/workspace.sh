@@ -36,6 +36,7 @@ REPOS=(
   "ateng-solid-admin-web|https://github.com/atengk/ateng-solid-admin-web.git"
   "ateng-solid-admin-web-vben|https://github.com/atengk/ateng-solid-admin-web-vben.git"
   "ateng-solid-mp|https://github.com/atengk/ateng-solid-mp.git"
+  "ateng-solid-app|https://github.com/atengk/ateng-solid-app.git"
 )
 
 if [ -t 1 ]; then
