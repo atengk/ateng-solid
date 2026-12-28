@@ -2372,12 +2372,15 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
     e2e: {
       extraPaths: [
         'e2e/src/mocks/wechat-mp-mock-server.ts',
+        'e2e/src/mocks/native-app-social-mock-server.ts',
         'e2e/src/clients/ext-member-api-client.ts',
         'e2e/src/core/ext-member-rules.ts',
         'e2e/src/pages/ext-member-actions.ts',
         'e2e/tests/e2e/ext-member.spec.ts',
+        'e2e/tests/e2e/ext-member-app.spec.ts',
         'e2e/tests/unit/ext-member-rules.spec.ts',
         'e2e/tests/unit/wechat-mp-mock-server.spec.ts',
+        'e2e/tests/unit/native-app-social-mock-server.spec.ts',
       ],
     },
     compose: {
@@ -2519,6 +2522,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
         'e2e/src/core/ext-mall-rules.ts',
         'e2e/src/pages/ext-mall-actions.ts',
         'e2e/tests/e2e/ext-mall.spec.ts',
+        'e2e/tests/e2e/ext-mall-app.spec.ts',
         'e2e/tests/unit/ext-mall-rules.spec.ts',
       ],
     },

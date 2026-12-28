@@ -1397,7 +1397,37 @@ test('REAL-EXT-3: OFFICIAL_EXTENSIONS registers notice cleanly and toggles dual 
 });
 
 function copyRealWorkspaceWithoutHeavyDirs(srcRoot, dstRoot) {
-  const skipDirs = new Set(['.git', 'node_modules', 'target', 'dist', '.yalc', '.turbo', '.idea', 'logs', 'tmp']);
+  const skipDirs = new Set([
+    '.git',
+    'node_modules',
+    'target',
+    'dist',
+    '.yalc',
+    '.turbo',
+    '.idea',
+    'logs',
+    'tmp',
+    '.dart_tool',
+    'build',
+    'coverage',
+    '.gradle',
+    'Pods',
+    '.symlinks',
+    'ephemeral',
+    'DerivedData',
+    '.fvm',
+  ]);
+  const skipFiles = new Set([
+    'application-local.yml',
+    'application-cloud-local.yml',
+    '.env.local',
+    'dart_defines.local.json',
+    'key.properties',
+    'local.properties',
+    '.flutter-plugins-dependencies',
+    'Generated.xcconfig',
+    'flutter_export_environment.sh',
+  ]);
   const stack = [[srcRoot, dstRoot]];
   while (stack.length > 0) {
     const [curSrc, curDst] = stack.pop();
@@ -1408,9 +1438,9 @@ function copyRealWorkspaceWithoutHeavyDirs(srcRoot, dstRoot) {
         stack.push([path.join(curSrc, entry.name), path.join(curDst, entry.name)]);
       } else if (entry.isFile()) {
         if (
-          entry.name === 'application-local.yml' ||
-          entry.name === 'application-cloud-local.yml' ||
-          entry.name === '.env.local'
+          skipFiles.has(entry.name) ||
+          entry.name.endsWith('.iml') ||
+          /^GeneratedPluginRegistrant\./.test(entry.name)
         ) {
           continue;
         }
@@ -10623,7 +10653,7 @@ test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount,
   ]);
   assert.deepEqual(memberSpec.server.classSuffixes, ['ExtMemberProperties']);
   assert.equal(memberSpec.server.yamlMarkerBlocks.length, 11);
-  assert.equal(memberSpec.server.javaMarkerBlocks.length, 2);
+  assert.equal(memberSpec.server.javaMarkerBlocks.length, 3);
   assert.deepEqual(memberSpec.server.gatewayRouteIds, [
     'solid-ext-member-app-auth',
     'solid-ext-member-app',
@@ -10633,17 +10663,23 @@ test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount,
     '/app/auth/boot-config',
     '/app/auth/tenants',
     '/app/auth/wx-mp/login',
+    '/app/auth/wx-app/login',
+    '/app/auth/apple/login',
     '/app/auth/sms/send',
     '/app/auth/sms/login',
     '/app/auth/mock/login',
+    '/app/auth/app-version/check',
   ]);
   assert.deepEqual(memberSpec.server.securityExcludePaths, [
     '/app/auth/boot-config',
     '/app/auth/tenants',
     '/app/auth/wx-mp/login',
+    '/app/auth/wx-app/login',
+    '/app/auth/apple/login',
     '/app/auth/sms/send',
     '/app/auth/sms/login',
     '/app/auth/mock/login',
+    '/app/auth/app-version/check',
     '/app/auth/logout',
   ]);
   assert.deepEqual(memberSpec.adminWeb.moduleDirs, ['src/modules/ext-member']);
@@ -11171,6 +11207,10 @@ test('REAL-EXT-39: OFFICIAL_EXTENSIONS registers mall with requiresExtensions me
   assert.equal(mallSpec.mp.extraPaths.length, 10);
   assert.equal(mallSpec.mp.jsMarkerBlocks.length, 7);
   assert.equal(mallSpec.mp.htmlMarkerBlocks.length, 2);
+  assert.deepEqual(mallSpec.app.moduleDirs, ['lib/features/mall', 'test/features/mall']);
+  assert.deepEqual(mallSpec.app.extraPaths, ['test/live/live_mall_smoke_test.dart']);
+  assert.equal(mallSpec.app.dartMarkerBlocks.length, 4);
+  assert.equal(mallSpec.app.yamlMarkerBlocks.length, 1);
   assert.deepEqual(mallSpec.e2e.extraPaths, MALL_E2E_EXTRA_PATHS);
   const realRootForMall = path.resolve(import.meta.dirname, '..', '..', '..');
   for (const rel of MALL_E2E_EXTRA_PATHS) {
@@ -11580,12 +11620,15 @@ test('REAL-EXT-40: real workspace 5-way member × mall cross-pruning matrix veri
 
 const MEMBER_E2E_EXTRA_PATHS = [
   'e2e/src/mocks/wechat-mp-mock-server.ts',
+  'e2e/src/mocks/native-app-social-mock-server.ts',
   'e2e/src/clients/ext-member-api-client.ts',
   'e2e/src/core/ext-member-rules.ts',
   'e2e/src/pages/ext-member-actions.ts',
   'e2e/tests/e2e/ext-member.spec.ts',
+  'e2e/tests/e2e/ext-member-app.spec.ts',
   'e2e/tests/unit/ext-member-rules.spec.ts',
   'e2e/tests/unit/wechat-mp-mock-server.spec.ts',
+  'e2e/tests/unit/native-app-social-mock-server.spec.ts',
 ];
 
 const MALL_E2E_EXTRA_PATHS = [
@@ -11593,6 +11636,7 @@ const MALL_E2E_EXTRA_PATHS = [
   'e2e/src/core/ext-mall-rules.ts',
   'e2e/src/pages/ext-mall-actions.ts',
   'e2e/tests/e2e/ext-mall.spec.ts',
+  'e2e/tests/e2e/ext-mall-app.spec.ts',
   'e2e/tests/unit/ext-mall-rules.spec.ts',
 ];
 
@@ -11619,6 +11663,46 @@ function resolveBashForTest() {
 
 function copyRealSingleRepoWithoutHeavyDirs(srcDir, dstDir) {
   copyRealWorkspaceWithoutHeavyDirs(srcDir, dstDir);
+}
+
+/**
+ * 探测本机是否可用 Flutter SDK（设置 SOLID_SKIP_FLUTTER_VERIFY=1 时强制跳过真实 Flutter 执行）。
+ *
+ * @returns {string|null} 可用时返回命令名 `'flutter'`，否则返回 `null`
+ */
+function resolveFlutterForTest() {
+  if (process.env.SOLID_SKIP_FLUTTER_VERIFY === '1') {
+    return null;
+  }
+  try {
+    execFileSync('flutter', ['--version'], {
+      stdio: 'pipe',
+      shell: process.platform === 'win32',
+    });
+    return 'flutter';
+  } catch {
+    return null;
+  }
+}
+
+function listDartFilesRecursive(rootDir) {
+  const result = [];
+  if (!fs.existsSync(rootDir)) {
+    return result;
+  }
+  const stack = [rootDir];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
+      const abs = path.join(cur, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(abs);
+      } else if (entry.isFile() && entry.name.endsWith('.dart')) {
+        result.push(abs);
+      }
+    }
+  }
+  return result;
 }
 
 test('REAL-EXT-41: real workspace v1.3 full matrix covers mp retention, legacy v1.2 auto-pruning, monorepo CI and brand mode with zero AppID leak', async () => {
@@ -12017,5 +12101,813 @@ test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, pru
     }
     fs.rmSync(tmpMpBad, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(tmpMpPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-43: real workspace v1.4 full matrix covers dry-run e2e delete list, polyrepo app retention, legacy v1.3 auto-pruning, monorepo app-ci and brand mode', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-app'))) {
+    return;
+  }
+
+  const bashBin = resolveBashForTest();
+  const dirDryRun = makeTempDir('solid-real-v14-dry-');
+  const dirFullApp = makeTempDir('solid-real-v14-full-app-');
+  const dirLegacyCore = makeTempDir('solid-real-v14-legacy-v13-');
+  const dirMonoApp = makeTempDir('solid-real-v14-mono-app-');
+  const dirBrandApp = makeTempDir('solid-real-v14-brand-app-');
+  const legacyManifestPath = path.join(os.tmpdir(), `solid-legacy-v13-${Date.now()}.json`);
+  const nativeAppE2ePaths = [
+    'e2e/src/mocks/native-app-social-mock-server.ts',
+    'e2e/tests/unit/native-app-social-mock-server.spec.ts',
+    'e2e/tests/e2e/ext-member-app.spec.ts',
+    'e2e/tests/e2e/ext-mall-app.spec.ts',
+  ];
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirDryRun);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirFullApp);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirLegacyCore);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirMonoApp);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandApp);
+
+    fs.writeFileSync(
+      legacyManifestPath,
+      JSON.stringify({
+        schemaVersion: '1.3',
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'admin-web',
+        extensions: 'none',
+        projectSlug: 'acme-core',
+        javaPackage: 'com.acme.core',
+        brandShortName: 'Acme Core',
+        appTitle: 'Acme 内核后台',
+      }),
+      'utf8',
+    );
+
+    const prevCwd = process.cwd();
+    let resDryRun;
+    let resFullApp;
+    let resLegacyCore;
+    let resMonoApp;
+    let resBrandApp;
+    try {
+      // 1. --dry-run --json 核验原生 App e2e 扩展删除清册
+      process.chdir(dirDryRun);
+      resDryRun = await runCli([
+        '--dry-run',
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--extensions',
+        'none',
+        '--keep-e2e',
+        '--slug',
+        'acme-dry',
+        '--package',
+        'com.acme.dry',
+        '--brand',
+        'Acme Dry',
+        '--title',
+        'Acme Dry 后台',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 2. 全端 polyrepo 含 --app app + member,mall + --keep-e2e + --primary-color
+      process.chdir(dirFullApp);
+      resFullApp = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'app',
+        '--extensions',
+        'member,mall',
+        '--keep-e2e',
+        '--slug',
+        'acme-nova',
+        '--package',
+        'com.acme.nova',
+        '--brand',
+        'Acme Nova',
+        '--title',
+        'Acme 后台',
+        '--primary-color',
+        '#0f766e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 3. 旧 v1.3 清单排除 member 隐式收敛 app/mp + --keep-e2e
+      process.chdir(dirLegacyCore);
+      resLegacyCore = await runCli([
+        '--config',
+        legacyManifestPath,
+        '--keep-e2e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 4. Monorepo 聚合含 --app app + member,mall（断言 app-ci 且不含 macos-latest）
+      process.chdir(dirMonoApp);
+      resMonoApp = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'monorepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'app',
+        '--extensions',
+        'member,mall',
+        '--slug',
+        'acme-mono',
+        '--package',
+        'com.acme.mono',
+        '--brand',
+        'Acme Mono',
+        '--title',
+        'Acme 单仓后台',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 5. brand 轻度换标保留 --app app
+      process.chdir(dirBrandApp);
+      resBrandApp = await runCli([
+        '--mode',
+        'brand',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'app',
+        '--extensions',
+        'member,mall',
+        '--slug',
+        'acme-brand',
+        '--brand',
+        'Acme Brand',
+        '--title',
+        'Acme 换标后台',
+        '--primary-color',
+        '#0f766e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 断言 1：dry-run 删除清册完整覆盖全部 member/mall E2E 资产且不改磁盘
+    assert.equal(resDryRun.exitCode, 0);
+    assert.equal(resDryRun.report.ok, true);
+    assert.equal(resDryRun.report.dryRun, true);
+    assert.equal(resDryRun.report.schemaVersion, '1.4');
+    const dryFileDeletes = new Set(resDryRun.report.plannedOps.fileDeletes);
+    for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
+      assert.equal(dryFileDeletes.has(rel), true, `dry-run 删除清册应包含 ${rel}`);
+      assert.equal(fs.existsSync(path.join(dirDryRun, rel)), true, `dry-run 不得真实删除 ${rel}`);
+    }
+    for (const rel of nativeAppE2ePaths) {
+      assert.equal(dryFileDeletes.has(rel), true, `dry-run 应精准计划删除原生 App E2E 资产 ${rel}`);
+    }
+
+    // 断言 2：全端 polyrepo 保留原生 App
+    assert.equal(resFullApp.exitCode, 0);
+    assert.equal(resFullApp.report.ok, true);
+    assert.equal(resFullApp.report.schemaVersion, '1.4');
+    assert.equal(resFullApp.report.stackProfile.appVariant, 'app');
+    assert.equal(resFullApp.report.derivedIdentity.appRepoName, 'acme-nova-app');
+    assert.equal(resFullApp.report.derivedIdentity.appDartPackage, 'acme_nova_app');
+    assert.equal(resFullApp.report.derivedIdentity.appDisplayName, 'Acme Nova 商城');
+    assert.equal(resFullApp.report.derivedIdentity.appId, 'com.acme.nova.app');
+    assert.equal(resFullApp.report.derivedIdentity.appAndroidId, 'com.acme.nova.app');
+    assert.equal(resFullApp.report.derivedIdentity.appIosBundleId, 'com.acme.nova.app');
+    assert.equal(resFullApp.report.derivedIdentity.appUrlScheme, 'acmenova');
+    assert.equal(resFullApp.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resFullApp.report.guardReport.residualHits, []);
+
+    const appFullDir = path.join(dirFullApp, 'acme-nova-app');
+    assert.equal(fs.existsSync(appFullDir), true);
+    assert.equal(fs.existsSync(path.join(appFullDir, 'scripts', 'customize')), false);
+    assert.equal(fs.existsSync(path.join(appFullDir, 'LICENSE')), true);
+    assert.equal(fs.existsSync(path.join(appFullDir, 'NOTICE')), false);
+    assert.equal(fs.existsSync(path.join(appFullDir, 'pubspec.lock')), false);
+
+    const fullPubspec = fs.readFileSync(path.join(appFullDir, 'pubspec.yaml'), 'utf8');
+    assert.match(fullPubspec, /^name:\s*acme_nova_app\s*$/m);
+    assert.equal(fullPubspec.includes('tobias:'), true);
+    assert.equal(fullPubspec.includes('share_plus:'), true);
+
+    const fullGradle = fs.readFileSync(path.join(appFullDir, 'android', 'app', 'build.gradle.kts'), 'utf8');
+    assert.equal(fullGradle.includes('namespace = "com.acme.nova.app"'), true);
+    assert.equal(fullGradle.includes('applicationId = "com.acme.nova.app"'), true);
+
+    const movedMainActivity = path.join(
+      appFullDir,
+      'android',
+      'app',
+      'src',
+      'main',
+      'kotlin',
+      'com',
+      'acme',
+      'nova',
+      'app',
+      'MainActivity.kt',
+    );
+    const oldMainActivityDir = path.join(
+      appFullDir,
+      'android',
+      'app',
+      'src',
+      'main',
+      'kotlin',
+      'io',
+      'github',
+      'atengk',
+    );
+    assert.equal(fs.existsSync(movedMainActivity), true, 'Android MainActivity.kt 应物理迁包至 com/acme/nova/app');
+    assert.equal(fs.existsSync(oldMainActivityDir), false, '迁移后应清理旧 io/github/atengk 空目录树');
+    assert.match(fs.readFileSync(movedMainActivity, 'utf8'), /^package com\.acme\.nova\.app\s*$/m);
+
+    const fullManifest = fs.readFileSync(
+      path.join(appFullDir, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'),
+      'utf8',
+    );
+    assert.equal(fullManifest.includes('android:label="Acme Nova 商城"'), true);
+    assert.equal(fullManifest.includes('<data android:scheme="acmenova" />'), true);
+
+    const fullPbx = fs.readFileSync(path.join(appFullDir, 'ios', 'Runner.xcodeproj', 'project.pbxproj'), 'utf8');
+    assert.equal((fullPbx.match(/PRODUCT_BUNDLE_IDENTIFIER = com\.acme\.nova\.app;/g) || []).length, 3);
+    assert.equal(
+      (fullPbx.match(/PRODUCT_BUNDLE_IDENTIFIER = com\.acme\.nova\.app\.RunnerTests;/g) || []).length,
+      3,
+    );
+    assert.equal(fullPbx.includes('io.github.atengk.solid.app'), false);
+
+    const fullPlist = fs.readFileSync(path.join(appFullDir, 'ios', 'Runner', 'Info.plist'), 'utf8');
+    assert.match(fullPlist, /<key>CFBundleDisplayName<\/key>\s*<string>Acme Nova 商城<\/string>/);
+    assert.match(fullPlist, /<key>CFBundleName<\/key>\s*<string>acme_nova_app<\/string>/);
+    assert.match(fullPlist, /<key>CFBundleURLName<\/key>\s*<string>com\.acme\.nova\.app<\/string>/);
+    assert.match(fullPlist, /<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>acmenova<\/string>/);
+
+    const entitlementsPath = path.join(appFullDir, 'ios', 'Runner', 'Runner.entitlements');
+    if (fs.existsSync(entitlementsPath)) {
+      assert.equal(fs.readFileSync(entitlementsPath, 'utf8').includes('applinks:example.com'), true);
+    }
+
+    const brandDartFull = fs.readFileSync(path.join(appFullDir, 'lib', 'core', 'config', 'brand_config.dart'), 'utf8');
+    assert.equal(brandDartFull.includes("shortName: 'Acme Nova'"), true);
+    assert.equal(brandDartFull.includes("appTitle: 'Acme Nova 商城'"), true);
+    assert.equal(brandDartFull.includes("storagePrefix: 'acme_nova_app'"), true);
+    assert.equal(brandDartFull.includes("urlScheme: 'acmenova'"), true);
+    assert.equal(brandDartFull.includes("defaultPackageName: 'com.acme.nova.app'"), true);
+    assert.equal(brandDartFull.includes('markMode: BrandMarkMode.monogram'), true);
+    assert.equal(brandDartFull.includes('primaryColorLight: Color(0xFF0F766E)'), true);
+
+    for (const arbRel of ['lib/l10n/app_zh.arb', 'lib/l10n/app_en.arb']) {
+      assert.equal(fs.readFileSync(path.join(appFullDir, arbRel), 'utf8').includes('"appTitle": "Acme Nova 商城"'), true);
+    }
+    for (const l10nDartRel of ['lib/l10n/app_localizations_zh.dart', 'lib/l10n/app_localizations_en.dart']) {
+      assert.equal(
+        fs.readFileSync(path.join(appFullDir, l10nDartRel), 'utf8').includes("String get appTitle => 'Acme Nova 商城';"),
+        true,
+      );
+    }
+    assert.equal(
+      fs.readFileSync(path.join(appFullDir, 'lib', 'l10n', 'app_localizations.dart'), 'utf8').includes("/// **'Acme Nova 商城'**"),
+      true,
+    );
+
+    const fullRuntimeSh = path.join(dirFullApp, 'scripts', 'acme-nova.sh');
+    assert.equal(fs.readFileSync(fullRuntimeSh, 'utf8').includes('APP_DIR'), true);
+    execFileSync(bashBin, ['-n', path.basename(fullRuntimeSh)], { cwd: path.dirname(fullRuntimeSh), stdio: 'pipe' });
+    for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
+      assert.equal(fs.existsSync(path.join(dirFullApp, rel)), true, `保留 member,mall 时应保留 ${rel}`);
+    }
+
+    // 断言 3：旧 v1.3 清单排除 member 隐式收敛 app/mp 并清理全部 member/mall E2E 资产
+    assert.equal(resLegacyCore.exitCode, 0);
+    assert.equal(resLegacyCore.report.stackProfile.appVariant, 'none');
+    assert.equal(resLegacyCore.report.stackProfile.mpVariant, 'none');
+    assert.equal(
+      resLegacyCore.report.warnings.some(w => w.startsWith('APP_AUTO_PRUNED_WITHOUT_MEMBER')),
+      true,
+    );
+    assert.equal(
+      resLegacyCore.report.warnings.some(w => w.startsWith('MP_AUTO_PRUNED_WITHOUT_MEMBER')),
+      true,
+    );
+    assert.equal(resLegacyCore.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resLegacyCore.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(dirLegacyCore, 'ateng-solid-app')), false);
+    const coreRuntimeSh = path.join(dirLegacyCore, 'scripts', 'acme-core.sh');
+    assert.equal(fs.readFileSync(coreRuntimeSh, 'utf8').includes('APP_DIR'), false);
+    execFileSync(bashBin, ['-n', path.basename(coreRuntimeSh)], { cwd: path.dirname(coreRuntimeSh), stdio: 'pipe' });
+    for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
+      assert.equal(fs.existsSync(path.join(dirLegacyCore, rel)), false, `全裁回纯内核时应删除 ${rel}`);
+    }
+
+    // 断言 4：Monorepo 聚合含 app + app-ci 且严禁 macos-latest
+    assert.equal(resMonoApp.exitCode, 0);
+    assert.equal(resMonoApp.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resMonoApp.report.guardReport.residualHits, []);
+    const monoAppDir = path.join(dirMonoApp, 'acme-mono-app');
+    assert.equal(fs.existsSync(monoAppDir), true);
+    assert.equal(fs.existsSync(path.join(monoAppDir, '.git')), false);
+    assert.equal(fs.existsSync(path.join(monoAppDir, '.github')), false);
+    assert.equal(fs.existsSync(path.join(monoAppDir, '.githooks')), false);
+    const monoGitignore = fs.readFileSync(path.join(dirMonoApp, '.gitignore'), 'utf8');
+    assert.equal(monoGitignore.includes('/ateng-solid-app/'), false);
+    assert.equal(monoGitignore.includes('.dart_tool/'), true);
+    const monoCi = fs.readFileSync(path.join(dirMonoApp, '.github', 'workflows', 'ci.yml'), 'utf8');
+    assert.equal(monoCi.includes('app_changed'), true);
+    assert.equal(monoCi.includes('acme-mono-app/**'), true);
+    assert.equal(monoCi.includes('app-ci'), true);
+    assert.equal(monoCi.includes('subosito/flutter-action'), true);
+    assert.equal(monoCi.includes('check-mall-prune.sh'), true);
+    assert.equal(monoCi.includes('macos-latest'), false, 'Monorepo 默认 CI 模板不得硬塞高成本 macos-latest');
+
+    // 断言 5：brand 轻度换标保留原生 App 原厂工程标识与 pubspec.lock
+    assert.equal(resBrandApp.exitCode, 0);
+    assert.equal(resBrandApp.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandApp.report.guardReport.residualHits, []);
+    const brandAppDir = path.join(dirBrandApp, 'ateng-solid-app');
+    assert.equal(fs.existsSync(brandAppDir), true);
+    assert.equal(fs.existsSync(path.join(brandAppDir, 'pubspec.lock')), true);
+    assert.match(fs.readFileSync(path.join(brandAppDir, 'pubspec.yaml'), 'utf8'), /^name:\s*ateng_solid_app\s*$/m);
+    const brandDart = fs.readFileSync(path.join(brandAppDir, 'lib', 'core', 'config', 'brand_config.dart'), 'utf8');
+    assert.equal(brandDart.includes("shortName: 'Acme Brand'"), true);
+    assert.equal(brandDart.includes("appTitle: 'Acme Brand 商城'"), true);
+    assert.equal(brandDart.includes("storagePrefix: 'solid_app'"), true);
+    assert.equal(brandDart.includes("urlScheme: 'atengsolid'"), true);
+    assert.equal(brandDart.includes("defaultPackageName: 'io.github.atengk.solid.app'"), true);
+    assert.equal(brandDart.includes('primaryColorLight: Color(0xFF0F766E)'), true);
+    assert.equal(brandDart.includes('markMode: BrandMarkMode.monogram'), true);
+  } finally {
+    fs.rmSync(legacyManifestPath, { force: true });
+    fs.rmSync(dirDryRun, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirFullApp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirLegacyCore, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirMonoApp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandApp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-44: real single-app standalone repo supports --logo custom assets, independent Android/iOS IDs, mall pruning and adaptive Flutter verify', async () => {
+  const realAppRoot = path.resolve(import.meta.dirname, '..', '..', '..', 'ateng-solid-app');
+  if (!fs.existsSync(realAppRoot)) {
+    return;
+  }
+
+  const tmpAppFullLogo = makeTempDir('solid-real-single-app-logo-');
+  const tmpAppPruned = makeTempDir('solid-real-single-app-member-');
+  const tmpLogoPng = path.join(os.tmpdir(), `solid-logo-1x1-${Date.now()}.png`);
+  // 合法最小 1x1 透明 PNG
+  const tinyPngBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+  try {
+    fs.writeFileSync(tmpLogoPng, Buffer.from(tinyPngBase64, 'base64'));
+    copyRealSingleRepoWithoutHeavyDirs(realAppRoot, tmpAppFullLogo);
+    copyRealSingleRepoWithoutHeavyDirs(realAppRoot, tmpAppPruned);
+
+    // 预置模拟本地忽略配置，核验脱壳不得覆写或误报
+    const localDefinesContent = '{"API_BASE_URL":"https://placeholder.example.com"}\n';
+    const localKeyPropsContent = 'storePassword=PLACEHOLDER_STORE_PASS\nkeyAlias=placeholder\n';
+    writeFile(path.join(tmpAppFullLogo, 'config', 'dart_defines.local.json'), localDefinesContent);
+    writeFile(path.join(tmpAppFullLogo, 'android', 'key.properties'), localKeyPropsContent);
+
+    // 1. single-app 全量保留 + --logo + 双端独立 ID 覆写 + 本地凭据保护
+    const logoRes = await runCli([
+      '--cwd',
+      tmpAppFullLogo,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--extensions',
+      'member,mall',
+      '--slug',
+      'nova-shop',
+      '--brand',
+      'Nova',
+      '--primary-color',
+      '#0f766e',
+      '--app-android-id',
+      'com.nova_corp.shop_app',
+      '--app-ios-bundle-id',
+      'com.nova-corp.shop-app',
+      '--app-scheme',
+      'novashop',
+      '--logo',
+      tmpLogoPng,
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(logoRes.exitCode, 0);
+    assert.equal(logoRes.report.ok, true);
+    assert.equal(logoRes.report.schemaVersion, '1.4');
+    assert.equal(logoRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(logoRes.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(tmpAppFullLogo, 'assets', 'brand', 'logo.png')), true);
+    assert.equal(fs.existsSync(path.join(tmpAppFullLogo, 'scripts', 'customize')), false);
+    assert.equal(fs.existsSync(path.join(tmpAppFullLogo, 'LICENSE')), true);
+    assert.equal(fs.existsSync(path.join(tmpAppFullLogo, 'NOTICE')), false);
+
+    const logoBrandDart = fs.readFileSync(
+      path.join(tmpAppFullLogo, 'lib', 'core', 'config', 'brand_config.dart'),
+      'utf8',
+    );
+    assert.equal(logoBrandDart.includes('markMode: BrandMarkMode.custom'), true);
+    assert.equal(logoBrandDart.includes("customLogoAsset: 'assets/brand/logo.png'"), true);
+    assert.equal(logoBrandDart.includes("defaultPackageName: 'com.nova_corp.shop_app'"), true);
+    assert.equal(logoBrandDart.includes("urlScheme: 'novashop'"), true);
+
+    const logoGradle = fs.readFileSync(path.join(tmpAppFullLogo, 'android', 'app', 'build.gradle.kts'), 'utf8');
+    assert.equal(logoGradle.includes('namespace = "com.nova_corp.shop_app"'), true);
+    assert.equal(logoGradle.includes('applicationId = "com.nova_corp.shop_app"'), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          tmpAppFullLogo,
+          'android',
+          'app',
+          'src',
+          'main',
+          'kotlin',
+          'com',
+          'nova_corp',
+          'shop_app',
+          'MainActivity.kt',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(tmpAppFullLogo, 'android', 'app', 'src', 'main', 'kotlin', 'io', 'github', 'atengk'),
+      ),
+      false,
+    );
+
+    const logoPbx = fs.readFileSync(
+      path.join(tmpAppFullLogo, 'ios', 'Runner.xcodeproj', 'project.pbxproj'),
+      'utf8',
+    );
+    assert.equal((logoPbx.match(/PRODUCT_BUNDLE_IDENTIFIER = com\.nova-corp\.shop-app;/g) || []).length, 3);
+    assert.equal(
+      (logoPbx.match(/PRODUCT_BUNDLE_IDENTIFIER = com\.nova-corp\.shop-app\.RunnerTests;/g) || []).length,
+      3,
+    );
+    assert.equal(logoPbx.includes('io.github.atengk.solid.app'), false);
+
+    const logoPlist = fs.readFileSync(path.join(tmpAppFullLogo, 'ios', 'Runner', 'Info.plist'), 'utf8');
+    assert.match(logoPlist, /<key>CFBundleDisplayName<\/key>\s*<string>Nova 商城<\/string>/);
+    assert.match(logoPlist, /<key>CFBundleName<\/key>\s*<string>nova_shop_app<\/string>/);
+    assert.match(logoPlist, /<key>CFBundleURLName<\/key>\s*<string>com\.nova-corp\.shop-app<\/string>/);
+    assert.match(logoPlist, /<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>novashop<\/string>/);
+    const logoEntitlements = path.join(tmpAppFullLogo, 'ios', 'Runner', 'Runner.entitlements');
+    if (fs.existsSync(logoEntitlements)) {
+      assert.equal(fs.readFileSync(logoEntitlements, 'utf8').includes('applinks:example.com'), true);
+    }
+
+    assert.equal(
+      fs.readFileSync(path.join(tmpAppFullLogo, 'config', 'dart_defines.local.json'), 'utf8'),
+      localDefinesContent,
+    );
+    assert.equal(
+      fs.readFileSync(path.join(tmpAppFullLogo, 'android', 'key.properties'), 'utf8'),
+      localKeyPropsContent,
+    );
+    assert.equal(
+      logoRes.report.warnings.some(w => w.includes('dart_defines.local.json')),
+      true,
+    );
+    assert.equal(
+      logoRes.report.warnings.some(w => w.includes('key.properties')),
+      true,
+    );
+
+    // 2. single-app --extensions member 单裁商城 + 无 --logo 降级 monogram
+    const prunedRes = await runCli([
+      '--cwd',
+      tmpAppPruned,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--extensions',
+      'member',
+      '--slug',
+      'nova-member',
+      '--brand',
+      'Nova',
+      '--app-id',
+      'com.nova.member.app',
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(prunedRes.exitCode, 0);
+    assert.equal(prunedRes.report.ok, true);
+    assert.equal(prunedRes.report.derivedIdentity.appDisplayName, 'Nova');
+    assert.equal(prunedRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(prunedRes.report.guardReport.residualHits, []);
+
+    for (const removedRel of [
+      'lib/features/mall',
+      'test/features/mall',
+      'test/live/live_mall_smoke_test.dart',
+      'pubspec.lock',
+    ]) {
+      assert.equal(fs.existsSync(path.join(tmpAppPruned, removedRel)), false, `单裁商城后应移除 ${removedRel}`);
+    }
+
+    const prunedPubspec = fs.readFileSync(path.join(tmpAppPruned, 'pubspec.yaml'), 'utf8');
+    assert.match(prunedPubspec, /^name:\s*nova_member_app\s*$/m);
+    assert.equal(/tobias|share_plus|EXT:MALL/.test(prunedPubspec), false);
+
+    for (const fencedRel of [
+      'lib/app/mall_wiring.dart',
+      'lib/app/router/app_routes.dart',
+      'lib/app/router/app_router.dart',
+      'lib/features/member/providers/legal_docs_provider.dart',
+    ]) {
+      const text = fs.readFileSync(path.join(tmpAppPruned, fencedRel), 'utf8');
+      assert.equal(/EXT:MALL:(?:START|END)/.test(text), false, `${fencedRel} 不得残留 EXT:MALL 围栏`);
+      assert.equal(text.includes('features/mall/'), false, `${fencedRel} 不得残留商城导入`);
+    }
+
+    for (const subDir of ['lib', 'test']) {
+      for (const dartFile of listDartFilesRecursive(path.join(tmpAppPruned, subDir))) {
+        assert.equal(
+          fs.readFileSync(dartFile, 'utf8').includes('package:ateng_solid_app/'),
+          false,
+          `${dartFile} 不得残留 package:ateng_solid_app/ 导入`,
+        );
+      }
+    }
+
+    const prunedBrandDart = fs.readFileSync(
+      path.join(tmpAppPruned, 'lib', 'core', 'config', 'brand_config.dart'),
+      'utf8',
+    );
+    assert.equal(prunedBrandDart.includes('markMode: BrandMarkMode.monogram'), true);
+    assert.equal(prunedBrandDart.includes("customLogoAsset: ''"), true);
+
+    // 3. 环境自适应真实 Flutter 验证（纯 Node CI 无 Flutter 或显式跳过环境变量时自动放行）
+    const flutterBin = resolveFlutterForTest();
+    if (flutterBin) {
+      for (const args of [
+        ['pub', 'get'],
+        ['analyze', '--fatal-infos'],
+        ['test', '--exclude-tags', 'live-backend'],
+      ]) {
+        execFileSync(flutterBin, args, {
+          cwd: tmpAppPruned,
+          stdio: 'pipe',
+          shell: process.platform === 'win32',
+        });
+      }
+    }
+  } finally {
+    fs.rmSync(tmpLogoPng, { force: true });
+    fs.rmSync(tmpAppFullLogo, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpAppPruned, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-45: enforces three-domain App ID validation, dual-platform overrides, pubspec path: ../ prerelease block and copy filter hygiene', async () => {
+  const realAppRoot = path.resolve(import.meta.dirname, '..', '..', '..', 'ateng-solid-app');
+  if (!fs.existsSync(realAppRoot)) {
+    return;
+  }
+
+  const tmpAppGuard = makeTempDir('solid-real-app-guard-');
+  const tmpFilterSrc = makeTempDir('solid-copy-filter-src-');
+  const tmpFilterDst = makeTempDir('solid-copy-filter-dst-');
+
+  try {
+    copyRealSingleRepoWithoutHeavyDirs(realAppRoot, tmpAppGuard);
+
+    const baseArgs = extra => [
+      '--cwd',
+      tmpAppGuard,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--slug',
+      'acme-guard',
+      '--brand',
+      'Acme',
+      '--force',
+      '--no-verify',
+      '--dry-run',
+      '--json',
+      ...extra,
+    ];
+
+    // 1. single-app 禁止 --extensions none
+    const noMemberRes = await runCli(baseArgs(['--extensions', 'none', '--app-id', 'com.acme.demo']));
+    assert.equal(noMemberRes.exitCode, 1);
+    assert.equal(noMemberRes.report.errors.some(err => err.includes('member')), true);
+
+    // 2. single-app 无 javaPackage 必填 --app-id 或双端 ID
+    const missingIdRes = await runCli(baseArgs(['--extensions', 'member']));
+    assert.equal(missingIdRes.exitCode, 1);
+
+    // 3. 拦截 com.example.*
+    const exampleRes = await runCli(baseArgs(['--extensions', 'member', '--app-id', 'com.example.demo']));
+    assert.equal(exampleRes.exitCode, 1);
+
+    // 4. 统一 --app-id 拦截连字符 '-'
+    const unifiedDashRes = await runCli(baseArgs(['--extensions', 'member', '--app-id', 'com.acme.my-app']));
+    assert.equal(unifiedDashRes.exitCode, 1);
+
+    // 5. Android ID 拦截连字符 '-'
+    const androidDashRes = await runCli(
+      baseArgs([
+        '--extensions',
+        'member',
+        '--app-android-id',
+        'com.acme.my-app',
+        '--app-ios-bundle-id',
+        'com.acme.myapp',
+      ]),
+    );
+    assert.equal(androidDashRes.exitCode, 1);
+
+    // 6. iOS Bundle ID 拦截下划线 '_'
+    const iosUnderscoreRes = await runCli(
+      baseArgs([
+        '--extensions',
+        'member',
+        '--app-android-id',
+        'com.acme.my_app',
+        '--app-ios-bundle-id',
+        'com.acme.my_app',
+      ]),
+    );
+    assert.equal(iosUnderscoreRes.exitCode, 1);
+
+    // 7. Dart 保留关键字拦截
+    const dartKeywordRes = await runCli(
+      baseArgs(['--extensions', 'member', '--app-id', 'com.acme.demo', '--app-dart-package', 'class']),
+    );
+    assert.equal(dartKeywordRes.exitCode, 1);
+
+    // 8. Kotlin 保留关键字拦截
+    const kotlinKeywordRes = await runCli(
+      baseArgs(['--extensions', 'member', '--app-id', 'com.acme.object.app']),
+    );
+    assert.equal(kotlinKeywordRes.exitCode, 1);
+
+    // 9. URL Scheme 拦截 atengsolid 原厂词
+    const schemeRes = await runCli(
+      baseArgs(['--extensions', 'member', '--app-id', 'com.acme.demo', '--app-scheme', 'atengsolid2']),
+    );
+    assert.equal(schemeRes.exitCode, 1);
+
+    // 10. 工作区显式 appVariant: 'app' + 开启后端且排除 member 硬拦截
+    const wsMissingMember = validateAndNormalizeInput(
+      {
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'admin-web',
+        appVariant: 'app',
+        extensions: 'none',
+        projectSlug: 'acme-err',
+        javaPackage: 'com.acme.err',
+        brandShortName: 'Acme Err',
+        appTitle: 'Acme Err 后台',
+      },
+      {
+        contextMode: 'workspace',
+        hasServer: true,
+        hasAdminWeb: true,
+        hasMp: true,
+        hasApp: true,
+        extensionsManifest: OFFICIAL_EXTENSIONS,
+      },
+    );
+    assert.equal(wsMissingMember.valid, false);
+    assert.equal(wsMissingMember.errors.some(err => err.includes('member')), true);
+
+    // 11. 双端独立覆写放行（不传统一 --app-id）
+    const dualOverrideRes = await runCli(
+      baseArgs([
+        '--extensions',
+        'member',
+        '--app-android-id',
+        'com.acme.my_app',
+        '--app-ios-bundle-id',
+        'com.acme.my-app',
+      ]),
+    );
+    assert.equal(dualOverrideRes.exitCode, 0);
+    assert.equal(dualOverrideRes.report.ok, true);
+    assert.equal(dualOverrideRes.report.derivedIdentity.appAndroidId, 'com.acme.my_app');
+    assert.equal(dualOverrideRes.report.derivedIdentity.appIosBundleId, 'com.acme.my-app');
+
+    // 12. pubspec.yaml 注入未注释 path: ../ 未锁版依赖拦截与 --allow-prerelease 放行
+    const pubspecPath = path.join(tmpAppGuard, 'pubspec.yaml');
+    const origPubspec = fs.readFileSync(pubspecPath, 'utf8');
+    fs.writeFileSync(
+      pubspecPath,
+      origPubspec.replace(/^dependencies:\r?\n/m, 'dependencies:\n  local_demo_pkg:\n    path: ../local_demo_pkg\n'),
+      'utf8',
+    );
+    const blockedRes = await runCli(baseArgs(['--extensions', 'member', '--app-id', 'com.acme.demo']));
+    assert.equal(blockedRes.exitCode, 3);
+    assert.equal(blockedRes.report.guardReport.prereleaseBlocked, true);
+    assert.equal(
+      blockedRes.report.guardReport.prereleaseHits.some(hit => hit.reason.includes('path: ../')),
+      true,
+    );
+    const allowedRes = await runCli(
+      baseArgs(['--extensions', 'member', '--app-id', 'com.acme.demo', '--allow-prerelease']),
+    );
+    assert.equal(allowedRes.exitCode, 0);
+    assert.equal(
+      allowedRes.report.warnings.some(w => w.startsWith('PRERELEASE_FOUNDATION_ALLOWED')),
+      true,
+    );
+
+    // 13. copyRealWorkspaceWithoutHeavyDirs 跳过 Flutter/原生构建缓存、本地忽略凭据与 *.iml
+    writeFile(path.join(tmpFilterSrc, 'pubspec.yaml'), 'name: sample_app\n');
+    for (const skipDir of ['.dart_tool', 'build', 'coverage', '.gradle', 'Pods', 'ephemeral']) {
+      writeFile(path.join(tmpFilterSrc, skipDir, 'artifact.tmp'), 'skip');
+    }
+    for (const skipFile of [
+      'config/dart_defines.local.json',
+      'android/key.properties',
+      'android/local.properties',
+      'sample_app.iml',
+    ]) {
+      writeFile(path.join(tmpFilterSrc, skipFile), 'secret-placeholder');
+    }
+    copyRealWorkspaceWithoutHeavyDirs(tmpFilterSrc, tmpFilterDst);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'pubspec.yaml')), true);
+    for (const skipDir of ['.dart_tool', 'build', 'coverage', '.gradle', 'Pods', 'ephemeral']) {
+      assert.equal(fs.existsSync(path.join(tmpFilterDst, skipDir)), false, `拷贝应跳过目录 ${skipDir}`);
+    }
+    for (const skipFile of [
+      'config/dart_defines.local.json',
+      'android/key.properties',
+      'android/local.properties',
+      'sample_app.iml',
+    ]) {
+      assert.equal(fs.existsSync(path.join(tmpFilterDst, skipFile)), false, `拷贝应跳过文件 ${skipFile}`);
+    }
+  } finally {
+    fs.rmSync(tmpAppGuard, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpFilterSrc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpFilterDst, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
