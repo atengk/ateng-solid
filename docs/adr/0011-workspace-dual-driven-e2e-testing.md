@@ -1,6 +1,6 @@
 # ADR-0011: 根工作区独立双驱动 E2E 结合测试架构
 
-- **状态**：`Accepted`（`2026-12-25` 增量修订：扩展支持 `ateng-solid-mp` 消费端 H5 手机视口 `390×844` 全端协同验证、本地回环离线协议替身及商城非 `prod` 受控秒级超时覆写，坚守数据库观测探针只读边界与 `prod` 物理熔断；`2026-12-28` 增量修订：随 `Spec 12D` 详规扩展原生 App 后端增量协议协同验收、单一聚合离线社交协议替身、`--suite app` 零模拟器/零 H5 独立双切片、非 `prod` 短重认证窗口与支付宝 `APP` 零公网 RSA2 本地验签边界）
+- **状态**：`Accepted`（`2026-12-25` 增量修订：扩展支持 `ateng-solid-mp` 消费端 H5 手机视口 `390×844` 全端协同验证、本地回环离线协议替身及商城非 `prod` 受控秒级超时覆写，坚守数据库观测探针只读边界与 `prod` 物理熔断；`2026-12-28` 增量修订：随 `Spec 12D` 工程交付收口落地原生 App 后端增量协议协同验收、单一聚合离线社交协议替身、`--suite app` 第 27 档零模拟器/零 H5 独立双切片、非 `prod` 短重认证窗口与支付宝 `APP` 零公网 RSA2 本地验签边界）
 - **日期**：`2026-12-01`（修订：`2026-12-28`）
 - **作者**：`Ateng`
 - **关联模块**：`ateng-solid` 根工作区、`e2e/`（[`e2e/CONTEXT.md`](../../e2e/CONTEXT.md)）、[`scripts/solid.sh`](../../scripts/solid.sh)、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/CONTEXT.md)、[`ateng-solid-mp`](../../ateng-solid-mp/CONTEXT.md)、[`ateng-solid-app`](../../ateng-solid-app/CONTEXT.md)（[`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0003`](./0003-tenant-toggle-auth-boundary-and-seed-strategy.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0014`](./0014-cross-platform-native-app-architecture.md) · [`Spec 11D`](../specs/phase3-spec11d-e2e-and-customize.md) · [`Spec 12D`](../specs/phase4-spec12d-e2e-and-customize.md)）

@@ -8,9 +8,9 @@
 
 | 脚本 / 目录 | 核心职责 | 主要子命令 / 运行模式 | 运行前置依赖 | 适用场景 | 详规 / 扩展文档 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [`workspace.sh`](./workspace.sh) | 多仓聚合工作区治理、公共规约与定制工具单源同步 | `status` / `init` / `sync` / `sync-rules` / `check-rules` / `sync-tools` / `check-tools` / `customize` / `checkout` | Git、Bash（可选 Java / Maven / Node / pnpm 巡检） | 首次拉取工作区、切齐分支、Hooks 激活、规约/工具一致性校验 | [`../AGENTS.md`](../AGENTS.md) |
-| [`solid.sh`](./solid.sh) | 全栈本地开发启停、构建、巡检、日志聚合与 E2E 结合测试 | `start` / `stop` / `restart` / `status` / `logs` / `build` / `check` / `test` / `help` | Bash、JDK 21、Maven 3.9+、Node 22+、pnpm 11+ | 单体或 Cloud 微服务与双轨前端联调、日志追踪、双驱动验收 | [`../e2e/README.md`](../e2e/README.md) |
-| [`customize.sh`](./customize.sh) | 脚手架白标定制与架构形态/扩展模块裁剪入口（Bash 薄壳） | `--config` / `--init-config` / `-i` / `--dry-run` / `--json` / `--mode` / `--extensions` | Node.js `>= 22`（无 Node 时可用 `node:22-alpine` 容器兜底） | 二开项目白标脱壳、单体/Cloud 与前端形态裁剪、`ext-xxx` 选配 | [`./customize/README.md`](./customize/README.md) |
+| [`workspace.sh`](./workspace.sh) | 多仓聚合工作区治理、公共规约与定制工具单源同步 | `status` / `init` / `sync` / `sync-rules` / `check-rules` / `sync-tools` / `check-tools` / `customize` / `checkout` | Git、Bash（可选 Java / Maven / Node / pnpm / Flutter / Dart 巡检） | 首次拉取工作区、切齐分支、Hooks 激活、规约/工具一致性校验 | [`../AGENTS.md`](../AGENTS.md) |
+| [`solid.sh`](./solid.sh) | 全栈本地开发启停、构建、巡检、日志聚合与 E2E 结合测试 | `start` / `stop` / `restart` / `status` / `logs` / `build` / `check` / `test` / `help` | Bash、JDK 21、Maven 3.9+、Node 22+、pnpm 11+（`app` 可选 Flutter/Dart SDK） | 单体或 Cloud 微服务与双轨前端/`mp`/`app` 联调、日志追踪、27 档双驱动验收 | [`../e2e/README.md`](../e2e/README.md) |
+| [`customize.sh`](./customize.sh) | 脚手架白标定制与架构形态/扩展模块裁剪入口（Bash 薄壳） | `--config` / `--init-config` / `-i` / `--dry-run` / `--json` / `--mode` / `--mp` / `--app` / `--extensions` | Node.js `>= 22`（无 Node 时可用 `node:22-alpine` 容器兜底） | 二开项目白标脱壳、单体/Cloud、双管理端、`mp`/`app` 与 20 项 `ext-xxx` 选配（Schema `1.4`） | [`./customize/README.md`](./customize/README.md) |
 | [`customize/`](./customize/README.md) | 零依赖 Node 22+ ESM 白标定制引擎内核、适配器与单元测试 | `index.mjs`、`schema.mjs`、`derive.mjs`、`extensions-manifest.mjs`、`guards.mjs`、`fs-ops.mjs` | Node.js `>= 22` | 确定性标识派生、扩展声明裁剪、上游底座保护与双红线自检 | [`./customize/README.md`](./customize/README.md) |
 | [`commit.sh`](./commit.sh) | Conventional Commits 交互式/AI 非交互规范化提交助手 | `-t` / `-s` / `-m` / `-l` / `-d` / `-c` / `-i` / `-b` / `-n` / `-a` / `-p` / `-r` / `-y` | Git（`.githooks` 自动自愈激活） | 生成合规 Commit Header/Body/Issue Trailers 并受控变基推送 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) |
 | [`release.sh`](./release.sh) | SemVer 语义化发版防呆自检、版本钩子与原子打标推送 | `[版本号]`、`-y` / `--yes`、`-n` / `--dry-run`、`-h` / `--help` | Git（须处于 `main` 或 `master` 且工作区绝对干净） | 创建并原子推送 `vX.Y.Z` 发版标签，触发 GitHub Actions 发版 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) |
@@ -23,17 +23,18 @@
 
 - **统一 POSIX Bash**：全部 `.sh` 脚本均基于 `bash` 编写并遵循 `set -euo pipefail` / `set -eo pipefail`；Windows 环境请使用 **Git Bash**（支持 MSYS/MINGW/Cygwin `WINPID` 与 `taskkill` 进程树收尾），macOS / Linux 直接在终端执行。
 - **CI 静态门禁**：根仓工作流 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 会对全部 `scripts/*.sh` 执行 `bash -n` 语法检查与 `shellcheck --severity=warning` 静态扫描。
-- **基础工具链**：Git、OpenJDK 21 LTS、Maven 3.9+、Node.js 22+、pnpm 11+（`ateng-solid-admin-web-vben` 与 `e2e` 使用 pnpm 12，精确版本号以各仓 `pom.xml` 与 `package.json` 为准）。
+- **基础工具链**：Git、OpenJDK 21 LTS、Maven 3.9+、Node.js 22+、pnpm 11+（`ateng-solid-admin-web-vben` 与 `e2e` 使用 pnpm 12，精确版本号以各仓 `pom.xml`、`package.json` 与 `ateng-solid-app/pubspec.yaml` 为准）；可选安装 Flutter / Dart SDK 用于 `ateng-solid-app` 原生端巡检与构建（缺失时 `workspace.sh init` 与 `solid.sh check all` 仅告警放行）。
 
 ### 1.2 脚本委派与产物边界
 
 ```mermaid
 flowchart LR
-    WS["workspace.sh<br/>多仓同步 · 规约/工具分发 · 分支切齐"] --> SUB["子仓库 Git 维护<br/>server / admin-web / admin-web-vben"]
-    WS -->|"customize 透传"| CUST["customize.sh -> customize/index.mjs<br/>白标脱壳与形态/扩展裁剪"]
-    SOLID["solid.sh<br/>全栈编排与 test 矩阵调度"] -->|"monolith"| SRV["ateng-solid-server/scripts/server.sh"]
+    WS["workspace.sh<br/>多仓同步 · 规约/工具分发 · 分支切齐"] --> SUB["5 个子仓库 Git 维护<br/>server / admin-web / admin-web-vben / mp / app"]
+    WS -->|"customize 透传"| CUST["customize.sh -> customize/index.mjs<br/>Schema 1.4 白标脱壳与形态/扩展裁剪"]
+    SOLID["solid.sh<br/>全栈编排与 27 档 test 矩阵调度"] -->|"monolith"| SRV["ateng-solid-server/scripts/server.sh"]
     SOLID -->|"cloud (system -> auth -> gateway)"| CLD["ateng-solid-server/scripts/cloud.sh"]
-    SOLID -->|"dev / preview / build"| WEB["admin-web (28000) / admin-web-vben (28001)"]
+    SOLID -->|"dev / preview / build"| WEB["admin-web (28000) / admin-web-vben (28001) / mp (28002)"]
+    SOLID -->|"check / build [--apk] / status"| APP["ateng-solid-app (非 Web 原生端)"]
     SOLID -->|"test (orchestration.ts + Playwright)"| E2E["e2e/ 跨端黑盒验收套件"]
     GIT["commit.sh / release.sh"] -->|"规范提交 & 语义化标签"| REPO["当前所在 Git 仓库"]
 ```
@@ -49,7 +50,7 @@ flowchart LR
 
 ### 2.1 纳管子仓与单源分发清单
 
-- **纳管业务子仓（`REPOS`）**：`ateng-solid-server`、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`。
+- **纳管业务子仓（`REPOS`，共 5 仓）**：`ateng-solid-server`、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`ateng-solid-mp`、`ateng-solid-app`。
 - **公共规约单源（`SHARED_RULES`）**：
   - [`../docs/agents/contracts.md`](../docs/agents/contracts.md)
   - [`../docs/agents/foundation-first-gate.md`](../docs/agents/foundation-first-gate.md)
@@ -62,11 +63,11 @@ flowchart LR
 | 子命令 | 说明 | 关键参数 / 行为 |
 | :--- | :--- | :--- |
 | `status` | 默认子命令（无参执行即运行） | 展示根仓及全部子仓的分支、工作区洁净度（`CLEAN`/`DIRTY`/`MISSING`）、`core.hooksPath` 与 `rules:ok`/`rules:DRIFT` 状态 |
-| `init` | 幂等初始化开发环境 | 为根仓及已克隆子仓配置 `core.hooksPath = .githooks`、赋予脚本可执行权限、尝试切换至 `dev` 分支（脏工作区跳过）、同步规约与工具并巡检 Java/Maven/Node/pnpm |
+| `init` | 幂等初始化开发环境 | 为根仓及已克隆子仓配置 `core.hooksPath = .githooks`、赋予脚本可执行权限、尝试切换至 `dev` 分支（脏工作区跳过）、同步规约与工具并巡检 Java/Maven/Node/pnpm 与可选 Flutter/Dart（缺失仅 `WARN`） |
 | `sync` | 克隆缺失子仓并同步规约/工具 | 传 `--pull` 时对工作区干净的已克隆子仓执行 `git pull --ff-only`（存在未提交改动时自动跳过） |
 | `sync-rules` | 同步公共规约副本至全部已克隆子仓 | 根仓真源有修改后必须执行；兼容旧别名 `sync-contracts` |
 | `check-rules` | 校验子仓公共规约是否与根仓一致 | 存在漂移或缺失以非零退出；CI 环境可传 `--allow-missing` 跳过未检出子仓；兼容旧别名 `check-contracts` |
-| `sync-tools` | 同步单仓白标定制工具到各子仓 | 将 `customize.sh`、公共引擎模块与对应端适配器同步至 3 个子仓 |
+| `sync-tools` | 同步单仓白标定制工具到各子仓 | 将 `customize.sh`、公共引擎模块与对应端适配器（`server.mjs` / `admin-web.mjs` / `admin-web-vben.mjs` / `mp.mjs` / `app.mjs`）同步至全部 5 个子仓 |
 | `check-tools` | 校验子仓定制工具同步一致性 | CI 门禁必检项；传 `--allow-missing` 跳过未检出子仓 |
 | `customize` | 脚手架白标定制透传入口 | 将后续参数原样 `exec` 透传给 [`./customize.sh`](./customize.sh) |
 | `checkout` | 全工作区统一切换分支 | 例如 `checkout dev` 或 `checkout main`；任一已检出仓库存在未提交改动即报错中止 |
@@ -97,26 +98,28 @@ bash scripts/workspace.sh checkout dev
 
 ## 3. `solid.sh`：全栈运行时编排与双驱动结合测试
 
-[`solid.sh`](./solid.sh) 统一管理本地后端（单体 `monolith` 与微服务三壳 `cloud`）与双轨管理端（`admin-web`、`admin-web-vben`）的生命周期，并负责按需切换前后端状态执行 [`../e2e/`](../e2e/README.md) 黑盒测试。**无子命令调用时默认输出 `--help` 帮助文本**。
+[`solid.sh`](./solid.sh) 统一管理本地后端（单体 `monolith` 与微服务三壳 `cloud`）、双轨管理端（`admin-web`、`admin-web-vben`）与移动端小程序 H5（`mp`）的生命周期，纳管非 Web 原生端 `app`（`ateng-solid-app`，仅开放 `check` / `build [--apk]` / `status`，不启动 Web 端口或伪造后台 PID），并负责按需切换前后端状态执行 [`../e2e/`](../e2e/README.md) 27 档黑盒测试。**无子命令调用时默认输出 `--help` 帮助文本**。
 
 ### 3.1 子命令与目标规范
 
 | 子命令 | 核心行为 | 支持目标 |
 | :--- | :--- | :--- |
-| `start` | 先启后端再启前端（支持 `--build` 先编译打包，支持 `--preview` 预览前端 `dist`） | `all`（默认）、`server`、`admin-web`、`admin-web-vben` |
-| `stop` | 优雅停止脚本纳管进程（先停前端再停后端；加 `--force` 清理外部端口占用） | `all`、`server`、`admin-web`、`admin-web-vben` |
-| `restart` | 先执行 `stop` 再执行 `start`（组合 `--build` 可构建重启） | `all`、`server`、`admin-web`、`admin-web-vben` |
-| `status` | 展示后端与双管理端运行态（`RUNNING`/`EXTERNAL`/`STOPPED`、PID、端口、日志路径） | `all`、`server`、`admin-web`、`admin-web-vben` |
-| `logs` | 输出末尾日志或持续追踪（`all` 下以彩色标签聚合全部运行中端日志） | `all`、`server`、`admin-web`、`admin-web-vben` |
-| `build` | 后端构建 Fat JAR，前端执行 `pnpm build`（传 `--with-tests` 同步跑单测/四合一门禁） | `all`、`server`、`admin-web`、`admin-web-vben` |
-| `check` | 巡检工具链、本地配置（`.env.local` / `application-local.yml`）、`node_modules` 与端口占用 | `all`、`server`、`admin-web`、`admin-web-vben` |
-| `test` | 驱动 `e2e` 执行静态检查、可选离线单测与 Playwright 分层/矩阵验收，测后自动还原服务现场 | `all`（默认双端）、`admin-web`、`admin-web-vben`（不支持 `server`） |
+| `start` | 先启后端再启前端（默认 `all` 仅拉起 `server + admin-web`；支持 `--build` 先打包、`--preview` 预览 `dist`；对 `app` 输出中文原生调试引导） | `all`（默认）、`server`、`admin-web`、`admin-web-vben`、`mp` |
+| `stop` | 优雅停止脚本纳管进程（先停前端再停后端；加 `--force` 清理外部端口占用；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp` |
+| `restart` | 先执行 `stop` 再执行 `start`（组合 `--build` 可构建重启；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp` |
+| `status` | 展示后端、双管理端与 `mp` 运行态，以及 `app`（`[NATIVE]`）工具链与依赖就绪状态 | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`app` |
+| `logs` | 输出末尾日志或持续追踪（`all` 下以彩色标签聚合运行中端日志；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp` |
+| `build` | 后端构建 Fat JAR，Web/`mp` 执行 `pnpm build`（传 `--with-tests` 同步跑单测/四合一门禁）；`app` 串跑 `pub get + format + analyze + test + check-mall-prune.sh`，加 `--apk` 额外构建 Debug APK | `all`（不含 `app`）、`server`、`admin-web`、`admin-web-vben`、`mp`、`app` |
+| `check` | 巡检工具链、本地配置、依赖与端口占用；`check all` 下缺失 Flutter/Dart SDK 仅 `WARN` 放行，单独 `check app` 缺失则非零拦截 | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`app` |
+| `test` | 驱动 `e2e` 执行静态检查、可选离线单测与 Playwright 27 档分层/矩阵验收，测后自动还原服务现场（对 `app`/`server` 拒绝执行） | `all`（默认双端）、`admin-web`、`admin-web-vben` |
 | `help` | 打印完整帮助信息（也可用 `-h` / `--help`） | — |
 
 - **目标别名自动归一化**：
   - `server`：兼容别名 `srv`、`backend`
   - `admin-web`：兼容别名 `web`、`admin`、`frontend`
   - `admin-web-vben`：兼容别名 `vben`、`web-vben`
+  - `mp`：兼容别名 `mini-program`（H5 默认端口 `28002`）
+  - `app`：兼容别名 `flutter`（无本地 Web 端口，直连后端 `28100`）
 
 ### 3.2 全量命令行选项（均支持 `--opt val` 与 `--opt=val`）
 
@@ -136,6 +139,7 @@ bash scripts/workspace.sh checkout dev
 | `--build` | `start`/`restart` | `false` | 启动或重启前先构建前后端产物 |
 | `--clean` | `start`/`restart`/`build` | `false` | 后端打包时追加 Maven `clean` |
 | `--with-tests` | `start`/`restart`/`build` | `false` | 后端运行 `mvn test`；前端运行 `typecheck && lint && test && build` |
+| `--apk` | `build app` | `false` | 仅对 `build app` 生效，在离线门禁与裁剪校验通过后追加执行 `flutter build apk --debug` |
 | `--preview` | `start`/`restart` | `false` | 前端以 `pnpm preview --host` 模式启动，验证 `dist` 生产构建（缺 `dist` 时自动构建） |
 | `--fg` | `start`/`restart` | `false` | 单服务前台阻塞调试模式（不可与 `all` 或 `cloud` 多壳混用） |
 | `--force` | `stop`/`restart` | `false` | 强制清理未被脚本 PID 纳管的端口占用进程 |
@@ -146,7 +150,7 @@ bash scripts/workspace.sh checkout dev
 | `-n`, `--lines` | `logs` | `100` | 显示末尾日志行数 |
 | `--error` | `logs` | `false` | 仅查看后端 `prod` 错误日志（`*-error.log`） |
 | `--smoke` | `test` | `false` | 等价 `--suite smoke`，仅运行 `@smoke` 冒烟分层 |
-| `--suite` | `test` | `all` | 指定测试分层：`all`、`smoke`、`tenant`、`auth`、`cloud`、`ext-file`、`ext-notice`、`ext-openapi`、`ext-auth-otp`、`ext-job-local` |
+| `--suite` | `test` | `all` | 指定测试分层（全量 **27 档**）：`all`、`smoke`、`tenant`、`auth`、`cloud`、`ext-file`、`ext-notice`、`ext-openapi`、`ext-auth-otp`、`ext-job-local`、`ext-auth-social`、`ext-auth-mfa`、`ext-open-platform`、`ext-screen`、`ext-message`、`ext-task-center`、`ext-audit-diff`、`ext-sso-server`、`ext-workflow`、`ext-pay`、`ext-document`、`ext-i18n`、`ext-ai`、`ext-member`、`ext-mall`、`mp`、`app` |
 | `--with-unit` | `test` | `false` | 运行 Playwright 前同步执行 `pnpm --dir e2e run test:unit` |
 | `--browser` | `test` | Windows 默认 `chrome` / 其它 `chromium` | 指定 Playwright 浏览器通道：`chrome`、`msedge`、`chromium` |
 | `--captcha` | `test` | 复用当前探测或 `matrix` 切换 | 控制图形验证码开关：`true`、`false`、`matrix`（依次实跑双态，测后自动还原） |
@@ -169,7 +173,8 @@ bash scripts/workspace.sh checkout dev
 | `SOLID_GATEWAY_PORT` / `SOLID_AUTH_PORT` / `SOLID_SYSTEM_PORT` | `28100` / `28101` / `28102` | Cloud / E2E | Cloud 微服务三壳监听与 E2E 探测端口 |
 | `APP_JAR` / `JAVA_OPTS` | 空 | 后端运行 | 自定义可执行 JAR 与 JVM 启动选项 |
 | `SOLID_APP_ARGS` / `SOLID_WEB_ARGS` | 空 | 启停编排 | 后端应用参数与前端 Vite CLI 参数环境变量兜底 |
-| `SOLID_EXT_FILE_ENABLED` / `SOLID_EXT_NOTICE_ENABLED` / `SOLID_EXT_NOTICE_REALTIME_ENABLED` / `SOLID_EXT_OPENAPI_ENABLED` / `SOLID_EXT_AUTH_OTP_*` / `SOLID_EXT_JOB_LOCAL_ENABLED` / `SOLID_EXT_JOB_LOCAL_DEMO_HANDLER_ENABLED` | `false`（对应 `--suite` 时默认开为 `true`） | E2E 服务编排 | 测中注入与测后还原后端扩展模块运行时开关 |
+| `E2E_WECHAT_MP_MOCK_URL` / `E2E_NATIVE_APP_SOCIAL_MOCK_URL` | 自动分配动态端口 | E2E 离线替身 | 分别由 `--suite ext-member`/`mp` 与 `--suite app` 托管启停并注入 |
+| `SOLID_EXT_*_ENABLED`（全部 20 项官方扩展运行时开关） | `false`（对应 `--suite` 时默认开为 `true`） | E2E 服务编排 | 测中注入与测后还原后端扩展模块运行时开关（完整环境变量矩阵见 [`../e2e/README.md`](../e2e/README.md)） |
 
 2. **四层参数优先级与冲突拦截**：
    - **后端应用参数**：`SOLID_APP_ARGS` 兜底 ➔ `--server-args "..."` 覆盖 ➔ 单端 `server` 末尾 `-- <args...>` 追加在最后；
@@ -186,8 +191,12 @@ bash scripts/solid.sh start
 # 2. 切换为 Cloud 微服务三壳 + VBen 前端并先编译打包
 bash scripts/solid.sh --mode cloud start --web vben --build
 
-# 3. 生产构建与本地 dist 预览验证
+# 3. 生产构建、原生 App 离线门禁与本地 dist 预览验证
 bash scripts/solid.sh build all --clean --with-tests
+bash scripts/solid.sh check app
+bash scripts/solid.sh build app --apk
+bash scripts/solid.sh status app
+bash scripts/solid.sh start mp                  # 可选启动小程序 H5 预览（28002）
 bash scripts/solid.sh start admin-web --preview
 
 # 4. 单端前台调试与参数透传（--server-args / --web-args / 末尾 --）
@@ -206,7 +215,10 @@ bash scripts/solid.sh test all --suite ext-file
 bash scripts/solid.sh test all --suite ext-notice
 bash scripts/solid.sh test all --suite ext-openapi
 bash scripts/solid.sh test all --suite ext-auth-otp
-bash scripts/solid.sh test all --suite ext-job-local
+bash scripts/solid.sh test all --suite mp
+bash scripts/solid.sh test all --mode cloud --suite mp
+bash scripts/solid.sh test all --suite app
+bash scripts/solid.sh test all --mode cloud --suite app
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 ```
 
@@ -231,11 +243,12 @@ bash scripts/customize.sh --help
 bash scripts/customize.sh --interactive
 bash scripts/customize.sh --init-config customize.json
 
-# 3. 演练（零磁盘写入）与正式全量脱壳（单体 + 自研前端 + 仅保留 file 与 notice 扩展）
+# 3. 演练（零磁盘写入）与正式全量脱壳（Schema 1.4：单体 + 自研前端 + 保留原生 App + member,mall）
 bash scripts/customize.sh --config customize.json --dry-run --json
 bash scripts/customize.sh \
   --mode full --topology polyrepo \
-  --server-mode monolith --admin-web admin-web --extensions file,notice \
+  --server-mode monolith --admin-web admin-web --mp none --app app \
+  --extensions member,mall \
   --slug acme-erp --package com.acme.erp \
   --brand "Acme ERP" --title "星辰 ERP 管理后台" --verify
 
@@ -244,7 +257,7 @@ docker run --rm -v "$PWD:/work" -w /work node:22-alpine \
   node scripts/customize/index.mjs --config customize.json --dry-run --json
 ```
 
-> 完整输入契约 Schema v1.2、15+ 派生标识映射表、`ext-xxx` 可插拔扩展裁剪/新增接入指南以及双红线自检机制，详见 [`./customize/README.md`](./customize/README.md)。
+> 完整输入契约 Schema `v1.4`（含 `mpVariant`/`appVariant`/`single-app`/三域 ID 校验与双端覆写）、**20 项官方扩展**与 **4 项共享底座引用计数**、15+ 派生标识映射表及双红线自检机制，详见 [`./customize/README.md`](./customize/README.md)。
 
 ---
 

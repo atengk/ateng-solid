@@ -1,6 +1,6 @@
 # 第四阶段：跨平台原生 App (`ateng-solid-app` · Flutter) 架构总蓝图 (Phase 4 Blueprint)
 
-> **阶段定位**：`Blueprint ➔ Spec ➔ Ticket`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。本文档为 `ateng-solid` 第四阶段跨平台原生移动消费端 **`ateng-solid-app`**（Flutter / Dart 3，Android + iOS 双原生端）及配套最小必要后端与底座增量的架构总蓝图唯一真源（当前状态：**已于 `2026-12-26` 审定定稿；上游底座 `B92` `#1291` / `B93` `#1292` 与核心模块增强已于 `2026-12-27` 闭环并无痕刷新本地 `ateng-boot:1.2.3-SNAPSHOT` / `ateng-cloud:1.2.1-SNAPSHOT` 验真就绪，已解锁 `Spec 12A ~ 12D` 实施**）。
+> **阶段定位**：`Blueprint ➔ Spec ➔ Ticket`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。本文档为 `ateng-solid` 第四阶段跨平台原生移动消费端 **`ateng-solid-app`**（Flutter / Dart 3，Android + iOS 双原生端）及配套最小必要后端与底座增量的架构总蓝图唯一真源（当前状态：**`Spec 12A ~ 12D` 已全部完成工程交付与全仓 1:1 文档收口；真机与双应用商店上架见 [`ateng-solid-app/docs/deployment.md`](../../ateng-solid-app/docs/deployment.md) 人工签收清单；上游底座 `B90~B93` / `C26` 正式发版与 `main` 锁版保持独立交接**）。
 >
 > **一手调研证据与架构决策真源**：[`ADR-0014`](../adr/0014-cross-platform-native-app-architecture.md) · [`ADR-0004`](../adr/0004-foundation-driven-framework-coevolution.md) · [`ADR-0008`](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](../adr/0009-unified-low-conflict-port-scheme.md) · [`ADR-0011`](../adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](../adr/0012-container-delivery-and-dual-registry-release.md) · [`ADR-0013`](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`contracts.md`](../agents/contracts.md) · [`foundation-enhancements-checklist.md`](./foundation-enhancements-checklist.md) · [`后端与底座接缝调研`](./_research/phase4-app-backend-and-foundation-seams.md) · [`Flutter 工具链与合规调研`](./_research/phase4-app-flutter-stack-and-ecosystem.md) · [`工作区脚本与脱壳 v1.4 调研`](./_research/phase4-app-workspace-and-customize-seams.md)
 
@@ -223,7 +223,7 @@ ateng-solid-app/
   - `full` 模式保留 `app` 且无 `javaPackage` 时**强校验必填 `--app-id`（或双端 ID）**，杜绝 `com.example.*` 流入商店构建。
 - **`adapters/app.mjs`、`EXT:MALL` 裁剪与 `guards.mjs` 五项补齐**：
   - 精准改写 `pubspec.yaml` + 全仓 `package:ateng_solid_app/` 导入、Android `build.gradle.kts` + `MainActivity.kt` 包名与物理目录迁移（复用 `moveJavaPackageTree`）+ `AndroidManifest.xml`/`strings.xml`、iOS `project.pbxproj` 全量 6+ 处（含 `RunnerTests`）+ `Info.plist`、`brand_config.dart`（Hex ➔ `Color(0xFF<RRGGBB>)`）、Monorepo CI 与下游二开文档；
-  - 原生启动图标与闪屏（坚守零 npm 依赖）：替换单源图标 `assets/brand/app_icon.png` 并改写 `flutter_launcher_icons`/`flutter_native_splash` 品牌背景色，`nextSteps` 提示一行生成器刷新命令；
+  - 原生启动图标与闪屏（坚守零生成器与零 npm 依赖）：采用单源 Logo 槽位（`assets/brand/logo.<ext>` + `BrandMarkMode.custom` / `monogram`），并在 `docs/deployment.md` 提供下游项目按需刷新多分辨率原生桌面图标与闪屏指引；
   - `extensions-manifest.mjs` `mall` 项新增 `app` 域：删除 `lib/features/mall`、`test/features/mall`、商城独占依赖（`tobias`/`share_plus`）及极少宿主文件 `// === EXT:MALL:START/END ===` 围栏；
   - `guards.mjs` 补齐 `.dart`/原生文件扩展名、`stripExtensionAnchors` 预剥离 `.dart` 围栏、Flutter/Gradle/Pods/DerivedData 忽略目录、`pubspec.yaml` `path: ../` 拦截及 `solid[-_]app` 残留正则；锁定 **`APP_ANCHORS = ['sdk: flutter', 'flutter_riverpod', 'go_router', 'dio']`**；`--verify` 在全栈缺 Flutter 时告警放行（`VERIFY_APP_SKIPPED_NO_FLUTTER`），在 `single-app` 单仓缺 Flutter 时硬失败。
 
@@ -236,15 +236,15 @@ ateng-solid-app/
 | 实施阶段 | 下游详规 | 前置准入门禁 | 核心交付物与里程碑验收标准 |
 | :---: | :--- | :--- | :--- |
 | **前置门禁** | 底座增强 (`B92` / `B93`) | **已完成（本地 `1.2.3-SNAPSHOT` / `1.2.1-SNAPSHOT` 验真就绪）** | 已在 `ateng-boot` `dev` 独立落地 [`#1291`](https://github.com/atengk/ateng-boot/issues/1291)（`233071e6`）与 [`#1292`](https://github.com/atengk/ateng-boot/issues/1292)（`ffb0a854`）及核心模块增强，并无痕刷新本地快照 |
-| **Phase 4-A** | **`Spec 12A`**：后端原生 App 最小增量、双端支付修复与双轨管理端同步 | `B92` / `B93` 本地快照就绪 | `common` `MemberAccountDeletionGuard` SPI 与无冲突头常量、`ext-member` Flyway `V1.0.1`（`ext_member_app_version` + `revoke_token` + `66300` 种子）与四渠道/微信 App/Apple/自助注销/三态版本检查、`ext-pay` 与 `ext-mall` 3 项修复与单商户双 `appId`、网关双处同步、`admin-web`/`admin-web-vben` 1:1 同步 3 处治理面，后端全量单测全绿 |
-| **Phase 4-B** | **`Spec 12B`**：`ateng-solid-app` 独立建仓、工程基线与纯会员合规骨架（12 页 + 3 覆层） | `Spec 12A` 契约冻结通过离线单测 | 创建 `atengk/ateng-solid-app`（`main`+`dev`、`LICENSE`、子仓治理与双速 CI）；落地 Flutter `>=3.47.0` / 零 `build_runner` 核心栈 / 四层无环 DAG / `Dio` 单飞链 / Cobalt Light+Dark `ThemeExtension` / `gen-l10n` / `lib/core/platform/` 门面；完成纯会员 12 路由页 + 3 全局覆层（含全部 5 项商店合规、扫码/Deep Link、三态版本更新、生物识别应用锁）及离线 Unit/Widget 测试全绿 |
-| **Phase 4-C** | **`Spec 12C`**：`ateng-solid-app` 精简精品商城（`EXT:MALL` 13 页）与原生支付闭环 | `Spec 12B` 纯会员骨架通过门禁 | 在 `lib/features/mall/`（含自治 `mall_l10n.dart`）与极少 `EXT:MALL` 围栏内 1:1 落地 13 商城页、微信 App（`fluwx`）+ 支付宝 App（`tobias`）+ Mock 沙箱收银与短轮询、系统分享（iPad 锚点）与大图双指画廊；补齐商城离线 Unit/Widget 测试与 `--tags live-backend` 本地真连 `28100` 契约冒烟 |
-| **Phase 4-D** | **`Spec 12D`**：脚本纳管、根仓 `e2e/` App 双态验收、脱壳 `v1.4` 与全仓文档收口 | `Spec 12C` 客户端闭环通过门禁 | `workspace.sh` / `solid.sh` 纳管 `app`；根仓 `e2e/` 落地 `WECHAT_APP`/`APPLE` 离线替身、双态用例与 `--suite app`（含 `ext=off`）；脱壳引擎升级 `SCHEMA_VERSION = '1.4'`（含 `guards.mjs` 5 项补齐、`fs-ops.mjs#L593` 修复与真实仓拷贝回归）；沉淀 `docs/deployment.md`、真机与上架人工签收清单及全仓 1:1 文档索引收口 |
+| **Phase 4-A** | **`Spec 12A`**：后端原生 App 最小增量、双端支付修复与双轨管理端同步 | **已完成工程交付** | `common` `MemberAccountDeletionGuard` SPI 与无冲突头常量、`ext-member` Flyway `V1.0.2`（`ext_member_app_version` + `revoke_token` + `66300` 种子）与四渠道/微信 App/Apple/自助注销/三态版本检查、`ext-pay` 与 `ext-mall` 3 项修复与单商户双 `appId`、网关三处同步、`admin-web`/`admin-web-vben` 1:1 同步 3 处治理面 |
+| **Phase 4-B** | **`Spec 12B`**：`ateng-solid-app` 独立建仓、工程基线与纯会员合规骨架（12 页 + 4 覆层） | **已完成（`#369` / `#370 ~ #375`）** | 创建 `atengk/ateng-solid-app`（`main`+`dev`、`LICENSE`、子仓治理与双速 CI）；落地零 `build_runner` 核心栈、四层无环 DAG、`Dio` 单飞链、Cobalt Light+Dark `ThemeExtension`、`gen-l10n`、`lib/core/platform/` 门面与纯会员 12 路由页合规骨架 |
+| **Phase 4-C** | **`Spec 12C`**：`ateng-solid-app` 精简精品商城（`EXT:MALL` 13 页）与原生支付闭环 | **已完成（`#376` / `#377 ~ #382`）** | 在 `lib/features/mall/`（含自治 `mall_l10n.dart`）与 `EXT:MALL` 围栏内 1:1 落地 13 商城页、微信 App（`fluwx`）+ 支付宝 App（`tobias`）+ Mock 沙箱收银与短轮询、系统分享（iPad 锚点）、大图双指画廊与 `--tags live-backend` 真连契约冒烟 |
+| **Phase 4-D** | **`Spec 12D`**：脚本纳管、根仓 `e2e/` App 双态验收、脱壳 `v1.4` 与全仓文档收口 | **已完成（`#383` / `#384 ~ #391`）** | `workspace.sh` / `solid.sh` 纳管 `app`；根仓 `e2e/` 落地聚合离线社交替身、双态套件与第 27 档 `--suite app`（含 `ext=off`）；脱壳引擎升级 `SCHEMA_VERSION = '1.4'`（含 `adapters/app.mjs`、`guards.mjs` 5 项补齐、`fs-ops.mjs#L593` 修复与自适应 `REAL-EXT-43 ~ 45`）；新建 `ateng-solid-app/docs/deployment.md` 并完成全仓 1:1 文档拉平收口 |
 
 ---
 
 ## 8. 蓝图审定门禁与下游开工准则
 
 1. **上游底座闭环与本地快照就绪**：`B92`（[`atengk/ateng-boot#1291`](https://github.com/atengk/ateng-boot/issues/1291)）与 `B93`（[`atengk/ateng-boot#1292`](https://github.com/atengk/ateng-boot/issues/1292)）已于 `ateng-boot` `dev` 闭环实现并无痕刷新至本地 `1.2.3-SNAPSHOT`（同步刷新 `ateng-cloud:1.2.1-SNAPSHOT`），已登记至 [`foundation-enhancements-checklist.md`](./foundation-enhancements-checklist.md)。
-2. **建仓与分期顺位**：当前前置门禁已全部解除，按 **`Spec 12A`（后端与双管理端）➔ `Spec 12B`（建仓 `atengk/ateng-solid-app` 与会员合规骨架）➔ `Spec 12C`（`EXT:MALL` 商城与支付闭环）➔ `Spec 12D`（脚本、E2E、脱壳 `v1.4` 与文档收口）** 逐期推进，严禁提前空建半成品仓库。
+2. **建仓与交付进度**：`Spec 12A`、`Spec 12B`、`Spec 12C` 与 `Spec 12D` 已按顺位全部完成工程交付与全仓 1:1 文档收口；真机与双应用商店上架详见 [`ateng-solid-app/docs/deployment.md`](../../ateng-solid-app/docs/deployment.md)。
 3. **发版锁版门禁不变**：`dev` 分支允许携带 `-SNAPSHOT` 推进特性实现与关单，合入 `main` 与正式发版前必须完成 `ateng-boot`（含 `B90`/`B91`/`B92`/`B93`）与 `ateng-cloud`（含 `C26`）递进正式发布及全仓四项双轴锁版验收。
