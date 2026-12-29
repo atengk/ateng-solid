@@ -410,7 +410,7 @@ test.describe('ext-member C 端会员底座双态全端协同闭环 @ext-member'
     }>('SELECT secret_config_json, secret_masked FROM ext_member_client WHERE id = ? AND deleted = 0', [
       createdClient.id,
     ]);
-    expect(clientRowAfter?.secret_config_json).toMatch(/^v1:/);
+    expect(clientRowAfter?.secret_config_json).toMatch(/^(?:v1:|v2:[A-Z0-9_]+:[^:]+:).+/);
     expect(clientRowAfter?.secret_config_json).not.toContain(mpPlainSecret);
     expect(clientRowAfter?.secret_masked).toBe(clientRowBefore?.secret_masked);
 

@@ -35,6 +35,38 @@ export interface DbProbe {
 }
 
 const DB_TIMEOUT_MS = 10_000;
+const DB_IDLE_TIMEOUT_MS = 30_000;
+const DB_TRANSIENT_RETRY_LIMIT = 2;
+const DB_TRANSIENT_RETRY_DELAY_MS = 150;
+const TRANSIENT_DB_ERROR_CODES = new Set([
+  'ECONNRESET',
+  'EPIPE',
+  'ETIMEDOUT',
+  'PROTOCOL_CONNECTION_LOST',
+  'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
+  'PROTOCOL_ENQUEUE_AFTER_QUIT',
+  'CONNECTION_TERMINATED',
+]);
+
+/**
+ * 判定异常是否属于空闲连接被远端/网关单向回收导致的瞬态断链，仅对只读查询允许幂等重试。
+ *
+ * @param err 驱动抛出的原始异常对象
+ * @return 是否为可安全重试的瞬态连接错误
+ */
+export function isTransientDbConnectionError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+  const code = 'code' in err && typeof err.code === 'string' ? err.code.toUpperCase() : '';
+  if (code && TRANSIENT_DB_ERROR_CODES.has(code)) {
+    return true;
+  }
+  const message = 'message' in err && typeof err.message === 'string' ? err.message : '';
+  return /ECONNRESET|PROTOCOL_CONNECTION_LOST|Connection lost|Connection terminated unexpectedly/i.test(
+    message,
+  );
+}
 
 /**
  * 解析标准 MySQL / PostgreSQL JDBC 连接串。
@@ -124,7 +156,7 @@ export function bindDialectSql(dialect: DbDialect, sql: string): string {
   return output;
 }
 
-function createProbeAdapter(
+export function createProbeAdapter(
   dialect: DbDialect,
   runQuery: <T extends Record<string, unknown>>(sql: string, params: readonly unknown[]) => Promise<T[]>,
   closePool: () => Promise<void>,
@@ -132,7 +164,24 @@ function createProbeAdapter(
   const queryAll = async <T extends Record<string, unknown>>(
     sql: string,
     params: readonly unknown[] = [],
-  ): Promise<T[]> => runQuery<T>(bindDialectSql(dialect, sql), params);
+  ): Promise<T[]> => {
+    const boundSql = bindDialectSql(dialect, sql);
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= DB_TRANSIENT_RETRY_LIMIT; attempt += 1) {
+      try {
+        return await runQuery<T>(boundSql, params);
+      } catch (err) {
+        lastError = err;
+        if (attempt >= DB_TRANSIENT_RETRY_LIMIT || !isTransientDbConnectionError(err)) {
+          throw err;
+        }
+        await new Promise((resolve) => {
+          setTimeout(resolve, DB_TRANSIENT_RETRY_DELAY_MS * (attempt + 1));
+        });
+      }
+    }
+    throw lastError;
+  };
 
   return {
     dialect,
@@ -170,6 +219,9 @@ export async function createDbProbe(config: DbConnectionConfig): Promise<DbProbe
       database: parsed.database,
       connectTimeout: DB_TIMEOUT_MS,
       connectionLimit: 4,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10_000,
+      idleTimeout: DB_IDLE_TIMEOUT_MS,
       supportBigNumbers: true,
       bigNumberStrings: true,
     });
@@ -197,6 +249,8 @@ export async function createDbProbe(config: DbConnectionConfig): Promise<DbProbe
     database: parsed.database,
     connectionTimeoutMillis: DB_TIMEOUT_MS,
     statement_timeout: DB_TIMEOUT_MS,
+    idleTimeoutMillis: DB_IDLE_TIMEOUT_MS,
+    keepAlive: true,
     max: 4,
     options: parsed.schema ? `-c search_path=${parsed.schema}` : undefined,
   });

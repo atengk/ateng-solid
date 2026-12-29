@@ -42,20 +42,29 @@ async function closeActiveDrawer(page: Page, contentLocator?: Locator): Promise<
     }
   }
 
-  const dismissOverlay = page.locator('[data-dismissable-drawer]:visible').first();
-  if (await dismissOverlay.isVisible().catch(() => false)) {
-    await dismissOverlay.click({ position: { x: 20, y: 20 } }).catch(() => {});
+  // 先给予关闭动画短窗口自然卸载，避免在淡出竞态期无超时点击即将消失的遮罩导致整条测试挂死
+  const overlayLocator = page.locator('[data-dismissable-drawer]:visible, .el-overlay.is-drawer:visible');
+  let closedNaturally = false;
+  if (contentLocator) {
+    closedNaturally = await contentLocator
+      .waitFor({ state: 'hidden', timeout: 2_000 })
+      .then(() => true)
+      .catch(() => false);
   }
-  if (await page.locator('[data-dismissable-drawer]:visible, .el-overlay.is-drawer:visible').count()) {
-    await page.keyboard.press('Escape');
+  if (!closedNaturally) {
+    const dismissOverlay = page.locator('[data-dismissable-drawer]:visible').first();
+    if (await dismissOverlay.isVisible().catch(() => false)) {
+      await dismissOverlay.click({ position: { x: 20, y: 20 }, timeout: 2_000 }).catch(() => {});
+    }
+    if (await overlayLocator.count()) {
+      await page.keyboard.press('Escape');
+    }
   }
 
   if (contentLocator) {
     await expect(contentLocator).toBeHidden({ timeout: 10_000 });
   }
-  await expect(
-    page.locator('[data-dismissable-drawer]:visible, .el-overlay.is-drawer:visible'),
-  ).toHaveCount(0, { timeout: 10_000 });
+  await expect(overlayLocator).toHaveCount(0, { timeout: 10_000 });
 }
 
 /**
@@ -395,7 +404,8 @@ export async function updateWechatMerchantAppPayAppIdThroughUi(
       resp.request().method() === 'PUT',
     { timeout: 20_000 },
   );
-  await drawer.getByTestId('pay-merchant-submit-btn').click();
+  // 提交按钮渲染在抽屉 #footer 插槽，与 body 内的 pay-merchant-drawer 为兄弟节点
+  await page.getByTestId('pay-merchant-submit-btn').click();
   const updated = await unwrapResultResponse<PayMerchantDetailVO>(
     await updateRespPromise,
     `${variant} 更新微信商户 appPayAppId`,
@@ -469,7 +479,8 @@ export async function verifyNonWechatChannelClearsAppPayAppIdThroughUi(
       resp.url().endsWith('/admin/ext/pay/merchants') && resp.request().method() === 'POST',
     { timeout: 20_000 },
   );
-  await drawer.getByTestId('pay-merchant-submit-btn').click();
+  // 提交按钮渲染在抽屉 #footer 插槽，与 body 内的 pay-merchant-drawer 为兄弟节点
+  await page.getByTestId('pay-merchant-submit-btn').click();
   const createResp = await createRespPromise;
   const payload = createResp.request().postDataJSON() as {
     channelType?: string;

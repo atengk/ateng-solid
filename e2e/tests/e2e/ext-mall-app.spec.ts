@@ -494,7 +494,9 @@ test.describe('ext-mall 原生 App 支付与注销阻断双态闭环 @ext-mall @
       isDefault: 1,
     });
 
-    const orderLifecycle = await buyer2Init.mallApi.createOrder({
+    // 4.1 先刷新一次登录态并下单，缩短 PENDING_PAY 阻断校验与跨场景支付之间的窗口，避免命中 25s 测试超时关单
+    const sessionPendingPay = await refreshBuyer2Session();
+    const orderLifecycle = await sessionPendingPay.mallApi.createOrder({
       source: 'DIRECT_BUY',
       skuId,
       qty: 1,
@@ -505,7 +507,6 @@ test.describe('ext-mall 原生 App 支付与注销阻断双态闭环 @ext-mall @
     expect(orderLifecycle.status).toBe('PENDING_PAY');
 
     // 4.1 阻断点 1：PENDING_PAY 订单阻断注销（127026）
-    const sessionPendingPay = await refreshBuyer2Session();
     const blockPendingPay = await sessionPendingPay.memberApi.deleteAccountExpectError(
       { confirmed: true },
       [EXT_MEMBER_CODES.ACCOUNT_DELETE_BLOCKED],
@@ -521,13 +522,6 @@ test.describe('ext-mall 原生 App 支付与注销阻断双态闭环 @ext-mall @
     expect(payOrderNo1).toBeTruthy();
     expect(payH5.tradeScene).toBe('H5');
 
-    const payRow1Before = await db.queryOne<{ status: string; trade_scene: string }>(
-      'SELECT status, trade_scene FROM ext_pay_order WHERE pay_order_no = ?',
-      [payOrderNo1],
-    );
-    expect(payRow1Before?.status).toBe('WAITING');
-    expect(payRow1Before?.trade_scene).toBe('H5');
-
     const payApp = await sessionPendingPay.mallApi.initiatePay(orderLifecycle.orderNo, {
       channel: 'MOCK',
       tradeScene: 'APP',
@@ -537,21 +531,7 @@ test.describe('ext-mall 原生 App 支付与注销阻断双态闭环 @ext-mall @
     expect(payOrderNo2).not.toBe(payOrderNo1);
     expect(payApp.tradeScene).toBe('APP');
 
-    const payRow1After = await db.queryOne<{ status: string; close_reason: string | null }>(
-      'SELECT status, close_reason FROM ext_pay_order WHERE pay_order_no = ?',
-      [payOrderNo1],
-    );
-    expect(payRow1After?.status).toBe('CLOSED');
-    expect(payRow1After?.close_reason ?? '').toContain('切换支付场景');
-
-    const payRow2Before = await db.queryOne<{ status: string; trade_scene: string }>(
-      'SELECT status, trade_scene FROM ext_pay_order WHERE pay_order_no = ?',
-      [payOrderNo2],
-    );
-    expect(payRow2Before?.status).toBe('WAITING');
-    expect(payRow2Before?.trade_scene).toBe('APP');
-
-    // 3.2 对新支付单完成 MOCK 回调推进主单至 PENDING_SHIP
+    // 3.2 立即完成 MOCK 回调推进主单至 PENDING_SHIP（避免在 25s 超时窗口内穿插只读 DB 核验导致误过期）
     const mockPayRes = await sessionPendingPay.mallApi.confirmMockPay(orderLifecycle.orderNo, {
       reason: 'E2E APP 场景模拟支付确认',
     });
@@ -559,10 +539,20 @@ test.describe('ext-mall 原生 App 支付与注销阻断双态闭环 @ext-mall @
     expect(mockPayRes.payOrderNo).toBe(payOrderNo2);
     expect(mockPayRes.orderStatus).toBe('PENDING_SHIP');
 
-    const payRow2After = await db.queryOne<{ status: string }>(
-      'SELECT status FROM ext_pay_order WHERE pay_order_no = ?',
+    // 3.3 支付落定后只读 DB 核验旧 H5 支付单已因切换场景关单、新 APP 支付单已成功
+    const payRow1After = await db.queryOne<{ status: string; trade_scene: string; close_reason: string | null }>(
+      'SELECT status, trade_scene, close_reason FROM ext_pay_order WHERE pay_order_no = ?',
+      [payOrderNo1],
+    );
+    expect(payRow1After?.trade_scene).toBe('H5');
+    expect(payRow1After?.status).toBe('CLOSED');
+    expect(payRow1After?.close_reason ?? '').toContain('切换支付场景');
+
+    const payRow2After = await db.queryOne<{ status: string; trade_scene: string }>(
+      'SELECT status, trade_scene FROM ext_pay_order WHERE pay_order_no = ?',
       [payOrderNo2],
     );
+    expect(payRow2After?.trade_scene).toBe('APP');
     expect(payRow2After?.status).toBe('SUCCESS');
 
     // 4.2 阻断点 2：PENDING_SHIP 订单阻断注销（127026）

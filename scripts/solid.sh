@@ -1357,7 +1357,7 @@ print_app_native_guidance() {
   printf "  请进入 ateng-solid-app/ 按需执行原生调试或测试命令：\n" >&2
   printf "  - 启动调试: flutter run --dart-define-from-file=config/dart_defines.local.json\n" >&2
   printf "  - 离线单测: flutter test --exclude-tags live-backend\n" >&2
-  printf "  - 真连冒烟: SOLID_LIVE_API_BASE_URL=http://127.0.0.1:%s flutter test -P live\n" "$srv_port" >&2
+  printf "  - 真连冒烟: SOLID_LIVE_API_BASE_URL=http://127.0.0.1:%s flutter test --tags live-backend --run-skipped\n" "$srv_port" >&2
   printf "  - 全栈协议验收: bash scripts/solid.sh test all --suite app（零依赖 28002 与模拟器）\n" >&2
   printf "  - 静态巡检与构建: bash scripts/solid.sh check app | bash scripts/solid.sh build app [--apk]\n" >&2
   exit 1
@@ -2807,8 +2807,14 @@ invoke_server_for_mode_with_flags() {
     if [[ -z "$ext_member_native_social_base_url_arg" ]]; then
       ext_member_native_social_base_url_val="${TEST_NATIVE_APP_SOCIAL_MOCK_URL:-}"
     fi
-    if [[ -z "$ext_member_account_delete_reauth_window_arg" && ( "$active_suite" == "ext-member" || "$active_suite" == "app-member" || "$active_suite" == "app-mall" ) ]]; then
-      ext_member_account_delete_reauth_window_val="5s"
+    if [[ -z "$ext_member_account_delete_reauth_window_arg" ]]; then
+      if [[ "$active_suite" == "ext-member" || "$active_suite" == "app-member" ]]; then
+        # 15s 窗口兼容 Cloud 三壳与远端开发中间件单次请求 ~5s 峰值 RTT，避免刚登录即注销误触 127027
+        ext_member_account_delete_reauth_window_val="${SOLID_EXT_MEMBER_ACCOUNT_DELETE_REAUTH_WINDOW:-15s}"
+      elif [[ "$active_suite" == "ext-mall" || "$active_suite" == "app-mall" ]]; then
+        # ext-mall / app-mall 仅验证在途订单/售后 127026 阻断与完结放行，使用 60s 避免网络抖动误触 127027
+        ext_member_account_delete_reauth_window_val="${SOLID_EXT_MEMBER_ACCOUNT_DELETE_REAUTH_WINDOW:-60s}"
+      fi
     fi
   fi
   local ext_mall_val="${ext_mall_arg:-${SOLID_EXT_MALL_ENABLED:-false}}"
@@ -3505,7 +3511,7 @@ prepare_test_server_flags() {
         flag_ext_member_sms_dev_log_only="true"
         flag_ext_member_wechat_api_base_url="${TEST_WECHAT_MP_MOCK_URL:-}"
         flag_ext_member_native_social_base_url="${TEST_NATIVE_APP_SOCIAL_MOCK_URL:-}"
-        flag_ext_member_account_delete_reauth_window="5s"
+        flag_ext_member_account_delete_reauth_window="${SOLID_EXT_MEMBER_ACCOUNT_DELETE_REAUTH_WINDOW:-15s}"
         flag_ext_mall="false"
       elif [[ "$active_suite" == "ext-mall" || "$active_suite" == "app-mall" ]]; then
         flag_ext_member="true"
@@ -3516,7 +3522,7 @@ prepare_test_server_flags() {
         flag_ext_member_sms_dev_log_only="true"
         flag_ext_member_wechat_api_base_url="${TEST_WECHAT_MP_MOCK_URL:-}"
         flag_ext_member_native_social_base_url="${TEST_NATIVE_APP_SOCIAL_MOCK_URL:-}"
-        flag_ext_member_account_delete_reauth_window="5s"
+        flag_ext_member_account_delete_reauth_window="${SOLID_EXT_MEMBER_ACCOUNT_DELETE_REAUTH_WINDOW:-60s}"
         flag_ext_pay="true"
         flag_ext_pay_allow_mock_in_prod="false"
         flag_ext_pay_public_notify_base_url="${SOLID_EXT_PAY_PUBLIC_NOTIFY_BASE_URL:-http://127.0.0.1:${SOLID_GATEWAY_PORT:-28100}}"
@@ -3698,7 +3704,7 @@ cmd_test() {
   if [[ "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "mp" ]]; then
     start_wechat_mp_mock_server "$e2e_dir"
   fi
-  if [[ "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" ]]; then
+  if [[ "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" ]]; then
     start_native_app_social_mock_server "$e2e_dir"
   fi
 

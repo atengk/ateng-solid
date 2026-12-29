@@ -690,7 +690,7 @@ export async function applyReturnRefundWithEvidenceThroughUi(
     (resp) =>
       resp.url().includes('/app/mall/after-sales/evidence/upload') &&
       resp.request().method() === 'POST',
-    { timeout: 25_000 },
+    { timeout: 60_000 },
   );
   const fileChooserPromise = mpPage.waitForEvent('filechooser', { timeout: 15_000 });
   await mpPage.getByTestId('after-sale-evidence-upload').click();

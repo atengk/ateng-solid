@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bindDialectSql, parseJdbcUrl } from '../../src/probes/db-probe';
+import {
+  bindDialectSql,
+  createProbeAdapter,
+  isTransientDbConnectionError,
+  parseJdbcUrl,
+} from '../../src/probes/db-probe';
 
 /**
  * 双模数据库只读探针解析纯单元测试（覆盖 MySQL / PostgreSQL JDBC 解析与方言占位符改写）。
@@ -45,5 +50,41 @@ describe('dual-dialect DB probe parser', () => {
     expect(bindDialectSql('postgresql', sql)).toBe(
       "SELECT id, status FROM sys_user WHERE tenant_id = $1 AND username = $2 AND remark <> 'a?b'",
     );
+  });
+
+  it('retries readonly queries on transient ECONNRESET and fails fast on syntax errors', async () => {
+    expect(isTransientDbConnectionError(Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }))).toBe(true);
+    expect(isTransientDbConnectionError(Object.assign(new Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' }))).toBe(false);
+
+    let attempts = 0;
+    const probe = createProbeAdapter(
+      'mysql',
+      async <T extends Record<string, unknown>>() => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+        }
+        return [{ ok: 1 } as unknown as T];
+      },
+      async () => {},
+    );
+
+    const row = await probe.queryOne<{ ok: number }>('SELECT 1 AS ok');
+    expect(row).toEqual({ ok: 1 });
+    expect(attempts).toBe(2);
+
+    let syntaxAttempts = 0;
+    const syntaxProbe = createProbeAdapter(
+      'mysql',
+      async () => {
+        syntaxAttempts += 1;
+        throw Object.assign(new Error('You have an error in your SQL syntax'), {
+          code: 'ER_PARSE_ERROR',
+        });
+      },
+      async () => {},
+    );
+    await expect(syntaxProbe.queryOne('SELECT * FROM')).rejects.toThrow(/SQL syntax/);
+    expect(syntaxAttempts).toBe(1);
   });
 });

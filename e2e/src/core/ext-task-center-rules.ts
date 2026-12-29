@@ -237,8 +237,8 @@ export function assertTaskDbRowEncryptedAndClean(
   const rawParamsJson = (row.params_json ?? '').trim();
   if (rawParamsJson.length > 0) {
     expect(
-      rawParamsJson.startsWith('v1:'),
-      `ext_async_task.params_json 必须以 StrictEncrypt 'v1:' 密文落库，实际=${rawParamsJson.slice(0, 16)}`,
+      /^(?:v1:|v2:[A-Z0-9_]+:[^:]+:).+/.test(rawParamsJson),
+      `ext_async_task.params_json 必须以 StrictEncrypt 'v1:/v2:' 密文落库，实际=${rawParamsJson.slice(0, 24)}`,
     ).toBe(true);
     for (const forbidden of options.forbiddenPlaintexts ?? []) {
       const token = forbidden.trim();

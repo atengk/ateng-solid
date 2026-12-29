@@ -199,8 +199,11 @@ describe('user-excel-rules 脱敏加密与导入导出校验规则单元测试',
     expect(isMaskedEmail('v1:cipher', 'e2e_user@example.com')).toBe(false);
 
     expect(isDeterministicCiphertext('v1:xyz987', '13912345678')).toBe(true);
+    expect(isDeterministicCiphertext('v2:AES_SIV:default:xyz987', '13912345678')).toBe(true);
     expect(isDeterministicCiphertext('13912345678', '13912345678')).toBe(false);
     expect(isDeterministicCiphertext('cipher_without_v1', '13912345678')).toBe(false);
+    expect(isMaskedPhone('v2:AES_SIV:default:abc123', '13912345678')).toBe(false);
+    expect(isMaskedEmail('v2:AES_SIV:default:cipher', 'e2e_user@example.com')).toBe(false);
 
     expect(
       resolveDefaultGenderCode([

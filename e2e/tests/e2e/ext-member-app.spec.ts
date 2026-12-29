@@ -162,13 +162,17 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
 
     const reqCtx = await playwrightRequest.newContext();
     const anonCtx = await playwrightRequest.newContext();
+    const appCtx = await playwrightRequest.newContext();
     registerCleanup(async () => {
+      await appCtx.dispose();
       await anonCtx.dispose();
       await reqCtx.dispose();
     });
 
     const baseApi = new SolidApiClient(reqCtx, e2eConfig.apiBaseUrl);
+    // anonCtx 严格保持零登录态（不承接 Set-Cookie: satoken-app），专用于匿名 401 守卫校验
     const anonAppBase = new ExtMemberAppApiClient(anonCtx, e2eConfig.apiBaseUrl);
+    const appBase = new ExtMemberAppApiClient(appCtx, e2eConfig.apiBaseUrl);
     const socialMock = new NativeAppSocialMockClient(e2eConfig.nativeAppSocialMockUrl);
 
     const mockHealth = await socialMock.health();
@@ -349,7 +353,8 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
     }>('SELECT secret_config_json, secret_masked FROM ext_member_client WHERE id = ? AND deleted = 0', [
       mobileAppClient.id,
     ]);
-    expect(mobileRow?.secret_config_json ?? '').toBe('');
+    expect(mobileRow?.secret_config_json ?? '').toMatch(/^(?:v1:|v2:[A-Z0-9_]+:[^:]+:).+/);
+    expect(mobileRow?.secret_config_json ?? '').not.toBe('{}');
     expect(mobileRow?.secret_masked ?? null).toBeNull();
 
     // 1.2 UI 新增 WECHAT_APP（appSecret 加密落库不回显）
@@ -370,7 +375,7 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
     }>('SELECT secret_config_json, secret_masked FROM ext_member_client WHERE id = ? AND deleted = 0', [
       wxAppClient.id,
     ]);
-    expect(wxAppRow?.secret_config_json).toMatch(/^v1:/);
+    expect(wxAppRow?.secret_config_json).toMatch(/^(?:v1:|v2:[A-Z0-9_]+:[^:]+:).+/);
     expect(wxAppRow?.secret_config_json).not.toContain(wxAppPlainSecret);
     expect(wxAppRow?.secret_masked).toBeTruthy();
 
@@ -394,7 +399,7 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
     }>('SELECT secret_config_json, secret_masked FROM ext_member_client WHERE id = ? AND deleted = 0', [
       appleClient.id,
     ]);
-    expect(appleRowBefore?.secret_config_json).toMatch(/^v1:/);
+    expect(appleRowBefore?.secret_config_json).toMatch(/^(?:v1:|v2:[A-Z0-9_]+:[^:]+:).+/);
     expect(appleRowBefore?.secret_config_json).not.toContain(appleKeyPair.secretAnchor);
     expect(appleRowBefore?.secret_masked).toBeTruthy();
 
@@ -410,12 +415,13 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
     }>('SELECT secret_config_json, secret_masked FROM ext_member_client WHERE id = ? AND deleted = 0', [
       appleClient.id,
     ]);
-    expect(appleRowAfter?.secret_config_json).toMatch(/^v1:/);
+    expect(appleRowAfter?.secret_config_json).toMatch(/^(?:v1:|v2:[A-Z0-9_]+:[^:]+:).+/);
     expect(appleRowAfter?.secret_config_json).not.toContain(appleKeyPair.secretAnchor);
     expect(appleRowAfter?.secret_masked).toBe(appleRowBefore?.secret_masked);
 
     // 1.4 导航 66300 版本发布页完成 ANDROID/IOS 新增、编辑、发布、三态检查、隔离与下线
-    const standaloneApp = anonAppBase.withClientApp(mobileAppId, 'MOBILE_APP');
+    const standaloneApp = appBase.withClientApp(mobileAppId, 'MOBILE_APP');
+    const standaloneAnonApp = anonAppBase.withClientApp(mobileAppId, 'MOBILE_APP');
     await openExtMemberVersionsPage(page);
 
     const androidVersion = await createAppVersionThroughUi(page, {
@@ -549,12 +555,12 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
       registerCleanup(async () => {
         await tenantOnMemberAdmin.deleteClient(mpClient.id).catch(() => {});
       });
-      const mpLogin = await anonAppBase
+      const mpLogin = await appBase
         .withTenant(tenantOn.tenantId)
         .withMpAppId(mpAppId)
         .loginByWechatMp({ jsCode: `merge_mp_${suffix}` });
       registerCleanup(async () => {
-        await anonAppBase
+        await appBase
           .withTenant(tenantOn.tenantId)
           .withSession(mpLogin.tokenValue)
           .logout()
@@ -680,7 +686,7 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
       'SELECT revoke_token FROM ext_member_identity WHERE tenant_id = ? AND member_id = ? AND channel_type = ?',
       [tenantOn.tenantId, appleLogin.memberId, 'APPLE'],
     );
-    expect(appleIdentityRow?.revoke_token).toMatch(/^v1:/);
+    expect(appleIdentityRow?.revoke_token).toMatch(/^(?:v1:|v2:[A-Z0-9_]+:[^:]+:).+/);
 
     // 脱敏身份列表与最后登录凭证底线校验
     const initIdentities = await appleApi.listIdentities();
@@ -747,7 +753,7 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
     });
     const phoneMemberApi = standaloneApp.withSession(phoneMemberLogin.tokenValue);
 
-    await standaloneApp.sendSmsCodeExpectError({ scene: 'DELETE_ACCOUNT' }, [401]);
+    await standaloneAnonApp.sendSmsCodeExpectError({ scene: 'DELETE_ACCOUNT' }, [401]);
     await phoneMemberApi.sendSmsCodeExpectError(
       { phone: otherPhone, scene: 'DELETE_ACCOUNT' },
       [EXT_MEMBER_CODES.PHONE_INVALID],
@@ -830,7 +836,7 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
     expect(String(deletedAppleRowA?.deleted)).toBe(String(deletedAppleRowA?.id));
     expect(deletedAppleRowA?.nickname).toBe('已注销用户');
 
-    // 3.3 纯三方 Apple 账号 B：等待 ~6.2s 超出 5s 窗口触发 127027，重登刷新后在 apple-revoke-error(500) 下仍成功注销
+    // 3.3 纯三方 Apple 账号 B：等待 ~16.5s 超出 15s 窗口触发 127027，重登刷新后在 apple-revoke-error(500) 下仍成功注销
     const appleDelSubB = `001122.del-b-${suffix}.0002`;
     const delNonceB1 = `nonce-del-b1-${suffix}`;
     const delTokenB1 = await socialMock.signAppleIdToken({
@@ -846,7 +852,7 @@ test.describe('ext-member 原生 App 会员、版本与注销双态闭环 @ext-m
     });
 
     await new Promise((resolve) => {
-      setTimeout(resolve, 6_200);
+      setTimeout(resolve, 16_500);
     });
     await standaloneApp
       .withSession(delLoginB1.tokenValue)

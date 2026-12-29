@@ -96,8 +96,11 @@ function matchesHeaderColumns(
   return expected.every((col, idx) => actual[idx] === col);
 }
 
+const ENCRYPTED_CIPHER_PATTERN = /^(?:v1:|v2:[A-Z0-9_]+:[^:]+:).+/;
+const ENCRYPTED_CIPHER_PREFIX = /^(?:v1:|v2:[A-Z0-9_]+:[^:]+:)/;
+
 /**
- * 校验列表或导出手机号是否严格符合脱敏格式（保留前 3 后 4 位且含 `****`，非明文、非 `v1:` 密文）。
+ * 校验列表或导出手机号是否严格符合脱敏格式（保留前 3 后 4 位且含 `****`，非明文、非 `v1:/v2:` 密文）。
  *
  * @param actual             实际返回值
  * @param expectedPlainPhone 原始 11 位明文手机号
@@ -109,14 +112,14 @@ export function isMaskedPhone(
 ): boolean {
   const value = (actual ?? '').trim();
   const plain = expectedPlainPhone.trim();
-  if (!value || !plain || value === plain || value.startsWith('v1:')) {
+  if (!value || !plain || value === plain || ENCRYPTED_CIPHER_PREFIX.test(value)) {
     return false;
   }
   return value === `${plain.slice(0, 3)}****${plain.slice(-4)}`;
 }
 
 /**
- * 校验列表或导出邮箱是否严格符合脱敏格式（本地部分含 `*` 掩码、保留域名，且非明文或 `v1:` 密文）。
+ * 校验列表或导出邮箱是否严格符合脱敏格式（本地部分含 `*` 掩码、保留域名，且非明文或 `v1:/v2:` 密文）。
  *
  * @param actual             实际返回值
  * @param expectedPlainEmail 原始明文邮箱
@@ -129,7 +132,12 @@ export function isMaskedEmail(
   const value = (actual ?? '').trim();
   const plain = expectedPlainEmail.trim().toLowerCase();
   const atIdx = plain.indexOf('@');
-  if (!value || atIdx <= 0 || value.startsWith('v1:') || value.toLowerCase() === plain) {
+  if (
+    !value ||
+    atIdx <= 0 ||
+    ENCRYPTED_CIPHER_PREFIX.test(value) ||
+    value.toLowerCase() === plain
+  ) {
     return false;
   }
   const valueAt = value.indexOf('@');
@@ -142,11 +150,11 @@ export function isMaskedEmail(
 }
 
 /**
- * 校验数据库列值是否以确定性密文（`v1:` 前缀）落盘且不泄漏明文。
+ * 校验数据库列值是否以确定性密文（`v1:` 或 `v2:<ALGO>:<keyId>:` 前缀）落盘且不泄漏明文。
  *
  * @param dbValue    数据库存储值
  * @param plainValue 对应明文值
- * @return 为合法 `v1:` 密文且不含明文时返回 `true`
+ * @return 为合法密文且不含明文时返回 `true`
  */
 export function isDeterministicCiphertext(
   dbValue: string | null | undefined,
@@ -154,7 +162,7 @@ export function isDeterministicCiphertext(
 ): boolean {
   const raw = (dbValue ?? '').trim();
   const plain = plainValue.trim();
-  return raw.startsWith('v1:') && raw.length > 3 && Boolean(plain) && !raw.includes(plain);
+  return ENCRYPTED_CIPHER_PATTERN.test(raw) && Boolean(plain) && !raw.includes(plain);
 }
 
 /**
