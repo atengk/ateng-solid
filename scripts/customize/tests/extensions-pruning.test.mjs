@@ -3595,8 +3595,19 @@ test('REAL-EXT-12: real workspace prunes auth-social and synthetic e2e paths cle
     assert.deepEqual(resBrandAuthSocial.report.guardReport.residualHits, []);
 
     const brandSocialSrv = path.join(dirBrandAuthSocial, 'ateng-solid-server');
+    const brandBootstrapYml = fs.readFileSync(
+      path.join(brandSocialSrv, 'ateng-solid-bootstrap/src/main/resources/application.yml'),
+      'utf8',
+    );
+    assert.match(
+      brandBootstrapYml,
+      /auth-social:\s*\r?\n(?:\s*#[^\r\n]*\r?\n)*\s*enabled:\s*\$\{SOLID_EXT_AUTH_SOCIAL_ENABLED:true\}/,
+    );
+    assert.equal(
+      brandBootstrapYml.includes('ateng.boot.social.enabled 由 ExtAuthSocial / ExtMember EnvironmentPostProcessor'),
+      true,
+    );
     for (const authYmlRel of [
-      'ateng-solid-bootstrap/src/main/resources/application.yml',
       'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
       'deploy/nacos/ateng-solid-cloud-auth.yaml',
     ]) {
@@ -12608,6 +12619,11 @@ test('REAL-EXT-44: real single-app standalone repo supports --logo custom assets
     const logoPlist = fs.readFileSync(path.join(tmpAppFullLogo, 'ios', 'Runner', 'Info.plist'), 'utf8');
     assert.match(logoPlist, /<key>CFBundleDisplayName<\/key>\s*<string>Nova 商城<\/string>/);
     assert.match(logoPlist, /<key>CFBundleName<\/key>\s*<string>nova_shop_app<\/string>/);
+
+    const logoDeployDoc = fs.readFileSync(path.join(tmpAppFullLogo, 'docs', 'deployment.md'), 'utf8');
+    assert.equal(logoDeployDoc.includes('nova-shop-app'), true);
+    assert.equal(logoDeployDoc.includes('ateng-solid'), false);
+    assert.equal(logoDeployDoc.includes('scripts/nova-shop.sh'), true);
     assert.match(logoPlist, /<key>CFBundleURLName<\/key>\s*<string>com\.nova-corp\.shop-app<\/string>/);
     assert.match(logoPlist, /<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>novashop<\/string>/);
     const logoEntitlements = path.join(tmpAppFullLogo, 'ios', 'Runner', 'Runner.entitlements');

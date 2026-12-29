@@ -414,6 +414,7 @@ export function customizeApp(appDir, id, ops, warnings = []) {
     [/ateng-solid-server/g, id.serverRepoName || `${id.projectSlug}-server`],
     [/ateng-solid-mp/g, id.mpRepoName || `${id.projectSlug}-mp`],
     [/ateng-solid-app/g, id.appRepoName],
+    [/scripts\/solid\.sh/g, `scripts/${id.artifactPrefix}.sh`],
     [/ateng_solid_app/g, id.appDartPackage],
     [/atengsolid/g, id.appUrlScheme],
     [/\bsolid_app\b/g, id.appStoragePrefix],
@@ -434,6 +435,7 @@ export function customizeApp(appDir, id, ops, warnings = []) {
   for (const metaRel of [
     'SECURITY.md',
     'CONTRIBUTING.md',
+    path.join('docs', 'deployment.md'),
     path.join('scripts', 'release.sh'),
     path.join('scripts', 'commit.sh'),
     path.join('scripts', 'check-mall-prune.sh'),
