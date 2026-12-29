@@ -1,0 +1,3400 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-os="macos">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cpath d='M11 5H24L21 10H8L11 5Z' fill='%231D4ED8'/%3E%3Cpath d='M9 13.5H26L23 18.5H6L9 13.5Z' fill='%231D4ED8' fill-opacity='0.8'/%3E%3Cpath d='M7 22H28L25 27H4L7 22Z' fill='%231D4ED8' fill-opacity='0.62'/%3E%3C/svg%3E" />
+  <title>Ateng Solid Desktop · 高保真可交互原型</title>
+  <style>
+    /* ==========================================================================
+       Ateng Solid Desktop · Precision Slate & Cobalt (--solid-desktop-*)
+       零外部依赖离线原型 · 遵循 design-system.md 与现代原生效率风规范
+       ========================================================================== */
+    :root {
+      color-scheme: light dark;
+      --solid-desktop-font-sans: 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --solid-desktop-font-mono: 'JetBrains Mono', 'Cascadia Mono', 'SF Mono', ui-monospace, SFMono-Regular, monospace;
+
+      /* Light 基线令牌 */
+      --solid-desktop-stage-bg: #E5E9F0;
+      --solid-desktop-stage-grid: rgba(15, 23, 42, 0.045);
+      --solid-desktop-canvas: #F6F7F9;
+      --solid-desktop-surface: #FFFFFF;
+      --solid-desktop-elevated: #FFFFFF;
+      --solid-desktop-rail: #F1F4F8;
+      --solid-desktop-subtle: #EEF1F5;
+      --solid-desktop-hover: rgba(15, 23, 42, 0.05);
+      --solid-desktop-active: rgba(29, 78, 216, 0.10);
+
+      --solid-desktop-text-primary: #0F172A;
+      --solid-desktop-text-regular: #334155;
+      --solid-desktop-text-secondary: #475569;
+      --solid-desktop-text-muted: #64748B;
+
+      --solid-desktop-primary: #1D4ED8;
+      --solid-desktop-primary-hover: #1E40AF;
+      --solid-desktop-primary-soft: #EFF6FF;
+      --solid-desktop-primary-ink: #FFFFFF;
+
+      --solid-desktop-border: rgba(15, 23, 42, 0.10);
+      --solid-desktop-border-light: rgba(15, 23, 42, 0.06);
+      --solid-desktop-border-strong: rgba(15, 23, 42, 0.16);
+
+      --solid-desktop-success: #047857;
+      --solid-desktop-success-soft: rgba(4, 120, 87, 0.10);
+      --solid-desktop-warning: #92400E;
+      --solid-desktop-warning-soft: rgba(180, 83, 9, 0.11);
+      --solid-desktop-danger: #DC2626;
+      --solid-desktop-danger-soft: rgba(220, 38, 38, 0.10);
+
+      --solid-desktop-shadow-win: 0 24px 60px -16px rgba(15, 23, 42, 0.22), 0 4px 16px -4px rgba(15, 23, 42, 0.10);
+      --solid-desktop-shadow-float: 0 16px 36px -8px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+      --solid-desktop-radius-sm: 4px;
+      --solid-desktop-radius-md: 6px;
+      --solid-desktop-radius-lg: 10px;
+      --solid-desktop-radius-win: 12px;
+
+      --solid-desktop-scroll-thumb: rgba(100, 116, 139, 0.35);
+      --solid-desktop-scroll-track: transparent;
+      accent-color: var(--solid-desktop-primary);
+      scrollbar-color: var(--solid-desktop-scroll-thumb) var(--solid-desktop-scroll-track);
+    }
+
+    html[data-theme="light"] { color-scheme: light; }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --solid-desktop-stage-bg: #05080F;
+      --solid-desktop-stage-grid: rgba(148, 163, 184, 0.06);
+      --solid-desktop-canvas: #0B0F17;
+      --solid-desktop-surface: #111827;
+      --solid-desktop-elevated: #182234;
+      --solid-desktop-rail: #0E1420;
+      --solid-desktop-subtle: #1E293B;
+      --solid-desktop-hover: rgba(248, 250, 252, 0.06);
+      --solid-desktop-active: rgba(59, 130, 246, 0.18);
+
+      --solid-desktop-text-primary: #F8FAFC;
+      --solid-desktop-text-regular: #CBD5E1;
+      --solid-desktop-text-secondary: #94A3B8;
+      --solid-desktop-text-muted: #64748B;
+
+      --solid-desktop-primary: #3B82F6;
+      --solid-desktop-primary-hover: #2563EB;
+      --solid-desktop-primary-soft: rgba(59, 130, 246, 0.16);
+      --solid-desktop-primary-ink: #FFFFFF;
+
+      --solid-desktop-border: rgba(226, 232, 240, 0.12);
+      --solid-desktop-border-light: rgba(226, 232, 240, 0.07);
+      --solid-desktop-border-strong: rgba(226, 232, 240, 0.20);
+
+      --solid-desktop-success: #10B981;
+      --solid-desktop-success-soft: rgba(16, 185, 129, 0.15);
+      --solid-desktop-warning: #F59E0B;
+      --solid-desktop-warning-soft: rgba(245, 158, 11, 0.16);
+      --solid-desktop-danger: #F87171;
+      --solid-desktop-danger-soft: rgba(248, 113, 113, 0.16);
+
+      --solid-desktop-shadow-win: 0 28px 72px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(226, 232, 240, 0.12);
+      --solid-desktop-shadow-float: 0 18px 40px -8px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(226, 232, 240, 0.16);
+      --solid-desktop-scroll-thumb: rgba(148, 163, 184, 0.30);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--solid-desktop-font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--solid-desktop-text-regular);
+      background-color: var(--solid-desktop-stage-bg);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .mono {
+      font-family: var(--solid-desktop-font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 0;
+    }
+
+    :focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--solid-desktop-surface), 0 0 0 4px var(--solid-desktop-primary);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    @supports not (scrollbar-color: auto) {
+      *::-webkit-scrollbar { width: 7px; height: 7px; }
+      *::-webkit-scrollbar-thumb { background: var(--solid-desktop-scroll-thumb); border-radius: 99px; }
+      *::-webkit-scrollbar-track { background: transparent; }
+    }
+
+    /* ==========================================================================
+       OS 仿真舞台 & 顶部系统状态栏（含托盘图标）
+       ========================================================================== */
+    .os-stage {
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      background-image: radial-gradient(var(--solid-desktop-stage-grid) 1px, transparent 1px);
+      background-size: 20px 20px;
+      position: relative;
+    }
+
+    .os-menubar {
+      height: 28px;
+      flex: 0 0 28px;
+      background: var(--solid-desktop-rail);
+      border-bottom: 1px solid var(--solid-desktop-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 12px;
+      color: var(--solid-desktop-text-secondary);
+      user-select: none;
+      z-index: 20;
+    }
+    .os-menubar-left, .os-menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .os-tray-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 4px;
+      color: var(--solid-desktop-text-primary);
+      font-weight: 500;
+      position: relative;
+      transition: background 0.15s;
+    }
+    .os-tray-trigger:hover, .os-tray-trigger[aria-expanded="true"] {
+      background: var(--solid-desktop-hover);
+    }
+    .tray-badge {
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--solid-desktop-primary);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tray-badge.is-muted { background: var(--solid-desktop-text-muted); }
+
+    .stage-workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 18px 8px;
+      position: relative;
+    }
+
+    /* ==========================================================================
+       桌面原生无边框主窗口（App Window）
+       ========================================================================== */
+    .app-window {
+      width: min(1360px, 100%);
+      height: 100%;
+      max-height: 820px;
+      background: var(--solid-desktop-canvas);
+      border: 1px solid var(--solid-desktop-border-strong);
+      border-radius: var(--solid-desktop-radius-win);
+      box-shadow: var(--solid-desktop-shadow-win);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 自定义无边框标题栏 */
+    .titlebar {
+      height: 42px;
+      flex: 0 0 42px;
+      background: var(--solid-desktop-surface);
+      border-bottom: 1px solid var(--solid-desktop-border);
+      display: grid;
+      grid-template-columns: 1fr minmax(260px, 420px) 1fr;
+      align-items: center;
+      padding: 0 12px;
+      gap: 10px;
+      user-select: none;
+    }
+    .titlebar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .titlebar-center { display: flex; justify-content: center; }
+    .titlebar-right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+
+    /* macOS 交通灯 vs Windows 右侧控制键 */
+    .mac-lights { display: flex; align-items: center; gap: 7px; padding: 0 4px 0 2px; }
+    html[data-os="windows"] .mac-lights { display: none; }
+    .mac-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 0.5px solid rgba(0, 0, 0, 0.16);
+    }
+    .mac-dot.close { background: #FF5F56; }
+    .mac-dot.min { background: #FFBD2E; }
+    .mac-dot.max { background: #27C93F; }
+
+    .win-controls { display: none; align-items: center; margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--solid-desktop-border-light); }
+    html[data-os="windows"] .win-controls { display: flex; }
+    .win-ctrl-btn {
+      width: 30px; height: 28px; border-radius: 4px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--solid-desktop-text-secondary);
+    }
+    .win-ctrl-btn:hover { background: var(--solid-desktop-hover); color: var(--solid-desktop-text-primary); }
+    .win-ctrl-btn.close:hover { background: var(--solid-desktop-danger); color: #fff; }
+
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--solid-desktop-text-primary);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .brand-mark { width: 18px; height: 18px; color: var(--solid-desktop-primary); flex-shrink: 0; }
+
+    .profile-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: var(--solid-desktop-radius-md);
+      border: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-canvas);
+      font-size: 12px;
+      color: var(--solid-desktop-text-regular);
+      max-width: 240px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .profile-pill:hover { border-color: var(--solid-desktop-border-strong); background: var(--solid-desktop-subtle); }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .status-dot.online { background: var(--solid-desktop-success); }
+    .status-dot.offline { background: var(--solid-desktop-warning); }
+    .status-dot.danger { background: var(--solid-desktop-danger); }
+    .profile-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* 顶栏居中 Spotlight 唤起条 */
+    .spotlight-bar {
+      width: 100%;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--solid-desktop-radius-md);
+      border: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-canvas);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--solid-desktop-text-secondary);
+      font-size: 12px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .spotlight-bar:hover {
+      border-color: var(--solid-desktop-primary);
+      background: var(--solid-desktop-surface);
+      color: var(--solid-desktop-text-primary);
+    }
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 4px;
+      border: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-surface);
+      font-family: var(--solid-desktop-font-mono);
+      font-size: 10px;
+      color: var(--solid-desktop-text-secondary);
+      line-height: 1;
+    }
+
+    .tb-btn {
+      height: 28px;
+      min-width: 28px;
+      padding: 0 7px;
+      border-radius: var(--solid-desktop-radius-md);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      color: var(--solid-desktop-text-secondary);
+      font-size: 12px;
+      position: relative;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tb-btn:hover { background: var(--solid-desktop-hover); color: var(--solid-desktop-text-primary); }
+    .tb-btn.is-active { background: var(--solid-desktop-primary-soft); color: var(--solid-desktop-primary); font-weight: 500; }
+    .tb-btn.update-pill {
+      background: var(--solid-desktop-primary-soft);
+      color: var(--solid-desktop-primary);
+      border: 1px solid rgba(29, 78, 216, 0.22);
+      font-weight: 500;
+      padding: 0 9px;
+    }
+    .tb-btn .dot-count {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      min-width: 14px;
+      height: 14px;
+      padding: 0 3px;
+      border-radius: 99px;
+      background: var(--solid-desktop-primary);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 跨租户非默认视角或离线状态提示细条 */
+    .context-strip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 14px;
+      font-size: 12px;
+      border-bottom: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-warning-soft);
+      color: var(--solid-desktop-warning);
+    }
+    .context-strip.is-visible { display: flex; }
+    .context-strip strong { font-weight: 600; }
+
+    /* 主窗口体：左侧 64px 导航轨 + 内容工作区 */
+    .app-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      position: relative;
+    }
+
+    .nav-rail {
+      width: 64px;
+      flex: 0 0 64px;
+      background: var(--solid-desktop-rail);
+      border-right: 1px solid var(--solid-desktop-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 6px;
+      user-select: none;
+    }
+    .nav-rail-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+    .rail-item {
+      width: 48px;
+      height: 44px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: var(--solid-desktop-text-secondary);
+      position: relative;
+      transition: background 0.14s, color 0.14s;
+    }
+    .rail-item:hover { background: var(--solid-desktop-hover); color: var(--solid-desktop-text-primary); }
+    .rail-item.is-active {
+      background: var(--solid-desktop-active);
+      color: var(--solid-desktop-primary);
+      font-weight: 600;
+    }
+    .rail-item.is-active::before {
+      content: '';
+      position: absolute;
+      left: -6px;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--solid-desktop-primary);
+    }
+    .rail-label { font-size: 10px; line-height: 1.1; white-space: nowrap; }
+    .rail-badge {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 99px;
+      background: var(--solid-desktop-danger);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .rail-badge.is-primary { background: var(--solid-desktop-primary); }
+    .rail-divider { width: 28px; height: 1px; background: var(--solid-desktop-border); margin: 4px 0; }
+
+    /* 主内容舞台 */
+    .main-content {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--solid-desktop-canvas);
+      position: relative;
+    }
+    .view-scroll {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 18px 22px 24px;
+    }
+
+    /* 公共排版与原子件 */
+    .view-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .view-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--solid-desktop-text-primary);
+      letter-spacing: -0.015em;
+    }
+    .view-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--solid-desktop-text-secondary);
+    }
+
+    .btn {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: var(--solid-desktop-radius-md);
+      border: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-surface);
+      color: var(--solid-desktop-text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .btn:hover:not(:disabled) { background: var(--solid-desktop-subtle); border-color: var(--solid-desktop-border-strong); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--solid-desktop-primary);
+      border-color: var(--solid-desktop-primary);
+      color: var(--solid-desktop-primary-ink);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--solid-desktop-primary-hover); border-color: var(--solid-desktop-primary-hover); }
+    .btn-danger {
+      color: var(--solid-desktop-danger);
+      border-color: rgba(220, 38, 38, 0.28);
+      background: var(--solid-desktop-danger-soft);
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(220, 38, 38, 0.18); }
+    .btn-sm { height: 26px; padding: 0 9px; font-size: 12px; }
+    .btn-ghost { border-color: transparent; background: transparent; color: var(--solid-desktop-text-secondary); }
+    .btn-ghost:hover:not(:disabled) { background: var(--solid-desktop-hover); color: var(--solid-desktop-text-primary); }
+
+    .card {
+      background: var(--solid-desktop-surface);
+      border: 1px solid var(--solid-desktop-border);
+      border-radius: var(--solid-desktop-radius-lg);
+      padding: 14px 16px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--solid-desktop-text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--solid-desktop-subtle);
+      color: var(--solid-desktop-text-secondary);
+      white-space: nowrap;
+    }
+    .tag-primary { background: var(--solid-desktop-primary-soft); color: var(--solid-desktop-primary); }
+    .tag-success { background: var(--solid-desktop-success-soft); color: var(--solid-desktop-success); }
+    .tag-warning { background: var(--solid-desktop-warning-soft); color: var(--solid-desktop-warning); }
+    .tag-danger { background: var(--solid-desktop-danger-soft); color: var(--solid-desktop-danger); }
+
+    .input, .select, .textarea {
+      width: 100%;
+      border: 1px solid var(--solid-desktop-border);
+      border-radius: var(--solid-desktop-radius-md);
+      background: var(--solid-desktop-surface);
+      color: var(--solid-desktop-text-primary);
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .input { height: 32px; }
+    .select { height: 32px; }
+    .textarea { resize: vertical; min-height: 74px; }
+
+    /* 分段页签 */
+    .seg-tabs {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: var(--solid-desktop-radius-md);
+      background: var(--solid-desktop-subtle);
+      border: 1px solid var(--solid-desktop-border-light);
+      gap: 2px;
+    }
+    .seg-tab {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--solid-desktop-text-secondary);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .seg-tab:hover { color: var(--solid-desktop-text-primary); }
+    .seg-tab.is-active {
+      background: var(--solid-desktop-surface);
+      color: var(--solid-desktop-text-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* 双栏主从容器（收件箱、审批速办、便签、文档） */
+    .split-pane {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      overflow: hidden;
+    }
+    .split-list {
+      border-right: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-surface);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .split-list-head {
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--solid-desktop-border-light);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .split-list-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .split-detail {
+      min-height: 0;
+      overflow-y: auto;
+      padding: 18px 22px;
+      background: var(--solid-desktop-canvas);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .list-row {
+      width: 100%;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: var(--solid-desktop-radius-md);
+      border: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .list-row:hover { background: var(--solid-desktop-hover); }
+    .list-row.is-active {
+      background: var(--solid-desktop-primary-soft);
+      border-color: rgba(29, 78, 216, 0.22);
+    }
+    .list-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .list-row-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--solid-desktop-text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .list-row-desc {
+      font-size: 12px;
+      color: var(--solid-desktop-text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 今日聚焦栅格 */
+    .home-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+    }
+    .col-12 { grid-column: span 12; }
+    .col-8 { grid-column: span 8; }
+    .col-6 { grid-column: span 6; }
+    .col-4 { grid-column: span 4; }
+
+    .quick-action-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 10px;
+    }
+    .quick-tile {
+      padding: 11px 12px;
+      border-radius: var(--solid-desktop-radius-md);
+      border: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-canvas);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .quick-tile:hover { border-color: var(--solid-desktop-primary); background: var(--solid-desktop-surface); }
+    .quick-tile-title { font-size: 13px; font-weight: 600; color: var(--solid-desktop-text-primary); }
+    .quick-tile-sub { font-size: 11px; color: var(--solid-desktop-text-secondary); }
+
+    /* 看板 */
+    .kanban-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      height: 100%;
+      min-height: 440px;
+    }
+    .kanban-col {
+      background: var(--solid-desktop-surface);
+      border: 1px solid var(--solid-desktop-border);
+      border-radius: var(--solid-desktop-radius-lg);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .kanban-item {
+      padding: 10px;
+      border-radius: var(--solid-desktop-radius-md);
+      border: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-canvas);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* 数据表 */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .data-table th {
+      text-align: left;
+      padding: 8px 10px;
+      background: var(--solid-desktop-subtle);
+      color: var(--solid-desktop-text-secondary);
+      font-weight: 600;
+      border-bottom: 1px solid var(--solid-desktop-border);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--solid-desktop-border-light);
+      color: var(--solid-desktop-text-regular);
+      vertical-align: middle;
+    }
+    .data-table tr:hover td { background: var(--solid-desktop-hover); }
+
+    /* PDF 模拟画布 */
+    .pdf-paper {
+      background: #FFFFFF;
+      color: #0F172A;
+      border: 1px solid var(--solid-desktop-border-strong);
+      border-radius: 4px;
+      padding: 26px 28px;
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      position: relative;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+    .pdf-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      font-size: 26px;
+      font-weight: 700;
+      color: rgba(29, 78, 216, 0.11);
+      transform: rotate(-24deg);
+      letter-spacing: 0.12em;
+    }
+    .pdf-seal {
+      position: absolute;
+      right: 28px;
+      bottom: 48px;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(220, 38, 38, 0.72);
+      color: rgba(220, 38, 38, 0.78);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      transform: rotate(-12deg);
+      pointer-events: none;
+    }
+
+    /* 右侧滑出抽屉：传输与任务中心 */
+    .transfer-drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 370px;
+      background: var(--solid-desktop-surface);
+      border-left: 1px solid var(--solid-desktop-border-strong);
+      box-shadow: var(--solid-desktop-shadow-float);
+      z-index: 18;
+      display: none;
+      flex-direction: column;
+    }
+    .transfer-drawer.is-open { display: flex; }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      background: var(--solid-desktop-subtle);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--solid-desktop-primary);
+      transition: width 0.25s ease;
+    }
+
+    /* 系统托盘弹层（tray-popover） */
+    .tray-popover {
+      position: fixed;
+      top: 34px;
+      right: 16px;
+      width: 340px;
+      background: var(--solid-desktop-elevated);
+      border: 1px solid var(--solid-desktop-border-strong);
+      border-radius: 10px;
+      box-shadow: var(--solid-desktop-shadow-float);
+      z-index: 45;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .tray-popover.is-open { display: flex; }
+
+    /* OS 原生通知气泡栈 */
+    .os-toast-stack {
+      position: fixed;
+      top: 38px;
+      right: 16px;
+      width: 332px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 60;
+      pointer-events: none;
+    }
+    .os-toast {
+      pointer-events: auto;
+      background: var(--solid-desktop-elevated);
+      border: 1px solid var(--solid-desktop-border-strong);
+      border-left: 3px solid var(--solid-desktop-primary);
+      border-radius: 9px;
+      padding: 11px 12px;
+      box-shadow: var(--solid-desktop-shadow-float);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .os-toast.is-urgent { border-left-color: var(--solid-desktop-danger); }
+    .os-toast.is-success { border-left-color: var(--solid-desktop-success); }
+
+    /* 轻量页内操作反馈提示 */
+    .inline-toast {
+      position: fixed;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--solid-desktop-text-primary);
+      color: var(--solid-desktop-surface);
+      padding: 7px 14px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: var(--solid-desktop-shadow-float);
+      z-index: 70;
+      display: none;
+    }
+    .inline-toast.is-visible { display: block; }
+
+    /* ==========================================================================
+       原生 <dialog>（Spotlight 命令面板 / 6 位 PIN 锁屏 / 截屏标注 / 更新与登录）
+       ========================================================================== */
+    dialog {
+      border: none;
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      max-width: none;
+      max-height: none;
+      overflow: visible;
+    }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(3px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    /* Spotlight 命令面板 */
+    dialog.spotlight-dialog[open] {
+      width: min(620px, 92vw);
+      margin-top: 10vh;
+      background: var(--solid-desktop-elevated);
+      border: 1px solid var(--solid-desktop-border-strong);
+      border-radius: 12px;
+      box-shadow: var(--solid-desktop-shadow-win);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .spotlight-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--solid-desktop-border);
+    }
+    .spotlight-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      color: var(--solid-desktop-text-primary);
+    }
+    .spotlight-input:focus-visible { box-shadow: none; }
+    .spotlight-results {
+      max-height: 390px;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .spotlight-group-label {
+      padding: 6px 8px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--solid-desktop-text-muted);
+    }
+    .spotlight-item {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+    }
+    .spotlight-item:hover, .spotlight-item.is-selected {
+      background: var(--solid-desktop-primary-soft);
+      color: var(--solid-desktop-primary);
+    }
+    .spotlight-foot {
+      padding: 8px 14px;
+      border-top: 1px solid var(--solid-desktop-border-light);
+      background: var(--solid-desktop-rail);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--solid-desktop-text-secondary);
+    }
+
+    /* 通用标准 Modal Dialog */
+    dialog.modal-dialog[open] {
+      width: min(460px, 92vw);
+      background: var(--solid-desktop-elevated);
+      border: 1px solid var(--solid-desktop-border-strong);
+      border-radius: 12px;
+      box-shadow: var(--solid-desktop-shadow-win);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--solid-desktop-border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-head h1 { margin: 0; font-size: 15px; font-weight: 600; color: var(--solid-desktop-text-primary); }
+    .modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--solid-desktop-border-light);
+      background: var(--solid-desktop-rail);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* 全屏截屏标注覆盖窗（capture-overlay） */
+    dialog.capture-dialog[open] {
+      width: min(880px, 94vw);
+      background: #090D16;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      box-shadow: var(--solid-desktop-shadow-win);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #F8FAFC;
+    }
+    .capture-stage {
+      height: 410px;
+      position: relative;
+      background: #1E293B;
+      overflow: hidden;
+      user-select: none;
+    }
+    .capture-fake-screen {
+      position: absolute;
+      inset: 16px;
+      border-radius: 8px;
+      background: #FFFFFF;
+      color: #0F172A;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 14px;
+    }
+    .capture-selection {
+      position: absolute;
+      left: 210px;
+      top: 52px;
+      width: 560px;
+      height: 270px;
+      border: 2px solid #3B82F6;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.58);
+      background: transparent;
+    }
+    .capture-toolbar {
+      padding: 10px 14px;
+      background: #111827;
+      border-top: 1px solid rgba(226, 232, 240, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* 6 位 PIN 锁屏覆盖层 */
+    .pin-dots { display: flex; gap: 10px; justify-content: center; margin: 10px 0; }
+    .pin-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 1.5px solid var(--solid-desktop-border-strong);
+      background: transparent;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .pin-dot.is-filled { background: var(--solid-desktop-primary); border-color: var(--solid-desktop-primary); }
+
+    /* ==========================================================================
+       底部原型演进总控台 (.proto-dock)
+       ========================================================================== */
+    .proto-dock {
+      height: 44px;
+      flex: 0 0 44px;
+      background: var(--solid-desktop-surface);
+      border-top: 1px solid var(--solid-desktop-border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+      font-size: 12px;
+      z-index: 30;
+      overflow-x: auto;
+    }
+    .dock-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .dock-label { color: var(--solid-desktop-text-muted); font-size: 11px; font-weight: 600; }
+    .dock-sep { width: 1px; height: 18px; background: var(--solid-desktop-border); margin: 0 2px; }
+
+    /* 登录视图覆盖整个 App Window */
+    .login-stage {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: var(--solid-desktop-canvas);
+    }
+    .login-card {
+      width: 400px;
+      background: var(--solid-desktop-surface);
+      border: 1px solid var(--solid-desktop-border);
+      border-radius: 12px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ext-matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .ext-toggle-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--solid-desktop-border);
+      background: var(--solid-desktop-canvas);
+      cursor: pointer;
+    }
+    .ext-toggle-row:hover { border-color: var(--solid-desktop-primary); }
+
+    .empty-box {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--solid-desktop-text-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="os-stage">
+    <!-- 顶部仿真 OS 菜单栏与系统托盘 -->
+    <header class="os-menubar" aria-label="系统托盘与状态栏仿真">
+      <div class="os-menubar-left">
+        <strong style="color:var(--solid-desktop-text-primary);">Ateng Solid Desktop</strong>
+        <span id="osEnvLabel" class="mono">Tauri v2 · React 19 · @base-ui/react</span>
+        <span id="extCountBadge" class="tag tag-primary tnum">已点亮 7 / 7 扩展</span>
+      </div>
+      <div class="os-menubar-right">
+        <span id="sseStatusText" class="mono" style="font-size:11px;">SSE 已连接 (25s 心跳)</span>
+        <button type="button" class="os-tray-trigger" id="trayTriggerBtn" aria-expanded="false" aria-controls="trayPopover" title="打开系统托盘快捷弹层">
+          <svg class="brand-mark" style="width:14px;height:14px;" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M11 5H24L21 10H8L11 5Z" fill="currentColor" />
+            <path d="M9 13.5H26L23 18.5H6L9 13.5Z" fill="currentColor" fill-opacity="0.8" />
+            <path d="M7 22H28L25 27H4L7 22Z" fill="currentColor" fill-opacity="0.62" />
+          </svg>
+          <span>托盘</span>
+          <span id="trayUnreadBadge" class="tray-badge tnum">5</span>
+        </button>
+        <span class="mono" id="osClock">20:35</span>
+      </div>
+    </header>
+
+    <!-- 主窗口演示舞台 -->
+    <main class="stage-workspace">
+      <section class="app-window" aria-label="Ateng Solid Desktop 主窗口">
+        <!-- 自定义无边框标题栏 -->
+        <div class="titlebar">
+          <div class="titlebar-left">
+            <div class="mac-lights" aria-hidden="true">
+              <span class="mac-dot close" title="收起至托盘"></span>
+              <span class="mac-dot min" title="最小化"></span>
+              <span class="mac-dot max" title="缩放"></span>
+            </div>
+            <div class="brand-chip">
+              <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <path d="M11 5H24L21 10H8L11 5Z" fill="currentColor" />
+                <path d="M9 13.5H26L23 18.5H6L9 13.5Z" fill="currentColor" fill-opacity="0.8" />
+                <path d="M7 22H28L25 27H4L7 22Z" fill="currentColor" fill-opacity="0.62" />
+              </svg>
+              <span>Ateng Solid</span>
+            </div>
+            <button type="button" class="profile-pill" id="profileSwitchBtn" title="切换服务端连接配置 (Connection Profile)">
+              <span id="profileStatusDot" class="status-dot online"></span>
+              <span id="profilePillLabel" class="profile-pill-text">生产环境 · 总部 (租户 0)</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+          </div>
+
+          <div class="titlebar-center">
+            <button type="button" class="spotlight-bar" id="openSpotlightBtn" aria-label="打开全局命令面板">
+              <span style="display:inline-flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span id="spotlightPlaceholder">搜索同事、审批、笔记、文件或执行命令…</span>
+              </span>
+              <span class="kbd" id="spotlightKbd">⌘K</span>
+            </button>
+          </div>
+
+          <div class="titlebar-right">
+            <button type="button" class="tb-btn update-pill" id="updatePillBtn" title="发现新版本">v1.1.0 更新</button>
+            <button type="button" class="tb-btn" id="dndBtn" aria-pressed="false" title="切换专注免打扰模式">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+            <button type="button" class="tb-btn" id="captureQuickBtn" title="全局截屏标注 (Alt/Option+Shift+A)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>
+            </button>
+            <button type="button" class="tb-btn" id="transferBtn" aria-expanded="false" title="传输与任务中心">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span id="transferBadge" class="dot-count tnum">2</span>
+            </button>
+            <button type="button" class="tb-btn" id="lockQuickBtn" title="一键锁屏 (Cmd/Ctrl+Shift+L)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </button>
+            <div class="win-controls" aria-hidden="true">
+              <button type="button" class="win-ctrl-btn" title="最小化">─</button>
+              <button type="button" class="win-ctrl-btn" title="最大化">□</button>
+              <button type="button" class="win-ctrl-btn close" title="关闭并最小化到托盘">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 跨租户观察 / 离线模式非阻塞提示条 -->
+        <div id="contextStrip" class="context-strip" role="status">
+          <span id="contextStripText"></span>
+          <button type="button" class="btn btn-sm" id="contextStripAction">恢复默认</button>
+        </div>
+
+        <!-- 主体工作区（或独立登录舞台） -->
+        <div class="app-body" id="appBody">
+          <!-- 左侧 64px 导航轨 -->
+          <nav class="nav-rail" aria-label="主导航">
+            <div class="nav-rail-group" id="navRailMain"></div>
+            <div class="nav-rail-group" id="navRailBottom"></div>
+          </nav>
+
+          <!-- 动态视图内容区 -->
+          <div class="main-content" id="mainContent"></div>
+
+          <!-- 右侧滑出：传输与任务中心抽屉 -->
+          <aside class="transfer-drawer" id="transferDrawer" aria-label="传输与任务中心"></aside>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部原型总控台：快速演示纯内核降级、扩展开关、主题、OS 风格与原生浮窗 -->
+    <footer class="proto-dock" aria-label="原型交互总控台">
+      <div class="dock-group">
+        <span class="dock-label">形态</span>
+        <button type="button" class="btn btn-sm btn-primary" id="presetFullBtn">全扩展点亮 (7)</button>
+        <button type="button" class="btn btn-sm" id="presetCoreBtn">纯内核零扩展 (0)</button>
+        <button type="button" class="btn btn-sm" id="openExtMatrixBtn">单项扩展裁剪…</button>
+      </div>
+      <span class="dock-sep"></span>
+      <div class="dock-group">
+        <span class="dock-label">外观</span>
+        <button type="button" class="btn btn-sm" id="toggleThemeBtn">切换深色</button>
+        <button type="button" class="btn btn-sm" id="toggleOsBtn">外观: macOS</button>
+        <button type="button" class="btn btn-sm" id="toggleOfflineBtn">网络: 在线</button>
+      </div>
+      <span class="dock-sep"></span>
+      <div class="dock-group">
+        <span class="dock-label">原生浮窗演示</span>
+        <button type="button" class="btn btn-sm" id="dockSpotlightBtn">⌘K 命令面板</button>
+        <button type="button" class="btn btn-sm" id="dockTrayBtn">托盘弹层</button>
+        <button type="button" class="btn btn-sm" id="dockNotifyBtn">推系统通知</button>
+        <button type="button" class="btn btn-sm" id="dockCaptureBtn">截屏标注</button>
+        <button type="button" class="btn btn-sm" id="dockLockBtn">PIN 锁屏</button>
+        <button type="button" class="btn btn-sm" id="dockLoginBtn">登录页</button>
+        <button type="button" class="btn btn-sm btn-danger" id="dockWipeBtn">模拟远程擦除</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 系统托盘贴靠弹层 -->
+  <div id="trayPopover" class="tray-popover" role="region" aria-label="系统托盘快捷弹层"></div>
+
+  <!-- 原生系统通知气泡容器 -->
+  <div id="osToastStack" class="os-toast-stack" aria-live="polite"></div>
+
+  <!-- 页内反馈条 -->
+  <div id="inlineToast" class="inline-toast" role="status" aria-live="polite"></div>
+
+  <!-- 1. 全局快捷键命令面板 (<dialog>) -->
+  <dialog id="spotlightDialog" class="spotlight-dialog" closedby="any" aria-label="全局命令面板">
+    <div class="spotlight-input-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--solid-desktop-primary);flex-shrink:0;" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="search" id="spotlightInput" class="spotlight-input" placeholder="输入同事、审批、便签、剪贴板或命令动作…" autocomplete="off" autofocus />
+      <span class="kbd">ESC</span>
+    </div>
+    <div id="spotlightResults" class="spotlight-results" role="listbox"></div>
+    <div class="spotlight-foot">
+      <span id="spotlightScopeHint">聚合范围：纯内核动作 + 剪贴板 + 已启用服务端扩展</span>
+      <span><span class="kbd">↑</span> <span class="kbd">↓</span> 导航 · <span class="kbd">↵</span> 执行</span>
+    </div>
+  </dialog>
+
+  <!-- 2. 截屏选区与标注覆盖窗 (<dialog>) -->
+  <dialog id="captureDialog" class="capture-dialog" closedby="any" aria-labelledby="captureTitle">
+    <div class="capture-stage">
+      <div class="capture-fake-screen" aria-hidden="true">
+        <div style="border-right:1px solid #E2E8F0;padding-right:12px;">
+          <div style="font-weight:700;color:#1D4ED8;margin-bottom:10px;">Q4 预算审批表</div>
+          <div style="font-size:11px;color:#475569;margin-bottom:6px;">成本中心：研发基础架构</div>
+          <div style="font-size:11px;color:#475569;margin-bottom:6px;">申请金额：¥ 48,600.00</div>
+          <div style="font-size:11px;color:#047857;font-weight:600;">状态：待二级主管确认</div>
+        </div>
+        <div>
+          <div style="font-weight:600;margin-bottom:8px;">服务器扩容明细与采购报价</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;">
+            <div style="padding:8px;border:1px solid #E2E8F0;border-radius:6px;">华东一区计算节点 × 4<br><strong>¥ 32,000.00</strong></div>
+            <div style="padding:8px;border:1px solid #E2E8F0;border-radius:6px;">对象存储包年增量<br><strong>¥ 16,600.00</strong></div>
+          </div>
+          <div id="captureAnnotPreview" style="margin-top:12px;font-size:11px;color:#DC2626;font-weight:600;"></div>
+        </div>
+      </div>
+      <div class="capture-selection" id="captureSelection">
+        <div style="position:absolute;top:-24px;left:0;background:#1D4ED8;color:#fff;font-size:11px;padding:2px 7px;border-radius:4px;" class="mono">560 × 270 px · xcap 冻结帧</div>
+        <div id="captureOverlayMarks" style="position:absolute;inset:0;pointer-events:none;"></div>
+      </div>
+    </div>
+    <div class="capture-toolbar">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <strong id="captureTitle" style="font-size:12px;margin-right:4px;">截屏选区标注</strong>
+        <button type="button" class="btn btn-sm" style="background:#1E293B;color:#F8FAFC;border-color:#334155;" data-annot="rect">矩形框</button>
+        <button type="button" class="btn btn-sm" style="background:#1E293B;color:#F8FAFC;border-color:#334155;" data-annot="arrow">红箭头</button>
+        <button type="button" class="btn btn-sm" style="background:#1E293B;color:#F8FAFC;border-color:#334155;" data-annot="mosaic">敏感打码</button>
+        <button type="button" class="btn btn-sm" style="background:#1E293B;color:#F8FAFC;border-color:#334155;" data-annot="clear">撤销标注</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="btn btn-sm" style="background:#1E293B;color:#F8FAFC;border-color:#334155;" id="captureSavePngBtn">另存 PNG</button>
+        <button type="button" class="btn btn-sm btn-primary" id="captureCopyBtn">复制进剪贴板</button>
+        <button type="button" class="btn btn-sm btn-primary" id="captureUploadShareBtn">一键快传并复制外链</button>
+        <button type="button" class="btn btn-sm" style="background:transparent;color:#94A3B8;border-color:#334155;" id="captureCancelBtn">取消</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 3. 6 位本地 PIN 锁屏 (<dialog>) -->
+  <dialog id="lockDialog" class="modal-dialog" closedby="none" aria-labelledby="lockTitle">
+    <div class="modal-head">
+      <h1 id="lockTitle">工作台已锁定</h1>
+      <span class="tag tag-primary">本机 Keychain 离线校验</span>
+    </div>
+    <form class="modal-body" id="pinUnlockForm">
+      <div style="text-align:center;">
+        <div style="font-weight:600;font-size:14px;color:var(--solid-desktop-text-primary);">陈默 (chenmo)</div>
+        <div style="font-size:12px;color:var(--solid-desktop-text-secondary);margin-top:2px;" id="lockProfileMeta">生产环境 · 总部 · 离线 PIN 演示码：123456</div>
+      </div>
+      <div class="pin-dots" id="pinDots">
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      </div>
+      <label for="pinInput" style="font-size:12px;color:var(--solid-desktop-text-secondary);">输入 6 位快捷解锁 PIN（离线断网可用）</label>
+      <input type="password" id="pinInput" class="input mono" maxlength="6" inputmode="numeric" placeholder="请输入 6 位数字（默认 123456）" autocomplete="off" autofocus />
+      <div id="pinError" style="font-size:12px;color:var(--solid-desktop-danger);min-height:18px;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <button type="button" class="btn btn-ghost btn-sm" id="pinReloginBtn">忘记 PIN？重新登录并重置</button>
+        <button type="submit" class="btn btn-primary">解锁工作台</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 4. 单项扩展裁剪矩阵与环境切换 / 更新通用弹窗 (<dialog>) -->
+  <dialog id="genericDialog" class="modal-dialog" closedby="any" aria-labelledby="genericDialogTitle">
+    <div class="modal-head">
+      <h1 id="genericDialogTitle">配置</h1>
+      <button type="button" class="tb-btn" id="genericDialogClose" aria-label="关闭弹窗">✕</button>
+    </div>
+    <div class="modal-body" id="genericDialogBody"></div>
+    <div class="modal-foot" id="genericDialogFoot"></div>
+  </dialog>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ========================================================================
+         1. 内存状态模型（对齐 #396 / #397 / #398 全部架构决议）
+         ======================================================================== */
+      const PROFILES = [
+        { id: 'prod-0', name: '生产环境 · 总部', baseUrl: 'https://api.solid.example.com', webUrl: 'https://admin.solid.example.com', tenantId: '0', tenantName: '平台默认租户 (000000)', vault: 'vault_prod0_t0_u1001.db' },
+        { id: 'prod-10002', name: '生产环境 · 星辰科技', baseUrl: 'https://api.solid.example.com', webUrl: 'https://admin.solid.example.com', tenantId: '10002', tenantName: '星辰智能科技 (100002)', vault: 'vault_prod_t10002_u1001.db' },
+        { id: 'staging', name: '本地联调 · 28100', baseUrl: 'http://127.0.0.1:28100', webUrl: 'http://localhost:28000', tenantId: '0', tenantName: '平台默认租户 (000000)', vault: 'vault_local_t0_u1001.db' }
+      ];
+
+      const EXT_META = [
+        { id: 'desktop', name: 'ext-desktop', label: '桌面版本发布与终端信任', desc: 'Tauri 签名自动更新清单 + 终端台账 + 129010 远程擦除' },
+        { id: 'workspace', name: 'ext-workspace', label: '效率空间、通讯录与聚合检索', desc: 'Local-First 便签/待办/片段双向同步 + 同事卡 + Cmd+K 聚合' },
+        { id: 'notice', name: 'ext-notice', label: '实时通知收件箱 (SSE)', desc: 'Rust 单点 SSE 推送 + 离线游标补拉 + 专注免打扰' },
+        { id: 'workflow', name: 'ext-workflow', label: '审批速办工作台', desc: '待办/已办/抄送双栏速办 + 附件本机直开 + 快捷批量同意' },
+        { id: 'file', name: 'ext-file', label: '个人快传库与受控外链', desc: '500MB 分片断点续传 + SHA-256 秒传 + 截屏快传外链分享' },
+        { id: 'document', name: 'ext-document', label: '文档套打与本机 PDF 打印', desc: '模板打印预设 + PDF 治理 + CUPS/GDI 选打印机直打审计' },
+        { id: 'task-center', name: 'ext-task-center', label: '异步导出任务管理', desc: '万级导入导出进度聚合 + 任务终态实时弹窗 + 本地打开产物' }
+      ];
+
+      const state = {
+        theme: 'light',
+        osStyle: 'macos',
+        offline: false,
+        dnd: false,
+        loggedIn: true,
+        profileId: 'prod-0',
+        activeView: 'home',
+        transferOpen: false,
+        trayOpen: false,
+        ext: {
+          desktop: true,
+          workspace: true,
+          notice: true,
+          workflow: true,
+          file: true,
+          document: true,
+          'task-center': true
+        },
+        syncSeq: 4821,
+        pendingOfflineEdits: 0,
+        activeNoticeId: 'n1',
+        noticeFilter: 'all',
+        activeWorkflowTab: 'todo',
+        activeWorkflowId: 'wf1',
+        selectedBatchWfIds: ['wf1', 'wf2'],
+        activeWorkspaceTab: 'notes',
+        activeNoteId: 'note1',
+        noteSearch: '',
+        activeDeptId: 'all',
+        activeFileTab: 'my',
+        activeDocId: 'doc1',
+        docWatermark: true,
+        docSeal: true,
+        selectedPrinter: 'HP LaserJet Pro MFP M428fdw (办公区 3F)',
+        clipFilter: 'all',
+        clipSearch: '',
+        clipMonitoring: true,
+        activeSettingTab: 'general',
+        captureMarks: [],
+        spotlightIndex: 0,
+        spotlightItems: []
+      };
+
+      const DB = {
+        notices: [
+          { id: 'n1', level: 'URGENT', type: '审批待办', title: '华东一区计算节点扩容采购审批待您处理', body: '申请人林云提交了《Q4 研发基础设施扩容采购单》（¥48,600.00），已由一级主管通过，等待您的二级复核。', time: '2 分钟前', read: false, targetView: 'workflow', targetId: 'wf1' },
+          { id: 'n2', level: 'NORMAL', type: '任务完成', title: '异步导出任务《12 月员工组织架构与权限台账.xlsx》已完成', body: '共导出 4,280 行脱敏记录，产物已通过 5 分钟短链就绪，点击可直接下载到本机默认目录。', time: '14 分钟前', read: false, targetView: 'transfer', targetId: 't1' },
+          { id: 'n3', level: 'NORMAL', type: '系统公告', title: '本周六 02:00 进行 PostgreSQL 18 例行只读索引维护', body: '维护窗口约 15 分钟，桌面端 Local-First 便签与待办支持断网照常读写，恢复后自动增量同步。', time: '今天 16:20', read: false, targetView: null },
+          { id: 'n4', level: 'NORMAL', type: '审批抄送', title: '抄送：星辰智能科技季度 SLA 续约合同已归档', body: '该流程已办结，可在文档工具箱直接套打或打印归档联。', time: '昨天 18:05', read: true, targetView: 'document', targetId: 'doc1' }
+        ],
+        workflows: [
+          { id: 'wf1', tab: 'todo', code: 'WF-20261229-018', title: '华东一区计算节点扩容采购申请', applicant: '林云 · 研发中心', amount: '¥ 48,600.00', time: '今天 20:18', urgent: true, simpleBatchable: true, summary: '因多端业务并发增长，申请扩容 4 台 16C32G 生产节点与对象存储包年增量包，已核对年度预算余额充足。', attachments: [{ name: 'Q4_扩容架构评估与报价单.pdf', size: '2.4 MB' }, { name: '硬件成本分摊表.xlsx', size: '310 KB' }], timeline: ['19:45 林云 发起申请', '20:12 张伟（部门主管）同意：预算匹配，建议尽快审批', '当前节点：陈默（复核审批）'] },
+          { id: 'wf2', tab: 'todo', code: 'WF-20261229-015', title: '开源组件合规清单季度备案确认', applicant: '周敏 · 安全合规部', amount: '无金额', time: '今天 18:40', urgent: false, simpleBatchable: true, summary: '本季度新增 Apache-2.0 / MIT 依赖 12 项，无 GPL 传染风险，请各端负责人快捷确认。', attachments: [{ name: '2026Q4_SBOM_Audit.pdf', size: '1.1 MB' }], timeline: ['18:30 周敏 发起备案', '当前节点：陈默（会签确认）'] },
+          { id: 'wf3', tab: 'todo', code: 'WF-20261229-009', title: '新入职研发高权限堡垒机申请（含自定义审批表单）', applicant: '赵航 · 平台运维', amount: '含必填评估项', time: '今天 15:10', urgent: false, simpleBatchable: false, summary: '该节点包含必填安全评估字段，不可快捷批量同意，需在详情审阅后逐项提交。', attachments: [], timeline: ['15:05 赵航 发起', '当前节点：陈默（需填评估项）'] },
+          { id: 'wf4', tab: 'done', code: 'WF-20261228-041', title: '桌面端 macOS Developer ID 证书续费', applicant: '陈默 · 研发中心', amount: '¥ 728.00', time: '昨天 14:22', urgent: false, simpleBatchable: false, summary: '已审批通过并完成财务打款。', attachments: [], timeline: ['昨天 10:00 发起', '昨天 14:22 已办结'] },
+          { id: 'wf5', tab: 'cc', code: 'WF-20261228-033', title: '星辰智能科技季度 SLA 续约归档', applicant: '许晴 · 客户成功部', amount: '¥ 120,000.00', time: '昨天 18:05', urgent: false, simpleBatchable: false, summary: '合同已用印归档，抄送技术负责人知悉交付保障等级。', attachments: [{ name: '星辰SLA续约协议_盖章版.pdf', size: '4.8 MB' }], timeline: ['昨天 18:05 归档抄送'] }
+        ],
+        notes: [
+          { id: 'note1', title: '桌面端第五阶段架构要点速记', version: 4, updatedAt: '2026-12-29 20:15', conflict: false, content: '# Ateng Solid Desktop 核心边界\n\n1. Tauri v2 + React 19 + shadcn/ui (@base-ui/react)，永久豁免 ateng-ui。\n2. 全部 REST 与 ext-notice SSE 走 Rust 原生 HTTP（rustls-tls-native-roots），零 CORS 摩擦。\n3. 本地 SQLite (rusqlite + WAL + FTS5) 按 (profile, tenant, user) 物理隔离，支持 129010 远程擦除。\n4. 长文本便签离线并发修改时自动保留本地冲突副本，绝不静默丢字。' },
+          { id: 'note2', title: '周五全端发版锁版核对清单', version: 2, updatedAt: '2026-12-29 17:40', conflict: false, content: '- 核查 ateng-boot B97/B98 与 ateng-cloud C27 进度\n- 校验五仓 sync-rules / check-rules 零漂移\n- 确认 GitHub Actions macOS Notarization Secrets 就绪' }
+        ],
+        todos: [
+          { id: 'td1', status: 'todo', priority: '高', title: '评审第五阶段桌面端交互原型 (#399)', due: '今天 22:00' },
+          { id: 'td2', status: 'doing', priority: '中', title: '核对 ext-desktop 签名更新清单 JSON 契约', due: '明天 12:00' },
+          { id: 'td3', status: 'todo', priority: '低', title: '整理 Windows MSVC Build Tools 安装指南', due: '本周四' },
+          { id: 'td4', status: 'done', priority: '中', title: '拍板 React 19 与三层本地持久化架构 (#396)', due: '已完成' }
+        ],
+        snippets: [
+          { id: 'sn1', title: '全工作区规约同步命令', kind: '命令', value: 'bash scripts/workspace.sh sync-rules && bash scripts/workspace.sh check-rules' },
+          { id: 'sn2', title: '审批通过标准回复', kind: '话术', value: '已核对预算与架构合规性，同意按计划推进，请同步归档交付凭证。' },
+          { id: 'sn3', title: '生产网关健康检查地址', kind: '链接', value: 'https://api.solid.example.com/actuator/health' }
+        ],
+        contacts: [
+          { id: 'c1', name: '林云', dept: '研发中心 / 架构组', deptId: '101', post: '资深研发工程师', phone: '138****4210', email: 'l***@ateng.dev', status: '在线 · Desktop' },
+          { id: 'c2', name: '张伟', dept: '研发中心', deptId: '101', post: '技术总监', phone: '139****8831', email: 'z***@ateng.dev', status: '在线 · Web' },
+          { id: 'c3', name: '周敏', dept: '安全合规部', deptId: '103', post: '安全合规专家', phone: '136****9102', email: 'zh***@ateng.dev', status: '在线 · Desktop' },
+          { id: 'c4', name: '许晴', dept: '客户成功部', deptId: '104', post: '大客户经理', phone: '135****6044', email: 'x***@ateng.dev', status: '离线' }
+        ],
+        myFiles: [
+          { id: 'f1', name: 'Q4_架构评审白板标注.png', source: '截屏快传', size: '428 KB', sha256: '8f3c...9a12', time: '今天 19:52', mode: '秒传命中' },
+          { id: 'f2', name: 'ateng-solid-release-notes-v1.1.pdf', source: '拖拽上传', size: '18.6 MB', sha256: '3b1d...4e77', time: '今天 16:15', mode: 'S3 直传' },
+          { id: 'f3', name: '压测火焰图归档_20261229.tar.gz', source: '断点续传', size: '246.0 MB', sha256: '9c04...7f2b', time: '昨天 21:08', mode: '分片 50/50' }
+        ],
+        shares: [
+          { id: 'sh1', file: 'Q4_架构评审白板标注.png', code: 's/K9m2Qx', pwd: '4829', expires: '2026-12-31 20:00', downloads: '3 / 20', active: true },
+          { id: 'sh2', file: 'ateng-solid-release-notes-v1.1.pdf', code: 's/R7p4Wn', pwd: '无提取码', expires: '2027-01-05 18:00', downloads: '12 / 50', active: true }
+        ],
+        docs: [
+          { id: 'doc1', name: '采购审批归档凭证（标准 A4 套打）', code: 'TPL_PURCHASE_ARCHIVE', paper: 'A4 纵向 · 边距 12mm · 默认 2 份', printCount: 3, lastPrinted: '今天 15:20', title: '研发中心采购审批归档联', fields: [['单据编号', 'WF-20261229-018'], ['申请部门', '研发中心 / 架构组'], ['核定金额', '¥ 48,600.00'], ['审批结论', '二级主管复核通过']] },
+          { id: 'doc2', name: '设备领用与安全保密回执单', code: 'TPL_ASSET_RECEIPT', paper: 'A5 横向 · 边距 8mm · 默认 1 份', printCount: 1, lastPrinted: '昨天 11:05', title: '企业终端设备领用回执', fields: [['终端指纹', 'DEV-MAC-8A92F1'], ['领用人员', '陈默 (chenmo)'], ['安全策略', '已启用 Keychain 与远程擦除'], ['归属租户', '平台默认租户 (000000)']] }
+        ],
+        clipboard: [
+          { id: 'cb1', kind: 'code', pinned: true, title: 'rustls-tls-native-roots Cargo 特性配置', content: 'tauri-plugin-http = { version = "2.10", features = ["rustls-tls-native-roots", "system-proxy"] }', time: '3 分钟前' },
+          { id: 'cb2', kind: 'text', pinned: false, title: '审批复核意见', content: '已核对预算与 SLA 指标，同意按期扩容上线。', time: '18 分钟前' },
+          { id: 'cb3', kind: 'image', pinned: false, title: '[图片] 选区截屏 520×256 px (PNG · 142 KB)', content: '本地剪贴板原生 RGBA 位图（仅存本机 SQLite，绝不上云）', time: '今天 18:04' },
+          { id: 'cb4', kind: 'text', pinned: false, title: '本地调试后端地址', content: 'http://127.0.0.1:28100/admin/auth/login-config', time: '今天 14:30' }
+        ],
+        transfers: [
+          { id: 'tr1', kind: 'file', name: '压测全量日志包_20261229.zip', size: '312 MB', progress: 68, status: 'paused', detail: '分片 43 / 63 · 支持断网后一键断点续传' },
+          { id: 'tr2', kind: 'task', name: '12 月员工组织架构与权限台账.xlsx', size: '1.8 MB', progress: 100, status: 'done', detail: 'ext-task-center 异步导出已完成 · 5 分钟短链就绪' }
+        ],
+        sessions: [
+          { id: 's1', device: 'DESKTOP', os: 'macOS 15.2 (Apple M3)', deviceId: 'DEV-MAC-8A92F1', version: 'v1.0.0', ip: '10.12.8.41', active: '刚刚', current: true, trusted: true },
+          { id: 's2', device: 'WEB', os: 'Chrome 135 · macOS', deviceId: '—', version: 'admin-web', ip: '10.12.8.41', active: '6 分钟前', current: false, trusted: true },
+          { id: 's3', device: 'DESKTOP', os: 'Windows 11 x64 (办公室工位)', deviceId: 'DEV-WIN-3C41B9', version: 'v1.0.0', ip: '10.12.9.108', active: '昨天 18:45', current: false, trusted: true }
+        ],
+        bookmarks: [
+          { id: 'bm1', title: 'Web · 用户与权限', path: '/system/user' },
+          { id: 'bm2', title: 'Web · 流程设计器', path: '/ext/workflow/model' },
+          { id: 'bm3', title: 'Web · 在线会话治理', path: '/system/online' }
+        ]
+      };
+
+      const el = (id) => document.getElementById(id);
+
+      function getActiveProfile() {
+        return PROFILES.find((p) => p.id === state.profileId) || PROFILES[0];
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const box = el('inlineToast');
+        box.textContent = msg;
+        box.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.remove('is-visible'), 2600);
+      }
+
+      function pushOsNotification({ title, body, level = 'NORMAL', onClick }) {
+        if (state.dnd && level !== 'URGENT') {
+          showToast('当前处于专注免打扰模式：普通通知已静默写入收件箱与托盘计数');
+          return;
+        }
+        const stack = el('osToastStack');
+        const card = document.createElement('div');
+        card.className = 'os-toast' + (level === 'URGENT' ? ' is-urgent' : level === 'SUCCESS' ? ' is-success' : '');
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:12px;color:var(--solid-desktop-text-primary);">${escapeHtml(title)}</strong>
+            <span class="tag ${level === 'URGENT' ? 'tag-danger' : 'tag-primary'}">${level === 'URGENT' ? '穿透免打扰' : 'OS 原生通知'}</span>
+          </div>
+          <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">${escapeHtml(body)}</div>
+        `;
+        card.addEventListener('click', () => {
+          card.remove();
+          if (typeof onClick === 'function') onClick();
+        });
+        stack.appendChild(card);
+        setTimeout(() => card.remove(), 5200);
+      }
+
+      function getEnabledExtCount() {
+        return Object.values(state.ext).filter(Boolean).length;
+      }
+
+      function ensureValidActiveView() {
+        const viewExtMap = {
+          notice: 'notice',
+          workflow: 'workflow',
+          workspace: 'workspace',
+          file: 'file',
+          document: 'document'
+        };
+        const reqExt = viewExtMap[state.activeView];
+        if (reqExt && !state.ext[reqExt]) {
+          state.activeView = 'home';
+        }
+      }
+
+      /* ========================================================================
+         2. 渲染主壳（标题栏、导航轨、上下文提示条、托盘弹层与传输抽屉）
+         ======================================================================== */
+      function renderChrome() {
+        const profile = getActiveProfile();
+        const enabledCount = getEnabledExtCount();
+        document.documentElement.dataset.theme = state.theme;
+        document.documentElement.dataset.os = state.osStyle;
+
+        el('extCountBadge').textContent = enabledCount === 0
+          ? '纯内核零扩展态 (0 / 7)'
+          : `已点亮 ${enabledCount} / 7 扩展`;
+        el('extCountBadge').className = 'tag tnum ' + (enabledCount === 0 ? 'tag-warning' : 'tag-primary');
+
+        el('profilePillLabel').textContent = `${profile.name} (租户 ${profile.tenantId})`;
+        el('profileStatusDot').className = 'status-dot ' + (state.offline ? 'offline' : 'online');
+        el('spotlightKbd').textContent = state.osStyle === 'macos' ? '⌘K' : 'Ctrl+K';
+        el('spotlightPlaceholder').textContent = state.ext.workspace
+          ? '搜索同事、审批、笔记、文件或执行命令…'
+          : '纯内核命令面板：搜索动作、本地书签或剪贴板…';
+
+        // 更新提示胶囊仅在 ext-desktop 开启时显示
+        el('updatePillBtn').style.display = state.ext.desktop ? 'inline-flex' : 'none';
+
+        // 传输与任务中心仅在 ext-file 或 ext-task-center 任一开启时显示
+        const hasTransfer = state.ext.file || state.ext['task-center'];
+        el('transferBtn').style.display = hasTransfer ? 'inline-flex' : 'none';
+        if (!hasTransfer) state.transferOpen = false;
+        const visibleTransfers = DB.transfers.filter((t) => (t.kind === 'file' ? state.ext.file : state.ext['task-center']));
+        const badgeEl = el('transferBadge');
+        badgeEl.textContent = String(visibleTransfers.length);
+        badgeEl.style.display = visibleTransfers.length > 0 ? 'inline-flex' : 'none';
+
+        // 免打扰状态
+        el('dndBtn').classList.toggle('is-active', state.dnd);
+        el('dndBtn').setAttribute('aria-pressed', String(state.dnd));
+
+        // SSE 状态文案
+        if (!state.ext.notice) {
+          el('sseStatusText').textContent = 'SSE 未启用 (ext-notice 关闭)';
+        } else if (state.offline) {
+          el('sseStatusText').textContent = '离线模式 · 退避重连等待中';
+        } else {
+          el('sseStatusText').textContent = 'Rust SSE 已连 (25s 心跳)';
+        }
+
+        // 托盘未读总数（通知未读 + 审批待办）
+        const unreadNotice = state.ext.notice ? DB.notices.filter((n) => !n.read).length : 0;
+        const todoWf = state.ext.workflow ? DB.workflows.filter((w) => w.tab === 'todo').length : 0;
+        const totalBadge = unreadNotice + todoWf;
+        const trayBadge = el('trayUnreadBadge');
+        trayBadge.textContent = String(totalBadge);
+        trayBadge.style.display = totalBadge > 0 ? 'inline-flex' : 'none';
+        trayBadge.classList.toggle('is-muted', state.dnd);
+
+        // 跨租户或离线提示细条
+        const strip = el('contextStrip');
+        if (state.offline) {
+          strip.classList.add('is-visible');
+          el('contextStripText').innerHTML = `<strong>当前处于离线模式</strong>：本地隔离库 <span class="mono">${escapeHtml(profile.vault)}</span> 照常读写，待同步变更 <strong class="tnum">${state.pendingOfflineEdits}</strong> 条，联网后自动执行增量同步。`;
+          el('contextStripAction').textContent = '立即恢复联网并同步';
+        } else if (profile.tenantId !== '0') {
+          strip.classList.add('is-visible');
+          el('contextStripText').innerHTML = `<strong>跨租户隔离会话</strong>：当前工作于 <strong>${escapeHtml(profile.tenantName)}</strong>，本地隔离库 <span class="mono">${escapeHtml(profile.vault)}</span> 与平台租户物理分库。`;
+          el('contextStripAction').textContent = '切回总部 (租户 0)';
+        } else {
+          strip.classList.remove('is-visible');
+        }
+
+        // 底部总控按钮高亮
+        el('presetFullBtn').className = 'btn btn-sm' + (enabledCount === 7 ? ' btn-primary' : '');
+        el('presetCoreBtn').className = 'btn btn-sm' + (enabledCount === 0 ? ' btn-primary' : '');
+        el('toggleThemeBtn').textContent = state.theme === 'light' ? '切换深色' : '切换浅色';
+        el('toggleOsBtn').textContent = state.osStyle === 'macos' ? '外观: macOS' : '外观: Windows';
+        el('toggleOfflineBtn').textContent = state.offline ? '网络: 离线' : '网络: 在线';
+        el('dockLoginBtn').textContent = state.loggedIn ? '登录页' : '返回主工作台';
+      }
+
+      function renderNavRail() {
+        const unreadNotice = DB.notices.filter((n) => !n.read).length;
+        const todoWf = DB.workflows.filter((w) => w.tab === 'todo').length;
+
+        const items = [
+          { id: 'home', label: '聚焦', key: '1', show: true, icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>' },
+          { id: 'notice', label: '收件箱', key: '2', show: state.ext.notice, badge: unreadNotice, icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>' },
+          { id: 'workflow', label: '审批', key: '3', show: state.ext.workflow, badge: todoWf, badgePrimary: true, icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' },
+          { id: 'workspace', label: '空间', key: '4', show: state.ext.workspace, icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>' },
+          { id: 'file', label: '快传', key: '5', show: state.ext.file, icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>' },
+          { id: 'document', label: '文档', key: '6', show: state.ext.document, icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>' },
+          { id: 'clipboard', label: '剪贴板', key: '7', show: true, icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>' }
+        ];
+
+        const mainRail = el('navRailMain');
+        mainRail.innerHTML = items.filter((i) => i.show).map((item) => `
+          <button type="button" class="rail-item ${state.activeView === item.id ? 'is-active' : ''}" data-nav="${item.id}" title="${item.label} (Cmd/Ctrl+${item.key})" aria-label="${item.label}">
+            ${item.icon}
+            <span class="rail-label">${item.label}</span>
+            ${item.badge ? `<span class="rail-badge tnum ${item.badgePrimary ? 'is-primary' : ''}">${item.badge}</span>` : ''}
+          </button>
+        `).join('');
+
+        el('navRailBottom').innerHTML = `
+          <div class="rail-divider"></div>
+          <button type="button" class="rail-item" id="openWebAdminRailBtn" title="调用系统浏览器直达 Web 管理后台" aria-label="直达 Web 后台">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span class="rail-label">Web后台</span>
+          </button>
+          <button type="button" class="rail-item ${state.activeView === 'settings' ? 'is-active' : ''}" data-nav="settings" title="系统设置 (Cmd/Ctrl+,)" aria-label="系统设置">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
+            <span class="rail-label">设置</span>
+          </button>
+        `;
+      }
+
+      /* ========================================================================
+         3. 各业务视图渲染（严格对齐纯内核与 7 项扩展裁剪边界）
+         ======================================================================== */
+      function renderMainView() {
+        const appBody = el('appBody');
+        if (!state.loggedIn) {
+          renderLoginStage();
+          return;
+        }
+        // 确保主壳 DOM 存在
+        if (!el('navRailMain')) {
+          appBody.innerHTML = `
+            <nav class="nav-rail" aria-label="主导航">
+              <div class="nav-rail-group" id="navRailMain"></div>
+              <div class="nav-rail-group" id="navRailBottom"></div>
+            </nav>
+            <div class="main-content" id="mainContent"></div>
+            <aside class="transfer-drawer" id="transferDrawer" aria-label="传输与任务中心"></aside>
+          `;
+        }
+        renderNavRail();
+        const container = el('mainContent');
+        switch (state.activeView) {
+          case 'home': renderHomeView(container); break;
+          case 'notice': renderNoticeView(container); break;
+          case 'workflow': renderWorkflowView(container); break;
+          case 'workspace': renderWorkspaceView(container); break;
+          case 'file': renderFileView(container); break;
+          case 'document': renderDocumentView(container); break;
+          case 'clipboard': renderClipboardView(container); break;
+          case 'settings': renderSettingsView(container); break;
+          default: renderHomeView(container);
+        }
+        renderTransferDrawer();
+        renderTrayPopover();
+      }
+
+      function renderLoginStage() {
+        const profile = getActiveProfile();
+        el('appBody').innerHTML = `
+          <div class="login-stage">
+            <div class="login-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div class="brand-chip" style="font-size:15px;">
+                  <svg class="brand-mark" style="width:22px;height:22px;" viewBox="0 0 32 32" fill="none">
+                    <path d="M11 5H24L21 10H8L11 5Z" fill="currentColor" />
+                    <path d="M9 13.5H26L23 18.5H6L9 13.5Z" fill="currentColor" fill-opacity="0.8" />
+                    <path d="M7 22H28L25 27H4L7 22Z" fill="currentColor" fill-opacity="0.62" />
+                  </svg>
+                  <span>Ateng Solid Desktop</span>
+                </div>
+                <span class="tag tag-primary mono">DESKTOP · 7d</span>
+              </div>
+              <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">
+                连接目标：<strong style="color:var(--solid-desktop-text-primary);">${escapeHtml(profile.name)}</strong>（<span class="mono">${escapeHtml(profile.baseUrl)}</span>）
+              </div>
+              <form id="desktopLoginForm" style="display:flex;flex-direction:column;gap:10px;">
+                <div>
+                  <label for="loginUser" style="display:block;font-size:12px;margin-bottom:4px;">员工账号 (sys_user)</label>
+                  <input id="loginUser" class="input" value="chenmo" />
+                </div>
+                <div>
+                  <label for="loginPwd" style="display:block;font-size:12px;margin-bottom:4px;">登录密码（支持动态切换 OTP / MFA 二阶段）</label>
+                  <input id="loginPwd" type="password" class="input" value="Ateng@2026" />
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--solid-desktop-text-secondary);">
+                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" checked /> 保存凭证至系统 Keychain
+                  </label>
+                  <span class="mono">X-Client-Device: DESKTOP</span>
+                </div>
+                <button type="submit" class="btn btn-primary" style="height:34px;margin-top:4px;">登录桌面工作台</button>
+              </form>
+              <div style="display:flex;align-items:center;gap:8px;color:var(--solid-desktop-text-muted);font-size:11px;">
+                <span style="flex:1;height:1px;background:var(--solid-desktop-border);"></span>
+                <span>或免输密企业单点登录</span>
+                <span style="flex:1;height:1px;background:var(--solid-desktop-border);"></span>
+              </div>
+              <button type="button" class="btn" style="height:34px;" id="ssoDeepLinkLoginBtn">通过系统浏览器企业 SSO 登录 (PKCE · solid-desktop://)</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderHomeView(container) {
+        const profile = getActiveProfile();
+        const enabledCount = getEnabledExtCount();
+        const todoWf = DB.workflows.filter((w) => w.tab === 'todo');
+        const unreadNotices = DB.notices.filter((n) => !n.read);
+        const pendingTodos = DB.todos.filter((t) => t.status !== 'done');
+
+        container.innerHTML = `
+          <div class="view-scroll">
+            <div class="view-header">
+              <div>
+                <h1 class="view-title">晚上好，陈默</h1>
+                <p class="view-subtitle">当前连接 <span class="mono">${escapeHtml(profile.baseUrl)}</span> · 本地隔离库 <span class="mono">${escapeHtml(profile.vault)}</span></p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn" data-action="open-capture">截屏标注</button>
+                <button type="button" class="btn btn-primary" data-action="open-spotlight">呼出命令面板</button>
+              </div>
+            </div>
+
+            <div class="home-grid">
+              <!-- 纯内核常驻快捷动作条 -->
+              <div class="card col-12">
+                <div class="card-head">
+                  <h2 class="card-title">高频原生动作与 Web 后台直达</h2>
+                  <span class="tag">${enabledCount === 0 ? '纯内核零扩展自适应收敛态' : `当前已挂载 ${enabledCount} 项后端扩展切片`}</span>
+                </div>
+                <div class="quick-action-grid">
+                  <button type="button" class="quick-tile" data-action="open-capture">
+                    <span class="quick-tile-title">全局截屏与选区标注</span>
+                    <span class="quick-tile-sub">${state.ext.file ? '支持标注后一键快传拿外链' : '纯本地复制剪贴板 / 另存 PNG'}</span>
+                  </button>
+                  <button type="button" class="quick-tile" data-nav="clipboard">
+                    <span class="quick-tile-title">本地剪贴板历史 (${DB.clipboard.length})</span>
+                    <span class="quick-tile-sub">rusqlite FTS5 秒搜 · 严禁上云</span>
+                  </button>
+                  <button type="button" class="quick-tile" data-action="open-lock">
+                    <span class="quick-tile-title">6 位本机 PIN 快捷锁屏</span>
+                    <span class="quick-tile-sub">离线断网可解 · 防离席窥屏</span>
+                  </button>
+                  ${DB.bookmarks.map((bm) => `
+                    <button type="button" class="quick-tile" data-open-web="${escapeHtml(bm.path)}">
+                      <span class="quick-tile-title">${escapeHtml(bm.title)}</span>
+                      <span class="quick-tile-sub mono">${escapeHtml(bm.path)} ↗</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              ${state.ext.workflow ? `
+              <div class="card col-6">
+                <div class="card-head">
+                  <h2 class="card-title">待办审批速办 <span class="tag tag-primary tnum">${todoWf.length}</span></h2>
+                  <button type="button" class="btn btn-ghost btn-sm" data-nav="workflow">进入审批台</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  ${todoWf.slice(0, 3).map((wf) => `
+                    <div style="padding:9px 10px;border:1px solid var(--solid-desktop-border-light);border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                      <div style="min-width:0;">
+                        <div style="font-weight:500;color:var(--solid-desktop-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(wf.title)}</div>
+                        <div style="font-size:11px;color:var(--solid-desktop-text-secondary);">${escapeHtml(wf.applicant)} · <span class="mono">${escapeHtml(wf.amount)}</span></div>
+                      </div>
+                      <div style="display:flex;gap:6px;flex-shrink:0;">
+                        ${wf.simpleBatchable ? `<button type="button" class="btn btn-sm btn-primary" data-quick-approve="${wf.id}">同意</button>` : ''}
+                        <button type="button" class="btn btn-sm" data-open-wf="${wf.id}">详情</button>
+                      </div>
+                    </div>
+                  `).join('') || '<div class="empty-box" style="padding:18px;">全部审批待办已清零</div>'}
+                </div>
+              </div>` : ''}
+
+              ${state.ext.notice ? `
+              <div class="card col-6">
+                <div class="card-head">
+                  <h2 class="card-title">实时收件箱 (SSE) <span class="tag tag-danger tnum">${unreadNotices.length} 未读</span></h2>
+                  <button type="button" class="btn btn-ghost btn-sm" data-nav="notice">全部通知</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  ${DB.notices.slice(0, 3).map((n) => `
+                    <button type="button" class="list-row" style="border:1px solid var(--solid-desktop-border-light);" data-open-notice="${n.id}">
+                      <div class="list-row-top">
+                        <span class="list-row-title">${n.read ? '' : '<span style="color:var(--solid-desktop-primary);">● </span>'}${escapeHtml(n.title)}</span>
+                        <span class="tag ${n.level === 'URGENT' ? 'tag-danger' : ''}">${escapeHtml(n.type)}</span>
+                      </div>
+                      <div class="list-row-desc">${escapeHtml(n.body)}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>` : ''}
+
+              ${state.ext.workspace ? `
+              <div class="card col-6">
+                <div class="card-head">
+                  <h2 class="card-title">Local-First 今日待办 <span class="tag tag-success mono">seq #${state.syncSeq}</span></h2>
+                  <button type="button" class="btn btn-ghost btn-sm" data-nav="workspace">打开效率空间</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  ${pendingTodos.map((td) => `
+                    <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:6px;background:var(--solid-desktop-canvas);cursor:pointer;">
+                      <span style="display:inline-flex;align-items:center;gap:8px;">
+                        <input type="checkbox" data-toggle-todo="${td.id}" />
+                        <span style="color:var(--solid-desktop-text-primary);">${escapeHtml(td.title)}</span>
+                      </span>
+                      <span class="tag">${escapeHtml(td.due)}</span>
+                    </label>
+                  `).join('') || '<div class="empty-box" style="padding:14px;">今日个人待办已全部完成</div>'}
+                </div>
+              </div>` : ''}
+
+              ${(state.ext.file || state.ext.document) ? `
+              <div class="card col-6">
+                <div class="card-head">
+                  <h2 class="card-title">本地文件与文档快捷入口</h2>
+                  <span class="tag">Rust 原生 IO & 打印</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  ${state.ext.file ? `
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--solid-desktop-border-light);border-radius:6px;">
+                      <div>
+                        <div style="font-weight:500;color:var(--solid-desktop-text-primary);">个人快传库 (${DB.myFiles.length} 个文件 · ${DB.shares.filter((s) => s.active).length} 条有效外链)</div>
+                        <div style="font-size:11px;color:var(--solid-desktop-text-secondary);">支持 500MB 分片断点续传与同租户 SHA-256 秒传</div>
+                      </div>
+                      <button type="button" class="btn btn-sm" data-nav="file">进入快传</button>
+                    </div>` : ''}
+                  ${state.ext.document ? `
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--solid-desktop-border-light);border-radius:6px;">
+                      <div>
+                        <div style="font-weight:500;color:var(--solid-desktop-text-primary);">文档套打与本机 PDF 原生直打</div>
+                        <div style="font-size:11px;color:var(--solid-desktop-text-secondary);">默认打印机：${escapeHtml(state.selectedPrinter)}</div>
+                      </div>
+                      <button type="button" class="btn btn-sm" data-nav="document">打开工具箱</button>
+                    </div>` : ''}
+                </div>
+              </div>` : ''}
+
+              ${enabledCount === 0 ? `
+              <div class="card col-12" style="border-style:dashed;">
+                <div class="empty-box" style="padding:18px;">
+                  <strong style="color:var(--solid-desktop-text-primary);font-size:14px;">当前处于「纯内核零扩展降级态」</strong>
+                  <span>左侧导航轨已自动收敛为 3 项常驻入口（聚焦 / 剪贴板历史 / 设置），所有未启用扩展切片的路由、命令面板分组、更新微标与传输抽屉均已干净收起。</span>
+                  <div style="display:flex;gap:8px;margin-top:6px;">
+                    <button type="button" class="btn btn-primary btn-sm" data-action="preset-full">一键恢复全扩展点亮态</button>
+                    <button type="button" class="btn btn-sm" data-action="open-ext-matrix">按需勾选单个扩展切片</button>
+                  </div>
+                </div>
+              </div>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderNoticeView(container) {
+        const list = DB.notices.filter((n) => {
+          if (state.noticeFilter === 'unread') return !n.read;
+          if (state.noticeFilter === 'urgent') return n.level === 'URGENT';
+          return true;
+        });
+        const active = DB.notices.find((n) => n.id === state.activeNoticeId) || list[0] || null;
+        container.innerHTML = `
+          <div class="split-pane">
+            <div class="split-list">
+              <div class="split-list-head">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <strong style="font-size:14px;color:var(--solid-desktop-text-primary);">收件箱 (SSE 实时)</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" id="markAllReadBtn">全部已读</button>
+                </div>
+                <div class="seg-tabs">
+                  <button type="button" class="seg-tab ${state.noticeFilter === 'all' ? 'is-active' : ''}" data-notice-filter="all">全部</button>
+                  <button type="button" class="seg-tab ${state.noticeFilter === 'unread' ? 'is-active' : ''}" data-notice-filter="unread">未读</button>
+                  <button type="button" class="seg-tab ${state.noticeFilter === 'urgent' ? 'is-active' : ''}" data-notice-filter="urgent">紧急</button>
+                </div>
+              </div>
+              <div class="split-list-body">
+                ${list.map((n) => `
+                  <button type="button" class="list-row ${active && active.id === n.id ? 'is-active' : ''}" data-select-notice="${n.id}">
+                    <div class="list-row-top">
+                      <span class="list-row-title">${n.read ? '' : '<span style="color:var(--solid-desktop-primary);">● </span>'}${escapeHtml(n.title)}</span>
+                      <span style="font-size:11px;color:var(--solid-desktop-text-muted);flex-shrink:0;">${escapeHtml(n.time)}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <span class="tag ${n.level === 'URGENT' ? 'tag-danger' : ''}">${escapeHtml(n.type)}</span>
+                      <span class="list-row-desc">${escapeHtml(n.body)}</span>
+                    </div>
+                  </button>
+                `).join('') || '<div class="empty-box">暂无符合筛选条件的通知</div>'}
+              </div>
+            </div>
+            <div class="split-detail">
+              ${active ? `
+                <div class="card">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                    <span class="tag ${active.level === 'URGENT' ? 'tag-danger' : 'tag-primary'}">${escapeHtml(active.type)} · ${active.level === 'URGENT' ? '紧急穿透免打扰' : '常规通知'}</span>
+                    <span class="mono" style="font-size:12px;color:var(--solid-desktop-text-muted);">${escapeHtml(active.time)}</span>
+                  </div>
+                  <h1 style="margin:0 0 10px;font-size:17px;color:var(--solid-desktop-text-primary);">${escapeHtml(active.title)}</h1>
+                  <p style="margin:0 0 16px;font-size:13px;line-height:1.7;color:var(--solid-desktop-text-regular);">${escapeHtml(active.body)}</p>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    ${active.targetView === 'workflow' && state.ext.workflow ? `<button type="button" class="btn btn-primary" data-open-wf="${active.targetId}">直达审批速办详情</button>` : ''}
+                    ${active.targetView === 'transfer' && (state.ext['task-center'] || state.ext.file) ? `<button type="button" class="btn btn-primary" data-action="open-transfer">打开传输与任务中心下载产物</button>` : ''}
+                    ${active.targetView === 'document' && state.ext.document ? `<button type="button" class="btn btn-primary" data-nav="document">前往文档工具箱套打</button>` : ''}
+                    <button type="button" class="btn" id="toggleDndInlineBtn">${state.dnd ? '关闭专注免打扰' : '开启专注免打扰'}</button>
+                  </div>
+                </div>
+                <div class="card" style="background:var(--solid-desktop-rail);">
+                  <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">
+                    <strong>桌面端增量同步保障</strong>：休眠唤醒或断网重连后，Rust 单点 SSE 携带 <span class="mono">Last-Event-ID</span> 与 <span class="mono">sincePublishTime</span> 游标自动补拉漏推通知。
+                  </div>
+                </div>
+              ` : '<div class="empty-box">请在左侧选择一条通知查看详情</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderWorkflowView(container) {
+        const list = DB.workflows.filter((w) => w.tab === state.activeWorkflowTab);
+        const active = list.find((w) => w.id === state.activeWorkflowId) || list[0] || null;
+        const batchableCount = state.selectedBatchWfIds.filter((id) => list.some((w) => w.id === id && w.simpleBatchable)).length;
+
+        container.innerHTML = `
+          <div class="split-pane">
+            <div class="split-list">
+              <div class="split-list-head">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <strong style="font-size:14px;color:var(--solid-desktop-text-primary);">审批速办</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" data-open-web="/ext/workflow/model">Web 流程设计器 ↗</button>
+                </div>
+                <div class="seg-tabs">
+                  <button type="button" class="seg-tab ${state.activeWorkflowTab === 'todo' ? 'is-active' : ''}" data-wf-tab="todo">待办 (${DB.workflows.filter((w) => w.tab === 'todo').length})</button>
+                  <button type="button" class="seg-tab ${state.activeWorkflowTab === 'done' ? 'is-active' : ''}" data-wf-tab="done">已办</button>
+                  <button type="button" class="seg-tab ${state.activeWorkflowTab === 'cc' ? 'is-active' : ''}" data-wf-tab="cc">抄送</button>
+                </div>
+                ${state.activeWorkflowTab === 'todo' ? `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <span style="font-size:11px;color:var(--solid-desktop-text-secondary);">已勾无表单节点 <strong class="tnum">${batchableCount}</strong> 项</span>
+                    <button type="button" class="btn btn-sm btn-primary" id="batchApproveBtn" ${batchableCount === 0 ? 'disabled' : ''}>快捷批量同意 (${batchableCount})</button>
+                  </div>
+                ` : ''}
+              </div>
+              <div class="split-list-body">
+                ${list.map((w) => `
+                  <div class="list-row ${active && active.id === w.id ? 'is-active' : ''}" style="cursor:pointer;" data-select-wf="${w.id}">
+                    <div class="list-row-top">
+                      <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">
+                        ${state.activeWorkflowTab === 'todo' ? `<input type="checkbox" data-batch-wf="${w.id}" ${!w.simpleBatchable ? 'disabled title="该节点含必填自定义表单，不可批量审批"' : (state.selectedBatchWfIds.includes(w.id) ? 'checked' : '')} />` : ''}
+                        <span class="list-row-title">${escapeHtml(w.title)}</span>
+                      </span>
+                      ${w.urgent ? '<span class="tag tag-danger">紧急</span>' : ''}
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--solid-desktop-text-secondary);">
+                      <span>${escapeHtml(w.applicant)}</span>
+                      <span class="mono">${escapeHtml(w.amount)}</span>
+                    </div>
+                  </div>
+                `).join('') || '<div class="empty-box">当前分组暂无审批单</div>'}
+              </div>
+            </div>
+            <div class="split-detail">
+              ${active ? `
+                <div class="card">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+                    <span class="tag tag-primary mono">${escapeHtml(active.code)}</span>
+                    <span style="font-size:12px;color:var(--solid-desktop-text-secondary);">${escapeHtml(active.time)}</span>
+                  </div>
+                  <h1 style="margin:0 0 8px;font-size:17px;color:var(--solid-desktop-text-primary);">${escapeHtml(active.title)}</h1>
+                  <div style="display:flex;gap:14px;font-size:12px;color:var(--solid-desktop-text-secondary);margin-bottom:12px;">
+                    <span>申请人：<strong>${escapeHtml(active.applicant)}</strong></span>
+                    <span>金额/要素：<strong class="mono">${escapeHtml(active.amount)}</strong></span>
+                  </div>
+                  <p style="margin:0 0 14px;padding:10px 12px;border-radius:6px;background:var(--solid-desktop-canvas);border:1px solid var(--solid-desktop-border-light);">${escapeHtml(active.summary)}</p>
+
+                  ${active.attachments.length ? `
+                    <div style="margin-bottom:14px;">
+                      <div style="font-size:12px;font-weight:600;margin-bottom:6px;color:var(--solid-desktop-text-primary);">流程附件（原生直开）</div>
+                      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        ${active.attachments.map((att) => `
+                          <button type="button" class="btn btn-sm" data-open-attachment="${escapeHtml(att.name)}">
+                            <span>${escapeHtml(att.name)}</span>
+                            <span class="mono" style="color:var(--solid-desktop-text-muted);">${escapeHtml(att.size)}</span>
+                          </button>
+                        `).join('')}
+                      </div>
+                    </div>` : ''}
+
+                  <div style="margin-bottom:14px;">
+                    <div style="font-size:12px;font-weight:600;margin-bottom:6px;color:var(--solid-desktop-text-primary);">流转记录</div>
+                    <ul style="margin:0;padding-left:18px;font-size:12px;color:var(--solid-desktop-text-secondary);display:flex;flex-direction:column;gap:4px;">
+                      ${active.timeline.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}
+                    </ul>
+                  </div>
+
+                  ${active.tab === 'todo' ? `
+                    <div style="border-top:1px solid var(--solid-desktop-border-light);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <span style="font-size:11px;color:var(--solid-desktop-text-muted);">常用审批语：</span>
+                        <button type="button" class="tag" data-fill-comment="同意，按既定预算推进。">同意，按既定预算推进</button>
+                        <button type="button" class="tag" data-fill-comment="请补充供应商比价说明后重提。">请补充比价说明</button>
+                      </div>
+                      <textarea id="wfCommentInput" class="textarea" placeholder="填写审批意见（选填）…"></textarea>
+                      <div style="display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" class="btn" data-wf-action="transfer" data-wf-id="${active.id}">转办</button>
+                        <button type="button" class="btn btn-danger" data-wf-action="reject" data-wf-id="${active.id}">驳回</button>
+                        <button type="button" class="btn btn-primary" data-wf-action="approve" data-wf-id="${active.id}">确认同意</button>
+                      </div>
+                    </div>` : ''}
+                </div>
+              ` : '<div class="empty-box">暂无选中审批单</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderWorkspaceView(container) {
+        const subHead = `
+          <div style="padding:12px 18px;border-bottom:1px solid var(--solid-desktop-border);background:var(--solid-desktop-surface);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div class="seg-tabs">
+              <button type="button" class="seg-tab ${state.activeWorkspaceTab === 'notes' ? 'is-active' : ''}" data-ws-tab="notes">Markdown 便签</button>
+              <button type="button" class="seg-tab ${state.activeWorkspaceTab === 'todos' ? 'is-active' : ''}" data-ws-tab="todos">待办看板</button>
+              <button type="button" class="seg-tab ${state.activeWorkspaceTab === 'snippets' ? 'is-active' : ''}" data-ws-tab="snippets">文本片段</button>
+              <button type="button" class="seg-tab ${state.activeWorkspaceTab === 'contacts' ? 'is-active' : ''}" data-ws-tab="contacts">同事通讯录</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="tag ${state.offline ? 'tag-warning' : 'tag-success'} mono">
+                ${state.offline ? `离线写本地库 · 待同步 ${state.pendingOfflineEdits}` : `Local-First 已同步 · seq #${state.syncSeq}`}
+              </span>
+              <button type="button" class="btn btn-sm" id="simConflictBtn" title="模拟跨电脑同时离线改同一便签产生冲突副本">模拟离线冲突副本</button>
+            </div>
+          </div>
+        `;
+
+        if (state.activeWorkspaceTab === 'notes') {
+          const filtered = DB.notes.filter((n) => !state.noteSearch || n.title.includes(state.noteSearch) || n.content.includes(state.noteSearch));
+          const active = DB.notes.find((n) => n.id === state.activeNoteId) || filtered[0] || null;
+          container.innerHTML = `${subHead}
+            <div class="split-pane">
+              <div class="split-list">
+                <div class="split-list-head">
+                  <div style="display:flex;gap:6px;">
+                    <input type="search" id="noteSearchInput" class="input" value="${escapeHtml(state.noteSearch)}" placeholder="FTS5 毫秒搜本地便签…" />
+                    <button type="button" class="btn btn-primary" id="newNoteBtn">新建</button>
+                  </div>
+                </div>
+                <div class="split-list-body">
+                  ${filtered.map((n) => `
+                    <button type="button" class="list-row ${active && active.id === n.id ? 'is-active' : ''}" data-select-note="${n.id}">
+                      <div class="list-row-top">
+                        <span class="list-row-title">${escapeHtml(n.title)}</span>
+                        ${n.conflict ? '<span class="tag tag-warning">冲突副本</span>' : `<span class="mono" style="font-size:10px;color:var(--solid-desktop-text-muted);">v${n.version}</span>`}
+                      </div>
+                      <div class="list-row-desc">${escapeHtml(n.updatedAt)}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="split-detail">
+                ${active ? `
+                  <div class="card" style="flex:1;display:flex;flex-direction:column;gap:10px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <input id="noteTitleInput" class="input" style="font-weight:600;font-size:15px;" value="${escapeHtml(active.title)}" />
+                      <button type="button" class="btn btn-primary" id="saveNoteBtn">保存便签</button>
+                    </div>
+                    ${active.conflict ? '<div class="tag tag-warning" style="width:fit-content;">检测到另一台设备已更新服务端版本，已自动为您保留本机冲突副本，零数据丢失</div>' : ''}
+                    <textarea id="noteContentInput" class="textarea mono" style="flex:1;min-height:300px;line-height:1.65;">${escapeHtml(active.content)}</textarea>
+                  </div>
+                ` : '<div class="empty-box">暂无便签，点击左上角新建</div>'}
+              </div>
+            </div>`;
+        } else if (state.activeWorkspaceTab === 'todos') {
+          const cols = [
+            { key: 'todo', label: '待开始' },
+            { key: 'doing', label: '进行中' },
+            { key: 'done', label: '已完成' }
+          ];
+          container.innerHTML = `${subHead}
+            <div class="view-scroll">
+              <form id="quickAddTodoForm" style="display:flex;gap:8px;margin-bottom:14px;">
+                <input id="quickTodoInput" class="input" placeholder="输入个人待办并按回车新增（IME 输入法安全防误触）…" />
+                <button type="submit" class="btn btn-primary">新增待办</button>
+              </form>
+              <div class="kanban-grid">
+                ${cols.map((col) => {
+                  const items = DB.todos.filter((t) => t.status === col.key);
+                  return `
+                    <div class="kanban-col">
+                      <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;">
+                        <strong style="color:var(--solid-desktop-text-primary);">${col.label}</strong>
+                        <span class="tag tnum">${items.length}</span>
+                      </div>
+                      ${items.map((t) => `
+                        <div class="kanban-item">
+                          <div style="font-weight:500;color:var(--solid-desktop-text-primary);">${escapeHtml(t.title)}</div>
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                            <span class="tag ${t.priority === '高' ? 'tag-danger' : t.priority === '中' ? 'tag-primary' : ''}">${escapeHtml(t.priority)} · ${escapeHtml(t.due)}</span>
+                            <button type="button" class="btn btn-sm" data-advance-todo="${t.id}">${t.status === 'done' ? '重启' : '推进状态'}</button>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>`;
+        } else if (state.activeWorkspaceTab === 'snippets') {
+          container.innerHTML = `${subHead}
+            <div class="view-scroll">
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;">
+                ${DB.snippets.map((sn) => `
+                  <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                      <strong style="color:var(--solid-desktop-text-primary);">${escapeHtml(sn.title)}</strong>
+                      <span class="tag tag-primary">${escapeHtml(sn.kind)}</span>
+                    </div>
+                    <div class="mono" style="padding:8px 10px;border-radius:6px;background:var(--solid-desktop-canvas);font-size:12px;word-break:break-all;">${escapeHtml(sn.value)}</div>
+                    <div style="display:flex;justify-content:flex-end;">
+                      <button type="button" class="btn btn-sm btn-primary" data-copy-text="${escapeHtml(sn.value)}">复制片段</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>`;
+        } else {
+          const list = DB.contacts.filter((c) => state.activeDeptId === 'all' || c.deptId === state.activeDeptId);
+          container.innerHTML = `${subHead}
+            <div class="split-pane" style="grid-template-columns:220px 1fr;">
+              <div class="split-list">
+                <div class="split-list-head"><strong style="font-size:13px;color:var(--solid-desktop-text-primary);">组织架构（全员只读）</strong></div>
+                <div class="split-list-body">
+                  <button type="button" class="list-row ${state.activeDeptId === 'all' ? 'is-active' : ''}" data-dept="all"><span class="list-row-title">全部部门 (${DB.contacts.length})</span></button>
+                  <button type="button" class="list-row ${state.activeDeptId === '101' ? 'is-active' : ''}" data-dept="101"><span class="list-row-title">研发中心</span></button>
+                  <button type="button" class="list-row ${state.activeDeptId === '103' ? 'is-active' : ''}" data-dept="103"><span class="list-row-title">安全合规部</span></button>
+                  <button type="button" class="list-row ${state.activeDeptId === '104' ? 'is-active' : ''}" data-dept="104"><span class="list-row-title">客户成功部</span></button>
+                </div>
+              </div>
+              <div class="split-detail">
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;">
+                  ${list.map((c) => `
+                    <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+                      <div style="display:flex;align-items:center;justify-content:space-between;">
+                        <div>
+                          <strong style="font-size:14px;color:var(--solid-desktop-text-primary);">${escapeHtml(c.name)}</strong>
+                          <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">${escapeHtml(c.post)}</div>
+                        </div>
+                        <span class="tag ${c.status.includes('在线') ? 'tag-success' : ''}">${escapeHtml(c.status)}</span>
+                      </div>
+                      <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">部门：${escapeHtml(c.dept)}</div>
+                      <div class="mono" style="font-size:12px;">手机：${escapeHtml(c.phone)} · 邮箱：${escapeHtml(c.email)}</div>
+                      <div style="display:flex;gap:6px;margin-top:2px;">
+                        <button type="button" class="btn btn-sm" data-copy-text="${escapeHtml(c.email)}">复制工作邮箱</button>
+                        <button type="button" class="btn btn-sm" data-copy-text="${escapeHtml(c.name)} (${escapeHtml(c.dept)})">复制名片</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>`;
+        }
+      }
+
+      function renderFileView(container) {
+        container.innerHTML = `
+          <div class="view-scroll">
+            <div class="view-header">
+              <div>
+                <h1 class="view-title">快传与受控外链</h1>
+                <p class="view-subtitle">消费 /admin/ext/file/my/** 个人自服务空间 · 支持 500MB 分片断点续传与同租户 SHA-256 秒传</p>
+              </div>
+              <div class="seg-tabs">
+                <button type="button" class="seg-tab ${state.activeFileTab === 'my' ? 'is-active' : ''}" data-file-tab="my">个人快传与截屏库 (${DB.myFiles.length})</button>
+                <button type="button" class="seg-tab ${state.activeFileTab === 'share' ? 'is-active' : ''}" data-file-tab="share">我的受控外链 (${DB.shares.filter((s) => s.active).length})</button>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:14px;border-style:dashed;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div>
+                <strong style="color:var(--solid-desktop-text-primary);">拖拽本地文件 / 文件夹到此区域，或直接触发截屏快传</strong>
+                <div style="font-size:12px;color:var(--solid-desktop-text-secondary);margin-top:2px;">同租户 SHA-256 命中经 storage.copy 秒级生成独立对象键，零跨租户探测风险</div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-sm" id="simInstantUploadBtn">模拟 SHA-256 秒传</button>
+                <button type="button" class="btn btn-sm btn-primary" data-action="open-capture">截屏标注并快传</button>
+              </div>
+            </div>
+
+            ${state.activeFileTab === 'my' ? `
+              <div class="card" style="padding:0;overflow:hidden;">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>文件名</th><th>来源</th><th>大小</th><th>传输模式</th><th>上传时间</th><th>操作</th></tr>
+                  </thead>
+                  <tbody>
+                    ${DB.myFiles.map((f) => `
+                      <tr>
+                        <td style="font-weight:500;color:var(--solid-desktop-text-primary);">${escapeHtml(f.name)}</td>
+                        <td><span class="tag">${escapeHtml(f.source)}</span></td>
+                        <td class="mono">${escapeHtml(f.size)}</td>
+                        <td><span class="tag tag-success">${escapeHtml(f.mode)}</span></td>
+                        <td class="mono">${escapeHtml(f.time)}</td>
+                        <td>
+                          <div style="display:flex;gap:6px;">
+                            <button type="button" class="btn btn-sm btn-primary" data-create-share="${f.id}">生成受控外链</button>
+                            <button type="button" class="btn btn-sm" data-reveal-file="${escapeHtml(f.name)}">定位本地</button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : `
+              <div class="card" style="padding:0;overflow:hidden;">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>分享文件</th><th>短码路径 (/public/ext/file/share/)</th><th>提取码</th><th>过期时间</th><th>下载次数</th><th>状态与操作</th></tr>
+                  </thead>
+                  <tbody>
+                    ${DB.shares.map((s) => `
+                      <tr>
+                        <td style="font-weight:500;color:var(--solid-desktop-text-primary);">${escapeHtml(s.file)}</td>
+                        <td class="mono">${escapeHtml(s.code)}</td>
+                        <td class="mono">${escapeHtml(s.pwd)}</td>
+                        <td class="mono">${escapeHtml(s.expires)}</td>
+                        <td class="mono">${escapeHtml(s.downloads)}</td>
+                        <td>
+                          ${s.active
+                            ? `<div style="display:flex;gap:6px;"><button type="button" class="btn btn-sm" data-copy-text="https://api.solid.example.com/public/ext/file/share/${s.code} 提取码:${s.pwd}">复制链接</button><button type="button" class="btn btn-sm btn-danger" data-revoke-share="${s.id}">撤销外链</button></div>`
+                            : '<span class="tag">已撤销</span>'}
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      function renderDocumentView(container) {
+        const doc = DB.docs.find((d) => d.id === state.activeDocId) || DB.docs[0];
+        container.innerHTML = `
+          <div class="split-pane">
+            <div class="split-list">
+              <div class="split-list-head">
+                <strong style="font-size:14px;color:var(--solid-desktop-text-primary);">文档模板与本机打印</strong>
+                <span style="font-size:11px;color:var(--solid-desktop-text-secondary);">Rust 薄封装零外挂：macOS CUPS / Windows GDI</span>
+              </div>
+              <div class="split-list-body">
+                ${DB.docs.map((d) => `
+                  <button type="button" class="list-row ${d.id === doc.id ? 'is-active' : ''}" data-select-doc="${d.id}">
+                    <div class="list-row-top">
+                      <span class="list-row-title">${escapeHtml(d.name)}</span>
+                      <span class="tag tag-primary tnum">已打 ${d.printCount} 次</span>
+                    </div>
+                    <div class="list-row-desc">${escapeHtml(d.paper)}</div>
+                  </button>
+                `).join('')}
+                <div style="padding:10px 8px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--solid-desktop-border-light);margin-top:8px;">
+                  <div style="font-size:12px;font-weight:600;color:var(--solid-desktop-text-primary);">PDF 安全治理叠加</div>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+                    <input type="checkbox" id="docWatermarkChk" ${state.docWatermark ? 'checked' : ''} /> 叠加内部员工动态水印
+                  </label>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+                    <input type="checkbox" id="docSealChk" ${state.docSeal ? 'checked' : ''} /> 盖入本人私有印章 (PERSONAL)
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div class="split-detail">
+              <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:240px;">
+                  <label for="printerSelect" style="font-size:12px;white-space:nowrap;font-weight:600;">本机打印机</label>
+                  <select id="printerSelect" class="select" style="max-width:340px;">
+                    <option ${state.selectedPrinter.includes('HP') ? 'selected' : ''}>HP LaserJet Pro MFP M428fdw (办公区 3F)</option>
+                    <option ${state.selectedPrinter.includes('Canon') ? 'selected' : ''}>Canon iR-ADV C3725i (财务室)</option>
+                    <option ${state.selectedPrinter.includes('PDF') ? 'selected' : ''}>另存为系统虚拟 PDF 打印机</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <span class="tag tnum">审计已打印 ${doc.printCount} 次</span>
+                  <button type="button" class="btn btn-primary" id="nativePrintBtn">原生直打并上报打印审计</button>
+                </div>
+              </div>
+
+              <div class="pdf-paper">
+                ${state.docWatermark ? '<div class="pdf-watermark">ATENG SOLID · 陈默</div>' : ''}
+                ${state.docSeal ? '<div class="pdf-seal"><span>研发复核章</span><span class="mono">chenmo</span></div>' : ''}
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0F172A;padding-bottom:10px;margin-bottom:16px;">
+                  <strong style="font-size:16px;">${escapeHtml(doc.title)}</strong>
+                  <span class="mono" style="font-size:11px;color:#475569;">${escapeHtml(doc.code)}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:120px 1fr;gap:10px 12px;font-size:13px;">
+                  ${doc.fields.map(([k, v]) => `
+                    <div style="color:#475569;">${escapeHtml(k)}</div>
+                    <div style="font-weight:500;" class="mono">${escapeHtml(v)}</div>
+                  `).join('')}
+                </div>
+                <div style="margin-top:28px;padding-top:10px;border-top:1px solid #E2E8F0;font-size:11px;color:#64748B;display:flex;justify-content:space-between;">
+                  <span>预设：${escapeHtml(doc.paper)}</span>
+                  <span class="mono">最近打印：${escapeHtml(doc.lastPrinted)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderClipboardView(container) {
+        const list = DB.clipboard.filter((c) => {
+          if (state.clipFilter !== 'all' && c.kind !== state.clipFilter) return false;
+          if (state.clipSearch && !c.title.includes(state.clipSearch) && !c.content.includes(state.clipSearch)) return false;
+          return true;
+        });
+        container.innerHTML = `
+          <div class="view-scroll">
+            <div class="view-header">
+              <div>
+                <h1 class="view-title">本地剪贴板历史</h1>
+                <p class="view-subtitle">纯内核常驻能力 · Rust 后台监控并写入本地 rusqlite FTS5，严禁自动同步云端防泄密</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span class="tag tag-success">仅存本机 · 零上云</span>
+                <button type="button" class="btn btn-sm" id="toggleClipMonitorBtn">${state.clipMonitoring ? '暂停记录 (隐私豁免)' : '恢复后台记录'}</button>
+                <button type="button" class="btn btn-sm btn-danger" id="clearClipBtn">清空历史</button>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+              <div class="seg-tabs">
+                <button type="button" class="seg-tab ${state.clipFilter === 'all' ? 'is-active' : ''}" data-clip-filter="all">全部</button>
+                <button type="button" class="seg-tab ${state.clipFilter === 'text' ? 'is-active' : ''}" data-clip-filter="text">文本</button>
+                <button type="button" class="seg-tab ${state.clipFilter === 'code' ? 'is-active' : ''}" data-clip-filter="code">代码</button>
+                <button type="button" class="seg-tab ${state.clipFilter === 'image' ? 'is-active' : ''}" data-clip-filter="image">图片</button>
+              </div>
+              <input type="search" id="clipSearchInput" class="input" style="max-width:280px;" value="${escapeHtml(state.clipSearch)}" placeholder="FTS5 关键词检索剪贴历史…" />
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${list.map((item) => `
+                <div class="card" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+                      ${item.pinned ? '<span class="tag tag-primary">已置顶</span>' : ''}
+                      <span class="tag">${item.kind === 'code' ? '代码' : item.kind === 'image' ? '图片' : '文本'}</span>
+                      <strong style="color:var(--solid-desktop-text-primary);">${escapeHtml(item.title)}</strong>
+                      <span style="font-size:11px;color:var(--solid-desktop-text-muted);">${escapeHtml(item.time)}</span>
+                    </div>
+                    <div class="mono" style="font-size:12px;color:var(--solid-desktop-text-secondary);white-space:pre-wrap;word-break:break-all;">${escapeHtml(item.content)}</div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-shrink:0;">
+                    <button type="button" class="btn btn-sm" data-pin-clip="${item.id}">${item.pinned ? '取消置顶' : '置顶'}</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-copy-text="${escapeHtml(item.content)}">复制粘贴</button>
+                  </div>
+                </div>
+              `).join('') || '<div class="empty-box">剪贴板历史为空</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderSettingsView(container) {
+        const tabs = [
+          { id: 'general', label: '常规与外观' },
+          { id: 'shortcuts', label: '全局快捷键' },
+          { id: 'devices', label: '我的在线设备' },
+          { id: 'diagnostics', label: '更新与诊断包' }
+        ];
+        let body = '';
+        if (state.activeSettingTab === 'general') {
+          body = `
+            <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+              <h2 class="card-title">主题、双语与启动行为</h2>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div style="padding:10px;border:1px solid var(--solid-desktop-border-light);border-radius:6px;">
+                  <div style="font-weight:500;margin-bottom:6px;">主题模式 (--solid-desktop-*)</div>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-sm ${state.theme === 'light' ? 'btn-primary' : ''}" data-set-theme="light">浅色</button>
+                    <button type="button" class="btn btn-sm ${state.theme === 'dark' ? 'btn-primary' : ''}" data-set-theme="dark">深色</button>
+                  </div>
+                </div>
+                <div style="padding:10px;border:1px solid var(--solid-desktop-border-light);border-radius:6px;">
+                  <div style="font-weight:500;margin-bottom:6px;">界面语言与多窗口同步</div>
+                  <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">内置轻量双语 <span class="mono">zh-CN / en-US</span>，变更经 Rust 广播至全部存活窗口</div>
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" checked /> 开机自启动并静默驻留系统托盘 (tauri-plugin-autostart)</label>
+              <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" checked /> 闲置 15 分钟自动启用本机 6 位 PIN 锁屏</label>
+            </div>`;
+        } else if (state.activeSettingTab === 'shortcuts') {
+          const rows = [
+            ['全局命令面板 (Spotlight)', state.osStyle === 'macos' ? 'Option + Space' : 'Alt + Space', '已注册 · 零冲突'],
+            ['全局截屏与选区标注', state.osStyle === 'macos' ? 'Option + Shift + A' : 'Alt + Shift + A', '已注册 · 避让微信 Alt+A'],
+            ['呼出纯本地剪贴板历史', state.osStyle === 'macos' ? 'Option + Shift + V' : 'Alt + Shift + V', '已注册 · 避让纯文本粘贴'],
+            ['一键快捷锁屏 (窗口内)', state.osStyle === 'macos' ? 'Cmd + Shift + L' : 'Ctrl + Shift + L', '窗口内生效']
+          ];
+          body = `
+            <div class="card" style="padding:0;overflow:hidden;">
+              <table class="data-table">
+                <thead><tr><th>动作名称</th><th>默认快捷键（支持改绑）</th><th>系统注册状态</th></tr></thead>
+                <tbody>
+                  ${rows.map(([n, k, s]) => `<tr><td style="font-weight:500;color:var(--solid-desktop-text-primary);">${n}</td><td><span class="kbd">${k}</span></td><td><span class="tag tag-success">${s}</span></td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>`;
+        } else if (state.activeSettingTab === 'devices') {
+          body = `
+            <div class="card" style="padding:0;overflow:hidden;">
+              <div style="padding:12px 14px;border-bottom:1px solid var(--solid-desktop-border-light);display:flex;justify-content:space-between;align-items:center;">
+                <strong style="color:var(--solid-desktop-text-primary);">本人在线终端会话 (GET /admin/auth/profile/sessions)</strong>
+                <span class="tag tag-primary">多设备隔离 · 单端退出不误踢 SSO</span>
+              </div>
+              <table class="data-table">
+                <thead><tr><th>设备类型</th><th>系统环境 / 终端指纹</th><th>IP</th><th>最近活跃</th><th>操作</th></tr></thead>
+                <tbody>
+                  ${DB.sessions.map((s) => `
+                    <tr>
+                      <td><span class="tag ${s.device === 'DESKTOP' ? 'tag-primary' : ''}">${s.device}</span></td>
+                      <td><strong>${escapeHtml(s.os)}</strong><div class="mono" style="font-size:11px;color:var(--solid-desktop-text-muted);">${escapeHtml(s.deviceId)}</div></td>
+                      <td class="mono">${s.ip}</td>
+                      <td>${s.active}</td>
+                      <td>${s.current ? '<span class="tag tag-success">当前设备</span>' : `<button type="button" class="btn btn-sm btn-danger" data-kick-session="${s.id}">精准下线</button>`}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>`;
+        } else {
+          body = `
+            <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+              <h2 class="card-title">版本更新与脱敏诊断包</h2>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--solid-desktop-border-light);border-radius:6px;">
+                <div>
+                  <strong style="color:var(--solid-desktop-text-primary);">当前版本 v1.0.0</strong>
+                  <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">${state.ext.desktop ? '检测到 ext-desktop 签名更新 v1.1.0 (stable 通道 · Ed25519 验签就绪)' : '当前未启用 ext-desktop 托管更新服务'}</div>
+                </div>
+                ${state.ext.desktop ? '<button type="button" class="btn btn-primary btn-sm" id="openUpdateFromSettings">查看签名更新</button>' : ''}
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--solid-desktop-border-light);border-radius:6px;">
+                <div>
+                  <strong style="color:var(--solid-desktop-text-primary);">一键导出脱敏诊断包 (.zip)</strong>
+                  <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">汇总 tauri-plugin-log 滚动日志与环境摘要，自动剥离 satoken-admin 与密码字段</div>
+                </div>
+                <button type="button" class="btn btn-sm" id="exportDiagBtn">导出脱敏诊断包</button>
+              </div>
+            </div>`;
+        }
+
+        container.innerHTML = `
+          <div class="split-pane" style="grid-template-columns:210px 1fr;">
+            <div class="split-list">
+              <div class="split-list-head"><strong style="font-size:14px;color:var(--solid-desktop-text-primary);">系统设置</strong></div>
+              <div class="split-list-body">
+                ${tabs.map((t) => `<button type="button" class="list-row ${state.activeSettingTab === t.id ? 'is-active' : ''}" data-setting-tab="${t.id}"><span class="list-row-title">${t.label}</span></button>`).join('')}
+              </div>
+            </div>
+            <div class="split-detail">${body}</div>
+          </div>
+        `;
+      }
+
+      /* ========================================================================
+         4. 右侧传输抽屉 & 系统托盘弹层 & Spotlight 命令面板
+         ======================================================================== */
+      function renderTransferDrawer() {
+        const drawer = el('transferDrawer');
+        if (!drawer) return;
+        drawer.classList.toggle('is-open', state.transferOpen);
+        el('transferBtn').setAttribute('aria-expanded', String(state.transferOpen));
+        const items = DB.transfers.filter((t) => (t.kind === 'file' ? state.ext.file : state.ext['task-center']));
+        drawer.innerHTML = `
+          <div style="padding:12px 14px;border-bottom:1px solid var(--solid-desktop-border);display:flex;align-items:center;justify-content:space-between;">
+            <strong style="color:var(--solid-desktop-text-primary);">传输与任务中心</strong>
+            <button type="button" class="tb-btn" id="closeTransferBtn" aria-label="关闭抽屉">✕</button>
+          </div>
+          <div style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;">
+            ${items.map((t) => `
+              <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:7px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <strong style="font-size:12px;color:var(--solid-desktop-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.name)}</strong>
+                  <span class="tag ${t.status === 'done' ? 'tag-success' : 'tag-primary'}">${t.kind === 'file' ? 'ext-file' : 'ext-task-center'}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:${t.progress}%;"></div></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--solid-desktop-text-secondary);">
+                  <span>${escapeHtml(t.detail)}</span>
+                  <span class="mono">${t.progress}%</span>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:6px;">
+                  ${t.status !== 'done'
+                    ? `<button type="button" class="btn btn-sm btn-primary" data-resume-transfer="${t.id}">断点续传</button>`
+                    : `<button type="button" class="btn btn-sm" data-reveal-file="${escapeHtml(t.name)}">在文件管理器中定位</button>`}
+                </div>
+              </div>
+            `).join('') || '<div class="empty-box">暂无进行中的传输或导出任务</div>'}
+          </div>
+        `;
+      }
+
+      function renderTrayPopover() {
+        const pop = el('trayPopover');
+        pop.classList.toggle('is-open', state.trayOpen);
+        el('trayTriggerBtn').setAttribute('aria-expanded', String(state.trayOpen));
+        const profile = getActiveProfile();
+        const unreadNotice = state.ext.notice ? DB.notices.filter((n) => !n.read).length : 0;
+        const todoWf = state.ext.workflow ? DB.workflows.filter((w) => w.tab === 'todo').length : 0;
+        pop.innerHTML = `
+          <div style="padding:12px 14px;border-bottom:1px solid var(--solid-desktop-border-light);display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <strong style="font-size:13px;color:var(--solid-desktop-text-primary);">Ateng Solid Desktop</strong>
+              <div style="font-size:11px;color:var(--solid-desktop-text-secondary);">${escapeHtml(profile.name)} · ${state.offline ? '离线优先态' : '已连接'}</div>
+            </div>
+            <button type="button" class="tb-btn" id="closeTrayBtn" aria-label="关闭托盘弹层">✕</button>
+          </div>
+          <div style="padding:10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;border-bottom:1px solid var(--solid-desktop-border-light);">
+            <button type="button" class="quick-tile" style="padding:8px 10px;" data-tray-jump="notice" ${!state.ext.notice ? 'disabled' : ''}>
+              <span class="quick-tile-sub">未读通知</span>
+              <strong class="tnum" style="font-size:16px;color:var(--solid-desktop-text-primary);">${unreadNotice}</strong>
+            </button>
+            <button type="button" class="quick-tile" style="padding:8px 10px;" data-tray-jump="workflow" ${!state.ext.workflow ? 'disabled' : ''}>
+              <span class="quick-tile-sub">待办审批</span>
+              <strong class="tnum" style="font-size:16px;color:var(--solid-desktop-primary);">${todoWf}</strong>
+            </button>
+          </div>
+          <div style="padding:10px 14px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--solid-desktop-border-light);">
+            <div style="font-size:11px;font-weight:600;color:var(--solid-desktop-text-muted);">最近实时动态</div>
+            ${state.ext.notice
+              ? DB.notices.slice(0, 3).map((n) => `
+                  <button type="button" class="list-row" style="padding:6px 8px;" data-tray-notice="${n.id}">
+                    <span class="list-row-title" style="font-size:12px;">${escapeHtml(n.title)}</span>
+                    <span class="list-row-desc" style="font-size:11px;">${escapeHtml(n.time)}</span>
+                  </button>`).join('')
+              : '<div style="font-size:12px;color:var(--solid-desktop-text-secondary);padding:6px 0;">ext-notice 未启用，仅保留本地托盘快捷入口</div>'}
+          </div>
+          <div style="padding:10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--solid-desktop-rail);">
+            <button type="button" class="btn btn-sm" data-tray-act="capture">截屏标注</button>
+            <button type="button" class="btn btn-sm" data-tray-act="spotlight">命令面板</button>
+            <button type="button" class="btn btn-sm" data-tray-act="dnd">${state.dnd ? '关闭免打扰' : '专注免打扰'}</button>
+            <button type="button" class="btn btn-sm btn-primary" data-tray-act="web">直达 Web 后台</button>
+          </div>
+        `;
+      }
+
+      function buildSpotlightItems(query) {
+        const q = (query || '').trim().toLowerCase();
+        const groups = [];
+        const match = (text) => !q || String(text).toLowerCase().includes(q);
+
+        const actions = [
+          { group: '快捷原生动作', title: '截屏与选区标注', sub: state.ext.file ? '标注后可一键快传生成外链' : '纯本地复制或保存 PNG', run: () => openCaptureDialog() },
+          { group: '快捷原生动作', title: '一键锁屏 (6 位本机 PIN)', sub: 'Cmd/Ctrl+Shift+L · 离线可解', run: () => openLockDialog() },
+          { group: '快捷原生动作', title: state.theme === 'light' ? '切换至深色主题' : '切换至浅色主题', sub: '跨全部存活窗口即时同步', run: () => { state.theme = state.theme === 'light' ? 'dark' : 'light'; renderAll(); } },
+          { group: '快捷原生动作', title: '导出脱敏诊断日志包 (.zip)', sub: '自动剥离 satoken-admin 与密码字段', run: () => showToast('已生成脱敏诊断包 solid-diag-20261229.zip') },
+          ...DB.bookmarks.map((b) => ({ group: '直达 Web 后台', title: b.title, sub: `${getActiveProfile().webUrl}${b.path}`, run: () => showToast(`已通过系统浏览器打开 ${b.path}`) }))
+        ];
+        groups.push(...actions.filter((a) => match(a.title + a.sub)));
+
+        if (state.ext.workspace) {
+          DB.contacts.filter((c) => match(c.name + c.dept + c.post)).forEach((c) => {
+            groups.push({ group: '同事通讯录 (ext-workspace)', title: `${c.name} · ${c.post}`, sub: `${c.dept} · ${c.email}`, run: () => { state.activeView = 'workspace'; state.activeWorkspaceTab = 'contacts'; renderAll(); showToast(`已定位同事 ${c.name}`); } });
+          });
+          DB.notes.filter((n) => match(n.title + n.content)).forEach((n) => {
+            groups.push({ group: 'Local-First 便签 (FTS5)', title: n.title, sub: `v${n.version} · ${n.updatedAt}`, run: () => { state.activeView = 'workspace'; state.activeWorkspaceTab = 'notes'; state.activeNoteId = n.id; renderAll(); } });
+          });
+        }
+        if (state.ext.workflow) {
+          DB.workflows.filter((w) => w.tab === 'todo' && match(w.title + w.applicant + w.code)).forEach((w) => {
+            groups.push({ group: '待办审批 (ext-workflow)', title: w.title, sub: `${w.code} · ${w.applicant} · ${w.amount}`, run: () => { state.activeView = 'workflow'; state.activeWorkflowTab = 'todo'; state.activeWorkflowId = w.id; renderAll(); } });
+          });
+        }
+        DB.clipboard.filter((c) => match(c.title + c.content)).forEach((c) => {
+          groups.push({ group: '本地剪贴板历史 (纯内核)', title: c.title, sub: c.content.slice(0, 68), run: () => showToast(`已复制剪贴板条目：${c.title}`) });
+        });
+        return groups;
+      }
+
+      function renderSpotlightResults() {
+        const q = el('spotlightInput').value;
+        state.spotlightItems = buildSpotlightItems(q);
+        if (state.spotlightIndex >= state.spotlightItems.length) state.spotlightIndex = 0;
+        const container = el('spotlightResults');
+        if (!state.spotlightItems.length) {
+          container.innerHTML = '<div class="empty-box" style="padding:24px;">未匹配到相关命令、同事或本地记录</div>';
+          return;
+        }
+        let html = '';
+        let lastGroup = '';
+        state.spotlightItems.forEach((item, idx) => {
+          if (item.group !== lastGroup) {
+            html += `<div class="spotlight-group-label">${escapeHtml(item.group)}</div>`;
+            lastGroup = item.group;
+          }
+          html += `
+            <button type="button" class="spotlight-item ${idx === state.spotlightIndex ? 'is-selected' : ''}" data-spot-idx="${idx}" role="option" aria-selected="${idx === state.spotlightIndex}">
+              <div style="min-width:0;">
+                <div style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.title)}</div>
+                <div style="font-size:11px;color:var(--solid-desktop-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.sub)}</div>
+              </div>
+              <span class="kbd">↵</span>
+            </button>
+          `;
+        });
+        container.innerHTML = html;
+        el('spotlightScopeHint').textContent = getEnabledExtCount() === 0
+          ? '纯内核零扩展模式：仅检索本地动作、书签与本地剪贴板'
+          : `已聚合纯内核 + ${getEnabledExtCount()} 项已启用扩展`;
+      }
+
+      /* ========================================================================
+         5. 各类原生弹窗调度
+         ======================================================================== */
+      function openSpotlight() {
+        state.trayOpen = false;
+        renderTrayPopover();
+        el('spotlightInput').value = '';
+        state.spotlightIndex = 0;
+        renderSpotlightResults();
+        const dlg = el('spotlightDialog');
+        if (!dlg.open) dlg.showModal();
+        el('spotlightInput').focus();
+      }
+
+      function openCaptureDialog() {
+        state.trayOpen = false;
+        renderTrayPopover();
+        state.captureMarks = [];
+        renderCaptureMarks();
+        el('captureUploadShareBtn').style.display = state.ext.file ? 'inline-flex' : 'none';
+        const dlg = el('captureDialog');
+        if (!dlg.open) dlg.showModal();
+      }
+
+      function renderCaptureMarks() {
+        const box = el('captureOverlayMarks');
+        let html = '';
+        if (state.captureMarks.includes('rect')) {
+          html += '<div style="position:absolute;left:22px;top:14px;width:270px;height:66px;border:2.5px solid #DC2626;border-radius:6px;"></div>';
+        }
+        if (state.captureMarks.includes('arrow')) {
+          html += '<div style="position:absolute;left:304px;top:34px;color:#DC2626;font-weight:700;font-size:13px;background:rgba(255,255,255,0.96);padding:3px 8px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.12);">← 核对年度预算</div>';
+        }
+        if (state.captureMarks.includes('mosaic')) {
+          html += '<div style="position:absolute;left:22px;top:128px;width:168px;height:20px;background:repeating-linear-gradient(45deg,#94A3B8 0 6px,#CBD5E1 6px 12px);border-radius:3px;"></div>';
+        }
+        box.innerHTML = html;
+      }
+
+      function openLockDialog() {
+        state.trayOpen = false;
+        renderTrayPopover();
+        const p = getActiveProfile();
+        el('lockProfileMeta').textContent = `${p.name} · 本机 Keychain 离线校验（演示 PIN：123456）`;
+        el('pinInput').value = '';
+        el('pinError').textContent = '';
+        updatePinDots('');
+        const dlg = el('lockDialog');
+        if (!dlg.open) dlg.showModal();
+        el('pinInput').focus();
+      }
+
+      function updatePinDots(val) {
+        const dots = el('pinDots').querySelectorAll('.pin-dot');
+        dots.forEach((d, idx) => d.classList.toggle('is-filled', idx < val.length));
+      }
+
+      function openGenericDialog({ title, bodyHtml, footHtml }) {
+        el('genericDialogTitle').textContent = title;
+        el('genericDialogBody').innerHTML = bodyHtml;
+        el('genericDialogFoot').innerHTML = footHtml || '<button type="button" class="btn" id="genericOkClose">关闭</button>';
+        const dlg = el('genericDialog');
+        if (!dlg.open) dlg.showModal();
+      }
+
+      function openExtMatrixDialog() {
+        openGenericDialog({
+          title: '桌面扩展切片裁剪矩阵（零强制横向耦合）',
+          bodyHtml: `
+            <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">任意组合开关以下 7 项扩展，实时观察主导航轨、首页聚合卡、命令面板与传输抽屉的平滑自适应收敛：</div>
+            <div class="ext-matrix-grid">
+              ${EXT_META.map((m) => `
+                <label class="ext-toggle-row">
+                  <input type="checkbox" data-ext-check="${m.id}" ${state.ext[m.id] ? 'checked' : ''} style="margin-top:3px;" />
+                  <div>
+                    <div style="font-weight:600;color:var(--solid-desktop-text-primary);font-size:12px;">${m.label}</div>
+                    <div class="mono" style="font-size:10px;color:var(--solid-desktop-primary);">${m.name}</div>
+                    <div style="font-size:11px;color:var(--solid-desktop-text-secondary);margin-top:2px;">${m.desc}</div>
+                  </div>
+                </label>
+              `).join('')}
+            </div>
+          `,
+          footHtml: `
+            <button type="button" class="btn" id="dlgExtNoneBtn">全部关闭（纯内核）</button>
+            <button type="button" class="btn btn-primary" id="dlgExtAllBtn">全部点亮 (7)</button>
+          `
+        });
+      }
+
+      function openProfileSwitcher() {
+        openGenericDialog({
+          title: '切换服务端连接配置 (Connection Profile)',
+          bodyHtml: `
+            <div style="font-size:12px;color:var(--solid-desktop-text-secondary);">每套环境按 <span class="mono">(serverProfileId, tenantId, userId)</span> 物理隔离本地 rusqlite 数据库与 Keychain 凭据：</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${PROFILES.map((p) => `
+                <button type="button" class="list-row ${p.id === state.profileId ? 'is-active' : ''}" style="border:1px solid var(--solid-desktop-border);" data-pick-profile="${p.id}">
+                  <div class="list-row-top">
+                    <span class="list-row-title">${escapeHtml(p.name)}</span>
+                    <span class="tag ${p.id === state.profileId ? 'tag-primary' : ''}">${p.id === state.profileId ? '当前连接' : '切换'}</span>
+                  </div>
+                  <div class="mono" style="font-size:11px;color:var(--solid-desktop-text-secondary);">${escapeHtml(p.baseUrl)} · 租户 ${p.tenantId} · ${escapeHtml(p.vault)}</div>
+                </button>
+              `).join('')}
+            </div>
+          `
+        });
+      }
+
+      function openUpdateDialog() {
+        openGenericDialog({
+          title: '发现签名更新：v1.1.0 (stable 通道)',
+          bodyHtml: `
+            <div class="tag tag-success" style="width:fit-content;">Ed25519 签名已校验 · GET /public/ext/desktop/updates</div>
+            <div style="font-size:12px;line-height:1.7;">
+              <div><strong>发布说明：</strong></div>
+              <ul style="margin:6px 0 0;padding-left:18px;">
+                <li>优化 Windows NSIS per-user 无 UAC 静默安装体验</li>
+                <li>提升本地 FTS5 中文拼音模糊检索响应速度</li>
+                <li>补齐 ext-document A5 横向热敏模板打印预设</li>
+              </ul>
+            </div>
+          `,
+          footHtml: `
+            <button type="button" class="btn" id="genericOkClose">稍后提醒</button>
+            <button type="button" class="btn btn-primary" id="confirmUpdateBtn">立即下载并重启更新</button>
+          `
+        });
+      }
+
+      function simulateRemoteWipe() {
+        const p = getActiveProfile();
+        openGenericDialog({
+          title: '模拟管理员远程吊销与擦除 (错误码 129010)',
+          bodyHtml: `
+            <div class="tag tag-danger" style="width:fit-content;">DESKTOP_DEVICE_WIPE_REQUIRED · 129010</div>
+            <p style="margin:0;font-size:12px;line-height:1.7;">
+              管理员已在后台吊销终端 <span class="mono">DEV-MAC-8A92F1</span> 并下发远程擦除指令。桌面端 Rust 核心将按以下安全序列自动处置：
+            </p>
+            <ol style="margin:0;padding-left:18px;font-size:12px;line-height:1.8;color:var(--solid-desktop-text-primary);">
+              <li>清空系统 Keychain 中的 <span class="mono">satoken-admin</span> 与锁屏 PIN 凭据</li>
+              <li>物理销毁当前离线隔离库 <span class="mono">${escapeHtml(p.vault)}</span> 与本地临时附件</li>
+              <li>携带一次性防伪设备签名上报 <span class="mono">POST /public/ext/desktop/devices/wipe-ack</span> 审计留痕</li>
+              <li>立即退回独立登录舞台</li>
+            </ol>
+          `,
+          footHtml: `
+            <button type="button" class="btn" id="genericOkClose">取消演练</button>
+            <button type="button" class="btn btn-danger" id="execWipeBtn">执行远程擦除并退回登录页</button>
+          `
+        });
+      }
+
+      function renderAll() {
+        ensureValidActiveView();
+        renderChrome();
+        renderMainView();
+      }
+
+      /* ========================================================================
+         6. 统一事件委托与跨平台安全快捷键（含 IME 防误触与 dialog 外点兼容）
+         ======================================================================== */
+      document.addEventListener('click', (e) => {
+        const target = e.target.closest('[data-nav],[data-action],[data-open-web],[data-quick-approve],[data-open-wf],[data-open-notice],[data-select-notice],[data-notice-filter],[data-wf-tab],[data-select-wf],[data-batch-wf],[data-fill-comment],[data-wf-action],[data-open-attachment],[data-ws-tab],[data-select-note],[data-toggle-todo],[data-advance-todo],[data-copy-text],[data-dept],[data-file-tab],[data-create-share],[data-revoke-share],[data-reveal-file],[data-select-doc],[data-clip-filter],[data-pin-clip],[data-setting-tab],[data-set-theme],[data-kick-session],[data-resume-transfer],[data-tray-jump],[data-tray-notice],[data-tray-act],[data-spot-idx],[data-annot],[data-ext-check],[data-pick-profile]');
+
+        // 关闭点击外部的托盘弹层
+        if (state.trayOpen && !e.target.closest('#trayPopover') && !e.target.closest('#trayTriggerBtn')) {
+          state.trayOpen = false;
+          renderTrayPopover();
+        }
+
+        if (!target) return;
+
+        if (target.dataset.nav) {
+          state.activeView = target.dataset.nav;
+          renderAll();
+          return;
+        }
+        if (target.dataset.action) {
+          const act = target.dataset.action;
+          if (act === 'open-spotlight') openSpotlight();
+          else if (act === 'open-capture') openCaptureDialog();
+          else if (act === 'open-lock') openLockDialog();
+          else if (act === 'open-transfer') { state.transferOpen = true; renderTransferDrawer(); }
+          else if (act === 'preset-full') { Object.keys(state.ext).forEach((k) => { state.ext[k] = true; }); renderAll(); }
+          else if (act === 'open-ext-matrix') openExtMatrixDialog();
+          return;
+        }
+        if (target.dataset.openWeb) {
+          showToast(`已调用系统浏览器打开 ${getActiveProfile().webUrl}${target.dataset.openWeb}`);
+          return;
+        }
+        if (target.dataset.quickApprove) {
+          const wf = DB.workflows.find((w) => w.id === target.dataset.quickApprove);
+          if (wf) {
+            wf.tab = 'done';
+            wf.timeline.push('刚刚 陈默（快捷同意）已通过');
+            showToast(`已快捷同意审批：${wf.title}`);
+            renderAll();
+          }
+          return;
+        }
+        if (target.dataset.openWf) {
+          state.activeView = 'workflow';
+          state.activeWorkflowTab = 'todo';
+          state.activeWorkflowId = target.dataset.openWf;
+          renderAll();
+          return;
+        }
+        if (target.dataset.openNotice) {
+          const n = DB.notices.find((x) => x.id === target.dataset.openNotice);
+          if (n) n.read = true;
+          state.activeView = 'notice';
+          state.activeNoticeId = target.dataset.openNotice;
+          renderAll();
+          return;
+        }
+        if (target.dataset.selectNotice) {
+          const n = DB.notices.find((x) => x.id === target.dataset.selectNotice);
+          if (n) n.read = true;
+          state.activeNoticeId = target.dataset.selectNotice;
+          renderAll();
+          return;
+        }
+        if (target.dataset.noticeFilter) {
+          state.noticeFilter = target.dataset.noticeFilter;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.wfTab) {
+          state.activeWorkflowTab = target.dataset.wfTab;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.batchWf) {
+          e.stopPropagation();
+          const id = target.dataset.batchWf;
+          if (target.checked) {
+            if (!state.selectedBatchWfIds.includes(id)) state.selectedBatchWfIds.push(id);
+          } else {
+            state.selectedBatchWfIds = state.selectedBatchWfIds.filter((x) => x !== id);
+          }
+          renderMainView();
+          return;
+        }
+        if (target.dataset.selectWf) {
+          state.activeWorkflowId = target.dataset.selectWf;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.fillComment) {
+          const ta = el('wfCommentInput');
+          if (ta) ta.value = target.dataset.fillComment;
+          return;
+        }
+        if (target.dataset.wfAction) {
+          const wf = DB.workflows.find((w) => w.id === target.dataset.wfId);
+          if (!wf) return;
+          const act = target.dataset.wfAction;
+          if (act === 'approve') {
+            wf.tab = 'done';
+            wf.timeline.push('刚刚 陈默 审批同意');
+            showToast(`已同意：${wf.title}`);
+          } else if (act === 'reject') {
+            wf.tab = 'done';
+            wf.timeline.push('刚刚 陈默 驳回申请');
+            showToast(`已驳回：${wf.title}`);
+          } else {
+            showToast(`已触发转办选择：${wf.title}`);
+          }
+          renderAll();
+          return;
+        }
+        if (target.dataset.openAttachment) {
+          showToast(`已通过 tauri-plugin-opener 调本机默认软件打开：${target.dataset.openAttachment}`);
+          return;
+        }
+        if (target.dataset.wsTab) {
+          state.activeWorkspaceTab = target.dataset.wsTab;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.selectNote) {
+          state.activeNoteId = target.dataset.selectNote;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.toggleTodo) {
+          const td = DB.todos.find((x) => x.id === target.dataset.toggleTodo);
+          if (td) {
+            td.status = 'done';
+            if (state.offline) state.pendingOfflineEdits += 1; else state.syncSeq += 1;
+            showToast(`已完成待办：${td.title}`);
+            renderAll();
+          }
+          return;
+        }
+        if (target.dataset.advanceTodo) {
+          const td = DB.todos.find((x) => x.id === target.dataset.advanceTodo);
+          if (td) {
+            td.status = td.status === 'todo' ? 'doing' : td.status === 'doing' ? 'done' : 'todo';
+            if (state.offline) state.pendingOfflineEdits += 1; else state.syncSeq += 1;
+            renderAll();
+          }
+          return;
+        }
+        if (target.dataset.copyText) {
+          showToast(`已复制到系统剪贴板：${target.dataset.copyText.slice(0, 36)}`);
+          return;
+        }
+        if (target.dataset.dept) {
+          state.activeDeptId = target.dataset.dept;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.fileTab) {
+          state.activeFileTab = target.dataset.fileTab;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.createShare) {
+          const f = DB.myFiles.find((x) => x.id === target.dataset.createShare);
+          if (f) {
+            const code = 's/' + Math.random().toString(36).slice(2, 8);
+            const pwd = String(Math.floor(1000 + Math.random() * 9000));
+            DB.shares.unshift({ id: 'sh' + Date.now(), file: f.name, code, pwd, expires: '7 天后过期', downloads: '0 / 20', active: true });
+            state.activeFileTab = 'share';
+            showToast(`已生成受控外链 ${code}（提取码 ${pwd}）并复制`);
+            renderMainView();
+          }
+          return;
+        }
+        if (target.dataset.revokeShare) {
+          const s = DB.shares.find((x) => x.id === target.dataset.revokeShare);
+          if (s) {
+            s.active = false;
+            showToast(`已立即撤销外链 ${s.code}`);
+            renderMainView();
+          }
+          return;
+        }
+        if (target.dataset.revealFile) {
+          showToast(`已在系统文件管理器中定位：${target.dataset.revealFile}`);
+          return;
+        }
+        if (target.dataset.selectDoc) {
+          state.activeDocId = target.dataset.selectDoc;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.clipFilter) {
+          state.clipFilter = target.dataset.clipFilter;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.pinClip) {
+          const c = DB.clipboard.find((x) => x.id === target.dataset.pinClip);
+          if (c) { c.pinned = !c.pinned; renderMainView(); }
+          return;
+        }
+        if (target.dataset.settingTab) {
+          state.activeSettingTab = target.dataset.settingTab;
+          renderMainView();
+          return;
+        }
+        if (target.dataset.setTheme) {
+          state.theme = target.dataset.setTheme;
+          renderAll();
+          return;
+        }
+        if (target.dataset.kickSession) {
+          const idx = DB.sessions.findIndex((s) => s.id === target.dataset.kickSession);
+          if (idx >= 0) {
+            const removed = DB.sessions.splice(idx, 1)[0];
+            showToast(`已精准下线 ${removed.os}，不影响当前桌面会话与 SSO`);
+            renderMainView();
+          }
+          return;
+        }
+        if (target.dataset.resumeTransfer) {
+          const t = DB.transfers.find((x) => x.id === target.dataset.resumeTransfer);
+          if (t) {
+            t.progress = 100;
+            t.status = 'done';
+            t.detail = '断点续传已完成 · 63 / 63 分片校验通过';
+            showToast(`断点续传完成：${t.name}`);
+            renderTransferDrawer();
+          }
+          return;
+        }
+        if (target.dataset.trayJump) {
+          state.trayOpen = false;
+          state.activeView = target.dataset.trayJump;
+          renderAll();
+          return;
+        }
+        if (target.dataset.trayNotice) {
+          state.trayOpen = false;
+          state.activeView = 'notice';
+          state.activeNoticeId = target.dataset.trayNotice;
+          renderAll();
+          return;
+        }
+        if (target.dataset.trayAct) {
+          const a = target.dataset.trayAct;
+          state.trayOpen = false;
+          if (a === 'capture') openCaptureDialog();
+          else if (a === 'spotlight') openSpotlight();
+          else if (a === 'dnd') { state.dnd = !state.dnd; renderAll(); }
+          else if (a === 'web') showToast(`已打开 Web 管理后台 ${getActiveProfile().webUrl}`);
+          return;
+        }
+        if (target.dataset.spotIdx !== undefined) {
+          const item = state.spotlightItems[Number(target.dataset.spotIdx)];
+          el('spotlightDialog').close();
+          if (item) item.run();
+          return;
+        }
+        if (target.dataset.annot) {
+          const m = target.dataset.annot;
+          if (m === 'clear') state.captureMarks = [];
+          else if (!state.captureMarks.includes(m)) state.captureMarks.push(m);
+          renderCaptureMarks();
+          return;
+        }
+        if (target.dataset.extCheck) {
+          state.ext[target.dataset.extCheck] = target.checked;
+          renderAll();
+          return;
+        }
+        if (target.dataset.pickProfile) {
+          state.profileId = target.dataset.pickProfile;
+          el('genericDialog').close();
+          showToast(`已切换至 ${getActiveProfile().name}（独立离线库已加载）`);
+          renderAll();
+        }
+      });
+
+      // 特定按钮与表单监听
+      document.addEventListener('click', (e) => {
+        const id = e.target.closest('button')?.id;
+        if (!id) return;
+        if (id === 'trayTriggerBtn' || id === 'dockTrayBtn') { state.trayOpen = !state.trayOpen; renderTrayPopover(); }
+        else if (id === 'closeTrayBtn') { state.trayOpen = false; renderTrayPopover(); }
+        else if (id === 'openSpotlightBtn' || id === 'dockSpotlightBtn') openSpotlight();
+        else if (id === 'captureQuickBtn' || id === 'dockCaptureBtn') openCaptureDialog();
+        else if (id === 'lockQuickBtn' || id === 'dockLockBtn') openLockDialog();
+        else if (id === 'transferBtn') { state.transferOpen = !state.transferOpen; renderTransferDrawer(); }
+        else if (id === 'closeTransferBtn') { state.transferOpen = false; renderTransferDrawer(); }
+        else if (id === 'dndBtn' || id === 'toggleDndInlineBtn') { state.dnd = !state.dnd; showToast(state.dnd ? '已开启专注免打扰：仅紧急告警弹窗' : '已关闭专注免打扰'); renderAll(); }
+        else if (id === 'profileSwitchBtn') openProfileSwitcher();
+        else if (id === 'updatePillBtn' || id === 'openUpdateFromSettings') openUpdateDialog();
+        else if (id === 'openWebAdminRailBtn') showToast(`已打开 Web 管理后台 ${getActiveProfile().webUrl}`);
+        else if (id === 'presetFullBtn' || id === 'dlgExtAllBtn') { Object.keys(state.ext).forEach((k) => { state.ext[k] = true; }); if (el('genericDialog').open) el('genericDialog').close(); renderAll(); }
+        else if (id === 'presetCoreBtn' || id === 'dlgExtNoneBtn') { Object.keys(state.ext).forEach((k) => { state.ext[k] = false; }); if (el('genericDialog').open) el('genericDialog').close(); renderAll(); }
+        else if (id === 'openExtMatrixBtn') openExtMatrixDialog();
+        else if (id === 'toggleThemeBtn') { state.theme = state.theme === 'light' ? 'dark' : 'light'; renderAll(); }
+        else if (id === 'toggleOsBtn') { state.osStyle = state.osStyle === 'macos' ? 'windows' : 'macos'; renderChrome(); }
+        else if (id === 'toggleOfflineBtn') {
+          state.offline = !state.offline;
+          if (!state.offline && state.pendingOfflineEdits > 0) {
+            state.syncSeq += state.pendingOfflineEdits;
+            showToast(`已恢复联网：自动推送 ${state.pendingOfflineEdits} 条本地变更至云端 (seq #${state.syncSeq})`);
+            state.pendingOfflineEdits = 0;
+          }
+          renderAll();
+        }
+        else if (id === 'contextStripAction') {
+          if (state.offline) {
+            state.offline = false;
+            state.syncSeq += state.pendingOfflineEdits;
+            state.pendingOfflineEdits = 0;
+            showToast(`已恢复联网并完成 Local-First 增量同步 (seq #${state.syncSeq})`);
+          } else {
+            state.profileId = 'prod-0';
+            showToast('已切回平台默认租户 (000000)');
+          }
+          renderAll();
+        }
+        else if (id === 'dockNotifyBtn') {
+          const next = { id: 'n' + Date.now(), level: 'URGENT', type: '审批待办', title: '紧急审批：线上 CDN 证书紧急续期申请', body: 'Rust 单点 SSE 实时推送：等待您的复核放行，点击直达审批详情。', time: '刚刚', read: false, targetView: 'workflow', targetId: 'wf1' };
+          DB.notices.unshift(next);
+          renderAll();
+          pushOsNotification({
+            title: next.title,
+            body: next.body,
+            level: 'URGENT',
+            onClick: () => { if (state.ext.workflow) { state.activeView = 'workflow'; state.activeWorkflowId = 'wf1'; renderAll(); } }
+          });
+        }
+        else if (id === 'dockLoginBtn') { state.loggedIn = !state.loggedIn; renderAll(); }
+        else if (id === 'dockWipeBtn') simulateRemoteWipe();
+        else if (id === 'genericDialogClose' || id === 'genericOkClose') el('genericDialog').close();
+        else if (id === 'confirmUpdateBtn') { el('genericDialog').close(); showToast('正在后台下载签名更新包并校验 Ed25519…'); }
+        else if (id === 'execWipeBtn') {
+          el('genericDialog').close();
+          state.loggedIn = false;
+          renderAll();
+          showToast('已完成 Keychain 清理、离线 SQLite 销毁及 wipe-ack 安全回执');
+        }
+        else if (id === 'markAllReadBtn') { DB.notices.forEach((n) => { n.read = true; }); renderAll(); showToast('收件箱已全部标记已读'); }
+        else if (id === 'batchApproveBtn') {
+          let cnt = 0;
+          DB.workflows.forEach((w) => {
+            if (w.tab === 'todo' && w.simpleBatchable && state.selectedBatchWfIds.includes(w.id)) {
+              w.tab = 'done';
+              w.timeline.push('刚刚 陈默 批量快捷同意');
+              cnt += 1;
+            }
+          });
+          state.selectedBatchWfIds = [];
+          showToast(`已批量同意 ${cnt} 项无表单审批待办`);
+          renderAll();
+        }
+        else if (id === 'newNoteBtn') {
+          const nid = 'note' + Date.now();
+          DB.notes.unshift({ id: nid, title: '未命名工作便签', version: 1, updatedAt: '刚刚', conflict: false, content: '# 新便签\n\n支持离线写作与 FTS5 秒搜。' });
+          state.activeNoteId = nid;
+          if (state.offline) state.pendingOfflineEdits += 1; else state.syncSeq += 1;
+          renderMainView();
+        }
+        else if (id === 'saveNoteBtn') {
+          const note = DB.notes.find((n) => n.id === state.activeNoteId);
+          if (note) {
+            note.title = el('noteTitleInput').value.trim() || '未命名便签';
+            note.content = el('noteContentInput').value;
+            note.updatedAt = '刚刚';
+            note.version += 1;
+            if (state.offline) state.pendingOfflineEdits += 1; else state.syncSeq += 1;
+            showToast(state.offline ? '已写入本地 rusqlite（待联网同步）' : `已保存并双向增量同步 (seq #${state.syncSeq})`);
+            renderAll();
+          }
+        }
+        else if (id === 'simConflictBtn') {
+          const base = DB.notes[0];
+          const cid = 'note_conflict_' + Date.now();
+          DB.notes.unshift({
+            id: cid,
+            title: `${base.title}（冲突副本 2026-12-29 20:36）`,
+            version: base.version,
+            updatedAt: '刚刚 · 自动保留本机稿',
+            conflict: true,
+            content: base.content + '\n\n> [本机离线追加段落] 未被远端覆盖，完整保留于冲突副本中。'
+          });
+          state.activeWorkspaceTab = 'notes';
+          state.activeNoteId = cid;
+          showToast('已演示冲突保留策略：未覆盖远端版本，自动生成本机冲突副本');
+          renderMainView();
+        }
+        else if (id === 'simInstantUploadBtn') {
+          DB.myFiles.unshift({ id: 'f' + Date.now(), name: '设计规范终稿_v2.pdf', source: '拖拽上传', size: '34.2 MB', sha256: '7e21...c91a', time: '刚刚', mode: 'SHA-256 秒传' });
+          showToast('同租户 SHA-256 命中：经 storage.copy 秒级完成独立对象键入库');
+          renderMainView();
+        }
+        else if (id === 'nativePrintBtn') {
+          const doc = DB.docs.find((d) => d.id === state.activeDocId);
+          if (doc) {
+            doc.printCount += 1;
+            doc.lastPrinted = '刚刚';
+            showToast(`已送出 PDF 至 ${state.selectedPrinter}，并上报打印审计 (第 ${doc.printCount} 次)`);
+            renderMainView();
+          }
+        }
+        else if (id === 'toggleClipMonitorBtn') { state.clipMonitoring = !state.clipMonitoring; showToast(state.clipMonitoring ? '已恢复本地剪贴板历史监控' : '已暂停监控（隐私豁免态）'); renderMainView(); }
+        else if (id === 'clearClipBtn') { DB.clipboard = []; showToast('已清空本机剪贴板历史'); renderMainView(); }
+        else if (id === 'exportDiagBtn') showToast('已导出脱敏诊断包 solid-diag-20261229.zip（敏感头已剥离）');
+        else if (id === 'captureCancelBtn') el('captureDialog').close();
+        else if (id === 'captureSavePngBtn') { el('captureDialog').close(); showToast('已另存标注截图至 ~/Downloads/solid-capture-20261229.png'); }
+        else if (id === 'captureCopyBtn') {
+          DB.clipboard.unshift({ id: 'cb' + Date.now(), kind: 'image', pinned: false, title: '[图片] 选区标注截图 520×256 px', content: '刚刚通过全局截屏标注复制（仅存本机 SQLite）', time: '刚刚' });
+          el('captureDialog').close();
+          showToast('已复制标注截图到系统剪贴板并记入本地历史');
+          renderMainView();
+        }
+        else if (id === 'captureUploadShareBtn') {
+          const fname = `截屏标注_${new Date().getHours()}${new Date().getMinutes()}.png`;
+          DB.myFiles.unshift({ id: 'f' + Date.now(), name: fname, source: '截屏快传', size: '218 KB', sha256: '4a9f...2c18', time: '刚刚', mode: 'S3 直传' });
+          const code = 's/' + Math.random().toString(36).slice(2, 8);
+          DB.shares.unshift({ id: 'sh' + Date.now(), file: fname, code, pwd: '6621', expires: '7 天后过期', downloads: '0 / 20', active: true });
+          el('captureDialog').close();
+          showToast(`截屏已上传至个人快传库并复制受控外链 ${code} (提取码 6621)`);
+          renderMainView();
+        }
+        else if (id === 'pinReloginBtn') { el('lockDialog').close(); state.loggedIn = false; renderAll(); showToast('已切换至重新登录以重置本地 PIN'); }
+        else if (id === 'ssoDeepLinkLoginBtn') {
+          state.loggedIn = true;
+          renderAll();
+          showToast('已通过系统浏览器 OIDC PKCE (solid-desktop://) 完成免密登录');
+        }
+      });
+
+      document.addEventListener('change', (e) => {
+        if (e.target.id === 'docWatermarkChk') { state.docWatermark = e.target.checked; renderMainView(); }
+        else if (e.target.id === 'docSealChk') { state.docSeal = e.target.checked; renderMainView(); }
+        else if (e.target.id === 'printerSelect') { state.selectedPrinter = e.target.value; }
+      });
+
+      document.addEventListener('input', (e) => {
+        if (e.target.id === 'spotlightInput') { state.spotlightIndex = 0; renderSpotlightResults(); }
+        else if (e.target.id === 'noteSearchInput') { state.noteSearch = e.target.value; renderMainView(); el('noteSearchInput')?.focus(); }
+        else if (e.target.id === 'clipSearchInput') { state.clipSearch = e.target.value; renderMainView(); el('clipSearchInput')?.focus(); }
+        else if (e.target.id === 'pinInput') { updatePinDots(e.target.value); el('pinError').textContent = ''; }
+      });
+
+      document.addEventListener('submit', (e) => {
+        if (e.target.id === 'pinUnlockForm') {
+          e.preventDefault();
+          const val = el('pinInput').value.trim();
+          if (val === '123456') {
+            el('lockDialog').close();
+            showToast('离线 PIN 校验通过，已解锁工作台');
+          } else {
+            el('pinError').textContent = 'PIN 不正确，请输入演示码 123456';
+            el('pinInput').value = '';
+            updatePinDots('');
+          }
+        } else if (e.target.id === 'quickAddTodoForm') {
+          e.preventDefault();
+          const input = el('quickTodoInput');
+          const title = input.value.trim();
+          if (!title) return;
+          DB.todos.unshift({ id: 'td' + Date.now(), status: 'todo', priority: '中', title, due: '今天' });
+          if (state.offline) state.pendingOfflineEdits += 1; else state.syncSeq += 1;
+          renderAll();
+          showToast('已新增个人待办');
+        } else if (e.target.id === 'desktopLoginForm') {
+          e.preventDefault();
+          state.loggedIn = true;
+          renderAll();
+          showToast('已签发 DESKTOP 7 天长会话并写入系统 Keychain');
+        }
+      });
+
+      // IME 安全键入与全局快捷键监听
+      el('spotlightInput').addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (state.spotlightItems.length) {
+            state.spotlightIndex = (state.spotlightIndex + 1) % state.spotlightItems.length;
+            renderSpotlightResults();
+          }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (state.spotlightItems.length) {
+            state.spotlightIndex = (state.spotlightIndex - 1 + state.spotlightItems.length) % state.spotlightItems.length;
+            renderSpotlightResults();
+          }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (e.isComposing || e.keyCode === 229) return;
+          const item = state.spotlightItems[state.spotlightIndex];
+          el('spotlightDialog').close();
+          if (item) item.run();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (el('spotlightDialog').open) el('spotlightDialog').close();
+          else openSpotlight();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'l') {
+          e.preventDefault();
+          openLockDialog();
+        } else if (mod && e.key === ',') {
+          e.preventDefault();
+          state.activeView = 'settings';
+          renderAll();
+        }
+      });
+
+      // Safari/无原生 closedby="any" 环境外点关闭降级兼容
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e, dlg) => {
+          const r = dlg.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        document.querySelectorAll('dialog[closedby="any"]').forEach((dlg) => {
+          let pressedOutside = false;
+          dlg.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dlg); });
+          dlg.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dlg)) dlg.close(); });
+        });
+      }
+
+      // 初始渲染
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

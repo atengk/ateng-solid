@@ -37,7 +37,8 @@
 | **第二阶段 Wave 3 (P1)**（`ext-task-center` / `ext-workflow` / `ext-audit-diff` / `ext-sso-server`） | **B62~B72**（`#1233`~`#1241`、`#1254`、`#1255`）、**C19~C21** (`#220`~`#222`)、**U31~U36** (`#402`~`#407`) | 🟢 **已正式锁版** | [Wave 3 (P1) 架构总蓝图](./phase2-wave3-p1-extensions-blueprint.md) 已定稿（[`#237`](https://github.com/atengk/ateng-solid/issues/237)）；20 项通用议题（含 `#1255`）均已随三底座正式版发布并关单 | `ateng-boot v1.2.2` / `ateng-cloud v1.2.0` / `ateng-ui v1.2.0` 已发布并完成上层正式锁版 |
 | **第二阶段 Wave 3 (P2)**（`ext-ai` / `ext-document` / `ext-i18n` / `ext-pay`） | **B73~B86**（`#1257`~`#1279`）、**C22~C25** (`#223`~`#226`)、**U38~U45** (`#409`~`#416`) | 🟢 **已正式锁版** | [Wave 3 (P2) 架构总蓝图](./phase2-wave3-p2-extensions-blueprint.md) 已定稿（[`#279`](https://github.com/atengk/ateng-solid/issues/279)）；三底座通用改造（含 `#417~#419`）均已随正式版发布并关单 | `ateng-boot v1.2.2` / `ateng-cloud v1.2.0` / `ateng-ui v1.2.0` 已发布并完成上层正式锁版 |
 | **第三阶段（移动端小程序 `ateng-solid-mp` + `ext-member` / `ext-mall`）** | **B90** (`#1285`)、**B91** (`#1286`)、**C26** (`#227`)（`ateng-ui` 零改造） | 🟢 **本地 `-SNAPSHOT` 验真就绪 · `Spec 11A~11D` 已交付** | [第三阶段小程序与 C 端扩展架构蓝图](./phase3-mobile-mini-program-blueprint.md) 与 [`ADR-0013`](../adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) 已全期工程收口；双底座均已于隔离副本无痕安装本地 `1.2.3-SNAPSHOT` / `1.2.1-SNAPSHOT` | `ateng-boot` / `ateng-cloud` 递进正式发布并完成上层正式锁版 |
-| **第四阶段（跨平台原生 App `ateng-solid-app` + 最小后端增量）** | **B92** (`#1291`)、**B93** (`#1292`)、**B94** (`#1293`，核心加固联动)、**B95** (`#1294`，Apple JWT `longToString` 隔离)、**B96** (`#1295`，异步语种快照物化防已回收 Request)（`ateng-cloud` / `ateng-ui` 零架构缺口） | 🟢 **本地 `-SNAPSHOT` 验真就绪 · 全链路验收推进中** | [第四阶段原生 App 架构总蓝图](./phase4-app-blueprint.md) 与 [`ADR-0014`](../adr/0014-cross-platform-native-app-architecture.md) 已审定定稿；`B92`~`B96` 与核心加固已刷新本地 `ateng-boot:1.2.3-SNAPSHOT`（`b5e5224c`）与 `ateng-cloud:1.2.1-SNAPSHOT`（`777084a`），`ateng-ui` 11 个被消费包已自 `dev`（`a1aaea7`）经 `pnpm pack` + `yalc` 刷新接入 `ateng-solid-admin-web` 并全绿通过四合一门禁 | 合入 `main` 前待 `ateng-boot` / `ateng-cloud` / `ateng-ui` 递进正式发布并锁版 |
+| **第四阶段（跨平台原生 App `ateng-solid-app` + 最小后端增量）** | **B92** (`#1291`)、**B93** (`#1292`)、**B94** (`#1293`，核心加固联动)、**B95** (`#1294`，Apple JWT `longToString` 隔离)、**B96** (`#1295`，异步语种快照物化防已回收 Request)（`ateng-cloud` / `ateng-ui` 零架构缺口） | 🟢 **本地 `-SNAPSHOT` 验真就绪 · `Spec 12A~12D` 已交付** | [第四阶段原生 App 架构总蓝图](./phase4-app-blueprint.md) 与 [`ADR-0014`](../adr/0014-cross-platform-native-app-architecture.md) 已全期工程收口；`B92`~`B96` 与核心加固已刷新本地 `ateng-boot:1.2.3-SNAPSHOT`（`b5e5224c`）与 `ateng-cloud:1.2.1-SNAPSHOT`（`777084a`） | 合入 `main` 前待 `ateng-boot` / `ateng-cloud` / `ateng-ui` 递进正式发布并锁版 |
+| **第五阶段（跨平台桌面端 `ateng-solid-desktop` + 多模块协同增强）** | **B97** (`#1296`)、**B98** (`#1297`)、**C27** (`#228`)（`ateng-ui` 零改造） | 🟡 **已提单登记（不阻塞前期 `Spec 13A~13D` 推进）** | [第五阶段桌面端架构总蓝图](./phase5-desktop-blueprint.md)、[`ADR-0015`](../adr/0015-cross-platform-desktop-and-companion-architecture.md) 与[高保真原型](../prototypes/phase5-desktop/README.md)已审定定稿；桌面生产态统一走 Rust 原生 HTTP 绕开 WebView CORS，此 3 项可与 `B90~B96`/`C26` 在上游 `dev` 合流后一次递进发版 | `Spec 13A~13E` 闭环及合入 `main` 前完成 `ateng-boot` / `ateng-cloud` 递进正式发布并锁版 |
 
 ---
 
@@ -884,6 +885,26 @@
 
 ---
 
+### [B97] 中/高优先级 / 通用增强（第五阶段桌面端架构对称性收口 · 已建单，不阻塞 `Spec 13A~13D`）：`ateng-boot-web` `CorsProperties` 支持 Opt-in `allowedCustomSchemes` 放行合法非 HTTP 桌面/混合壳 Origin
+
+- **源码锚点**：`ateng-boot-web/.../cors/DefaultCorsOriginProvider.java#L93-L96,L114-L118`、`DynamicCorsConfigurationSource.java#L53-L55`、`WebProperties.java#L186-L237`
+- **现状与缺口**：`parseStrictOrigin` 硬编码仅允许 `http` 与 `https` 协议，即使宿主应用在白名单中显式配置或注册自定义 `CorsOriginProvider`，现代跨平台桌面/混合壳 Origin（如 Tauri `tauri://localhost`、Capacitor `capacitor://localhost`）仍会在前置归一化阶段被直接返回 `403`。
+- **期望通用改造**：① `CorsProperties` 新增 Opt-in `List<String> allowedCustomSchemes`（默认空集合 Fail-Closed，保持 100% 向后兼容）；② 永久硬拦截高危协议黑名单（`javascript`/`data`/`file`/`blob`/`vbscript`/`about`/`mailto`）；③ 保持严格主机/端口语法校验并补齐单元测试。
+- **关联议题**：[`atengk/ateng-boot#1296`](https://github.com/atengk/ateng-boot/issues/1296)（与 `ateng-cloud` `[C27]` `#228` 成对；桌面生产态走 Rust 原生 HTTP 绕开 CORS，不阻塞前期开发）
+- **核实状态**：- [ ] 已提报纯通用 Issue（[`atengk/ateng-boot#1296`](https://github.com/atengk/ateng-boot/issues/1296)），待于 `ateng-boot dev` 落地并与 `B90~B96` 合流递进正式发版锁版
+
+---
+
+### [B98] 中优先级 / 通用增强（第五阶段桌面端终端关联展示 · 已建单，不阻塞 `Spec 13A~13D`）：`ateng-boot-satoken` `OnlineUser` 与 `OnlineUserQuery` 增量暴露可选 `deviceId`
+
+- **源码锚点**：`ateng-boot-satoken/.../model/OnlineUser.java#L26-L80`、`OnlineUserQuery.java#L27-L85`、`LoginHelper.java`（`buildOnlineUser`）
+- **现状与缺口**：底座 `LoginHelper` 已完备支持按 `deviceId` 精确强退（`kickoutByDeviceIdByLoginType`），但 `OnlineUser` 与 `OnlineUserQuery` 尚未暴露 `SaTerminalInfo#getDeviceId()`，导致“在线会话”与外部终端设备台账难以 1:1 关联展示及按设备指纹筛选。
+- **期望通用改造**：`OnlineUser` 增量补齐可选 `deviceId` 字段（未设时为 `null`），`OnlineUserQuery` 增量补齐 `deviceId` 精确筛选并在 `LoginHelper` 查询过滤分支生效，100% 向后兼容并补齐单测。
+- **关联议题**：[`atengk/ateng-boot#1297`](https://github.com/atengk/ateng-boot/issues/1297)
+- **核实状态**：- [ ] 已提报纯通用 Issue（[`atengk/ateng-boot#1297`](https://github.com/atengk/ateng-boot/issues/1297)），待于 `ateng-boot dev` 落地并与 `B90~B97` 合流递进正式发版锁版
+
+---
+
 ## 2. `ateng-cloud`（`1.2.0` 正式锁版 · 对齐 `ateng-boot:1.2.2`）
 
 > 经核查，`ateng-cloud` 已于 `2026-11-23` 发布 `v1.1.0`（`a8b9fe4`）、随后发布 `v1.1.1`（`d8d98c5`，对齐 `ateng-boot:1.2.1`），并已于本轮正式发布 **`v1.2.0`**（对齐 `<ateng-boot.version>1.2.2</ateng-boot.version>`，非原预估 `1.1.2`）收口全部 **`C13` ~ `C25`**；`ateng-solid-server` 已正式锁版 `1.2.0`：
@@ -1056,6 +1077,14 @@
 - **关联议题**：[`atengk/ateng-cloud#227`](https://github.com/atengk/ateng-cloud/issues/227)（服务 Cloud 网关 `/app/**` C 端游客多租户无感路由）
 - **准入纪律**：**严禁全局开启 `ateng.cloud.gateway.tenant.allow-header=true` 暴露管理端匿名入口**。
 - **核实状态**：- [x] `ateng-cloud dev` 已闭环实现并关闭 Issue（[`atengk/ateng-cloud#227`](https://github.com/atengk/ateng-cloud/issues/227)，提交 `80794a8`；已于隔离副本无痕刷新至本地 `1.2.1-SNAPSHOT`（对齐 `ateng-boot:1.2.3-SNAPSHOT`）并经 `javap` 验真 `getAllowHeaderPaths`/`setAllowHeaderPaths`，合入 `main` 前待发正式版锁版）
+
+### [C27] 中/高优先级 / 通用增强（第五阶段桌面端架构对称性收口 · 已建单，不阻塞 `Spec 13A~13D`）：`ateng-cloud-gateway` `GatewayCorsPolicy` 对称支持 Opt-in `allowedCustomSchemes`
+
+- **源码锚点**：`ateng-cloud-gateway/.../cors/GatewayCorsPolicy.java#L176-L179`、`AtengGatewayCorsProperties.java#L89-L105`、`GatewayDynamicCorsWebFilter.java`
+- **现状与缺口**：`GatewayCorsPolicy#normalizeOrigin` 同样硬编码仅放行 `http`/`https`，导致动态路径级 CORS（含 `ReactiveCorsOriginProvider`）在 `tauri://localhost` 等桌面/混合壳 Origin 上直接返回 `403`，与静态 `globalcors` 行为割裂。
+- **期望通用改造**：与 `ateng-boot-web` `[B97]` 语义 100% 对称，新增默认空集合的 Opt-in `allowedCustomSchemes` 及不可绕过的危险协议黑名单，并补齐单元测试。
+- **关联议题**：[`atengk/ateng-cloud#228`](https://github.com/atengk/ateng-cloud/issues/228)（与 `ateng-boot` `[B97]` `#1296` 成对）
+- **核实状态**：- [ ] 已提报纯通用 Issue（[`atengk/ateng-cloud#228`](https://github.com/atengk/ateng-cloud/issues/228)），待于 `ateng-cloud dev` 落地并与 `C26` 合流递进正式发版锁版
 
 ---
 

@@ -28,7 +28,8 @@
 | **`ateng-solid-admin-web`** | **`28000`**（`dev` & `preview`） | - | - | `VITE_PORT=28000`；代理目标 `VITE_PROXY_TARGET=http://127.0.0.1:28100` |
 | **`ateng-solid-admin-web-vben`** | **`28001`**（`dev` & `preview`） | - | - | `VITE_PORT=28001`；代理目标 `VITE_PROXY_TARGET=http://127.0.0.1:28100` |
 | **`ateng-solid-mp`**（H5 预览 / E2E） | **`28002`**（`dev:h5` & `preview`） | - | - | `VITE_PORT=28002`；代理目标 `/app` ➔ `http://127.0.0.1:28100` |
-| *未来前端端（`portal-web` 等）* | `28003 ~ 28099` | - | - | `VITE_PORT` |
+| **`ateng-solid-desktop`**（Tauri v2 Vite Dev） | **`28003`**（`dev` & `strictPort`） | - | - | `VITE_PORT=28003`；开发期同源 `/admin` 代理 ➔ `http://127.0.0.1:28100`（生产走 Rust 原生 HTTP） |
+| *未来前端端（`portal-web` 等）* | `28004 ~ 28099` | - | - | `VITE_PORT` |
 | **`ateng-solid-bootstrap`**（单体） | **`28100`** | **`29100`** | - | `${SOLID_SERVER_PORT:28100}`（脚本兼容 `SERVER_PORT`）、`${SOLID_MANAGEMENT_PORT:29100}` |
 | **`ateng-solid-cloud-gateway`** | **`28100`** | **`29100`** | - | `${SOLID_GATEWAY_PORT:28100}`、`${SOLID_GATEWAY_MANAGEMENT_PORT:29100}` |
 | **`ateng-solid-cloud-auth`** | **`28101`** | **`29101`** | *预留 `30101`* | `${SOLID_AUTH_PORT:28101}`、`${SOLID_AUTH_MANAGEMENT_PORT:29101}` |
@@ -51,7 +52,8 @@
 - **对后端 `ADR-0007`（原 `8080/8081`）与 `ADR-0008`（原 `8080/9100/9200/18080/19100/19200/50051`）的增量替代**：本决策自 `2026-11-29` 起正式将默认端口矩阵演进为上述三层偏移体系，已在后端 `ADR-0007`、`ADR-0008` 与 `ateng-solid-bootstrap/CONTEXT.md` 同步加注演进说明；此前 `Spec 1 ~ Spec 5` 运行机理、双端口物理隔离、安全拦截与双模路由契约 100% 保持不变。
 - **`2026-11-29` 双管理端演进注记（[`ADR-0010`](./0010-dual-admin-web-vben-architecture.md)）**：随着 VBen 生态版管理后台 `ateng-solid-admin-web-vben` 规划落地，正式从原 `28001 ~ 28099` 预留号段中划出 **`28001`** 作为其固定默认端口（`dev` & `preview` 一致），剩余未来前端端预留区间调整为 `28002 ~ 28099`。双管理端（`28000` 与 `28001`）通过各自 Vite 同源 `/admin` 代理复用 `28100` 后端入口，支持同机并行联调且无需修改后端 CORS 白名单。
 - **`2026-12-24` 小程序端演进注记（[`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md)）**：随着移动端小程序 `ateng-solid-mp` 完成架构定调，正式从前端预留号段中划出 **`28002`** 作为其 H5 开发预览与 `e2e/` 黑盒验收固定端口（Vite `/app` 同源代理指向 `28100`），剩余未来前端端预留区间收口为 `28003 ~ 28099`。
-- **`2026-12-26` 原生 App 端演进注记（[`ADR-0014`](./0014-cross-platform-native-app-architecture.md)）**：规划建设的跨平台原生 App 仓 `ateng-solid-app`（Flutter Android + iOS 双原生端，不含 Flutter Web）通过原生客户端直连 `28100` 后端入口（Android 模拟器 `10.0.2.2:28100` / 真机 `adb reverse` / iOS 模拟器 `127.0.0.1:28100`），不启动本地 Web Dev Server，**明确不占用 `28003` 端口**，`28003 ~ 28099` 预留号段完整留予 `portal-web` 等真正 Web 端。
+- **`2026-12-26` 原生 App 端演进注记（[`ADR-0014`](./0014-cross-platform-native-app-architecture.md)）**：已落地的跨平台原生 App 仓 `ateng-solid-app`（Flutter Android + iOS 双原生端，不含 Flutter Web）通过原生客户端直连 `28100` 后端入口（Android 模拟器 `10.0.2.2:28100` / 真机 `adb reverse` / iOS 模拟器 `127.0.0.1:28100`），不启动本地 Web Dev Server，**明确不占用 `28003` 端口**。
+- **`2026-12-29` 跨平台桌面端演进注记（[`ADR-0015`](./0015-cross-platform-desktop-and-companion-architecture.md)）**：规划建设的 Tauri v2 桌面端独立子仓 `ateng-solid-desktop` 开发期强依赖固定本地 Vite `build.devUrl`（需设 `strictPort: true`），按落地顺序紧凑划拨 **`28003`** 作为其开发端口（开发期经 Vite 同源 `/admin` 代理指向 `28100`，生产打包态统一走 Rust 原生 HTTP 绕开 WebView CORS；SSO 回调走自定义 Scheme `solid-desktop://` 不额外占端口），剩余未来前端端预留区间收口为 **`28004 ~ 28099`**（96 端口，留予 `portal-web` 等端）。
 
 ---
 
