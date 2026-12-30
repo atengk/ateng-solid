@@ -81,7 +81,7 @@ flowchart TB
 | [`e2e`](./e2e/README.md) | 根工作区内置 | 全栈双驱动闭环黑盒验收工程（浏览器 + `/admin/**` + 只读 DB/Redis 探针） | Node.js / pnpm / Playwright TS / Vitest（精确版本见 [package.json](./e2e/package.json)） | 正式就绪 |
 | [`ateng-solid-mp`](./ateng-solid-mp) | [atengk/ateng-solid-mp](https://github.com/atengk/ateng-solid-mp) | 移动端小程序与 H5 消费端（默认端口 `28002`，独占 `/app/**` + `satoken-app`） | Node 22+ / pnpm 11+ / UniApp Vue 3 / TS Strict / `@wot-ui/ui` v2 + UnoCSS（精确版本见 [package.json](./ateng-solid-mp/package.json)） | 正式就绪（`Spec 11C` / `Spec 11D` 已完成交付收口；微信开发者工具真机验证见人工签收清单） |
 | [`ateng-solid-app`](./ateng-solid-app) | [atengk/ateng-solid-app](https://github.com/atengk/ateng-solid-app) | 跨平台原生 App 消费端（Android + iOS 双原生，复用 `/app/**` + `satoken-app` + `X-Client-App-Id`，不占 `28003`） | Flutter / Dart 3 / Riverpod / GoRouter / Dio（精确版本见 [pubspec.yaml](./ateng-solid-app/pubspec.yaml)） | 正式就绪（`Spec 12A ~ 12D` 工程交付收口；真机与双商店上架签收见 [`docs/deployment.md`](./ateng-solid-app/docs/deployment.md)） |
-| `ateng-solid-desktop` | - | PC 桌面客户端工程 | 规划中 | 待初始化 |
+| [`ateng-solid-desktop`](./ateng-solid-desktop) | [atengk/ateng-solid-desktop](https://github.com/atengk/ateng-solid-desktop) | B 端跨平台企业员工桌面效率工作台（默认开发端口 `28003`，URL Scheme `solid-desktop://`，复用 `/admin/**` + `satoken-admin` + `X-Client-Device=DESKTOP`） | Tauri v2 (Rust) / React 19 / `@base-ui/react` / Tailwind v4（精确版本见 [package.json](./ateng-solid-desktop/package.json) 与 [Cargo.toml](./ateng-solid-desktop/src-tauri/Cargo.toml)） | 正式就绪（`Spec 13C` / `Spec 13D` 纯内核 + 7 项扩展与零外挂原生直打已闭环；工作区脚本/E2E/脱壳 `v1.5` 待 `Spec 13E` 收口） |
 | `ateng-solid-portal-web` | - | 门户与官网 Web 前端工程 | 规划中 | 待初始化 |
 
 ### 1.2 双前端与双后端选型速览

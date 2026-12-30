@@ -2,7 +2,7 @@
 
 **ateng-solid** 是基于独立通用底座（`ateng-boot`、`ateng-cloud`、`ateng-ui`）的全端开源框架聚合工作区（Polyrepo）；各子仓为独立 Git 仓库，各自持有自洽 `AGENTS.md`（依赖版本真源见各仓 `pom.xml`/`package.json`）。
 
-- 已落地：[`ateng-solid-server`](./ateng-solid-server)（Java 21 / Spring Boot 3.3 / `ateng-boot-bom` + `ateng-cloud-bom` 5 模块共享业务与安全核 + `bootstrap` 单体壳 / `ateng-cloud` 微服务三壳同源双装配）、[`ateng-solid-admin-web`](./ateng-solid-admin-web)（Node 22+ / pnpm 11+ / Vue 3.5 / TS Strict / `ateng-ui` + Tailwind v4 无 Preflight）、[`ateng-solid-admin-web-vben`](./ateng-solid-admin-web-vben)（VBen v5 + `antdv-next` + VxeTable）、[`ateng-solid-mp`](./ateng-solid-mp)（UniApp Vue 3 + `@wot-ui/ui` v2 + UnoCSS，微信小程序与 H5）、[`ateng-solid-app`](./ateng-solid-app)（Flutter / Dart 3 Android + iOS 双原生 C 端纯会员合规骨架）、[`ateng-solid-desktop`](./ateng-solid-desktop)（Tauri v2 Rust 原生壳 + React 19 + `@base-ui/react` + Tailwind v4 B 端跨平台企业员工桌面效率工作台纯内核底盘）
+- 已落地：[`ateng-solid-server`](./ateng-solid-server)（Java 21 / Spring Boot 3.3 / `ateng-boot-bom` + `ateng-cloud-bom` 5 模块共享业务与安全核 + `bootstrap` 单体壳 / `ateng-cloud` 微服务三壳同源双装配）、[`ateng-solid-admin-web`](./ateng-solid-admin-web)（Node 22+ / pnpm 11+ / Vue 3.5 / TS Strict / `ateng-ui` + Tailwind v4 无 Preflight）、[`ateng-solid-admin-web-vben`](./ateng-solid-admin-web-vben)（VBen v5 + `antdv-next` + VxeTable）、[`ateng-solid-mp`](./ateng-solid-mp)（UniApp Vue 3 + `@wot-ui/ui` v2 + UnoCSS，微信小程序与 H5）、[`ateng-solid-app`](./ateng-solid-app)（Flutter / Dart 3 Android + iOS 双原生 C 端纯会员合规骨架）、[`ateng-solid-desktop`](./ateng-solid-desktop)（Tauri v2 Rust 原生壳 + React 19 + `@base-ui/react` + Tailwind v4 B 端跨平台企业员工桌面效率工作台：纯内核底盘 + 7 项零耦合官方扩展与零外挂原生 PDF 直打）
 - 规划中：`portal-web`（端间零私有共享源码包）
 
 ---

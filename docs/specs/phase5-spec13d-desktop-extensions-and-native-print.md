@@ -1,6 +1,6 @@
 # 第五阶段详细实施规格 — Spec 13D：`ateng-solid-desktop` 7 项扩展切片零耦合装配与原生 PDF 直打闭环
 
-> **文档状态**：`已定稿 · 待拆单执行`（追踪规格单：[`atengk/ateng-solid#428`](https://github.com/atengk/ateng-solid/issues/428)；依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；前置 [`Spec 13A`](./phase5-spec13a-kernel-and-extensions-sync.md)、[`Spec 13B`](./phase5-spec13b-ext-desktop-and-ext-workspace.md) 与 [`Spec 13C`](./phase5-spec13c-desktop-repo-and-core-shell.md) 均已在 `dev` 分支完成工程交付与 1:1 文档收口）。
+> **文档状态**：`已完成工程交付与全仓 1:1 文档收口`（追踪规格单：[`atengk/ateng-solid#428`](https://github.com/atengk/ateng-solid/issues/428)，子工单 `#429 ~ #436` 全部闭环；依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；前置 [`Spec 13A`](./phase5-spec13a-kernel-and-extensions-sync.md)、[`Spec 13B`](./phase5-spec13b-ext-desktop-and-ext-workspace.md) 与 [`Spec 13C`](./phase5-spec13c-desktop-repo-and-core-shell.md) 均已在 `dev` 分支完成工程交付与 1:1 文档收口）。
 >
 > **上游蓝图、ADR 与领域真源**：
 > - [第五阶段跨平台桌面端架构总蓝图](./phase5-desktop-blueprint.md)
@@ -335,11 +335,15 @@ CREATE TABLE IF NOT EXISTS file_upload_tasks (
 - 本规格新增的全部 7 项规范领域术语（`设备防伪凭据`、`远程擦除闭环`、`传输与任务抽屉`、`本机原生直打`、`桌面站内路由分发`、`长文本冲突副本`、`专注免打扰`）均已沉淀至 [`ateng-solid-desktop/CONTEXT.md`](../../ateng-solid-desktop/CONTEXT.md)（纯业务定义，零实现细节）；
 - 三项不可逆仓内架构权衡已落盘至 [`ateng-solid-desktop/docs/adr/0002-zero-coupling-extension-runtime-and-native-spooler-printing.md`](../../ateng-solid-desktop/docs/adr/0002-zero-coupling-extension-runtime-and-native-spooler-printing.md)。
 
-### 7.2 下游垂直切片拆单建议（`/to-tickets`）
-建议按 6 个可独立交付与验证的垂直切片拆单实施：
-- **`T1`**：底盘零耦合扩展运行时升级（`ExtensionRuntimeHub` 跨窗广播、命名空间 `vault_ext_migrations`、三重门控与统一右侧抽屉宿主、`dispatchBizUrl` 路由器、`GatewayRuntime` 二进制/流式传输与全链路 `EXT:<ID>` 围栏）；
-- **`T2`**：`ext-desktop` 切片（三维防伪凭据、`401 ➔ 129010` 擦除闭环与待补发回执、心跳与自助设备管理、双轨动态端点更新与无公钥降级）；
-- **`T3`**：`ext-notice` + `ext-workflow` 切片（Rust 单点 SSE + 游标补拉 + `111009` 降级 + 跨午夜 DND 与锁屏脱敏 + 收件箱；审批速办双栏 + 快捷批量同意 + 常用语 + 动态标准表单 + 附件隔离库直开）；
-- **`T4`**：`ext-workspace` 切片（独立 Vault 4 表 + FTS5、`push ➔ pull` 同步与便签冲突副本、Tiptap 规范 Markdown、Pragmatic DnD 待办看板 + 60s 到期提醒、常用片段、脱敏通讯录与 `Spotlight` 6 源聚合 + 离线 FTS5 回退）；
-- **`T5`**：`ext-file` + `ext-task-center` 切片（Rust 流式 SHA-256 秒传 + 500 MB 三模断点续传队列、截屏一键快传出 7 天外链、个人快传与外链管理、统一抽屉异步任务追踪与下载定位）；
-- **`T6`**：`ext-document` 切片与全量收口（模板单条套打、`pdfjs-dist` 零凭据分页预览、轻量水印/盖章、CUPS / Windows WinRT+GDI 零外挂原生直打与前置 `print-audit` 准入、升级 `check-ext-prune` 临时副本实剪守卫、全量离线单测、按需 `build-native` 跨平台编链验真与 1:1 文档收口）。
+### 7.2 垂直切片工单闭环回链（`#429 ~ #436`）
+
+| 工单 | 切片主题 | 状态 |
+| :---: | :--- | :---: |
+| [`#429`](https://github.com/atengk/ateng-solid/issues/429) | 升级桌面底盘零耦合扩展运行时（`ExtensionRuntimeHub` 跨窗状态中心、命名空间 `vault_ext_migrations`、三重门控、右侧抽屉宿主、`dispatchBizUrl` 与二进制/流式网关） | 已完成 |
+| [`#430`](https://github.com/atengk/ateng-solid/issues/430) | 装配 `ext-desktop` 切片（三维设备防伪凭据、`401 ➔ 129010` 远程擦除闭环与双轨动态签名更新） | 已完成 |
+| [`#431`](https://github.com/atengk/ateng-solid/issues/431) | 装配 `ext-notice` 切片（Rust 单点 SSE 收件箱、游标补拉、`111009` 轮询降级、跨午夜专注免打扰与锁屏防窥脱敏） | 已完成 |
+| [`#432`](https://github.com/atengk/ateng-solid/issues/432) | 装配 `ext-workflow` 切片（审批速办四页签双栏、快捷批量同意、常用审批语与隔离库附件本机直开） | 已完成 |
+| [`#433`](https://github.com/atengk/ateng-solid/issues/433) | 装配 `ext-workspace` 切片（Local-First 便签与冲突副本、Pragmatic DnD 待办看板与 60s 到期提醒、片段、脱敏通讯录与 `Spotlight` 6 源聚合） | 已完成 |
+| [`#434`](https://github.com/atengk/ateng-solid/issues/434) | 装配 `ext-file` 与 `ext-task-center` 切片（Rust 500 MB 流式断点快传、截屏一键出 7 天外链、受控外链与统一右侧传输任务抽屉） | 已完成 |
+| [`#435`](https://github.com/atengk/ateng-solid/issues/435) | 装配 `ext-document` 切片（套打预览、`pdfjs-dist` 零凭据分页渲染、轻量水印盖章与 CUPS / Windows WinRT+GDI 零外挂本机原生直打及前置 `print-audit` 准入） | 已完成 |
+| [`#436`](https://github.com/atengk/ateng-solid/issues/436) | 升级 7 扩展临时目录副本双态真裁剪守卫（`check-ext-prune.mjs`）、全 7 扩展离线联合回归套件与双仓 1:1 文档收口（跨平台三端编链可按需触发 `build-native.yml` `workflow_dispatch` 验真） | 已完成 |
