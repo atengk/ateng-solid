@@ -29,7 +29,16 @@ export const APP_SCHEME_REGEX = /^[a-z][a-z0-9]{2,31}$/;
 export const DESKTOP_ID_SEGMENT_REGEX = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
 export const DESKTOP_RUST_LIB_REGEX = /^[a-z][a-z0-9_]{1,63}$/;
 export const DESKTOP_SCHEME_REGEX = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
-const DESKTOP_PRODUCT_NAME_ILLEGAL_CHARS_REGEX = /[<>:"/\\|?*\x00-\x1f]/;
+const DESKTOP_PRODUCT_NAME_ILLEGAL_CHARS_REGEX = /[<>:"/\\|?*]/;
+
+function hasAsciiControlChar(text) {
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) <= 0x1f) {
+      return true;
+    }
+  }
+  return false;
+}
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 const PASCAL_PREFIX_REGEX = /^[A-Z][A-Za-z0-9]{1,31}$/;
 const CONFIG_PREFIX_REGEX = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){0,4}$/;
@@ -344,7 +353,7 @@ export function validateDesktopProductName(productName) {
     errors.push('desktopProductName 必须为 1~64 字符的非空字符串');
     return errors;
   }
-  if (DESKTOP_PRODUCT_NAME_ILLEGAL_CHARS_REGEX.test(trimmed)) {
+  if (DESKTOP_PRODUCT_NAME_ILLEGAL_CHARS_REGEX.test(trimmed) || hasAsciiControlChar(trimmed)) {
     errors.push(`desktopProductName 禁止包含文件名非法字符 (<>:"/\\|?* 或控制字符): ${trimmed}`);
   }
   return errors;
