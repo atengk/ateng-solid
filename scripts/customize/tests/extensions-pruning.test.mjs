@@ -12928,3 +12928,527 @@ test('REAL-EXT-45: enforces three-domain App ID validation, dual-platform overri
     fs.rmSync(tmpFilterDst, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
+
+test('REAL-EXT-46: OFFICIAL_EXTENSIONS registers desktop and workspace (22 total, zero new shared assets) and renders EXT:DESKTOP_COMPOSE / EXT:WORKSPACE_COMPOSE fences symmetrically', () => {
+  // 1. 全量清册增至 22 项，SHARED_FOUNDATION_ASSETS 维持 4 项零膨胀
+  assert.equal(OFFICIAL_EXTENSIONS.length, 22);
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+  );
+
+  // 2. desktop 扩展声明完整性校验
+  const desktopSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'desktop');
+  assert.ok(desktopSpec);
+  assert.deepEqual(desktopSpec.requiresExtensions, []);
+  assert.equal(desktopSpec.requiresServer, true);
+  assert.equal(desktopSpec.skipProdFiles, false);
+  assert.deepEqual(desktopSpec.anchorsExclusionPaths, []);
+  assert.deepEqual(desktopSpec.anchorsExclusionMarkerIds, ['DESKTOP_DEP', 'DESKTOP_CFG', 'DESKTOP_COMPOSE']);
+  assert.equal(desktopSpec.anchorsExclusionPatterns.length, 2);
+  assert.deepEqual(desktopSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.desktop.enabled']);
+  assert.deepEqual(desktopSpec.runtimeToggleEnvVars, ['SOLID_EXT_DESKTOP_ENABLED']);
+  assert.deepEqual(desktopSpec.server.mavenModules, ['ateng-solid-ext-desktop']);
+  assert.deepEqual(desktopSpec.server.hostDependencies, [
+    {
+      pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+      artifactId: 'ateng-solid-ext-desktop',
+      markerId: 'DESKTOP_DEP',
+    },
+    {
+      pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+      artifactId: 'ateng-solid-ext-desktop',
+      markerId: 'DESKTOP_DEP',
+    },
+  ]);
+  assert.equal(desktopSpec.server.extraPaths.length, 4);
+  assert.deepEqual(desktopSpec.server.classSuffixes, ['ExtDesktopProperties']);
+  assert.equal(desktopSpec.server.yamlMarkerBlocks.length, 8);
+  assert.equal(desktopSpec.server.javaMarkerBlocks.length, 2);
+  assert.deepEqual(desktopSpec.server.gatewayRouteIds, ['solid-ext-desktop-public', 'solid-ext-desktop']);
+  assert.deepEqual(desktopSpec.server.gatewayExcludePaths, ['/public/ext/desktop/**']);
+  assert.deepEqual(desktopSpec.server.securityExcludePaths, []);
+  assert.deepEqual(desktopSpec.adminWeb.moduleDirs, ['src/modules/ext-desktop']);
+  assert.deepEqual(desktopSpec.adminWeb.extraPaths, ['tests/extensions/extDesktopViews.spec.ts']);
+  assert.deepEqual(desktopSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-desktop']);
+  assert.deepEqual(desktopSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(desktopSpec.adminWebVben.cspellWords, ['tauri']);
+  assert.deepEqual(desktopSpec.compose.markerIds, ['DESKTOP_COMPOSE']);
+  assert.deepEqual(desktopSpec.compose.envVars, [
+    'SOLID_EXT_DESKTOP_ENABLED',
+    'SOLID_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL',
+    'SOLID_EXT_DESKTOP_PUBLIC_GW_REPLENISH',
+    'SOLID_EXT_DESKTOP_PUBLIC_GW_BURST',
+  ]);
+  assert.deepEqual(desktopSpec.compose.envDefaults, {
+    SOLID_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL: 'false',
+    SOLID_EXT_DESKTOP_PUBLIC_GW_REPLENISH: '30',
+    SOLID_EXT_DESKTOP_PUBLIC_GW_BURST: '60',
+  });
+
+  // 3. workspace 扩展声明完整性校验（零管理端页面）
+  const workspaceSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'workspace');
+  assert.ok(workspaceSpec);
+  assert.deepEqual(workspaceSpec.requiresExtensions, []);
+  assert.equal(workspaceSpec.requiresServer, true);
+  assert.equal(workspaceSpec.skipProdFiles, false);
+  assert.deepEqual(workspaceSpec.anchorsExclusionPaths, []);
+  assert.deepEqual(workspaceSpec.anchorsExclusionMarkerIds, ['WORKSPACE_DEP', 'WORKSPACE_CFG', 'WORKSPACE_COMPOSE']);
+  assert.equal(workspaceSpec.anchorsExclusionPatterns.length, 2);
+  assert.deepEqual(workspaceSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.workspace.enabled']);
+  assert.deepEqual(workspaceSpec.runtimeToggleEnvVars, ['SOLID_EXT_WORKSPACE_ENABLED']);
+  assert.deepEqual(workspaceSpec.server.mavenModules, ['ateng-solid-ext-workspace']);
+  assert.deepEqual(workspaceSpec.server.hostDependencies, [
+    {
+      pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+      artifactId: 'ateng-solid-ext-workspace',
+      markerId: 'WORKSPACE_DEP',
+    },
+    {
+      pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+      artifactId: 'ateng-solid-ext-workspace',
+      markerId: 'WORKSPACE_DEP',
+    },
+  ]);
+  assert.equal(workspaceSpec.server.extraPaths.length, 4);
+  assert.deepEqual(workspaceSpec.server.classSuffixes, ['ExtWorkspaceProperties']);
+  assert.equal(workspaceSpec.server.yamlMarkerBlocks.length, 8);
+  assert.equal(workspaceSpec.server.javaMarkerBlocks.length, 1);
+  assert.deepEqual(workspaceSpec.server.gatewayRouteIds, ['solid-ext-workspace']);
+  assert.deepEqual(workspaceSpec.server.gatewayExcludePaths, []);
+  assert.deepEqual(workspaceSpec.server.securityExcludePaths, []);
+  assert.deepEqual(workspaceSpec.adminWeb.moduleDirs, []);
+  assert.deepEqual(workspaceSpec.adminWeb.extraPaths, []);
+  assert.deepEqual(workspaceSpec.adminWebVben.moduleDirs, []);
+  assert.deepEqual(workspaceSpec.adminWebVben.extraPaths, []);
+  assert.deepEqual(workspaceSpec.adminWebVben.cspellWords, []);
+  assert.deepEqual(workspaceSpec.compose.markerIds, ['WORKSPACE_COMPOSE']);
+  assert.deepEqual(workspaceSpec.compose.envVars, ['SOLID_EXT_WORKSPACE_ENABLED']);
+  assert.deepEqual(workspaceSpec.compose.envDefaults, {});
+
+  // 4. 两者零跨扩展强依赖，任意单选/合选均放行
+  assert.equal(parseExtensionSelection('desktop').valid, true);
+  assert.equal(parseExtensionSelection('workspace').valid, true);
+  assert.equal(parseExtensionSelection('desktop,workspace').valid, true);
+
+  // 5. Compose 与 .env.example 动态模板渲染校验
+  const derive = (mode, extensions) => {
+    const { valid, errors, config } = validateAndNormalizeInput({
+      mode,
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions,
+      projectSlug: 'acme-erp',
+      javaPackage: mode === 'full' ? 'com.acme.erp' : '',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    });
+    assert.equal(valid, true, errors.join('; '));
+    return deriveIdentity(config);
+  };
+
+  for (const [mode, ext, expectedPrefix] of [
+    ['full', 'all', 'ACME_ERP'],
+    ['full', 'desktop,workspace', 'ACME_ERP'],
+    ['brand', 'desktop,workspace', 'SOLID'],
+    ['brand', 'none', 'SOLID'],
+  ]) {
+    const id = derive(mode, ext);
+    const monoYaml = renderRootComposeYaml(id);
+    const cloudYaml = renderRootComposeCloudYaml(id);
+
+    assert.equal((monoYaml.match(/# === EXT:DESKTOP_COMPOSE:START ===/g) || []).length, 1);
+    assert.equal((monoYaml.match(/# === EXT:WORKSPACE_COMPOSE:START ===/g) || []).length, 1);
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_DESKTOP_ENABLED: \${${expectedPrefix}_EXT_DESKTOP_ENABLED:-false}`),
+      true,
+    );
+    assert.equal(
+      monoYaml.includes(
+        `${expectedPrefix}_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL: \${${expectedPrefix}_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL:-false}`,
+      ),
+      true,
+    );
+    assert.equal(
+      monoYaml.includes(`${expectedPrefix}_EXT_WORKSPACE_ENABLED: \${${expectedPrefix}_EXT_WORKSPACE_ENABLED:-false}`),
+      true,
+    );
+
+    // Cloud 编排：system 含双围栏，auth 零透传，gateway 仅含 desktop 公开通道限流围栏
+    assert.equal((cloudYaml.match(/# === EXT:DESKTOP_COMPOSE:START ===/g) || []).length, 2);
+    assert.equal((cloudYaml.match(/# === EXT:WORKSPACE_COMPOSE:START ===/g) || []).length, 1);
+    const systemSection = cloudYaml.match(/\n  system:[\s\S]*?\n  auth:/);
+    const authSection = cloudYaml.match(/\n  auth:[\s\S]*?\n  gateway:/);
+    const gatewaySection = cloudYaml.match(/\n  gateway:[\s\S]*?\n  admin-web:/);
+    assert.ok(systemSection && authSection && gatewaySection, '缺少 Cloud 服务片段');
+    assert.equal(systemSection[0].includes('EXT:DESKTOP_COMPOSE'), true);
+    assert.equal(systemSection[0].includes('EXT:WORKSPACE_COMPOSE'), true);
+    assert.equal(authSection[0].includes('EXT:DESKTOP_COMPOSE'), false);
+    assert.equal(authSection[0].includes('EXT:WORKSPACE_COMPOSE'), false);
+    assert.equal(gatewaySection[0].includes('EXT:DESKTOP_COMPOSE'), true);
+    assert.equal(
+      gatewaySection[0].includes(
+        `${expectedPrefix}_EXT_DESKTOP_PUBLIC_GW_REPLENISH: \${${expectedPrefix}_EXT_DESKTOP_PUBLIC_GW_REPLENISH:-30}`,
+      ),
+      true,
+    );
+    assert.equal(
+      gatewaySection[0].includes(
+        `${expectedPrefix}_EXT_DESKTOP_PUBLIC_GW_BURST: \${${expectedPrefix}_EXT_DESKTOP_PUBLIC_GW_BURST:-60}`,
+      ),
+      true,
+    );
+    assert.equal(gatewaySection[0].includes('EXT:WORKSPACE_COMPOSE'), false);
+  }
+
+  // full 模式下未选项彻底不输出对应围栏与变量
+  const onlyDesktopId = derive('full', 'desktop');
+  assert.equal(renderRootComposeYaml(onlyDesktopId).includes('EXT:DESKTOP_COMPOSE'), true);
+  assert.equal(renderRootComposeYaml(onlyDesktopId).includes('EXT:WORKSPACE_COMPOSE'), false);
+  assert.equal(renderRootComposeCloudYaml(onlyDesktopId).includes('EXT:WORKSPACE_COMPOSE'), false);
+  const onlyDesktopEnv = renderRootDeployEnvExample(onlyDesktopId);
+  assert.match(onlyDesktopEnv, /^ACME_ERP_EXT_DESKTOP_ENABLED=true$/m);
+  assert.match(onlyDesktopEnv, /^ACME_ERP_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL=false$/m);
+  assert.match(onlyDesktopEnv, /^ACME_ERP_EXT_DESKTOP_PUBLIC_GW_REPLENISH=30$/m);
+  assert.match(onlyDesktopEnv, /^ACME_ERP_EXT_DESKTOP_PUBLIC_GW_BURST=60$/m);
+  assert.equal(onlyDesktopEnv.includes('EXT_WORKSPACE'), false);
+
+  const onlyWorkspaceId = derive('full', 'workspace');
+  assert.equal(renderRootComposeYaml(onlyWorkspaceId).includes('EXT:DESKTOP_COMPOSE'), false);
+  assert.equal(renderRootComposeYaml(onlyWorkspaceId).includes('EXT:WORKSPACE_COMPOSE'), true);
+  assert.equal(renderRootComposeCloudYaml(onlyWorkspaceId).includes('EXT:DESKTOP_COMPOSE'), false);
+  const onlyWorkspaceEnv = renderRootDeployEnvExample(onlyWorkspaceId);
+  assert.match(onlyWorkspaceEnv, /^ACME_ERP_EXT_WORKSPACE_ENABLED=true$/m);
+  assert.equal(onlyWorkspaceEnv.includes('EXT_DESKTOP'), false);
+
+  const brandNoneEnv = renderRootDeployEnvExample(derive('brand', 'none'));
+  assert.match(brandNoneEnv, /^SOLID_EXT_DESKTOP_ENABLED=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL=false$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_DESKTOP_PUBLIC_GW_REPLENISH=30$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_DESKTOP_PUBLIC_GW_BURST=60$/m);
+  assert.match(brandNoneEnv, /^SOLID_EXT_WORKSPACE_ENABLED=false$/m);
+});
+
+test('REAL-EXT-47: real workspace 5-way desktop × workspace cross-pruning matrix passes zero-residue, cspell, gateway, Compose and brand guards', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (
+    !fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-desktop')) ||
+    !fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-workspace'))
+  ) {
+    return;
+  }
+
+  const dirKeepBoth = makeTempDir('solid-real-deskws-both-');
+  const dirOnlyDesktop = makeTempDir('solid-real-deskws-desktop-');
+  const dirOnlyWorkspace = makeTempDir('solid-real-deskws-workspace-');
+  const dirNone = makeTempDir('solid-real-deskws-none-');
+  const dirBrandBoth = makeTempDir('solid-real-deskws-brand-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirKeepBoth);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirOnlyDesktop);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirOnlyWorkspace);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNone);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandBoth);
+
+    const prevCwd = process.cwd();
+    let resKeepBoth;
+    let resOnlyDesktop;
+    let resOnlyWorkspace;
+    let resNone;
+    let resBrandBoth;
+    try {
+      process.chdir(dirKeepBoth);
+      resKeepBoth = await runCli(commonCliArgs(['--extensions', 'desktop,workspace', '--allow-prerelease']));
+      process.chdir(dirOnlyDesktop);
+      resOnlyDesktop = await runCli(commonCliArgs(['--extensions', 'desktop', '--allow-prerelease']));
+      process.chdir(dirOnlyWorkspace);
+      resOnlyWorkspace = await runCli(commonCliArgs(['--extensions', 'workspace', '--allow-prerelease']));
+      process.chdir(dirNone);
+      resNone = await runCli(commonCliArgs(['--extensions', 'none', '--allow-prerelease']));
+      process.chdir(dirBrandBoth);
+      resBrandBoth = await runCli([
+        '--mode',
+        'brand',
+        '--slug',
+        'acme-erp',
+        '--brand',
+        'Acme ERP',
+        '--title',
+        '星辰后台',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--extensions',
+        'desktop,workspace',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    const sharedYamlRels = [
+      'acme-erp-bootstrap/src/main/resources/application.yml',
+      'acme-erp-bootstrap/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application.yml',
+      'acme-erp-cloud/acme-erp-cloud-system/src/main/resources/application-local.example.yml',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/main/resources/application.yml',
+      'acme-erp-cloud/application-cloud-local.example.yml',
+      'deploy/nacos/acme-erp-cloud-system.yaml',
+      'deploy/nacos/acme-erp-cloud-gateway.yaml',
+    ];
+    const desktopExtraTestRels = [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtDesktopLifecycleAndApiIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtDesktopEnabledIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtDesktopContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtDesktopRouteIntegrationTest.java',
+    ];
+    const workspaceExtraTestRels = [
+      'acme-erp-bootstrap/src/test/java/com/acme/erp/ExtWorkspaceLifecycleAndApiIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-system/src/test/java/com/acme/erp/cloud/system/CloudSystemExtWorkspaceEnabledIntegrationTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtWorkspaceContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudGatewayExtWorkspaceRouteIntegrationTest.java',
+    ];
+
+    // 1. 同时保留 desktop,workspace
+    assert.equal(resKeepBoth.exitCode, 0);
+    assert.equal(resKeepBoth.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resKeepBoth.report.guardReport.residualHits, []);
+    const srvBoth = path.join(dirKeepBoth, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvBoth, 'acme-erp-ext-desktop')), true);
+    assert.equal(fs.existsSync(path.join(srvBoth, 'acme-erp-ext-workspace')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvBoth,
+          'acme-erp-ext-desktop/src/main/java/com/acme/erp/ext/desktop/properties/AcmeErpExtDesktopProperties.java',
+        ),
+      ),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvBoth,
+          'acme-erp-ext-workspace/src/main/java/com/acme/erp/ext/workspace/properties/AcmeErpExtWorkspaceProperties.java',
+        ),
+      ),
+      true,
+    );
+    for (const rel of [...desktopExtraTestRels, ...workspaceExtraTestRels]) {
+      assert.equal(fs.existsSync(path.join(srvBoth, rel)), true, `保留 desktop,workspace 时应保留 ${rel}`);
+    }
+    const bothRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvBoth, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    for (const rid of ['acme-erp-ext-desktop-public', 'acme-erp-ext-desktop', 'acme-erp-ext-workspace']) {
+      assert.equal(bothRoutes.some(r => r.id === rid), true);
+    }
+    assert.equal(fs.existsSync(path.join(dirKeepBoth, 'acme-erp-admin-web', 'src', 'modules', 'ext-desktop')), true);
+    assert.equal(
+      fs.existsSync(path.join(dirKeepBoth, 'acme-erp-admin-web', 'tests', 'extensions', 'extDesktopViews.spec.ts')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirKeepBoth, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-desktop'),
+      ),
+      true,
+    );
+    const keepBothCspell = JSON.parse(
+      fs.readFileSync(path.join(dirKeepBoth, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    assert.equal(keepBothCspell.words.includes('tauri'), true);
+    for (const envPath of [
+      path.join(dirKeepBoth, 'deploy', 'compose', '.env.example'),
+      path.join(srvBoth, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^ACME_ERP_EXT_DESKTOP_ENABLED=true$/m);
+      assert.match(envText, /^ACME_ERP_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL=false$/m);
+      assert.match(envText, /^ACME_ERP_EXT_DESKTOP_PUBLIC_GW_REPLENISH=30$/m);
+      assert.match(envText, /^ACME_ERP_EXT_DESKTOP_PUBLIC_GW_BURST=60$/m);
+      assert.match(envText, /^ACME_ERP_EXT_WORKSPACE_ENABLED=true$/m);
+    }
+
+    // 2. 仅保留 desktop（单裁 workspace 零残留，desktop 完好无损）
+    assert.equal(resOnlyDesktop.exitCode, 0);
+    assert.equal(resOnlyDesktop.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resOnlyDesktop.report.guardReport.residualHits, []);
+    const srvOnlyDesk = path.join(dirOnlyDesktop, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvOnlyDesk, 'acme-erp-ext-desktop')), true);
+    assert.equal(fs.existsSync(path.join(srvOnlyDesk, 'acme-erp-ext-workspace')), false);
+    assert.equal(fs.existsSync(path.join(srvOnlyDesk, 'ateng-solid-ext-workspace')), false);
+    for (const rel of workspaceExtraTestRels) {
+      assert.equal(fs.existsSync(path.join(srvOnlyDesk, rel)), false, `单裁 workspace 后应删除 ${rel}`);
+    }
+    for (const pomRel of ['pom.xml', 'acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvOnlyDesk, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-workspace'), false);
+      assert.equal(pomText.includes('EXT:WORKSPACE_DEP'), false);
+      assert.equal(pomText.includes('ext-desktop'), true);
+    }
+    for (const ymlRel of sharedYamlRels) {
+      const ymlText = fs.readFileSync(path.join(srvOnlyDesk, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:WORKSPACE_CFG'), false);
+      assert.equal(ymlText.includes('EXT:DESKTOP_CFG'), true);
+    }
+    const onlyDeskRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvOnlyDesk, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(onlyDeskRoutes.some(r => String(r.id).includes('ext-workspace')), false);
+    assert.equal(onlyDeskRoutes.some(r => r.id === 'acme-erp-ext-desktop-public'), true);
+    assert.equal(onlyDeskRoutes.some(r => r.id === 'acme-erp-ext-desktop'), true);
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirOnlyDesktop, composeRel), 'utf8');
+      assert.equal(text.includes('EXT:WORKSPACE_COMPOSE'), false);
+      assert.equal(text.includes('EXT_WORKSPACE_'), false);
+      assert.equal(text.includes('EXT:DESKTOP_COMPOSE'), true);
+    }
+
+    // 3. 仅保留 workspace（单裁 desktop 零残留含双轨前端与 VBen cspell 'tauri'，workspace 完好无损）
+    assert.equal(resOnlyWorkspace.exitCode, 0);
+    assert.equal(resOnlyWorkspace.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resOnlyWorkspace.report.guardReport.residualHits, []);
+    const srvOnlyWs = path.join(dirOnlyWorkspace, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvOnlyWs, 'acme-erp-ext-desktop')), false);
+    assert.equal(fs.existsSync(path.join(srvOnlyWs, 'ateng-solid-ext-desktop')), false);
+    assert.equal(fs.existsSync(path.join(srvOnlyWs, 'acme-erp-ext-workspace')), true);
+    for (const rel of desktopExtraTestRels) {
+      assert.equal(fs.existsSync(path.join(srvOnlyWs, rel)), false, `单裁 desktop 后应删除 ${rel}`);
+    }
+    for (const pomRel of ['pom.xml', 'acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvOnlyWs, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-desktop'), false);
+      assert.equal(pomText.includes('EXT:DESKTOP_DEP'), false);
+      assert.equal(pomText.includes('ext-workspace'), true);
+    }
+    for (const ymlRel of sharedYamlRels) {
+      const ymlText = fs.readFileSync(path.join(srvOnlyWs, ymlRel), 'utf8');
+      assert.equal(ymlText.includes('EXT:DESKTOP_CFG'), false);
+      assert.equal(ymlText.includes('EXT:WORKSPACE_CFG'), true);
+      if (ymlRel.includes('gateway')) {
+        assert.equal(ymlText.includes('/public/ext/desktop/**'), false);
+      }
+    }
+    for (const gwTestRel of [
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/CloudConfigTemplatesContractTest.java',
+      'acme-erp-cloud/acme-erp-cloud-gateway/src/test/java/com/acme/erp/cloud/gateway/GatewayYamlBaselineTest.java',
+    ]) {
+      const javaText = fs.readFileSync(path.join(srvOnlyWs, gwTestRel), 'utf8');
+      assert.equal(javaText.includes('EXT:DESKTOP_CFG'), false);
+      assert.equal(javaText.includes('/public/ext/desktop/**'), false);
+      assert.equal(/,([ \t]*\r?\n[ \t]*\))/.test(javaText), false, `${gwTestRel} 不得残留非法尾逗号`);
+    }
+    const onlyWsRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvOnlyWs, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(onlyWsRoutes.some(r => String(r.id).includes('ext-desktop')), false);
+    assert.equal(onlyWsRoutes.some(r => r.id === 'acme-erp-ext-workspace'), true);
+    assert.equal(fs.existsSync(path.join(dirOnlyWorkspace, 'acme-erp-admin-web', 'src', 'modules', 'ext-desktop')), false);
+    assert.equal(
+      fs.existsSync(path.join(dirOnlyWorkspace, 'acme-erp-admin-web', 'tests', 'extensions', 'extDesktopViews.spec.ts')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(
+        path.join(dirOnlyWorkspace, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'src', 'modules', 'ext-desktop'),
+      ),
+      false,
+    );
+    const onlyWsCspell = JSON.parse(
+      fs.readFileSync(path.join(dirOnlyWorkspace, 'acme-erp-admin-web-vben', 'cspell.json'), 'utf8'),
+    );
+    assert.equal(onlyWsCspell.words.includes('tauri'), false);
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirOnlyWorkspace, composeRel), 'utf8');
+      assert.equal(text.includes('EXT:DESKTOP_COMPOSE'), false);
+      assert.equal(text.includes('EXT_DESKTOP_'), false);
+      assert.equal(text.includes('EXT:WORKSPACE_COMPOSE'), true);
+    }
+
+    // 4. 全裁回纯内核（--extensions none）
+    assert.equal(resNone.exitCode, 0);
+    assert.equal(resNone.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNone.report.guardReport.residualHits, []);
+    const srvNone = path.join(dirNone, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-desktop')), false);
+    assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-workspace')), false);
+    // common 中立全局检索 SPI 契约保留完整
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          srvNone,
+          'acme-erp-common/src/main/java/com/acme/erp/common/spi/search/SolidGlobalSearchCategories.java',
+        ),
+      ),
+      true,
+    );
+    for (const composeRel of [
+      path.join('deploy', 'compose', '.env.example'),
+      path.join('deploy', 'compose', 'compose.yaml'),
+      path.join('deploy', 'compose', 'compose.cloud.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', '.env.example'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.yaml'),
+      path.join('acme-erp-server', 'deploy', 'compose', 'compose.cloud.yaml'),
+    ]) {
+      const text = fs.readFileSync(path.join(dirNone, composeRel), 'utf8');
+      assert.equal(text.includes('EXT:DESKTOP_COMPOSE'), false);
+      assert.equal(text.includes('EXT:WORKSPACE_COMPOSE'), false);
+      assert.equal(text.includes('EXT_DESKTOP_'), false);
+      assert.equal(text.includes('EXT_WORKSPACE_'), false);
+    }
+
+    // 5. --mode brand --extensions desktop,workspace
+    assert.equal(resBrandBoth.exitCode, 0);
+    assert.equal(resBrandBoth.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandBoth.report.guardReport.residualHits, []);
+    const brandSrv = path.join(dirBrandBoth, 'ateng-solid-server');
+    assert.equal(fs.existsSync(path.join(brandSrv, 'ateng-solid-ext-desktop')), true);
+    assert.equal(fs.existsSync(path.join(brandSrv, 'ateng-solid-ext-workspace')), true);
+    for (const ymlRel of [
+      'ateng-solid-bootstrap/src/main/resources/application.yml',
+      'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+    ]) {
+      const ymlText = fs.readFileSync(path.join(brandSrv, ymlRel), 'utf8');
+      assert.match(ymlText, /desktop:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_DESKTOP_ENABLED:true\}/);
+      assert.match(ymlText, /workspace:\s*\r?\n\s*enabled:\s*\$\{SOLID_EXT_WORKSPACE_ENABLED:true\}/);
+    }
+    for (const envPath of [
+      path.join(dirBrandBoth, 'deploy', 'compose', '.env.example'),
+      path.join(brandSrv, 'deploy', 'compose', '.env.example'),
+    ]) {
+      const envText = fs.readFileSync(envPath, 'utf8');
+      assert.match(envText, /^SOLID_EXT_DESKTOP_ENABLED=true$/m);
+      assert.match(envText, /^SOLID_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL=false$/m);
+      assert.match(envText, /^SOLID_EXT_DESKTOP_PUBLIC_GW_REPLENISH=30$/m);
+      assert.match(envText, /^SOLID_EXT_DESKTOP_PUBLIC_GW_BURST=60$/m);
+      assert.match(envText, /^SOLID_EXT_WORKSPACE_ENABLED=true$/m);
+    }
+  } finally {
+    fs.rmSync(dirKeepBoth, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirOnlyDesktop, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirOnlyWorkspace, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandBoth, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});

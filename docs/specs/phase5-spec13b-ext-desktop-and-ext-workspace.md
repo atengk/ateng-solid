@@ -1,6 +1,6 @@
 # 第五阶段详细实施规格 — Spec 13B：新建双官方扩展 (`ext-desktop`、`ext-workspace`)、Cloud 三壳防线与双轨管理端同步
 
-> **文档状态**：`已定稿 · 待拆单执行`（追踪规格单：[`atengk/ateng-solid#412`](https://github.com/atengk/ateng-solid/issues/412)；依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；前置 [`Spec 13A`](./phase5-spec13a-kernel-and-extensions-sync.md) 全部内核多设备接缝、脱敏同事卡契约、全局检索 SPI 与 6 扩展联动均已在 `dev` 闭环落地，上游底座 `B97` / `B98` / `C27` 本地 `-SNAPSHOT` 已验真就绪）。
+> **文档状态**：`已完成工程交付与全仓 1:1 文档收口`（追踪规格单：[`atengk/ateng-solid#412`](https://github.com/atengk/ateng-solid/issues/412)，子工单 `#413 ~ #420` 已全部在 `dev` 闭环落地；依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；前置 [`Spec 13A`](./phase5-spec13a-kernel-and-extensions-sync.md) 全部内核多设备接缝、脱敏同事卡契约、全局检索 SPI 与 6 扩展联动均已在 `dev` 闭环落地，上游底座 `B97` / `B98` / `C27` 本地 `-SNAPSHOT` 已验真就绪）。
 >
 > **上游蓝图、ADR 与领域真源**：
 > - [第五阶段跨平台桌面端架构总蓝图](./phase5-desktop-blueprint.md)

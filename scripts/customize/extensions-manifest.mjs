@@ -2551,6 +2551,206 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'desktop',
+    label: '跨平台桌面端发版与终端治理',
+    description:
+      '面向企业内部员工跨平台桌面工作台的平台统一发版、Tauri v2 Ed25519 签名热更新清单与终端信任/离职穿透远程擦除治理扩展（默认关闭，非租户套餐门控）',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['DESKTOP_DEP', 'DESKTOP_CFG', 'DESKTOP_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.solid\.ext\.desktop\./g, /ateng-solid-ext-desktop/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.desktop.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_DESKTOP_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-desktop'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-desktop',
+          markerId: 'DESKTOP_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-desktop',
+          markerId: 'DESKTOP_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtDesktopLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtDesktopEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtDesktopContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtDesktopRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtDesktopProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'DESKTOP_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'DESKTOP_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'DESKTOP_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'DESKTOP_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'DESKTOP_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'DESKTOP_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'DESKTOP_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'DESKTOP_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'DESKTOP_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'DESKTOP_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-desktop-public', 'solid-ext-desktop'],
+      gatewayExcludePaths: ['/public/ext/desktop/**'],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-desktop'],
+      extraPaths: ['tests/extensions/extDesktopViews.spec.ts'],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-desktop'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      cspellWords: ['tauri'],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [],
+    },
+    compose: {
+      markerIds: ['DESKTOP_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_DESKTOP_ENABLED',
+        'SOLID_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL',
+        'SOLID_EXT_DESKTOP_PUBLIC_GW_REPLENISH',
+        'SOLID_EXT_DESKTOP_PUBLIC_GW_BURST',
+      ],
+      envDefaults: {
+        SOLID_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL: 'false',
+        SOLID_EXT_DESKTOP_PUBLIC_GW_REPLENISH: '30',
+        SOLID_EXT_DESKTOP_PUBLIC_GW_BURST: '60',
+      },
+    },
+  },
+  {
+    id: 'workspace',
+    label: '个人效率工作空间与全局检索',
+    description:
+      '面向企业内部员工的 Local-First 双向增量同步工作空间（Markdown 便签、待办看板、常用文本片段）、全员只读脱敏同事通讯录与 6 源并发全局聚合检索扩展（默认关闭，零管理端页面，非租户套餐门控）',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['WORKSPACE_DEP', 'WORKSPACE_CFG', 'WORKSPACE_COMPOSE'],
+    anchorsExclusionPatterns: [/ateng\.solid\.ext\.workspace\./g, /ateng-solid-ext-workspace/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.workspace.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_WORKSPACE_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-workspace'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-workspace',
+          markerId: 'WORKSPACE_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-workspace',
+          markerId: 'WORKSPACE_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtWorkspaceLifecycleAndApiIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtWorkspaceEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtWorkspaceContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtWorkspaceRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtWorkspaceProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'WORKSPACE_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'WORKSPACE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'WORKSPACE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'WORKSPACE_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'WORKSPACE_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'WORKSPACE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'WORKSPACE_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'WORKSPACE_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'WORKSPACE_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-workspace'],
+      gatewayExcludePaths: [],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: [],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    adminWebVben: {
+      moduleDirs: [],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      cspellWords: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [],
+    },
+    compose: {
+      markerIds: ['WORKSPACE_COMPOSE'],
+      envVars: ['SOLID_EXT_WORKSPACE_ENABLED'],
+      envDefaults: {},
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;

@@ -1,6 +1,6 @@
 # scripts/customize · 零依赖脚手架白标定制与形态/扩展裁剪引擎
 
-> 一句话定位：面向 `ateng-solid` 根工作区与 5 个独立业务子仓的零第三方依赖 Node.js 22+ ESM 白标脱壳引擎，负责输入 Schema **`v1.4`**（向下兼容 `1.0 ~ 1.3`）校验、15+ 工程标识确定性派生、架构形态与 **20 项官方 `ext-xxx` 可插拔扩展**（含 **4 项 `SHARED_FOUNDATION_ASSETS` 共享底座引用计数**）无残留裁剪、移动端小程序 `adapters/mp.mjs`（`--mp-appid` 零凭据落盘）、跨平台原生 App `adapters/app.mjs`（三域 ID 交集派生与双端独立覆写、`mall.app` 裁剪与 `pubspec.lock` 清理）、上游底座只读哨兵保护以及双红线自检。
+> 一句话定位：面向 `ateng-solid` 根工作区与 5 个独立业务子仓的零第三方依赖 Node.js 22+ ESM 白标脱壳引擎，负责输入 Schema **`v1.4`**（向下兼容 `1.0 ~ 1.3`）校验、15+ 工程标识确定性派生、架构形态与 **22 项官方 `ext-xxx` 可插拔扩展**（含 **4 项 `SHARED_FOUNDATION_ASSETS` 共享底座引用计数**）无残留裁剪、移动端小程序 `adapters/mp.mjs`（`--mp-appid` 零凭据落盘）、跨平台原生 App `adapters/app.mjs`（三域 ID 交集派生与双端独立覆写、`mall.app` 裁剪与 `pubspec.lock` 清理）、上游底座只读哨兵保护以及双红线自检。
 
 ---
 
@@ -13,7 +13,7 @@
 | [`index.mjs`](./index.mjs) | 根仓 + 五子仓同步 | CLI 入口、运行上下文探测（6 模式，新增正交 `single-app`）、参数合并、交互向导、`--dry-run` / `--json` / `--verify`（含小程序五步门禁与自适应原生 App 四步门禁）主调度 | `runCli`、`promptInteractive` |
 | [`schema.mjs`](./schema.mjs) | 根仓 + 五子仓同步 | Schema `v1.4` 契约校验（兼容 `1.0 ~ 1.3`；含 `mpVariant`/`mpAppId`/`appVariant`/Dart-Android-iOS 三域 ID 与双端覆写/无 `javaPackage` 必填 `--app-id`/四端禁全 `none`/显式与隐式 `member` 校验）与模板生成 | `SCHEMA_VERSION`、`validateAndNormalizeInput`、`generateExampleConfig` |
 | [`derive.mjs`](./derive.mjs) | 根仓 + 五子仓同步 | 由核心参数派生 15+ 工程标识、单选 VBen 仓名收敛、`mp*` 与 `app*`（`appRepoName`/`appDartPackage`/`appDisplayName`/`appStoragePrefix`/`appUrlScheme`/`appId`/`appAndroidId`/`appIosBundleId`）智能派生、扩展类后缀与色阶计算 | `deriveIdentity`、`computeBrandColorPalette` |
-| [`extensions-manifest.mjs`](./extensions-manifest.mjs) | 根仓 + 五子仓同步 | `OFFICIAL_EXTENSIONS` 全量 **20 项官方扩展**声明清单（含 `mall.app` 4 处 Dart + 1 处 YAML 围栏与 `member.server` Spec 12A 路径）、`SHARED_FOUNDATION_ASSETS` **4 项共享底座引用计数**清单、跨端裁剪（含 `e2e.extraPaths`）与开关调优 | `OFFICIAL_EXTENSIONS`、`SHARED_FOUNDATION_ASSETS`、`resolvePrunedSharedAssets`、`parseExtensionSelection`、`pruneFrontendExtensionAssets`、`removePackageDependencies` |
+| [`extensions-manifest.mjs`](./extensions-manifest.mjs) | 根仓 + 五子仓同步 | `OFFICIAL_EXTENSIONS` 全量 **22 项官方扩展**声明清单（含 `mall.app` 4 处 Dart + 1 处 YAML 围栏、`member.server` Spec 12A 路径及 `desktop`/`workspace` 桌面与工作空间扩展）、`SHARED_FOUNDATION_ASSETS` **4 项共享底座引用计数**清单、跨端裁剪（含 `e2e.extraPaths`）与开关调优 | `OFFICIAL_EXTENSIONS`、`SHARED_FOUNDATION_ASSETS`、`resolvePrunedSharedAssets`、`parseExtensionSelection`、`pruneFrontendExtensionAssets`、`removePackageDependencies` |
 | [`guards.mjs`](./guards.mjs) | 根仓 + 五子仓同步 | 前置 Git 洁净度门禁、未锁版底座检测（含 `mp/package.json` 与 `app/pubspec.yaml` `path: ../`）、预排除待裁扩展与归零共享资产的底座锚点快照（含 `MP_ANCHORS` / `APP_ANCHORS`）、全仓残留扫描（含 `solid-mp` / `ateng_solid_app` / `solid[-_]app` / `atengsolid`，豁免锁文件/本地忽略/生成文件） | `checkGitClean`、`checkPrereleaseFoundation`、`captureFoundationSnapshot`、`verifyFoundationIntegrity`、`scanResiduals` |
 | [`fs-ops.mjs`](./fs-ops.mjs) | 根仓 + 五子仓同步 | `OpRecorder` 演练/落盘记录器、Java/Kotlin 包目录迁移（`moveJavaPackageTree`）、上游底座只读哨兵保护替换、YAML 重组、Flutter/原生忽略目录与工具自清理（含 `appFinalDir`） | `OpRecorder`、`safeReplaceWithProtection`、`rewriteSolidConfigYamlBlock`、`cleanupCustomizerTools` |
 | [`adapters/server.mjs`](./adapters/server.mjs) | 根仓 + `server` 子仓 | 后端脱壳、`monolith`/`cloud`/`both` 形态裁剪、`ext-*` 模块裁剪、Flyway/YAML/Nacos/Dockerfile/Compose/CI 改造 | `customizeServer` |
@@ -35,7 +35,7 @@
 | [`tests/guards.test.mjs`](./tests/guards.test.mjs) | 未锁版 `-SNAPSHOT`/`.yalc`/`path: ../` 拦截、`MP_ANCHORS`/`APP_ANCHORS` 底座完整性快照校验与 `solid-mp`/`solid[-_]app` 残留扫描白名单逻辑 |
 | [`tests/e2e-dryrun.test.mjs`](./tests/e2e-dryrun.test.mjs) | `--dry-run --json` 零写盘保证、`--allow-prerelease` 门禁放行与全量执行零残留验证 |
 | [`tests/pruning-and-vben.test.mjs`](./tests/pruning-and-vben.test.mjs) | `serverMode` × `adminWebVariant` × `mpVariant` × `appVariant` 组合裁剪、单仓适配、VBen 只读隔离及生成脚本 `bash -n` 静态校验 |
-| [`tests/extensions-pruning.test.mjs`](./tests/extensions-pruning.test.mjs) | 全量 20 项 `OFFICIAL_EXTENSIONS` 与 4 项 `SHARED_FOUNDATION_ASSETS` 引用计数裁剪、`e2e.extraPaths` 删除、`REAL-EXT-37 ~ 45`（含 `single-mp`、`single-app`、`--logo`/双端独立 ID/单裁 `mall`、旧 `v1.2`/`v1.3` 兼容收敛、Monorepo `app-ci` 零 `macos-latest`、三域 ID 硬拦截、拷贝过滤器自测与自适应真实 Flutter 校验）及交互选择 |
+| [`tests/extensions-pruning.test.mjs`](./tests/extensions-pruning.test.mjs) | 全量 22 项 `OFFICIAL_EXTENSIONS` 与 4 项 `SHARED_FOUNDATION_ASSETS` 引用计数裁剪、`e2e.extraPaths` 删除、`REAL-EXT-37 ~ 47`（含 `single-mp`、`single-app`、`--logo`/双端独立 ID/单裁 `mall`、旧 `v1.2`/`v1.3` 兼容收敛、Monorepo `app-ci` 零 `macos-latest`、三域 ID 硬拦截、拷贝过滤器自测、自适应真实 Flutter 校验及 `desktop` × `workspace` 五向交叉裁剪零残留）及交互选择 |
 
 ---
 
@@ -265,7 +265,7 @@ flowchart TD
 
 ## 5. 可插拔扩展（`ext-xxx`）选择、双模裁剪与接入指南
 
-### 5.1 官方内置扩展全量清单（`OFFICIAL_EXTENSIONS`，共 20 项）
+### 5.1 官方内置扩展全量清单（`OFFICIAL_EXTENSIONS`，共 22 项）
 
 调用 `--extensions` 或配置 `extensions` 字段时，传入的是**去掉 `ext-` 前缀的短 ID**（支持 `'all'`、`'none'`、逗号分隔如 `member,mall` 或 JSON 字符串数组 `["member", "mall"]`）。
 
@@ -291,6 +291,8 @@ flowchart TD
 | `ai` | AI 知识库与企业助手 | — | `ateng-solid-ext-ai` | `AI_DEP` / `AI_CFG` / Java | `solid-ext-ai-stream`、`solid-ext-ai` | `ext-ai` / `ext-ai` / — | `dashscope`/`dompurify`/`extai`/`linkify`/`milvus`/`ollama`/`rerank`/`vllm` / `6` |
 | `member` | C 端会员底座与多端认证 | — | `ateng-solid-ext-member-{api,auth,storage}` | `MEMBER_DEP` / `MEMBER_CFG` / Java（3 处） | `solid-ext-member-{app-auth,app,admin}` | `ext-member` / `ext-member` / — | — / `10` |
 | `mall` | 精简示范精品商城 | `member` | `ateng-solid-ext-mall` | `MALL_DEP` / `MALL_CFG` / Java / `MALL`（MP 7 JS + 2 HTML；App 4 Dart + 1 YAML） | `solid-ext-mall-{public,app,admin}` | `ext-mall` / `ext-mall` / `category`、`cart`、`pages-mall` + 10 项（App: `lib/features/mall`、`test/features/mall` + `live_mall_smoke_test.dart`） | `skus` / `6` |
+| `desktop` | 跨平台桌面端发版与终端治理 | — | `ateng-solid-ext-desktop` | `DESKTOP_DEP` / `DESKTOP_CFG` / Java（2 处） | `solid-ext-desktop-public`、`solid-ext-desktop` | `ext-desktop` / `ext-desktop` / — | `tauri` / `0` |
+| `workspace` | 个人效率工作空间与全局检索 | — | `ateng-solid-ext-workspace` | `WORKSPACE_DEP` / `WORKSPACE_CFG` / Java（1 处） | `solid-ext-workspace` | — / — / — | — / `0` |
 
 > **说明**：前端目录简写 `ext-xxx` 在自研端对应 `src/modules/ext-xxx`，在 VBen 端对应 `apps/web-solid/src/modules/ext-xxx`。
 

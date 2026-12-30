@@ -2253,6 +2253,65 @@ function renderComposeMallEnvLines(id) {
 }
 
 /**
+ * 按需生成透传至单体 `server` 与 Cloud `system` 容器的 `EXT:DESKTOP_COMPOSE` 环境变量围栏行（full 模式下未选 `desktop` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposeDesktopEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepDesktop = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('desktop'));
+  if (!keepDesktop) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:DESKTOP_COMPOSE:START ===
+      ${ep}_EXT_DESKTOP_ENABLED: \${${ep}_EXT_DESKTOP_ENABLED:-false}
+      ${ep}_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL: \${${ep}_EXT_DESKTOP_ALLOW_HTTP_DOWNLOAD_URL:-false}
+      # === EXT:DESKTOP_COMPOSE:END ===`;
+}
+
+/**
+ * 按需生成透传至 Cloud `gateway` 容器的 `EXT:DESKTOP_COMPOSE` 公开通道限流环境变量围栏行（full 模式下未选 `desktop` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposeDesktopGatewayEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepDesktop = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('desktop'));
+  if (!keepDesktop) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:DESKTOP_COMPOSE:START ===
+      ${ep}_EXT_DESKTOP_PUBLIC_GW_REPLENISH: \${${ep}_EXT_DESKTOP_PUBLIC_GW_REPLENISH:-30}
+      ${ep}_EXT_DESKTOP_PUBLIC_GW_BURST: \${${ep}_EXT_DESKTOP_PUBLIC_GW_BURST:-60}
+      # === EXT:DESKTOP_COMPOSE:END ===`;
+}
+
+/**
+ * 按需生成透传至单体 `server` 与 Cloud `system` 容器的 `EXT:WORKSPACE_COMPOSE` 环境变量围栏行（full 模式下未选 `workspace` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposeWorkspaceEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepWorkspace = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('workspace'));
+  if (!keepWorkspace) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:WORKSPACE_COMPOSE:START ===
+      ${ep}_EXT_WORKSPACE_ENABLED: \${${ep}_EXT_WORKSPACE_ENABLED:-false}
+      # === EXT:WORKSPACE_COMPOSE:END ===`;
+}
+
+/**
  * 生成按架构选型裁剪后的根 deploy/compose/compose.yaml（单体后端 + 已选前端）。
  *
  * @param {object} id 派生标识对象
@@ -2289,7 +2348,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${SERVER_JAVA_OPTS:--Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SERVER_PORT: "28100"
-      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}
+      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -2344,7 +2403,7 @@ services:
       JAVA_TOOL_OPTIONS: \${CLOUD_SYSTEM_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SYSTEM_PORT: "28102"
       ${ep}_DUBBO_PORT: "30102"
-      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}
+      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -2397,7 +2456,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${CLOUD_GATEWAY_JAVA_OPTS:--Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError}
       ${ep}_GATEWAY_PORT: "28100"
-      ${ep}_GATEWAY_MANAGEMENT_PORT: "29100"
+      ${ep}_GATEWAY_MANAGEMENT_PORT: "29100"${renderComposeDesktopGatewayEnvLines(id)}
     depends_on:
       system:
         condition: service_healthy
