@@ -1229,7 +1229,8 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   assert.ok(fileSpec);
   assert.equal(fileSpec.compose.envVars.includes('SOLID_S3_PRESIGN_ENDPOINT'), false);
   assert.deepEqual(fileSpec.compose.envVars, ['SOLID_EXT_FILE_ENABLED', 'SOLID_EXT_FILE_PUBLIC_BASE_URL']);
-  assert.deepEqual(fileSpec.server.gatewayRouteIds, ['solid-ext-file']);
+  assert.deepEqual(fileSpec.server.gatewayRouteIds, ['solid-ext-file', 'solid-ext-file-public']);
+  assert.deepEqual(fileSpec.server.gatewayExcludePaths, ['/public/ext/file/share/**']);
 
   const buildEnv = (mode, extensions) => {
     const { valid, errors, config } = validateAndNormalizeInput({

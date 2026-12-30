@@ -310,8 +310,20 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
         { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'FILE_CFG' },
         { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'FILE_CFG' },
       ],
-      gatewayRouteIds: ['solid-ext-file'],
-      gatewayExcludePaths: [],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'FILE_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'FILE_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-file', 'solid-ext-file-public'],
+      gatewayExcludePaths: ['/public/ext/file/share/**'],
       securityExcludePaths: [],
     },
     adminWeb: {
