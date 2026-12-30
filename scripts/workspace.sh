@@ -37,6 +37,7 @@ REPOS=(
   "ateng-solid-admin-web-vben|https://github.com/atengk/ateng-solid-admin-web-vben.git"
   "ateng-solid-mp|https://github.com/atengk/ateng-solid-mp.git"
   "ateng-solid-app|https://github.com/atengk/ateng-solid-app.git"
+  "ateng-solid-desktop|https://github.com/atengk/ateng-solid-desktop.git"
 )
 
 if [ -t 1 ]; then
@@ -175,6 +176,24 @@ check_toolchain() {
       log_ok "Dart（可选原生端）: ${dver:-已就绪}"
     else
       log_warn "检测到 ateng-solid-app 但未安装 dart 命令（可选原生端，不阻断 init）"
+    fi
+  fi
+
+  # ateng-solid-desktop 为可选桌面原生端，缺失 Rust 工具链时仅告警不阻断纯 Java / Vue 初始化
+  if [[ -d "$ROOT_DIR/ateng-solid-desktop" ]]; then
+    if command -v rustc >/dev/null 2>&1; then
+      local rver
+      rver="$(rustc --version 2>/dev/null | head -n 1 | tr -d '\r')"
+      log_ok "Rust（可选桌面端）: ${rver:-已就绪}"
+    else
+      log_warn "检测到 ateng-solid-desktop 但未安装 rustc 命令（可选桌面端，不阻断 init）"
+    fi
+    if command -v cargo >/dev/null 2>&1; then
+      local cver
+      cver="$(cargo --version 2>/dev/null | head -n 1 | tr -d '\r')"
+      log_ok "Cargo（可选桌面端）: ${cver:-已就绪}"
+    else
+      log_warn "检测到 ateng-solid-desktop 但未安装 cargo 命令（可选桌面端，不阻断 init）"
     fi
   fi
 }

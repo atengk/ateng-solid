@@ -94,3 +94,12 @@
 - **[`ADR-0009`](./0009-unified-low-conflict-port-scheme.md)**：正式划拨 **`28003`** 予 `ateng-solid-desktop` Vite Dev Server，剩余前端预留号段收口为 `28004 ~ 28099`。
 - **[`docs/agents/contracts.md`](../agents/contracts.md)**：增补桌面多设备标准请求头、菜单种子与业务错误码配额（`68000~69999` / `129000~130999`）、2 条公开路径前缀与 `28003` 端口速查，经 `workspace.sh sync-rules` 同步全仓。
 - **[`CONTEXT-MAP.md`](../../CONTEXT-MAP.md)** 与 **[`docs/specs/README.md`](../specs/README.md)**：刷新 `ateng-solid-desktop` 正式定位、蓝图、原型与下游 `Spec 13A ~ 13E` 入口。
+
+---
+
+## 5. 演进与实证校准注记
+
+### `2026-12-30`（[`Spec 13C`](../specs/phase5-spec13c-desktop-repo-and-core-shell.md) / `#421` 实证校准）
+1. **自定义 URL Scheme 统一锁定 `solid-desktop`**：消除前期蓝图（`solid-desktop://`）与脱壳调研草稿（`atengsoliddesktop`）间的命名分歧，桌面仓存储前缀与自定义协议统一锁定 **`solid-desktop`**，后续 `Spec 13E` 脱壳 `v1.5` 正则同步放行单连字符。
+2. **桌面认证范围与后端实证对齐**：经审计 `ateng-solid-server` 真实源码，当前仅闭环 `password` / `sms` / `email` / `social` / `mfa` 五类 `AuthGrantHandler`，`ext-sso-server`（对外 IdP）尚无 OIDC 换取 `satoken-admin` 端点，双轨管理端 `SocialCallbackView` 亦未实现桌面协议票据中继。因此 `Spec 13C` 严格零改后端与管理端，1:1 聚焦已闭环的 **账密 + `ext-auth-otp` + `ext-auth-mfa`（含强制首绑离线二维码）+ `solid-desktop://` 单实例深链骨架**，不在客户端落盘伪 SSO/社交登录按钮；若后续需打通浏览器免密中继或 OIDC 换票，另立独立服务端/管理端小增强单再挂载至预留深链槽位。
+3. **凭据零入 WebView 的 Rust 托管网关深化**：明确所有 `/admin/**` 与 `/public/**` 经 Rust Command 统一发出并由 Rust 校验站内相对路径与激活连接配置基址、`satoken-admin` 永远不进入 WebView JS 内存（具体仓内权衡下沉至子仓 `ateng-solid-desktop/docs/adr/0001-...`）。
