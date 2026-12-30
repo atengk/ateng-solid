@@ -33,11 +33,16 @@ import {
 } from '../../src/pages/admin-actions';
 import { verifyPayExtOffPagesNotFound } from '../../src/pages/ext-pay-actions';
 import {
+  verifyDesktopExtOffEndpointsRejected,
+  verifyDesktopExtOffPagesNotFound,
+} from '../../src/pages/ext-desktop-actions';
+import {
   verifyMallExtOffEndpointsRejected,
   verifyMallExtOffPagesNotFound,
   verifyMemberExtOffEndpointsRejected,
   verifyMemberExtOffPagesNotFound,
 } from '../../src/pages/ext-member-actions';
+import { verifyWorkspaceExtOffEndpointsRejected } from '../../src/pages/ext-workspace-actions';
 import { verifyWorkflowExtOffPagesNotFound } from '../../src/pages/ext-workflow-actions';
 import type { DbProbe } from '../../src/probes/db-probe';
 
@@ -165,11 +170,26 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       `ext=off 纯内核模式直访 /admin/ext/file/page 应返回 404，实际 HTTP=${extFileOffRaw.status()} code=${String(extFileOffBody.code)}`,
     ).toBe(true);
 
-    // 同步核验 ext-notice 在 ext=off 纯内核模式下菜单、顶栏铃铛、管理/收件箱及 SSE 端点均稳定不可达
+    const extFileShareOffRaw = await api.fetchRaw('GET', '/public/ext/file/share/dummy1234567');
+    const extFileShareOffBody = (await extFileShareOffRaw.json().catch(() => ({}))) as {
+      code?: number;
+    };
+    expect(
+      extFileShareOffRaw.status() !== 200 &&
+        extFileShareOffRaw.status() !== 204 &&
+        (extFileShareOffRaw.status() === 404 ||
+          extFileShareOffBody.code === 404 ||
+          extFileShareOffRaw.status() === 401 ||
+          extFileShareOffRaw.status() === 403),
+      `ext=off 纯内核模式匿名直访 /public/ext/file/share/dummy1234567 应被拒止，实际 HTTP=${extFileShareOffRaw.status()} code=${String(extFileShareOffBody.code)}`,
+    ).toBe(true);
+
+    // 同步核验 ext-notice 在 ext=off 纯内核模式下菜单、顶栏铃铛、管理/收件箱/增量同步及 SSE 端点均稳定不可达
     await expect(page.getByTestId('notice-bell-trigger')).toHaveCount(0);
     for (const noticeOffPath of [
       '/admin/ext/notice/page',
       '/admin/ext/notice/inbox/page',
+      '/admin/ext/notice/inbox/sync',
       '/admin/ext/notice/unread-count',
     ]) {
       const noticeOffRaw = await adminApi.fetchRaw('GET', noticeOffPath, {
@@ -243,6 +263,8 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       () => verifyAiExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
       () => verifyMemberExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
       () => verifyMallExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyDesktopExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyWorkspaceExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
     ];
     for (let i = 0; i < extOffProbeTasks.length; i += 4) {
       await Promise.all(extOffProbeTasks.slice(i, i + 4).map((task) => task()));
@@ -386,6 +408,8 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     await verifyMemberExtOffPagesNotFound(page);
 
     await verifyMallExtOffPagesNotFound(page);
+
+    await verifyDesktopExtOffPagesNotFound(page);
     expect(
       observedExtOffI18nRequests,
       `${targetVariant} smoke 在 ext=off 下访问常规及扩展兜底路由期间不应发起 ext-i18n 浏览器请求`,

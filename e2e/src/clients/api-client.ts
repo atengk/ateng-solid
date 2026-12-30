@@ -70,6 +70,7 @@ export interface OnlineSessionItem {
   nickname: string;
   tenantId: string;
   loginDevice: string;
+  deviceId?: string | null;
   clientIp: string;
   loginTime: string;
   tokenTimeout: number;

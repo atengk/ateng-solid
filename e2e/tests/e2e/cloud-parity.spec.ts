@@ -61,11 +61,16 @@ import {
   updateConfigValueThroughUi,
 } from '../../src/pages/dict-config-audit-actions';
 import {
+  verifyDesktopExtOffEndpointsRejected,
+  verifyDesktopExtOffPagesNotFound,
+} from '../../src/pages/ext-desktop-actions';
+import {
   verifyMallExtOffEndpointsRejected,
   verifyMallExtOffPagesNotFound,
   verifyMemberExtOffEndpointsRejected,
   verifyMemberExtOffPagesNotFound,
 } from '../../src/pages/ext-member-actions';
+import { verifyWorkspaceExtOffEndpointsRejected } from '../../src/pages/ext-workspace-actions';
 import {
   collectAuditOperatorMenuIds,
   initSuperAdminOrgContext,
@@ -403,6 +408,55 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       { checkGatewayAnonymous: true },
     );
 
+    const gwAnonPhase5Api = new SolidApiClient(anonOtpCtx, e2eConfig.apiBaseUrl);
+    const gwFileShareOffRaw = await gwAnonPhase5Api.fetchRaw(
+      'GET',
+      '/public/ext/file/share/dummy1234567',
+    );
+    const gwFileShareOffBody = (await gwFileShareOffRaw.json().catch(() => ({}))) as {
+      code?: number;
+    };
+    expect(
+      gwFileShareOffRaw.status() !== 200 &&
+        gwFileShareOffRaw.status() !== 204 &&
+        (gwFileShareOffRaw.status() === 404 ||
+          gwFileShareOffBody.code === 404 ||
+          gwFileShareOffRaw.status() === 401 ||
+          gwFileShareOffRaw.status() === 403),
+      `Cloud 网关 ${targetVariant} ext=off 匿名访问 /public/ext/file/share/dummy1234567 应被拒止，实际 HTTP=${gwFileShareOffRaw.status()} code=${String(gwFileShareOffBody.code)}`,
+    ).toBe(true);
+
+    const gwNoticeSyncAnonRaw = await gwAnonPhase5Api.fetchRaw('GET', '/admin/ext/notice/inbox/sync');
+    const gwNoticeSyncAnonBody = (await gwNoticeSyncAnonRaw.json().catch(() => ({}))) as {
+      code?: number;
+    };
+    expect(
+      gwNoticeSyncAnonRaw.status() === 401 || gwNoticeSyncAnonBody.code === 401,
+      `Cloud 网关 ${targetVariant} 匿名访问 /admin/ext/notice/inbox/sync 应直返 401，实际 HTTP=${gwNoticeSyncAnonRaw.status()} code=${String(gwNoticeSyncAnonBody.code)}`,
+    ).toBe(true);
+    const gwNoticeSyncAuthRaw = await probeAdminApi.fetchRaw('GET', '/admin/ext/notice/inbox/sync');
+    const gwNoticeSyncAuthBody = (await gwNoticeSyncAuthRaw.json().catch(() => ({}))) as {
+      code?: number;
+    };
+    expect(
+      gwNoticeSyncAuthRaw.status() === 404 || gwNoticeSyncAuthBody.code === 404,
+      `Cloud 网关 ${targetVariant} ext=off 认证访问 /admin/ext/notice/inbox/sync 应返回 404，实际 HTTP=${gwNoticeSyncAuthRaw.status()} code=${String(gwNoticeSyncAuthBody.code)}`,
+    ).toBe(true);
+
+    await verifyDesktopExtOffEndpointsRejected(
+      gwAnonPhase5Api,
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
+
+    await verifyWorkspaceExtOffEndpointsRejected(
+      gwAnonPhase5Api,
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
+
     await verifyCoreSystemPagesThroughUi(page, {
       deptName,
       roleName,
@@ -419,6 +473,8 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
     await verifyMemberExtOffPagesNotFound(page);
 
     await verifyMallExtOffPagesNotFound(page);
+
+    await verifyDesktopExtOffPagesNotFound(page);
 
     // 2. 绕过网关直击 cloud-auth (28101) 与 cloud-system (28102)，校验缺 SA-SAME-TOKEN 返 403 零信任拦截
     await verifyDirectShellSameTokenZeroTrust(directCtx, {

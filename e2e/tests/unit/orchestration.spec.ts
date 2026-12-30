@@ -232,7 +232,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall|@ext-desktop|@ext-workspace|@desktop-core|@desktop-collab',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -247,7 +247,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'false', false, 'matrix', false)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall|@ext-desktop|@ext-workspace|@desktop-core|@desktop-collab',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -269,7 +269,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, undefined, undefined)).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall',
+        grepInvert: '@tenant-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall|@ext-desktop|@ext-workspace|@desktop-core|@desktop-collab',
         requireTenantEnabled: false,
       },
       {
@@ -297,7 +297,7 @@ describe('matrix test orchestration planner', () => {
     );
     const lines = output.trim().split(/\r?\n/);
     expect(lines).toEqual([
-      'all (tenant=false);grep-invert;@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall;false;false',
+      'all (tenant=false);grep-invert;@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall|@ext-desktop|@ext-workspace|@desktop-core|@desktop-collab;false;false',
       'all (tenant=true);grep;@tenant-on;true;false',
       'all (captcha=true);grep;@captcha-on;;true',
     ]);
@@ -340,7 +340,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'monolith')).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall|@cloud',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall|@ext-desktop|@ext-workspace|@desktop-core|@desktop-collab|@cloud',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -355,7 +355,7 @@ describe('matrix test orchestration planner', () => {
     expect(resolveSuiteExecutionSteps('all', 'matrix', false, 'false', false, 'cloud')).toEqual([
       {
         label: 'all (tenant=false)',
-        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall|@cloud-tenant',
+        grepInvert: '@tenant-on|@captcha-on|@ext-file|@ext-notice|@notice-degraded|@ext-openapi|@ext-auth-otp|@ext-job-local|@ext-auth-social|@ext-auth-mfa|@ext-open-platform|@ext-screen|@screen-degraded|@ext-message|@ext-task-center|@ext-audit-diff|@ext-sso-server|@ext-workflow|@ext-pay|@ext-document|@ext-i18n|@ext-ai|@ext-member|@ext-mall|@app-member|@app-mall|@ext-desktop|@ext-workspace|@desktop-core|@desktop-collab|@cloud-tenant',
         requireTenantEnabled: false,
         requireCaptchaEnabled: false,
       },
@@ -836,6 +836,71 @@ describe('matrix test orchestration planner', () => {
       },
     ]);
   });
+
+  it('resolves 28th~30th ext-desktop, ext-workspace, and aggregate desktop suite slices cleanly', () => {
+    expect(resolveSuiteExecutionSteps('ext-desktop', 'true', true, 'false', false, 'monolith')).toEqual([
+      {
+        label: 'ext-desktop (monolith)',
+        grep: '@ext-desktop',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+    expect(resolveSuiteExecutionSteps('ext-desktop', 'true', true, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'ext-desktop (cloud)',
+        grep: '@ext-desktop',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('ext-workspace', 'true', true, 'false', false, 'monolith')).toEqual([
+      {
+        label: 'ext-workspace (monolith)',
+        grep: '@ext-workspace',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+    expect(resolveSuiteExecutionSteps('ext-workspace', 'true', true, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'ext-workspace (cloud)',
+        grep: '@ext-workspace',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+
+    expect(resolveSuiteExecutionSteps('desktop', 'true', true, 'false', false, 'monolith')).toEqual([
+      {
+        label: 'desktop-core (monolith)',
+        grep: '@desktop-core',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'desktop-collab (monolith)',
+        grep: '@desktop-collab',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+    expect(resolveSuiteExecutionSteps('desktop', 'true', true, 'false', false, 'cloud')).toEqual([
+      {
+        label: 'desktop-core (cloud)',
+        grep: '@desktop-core',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+      {
+        label: 'desktop-collab (cloud)',
+        grep: '@desktop-collab',
+        requireTenantEnabled: true,
+        requireCaptchaEnabled: false,
+      },
+    ]);
+  });
 });
 
 describe('scripts/solid.sh test matrix flags', () => {
@@ -868,7 +933,13 @@ describe('scripts/solid.sh test matrix flags', () => {
     expect(res.output).toContain('ext-mall');
     expect(res.output).toContain('mp');
     expect(res.output).toContain('app');
+    expect(res.output).toContain('ext-desktop');
+    expect(res.output).toContain('ext-workspace');
+    expect(res.output).toContain('desktop');
     expect(res.output).toContain('--apk');
+    expect(res.output).toContain('--native');
+    expect(res.output).toContain('--frontend-only');
+    expect(res.output).toContain('--bundle');
   });
 
   it('rejects invalid --tenant, invalid --suite, contradictory flags, and remote matrix switches', { timeout: 60_000 }, async () => {
@@ -904,12 +975,21 @@ describe('scripts/solid.sh test matrix flags', () => {
       { args: ['test', '--suite', 'ext-mall', '--captcha', 'true'] },
       { args: ['test', '--suite', 'mp', '--captcha', 'true'] },
       { args: ['test', '--suite', 'app', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'ext-desktop', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'ext-workspace', '--captcha', 'true'] },
+      { args: ['test', '--suite', 'desktop', '--captcha', 'true'] },
       { args: ['build', 'server', '--apk'], expectedContains: '--apk' },
       { args: ['start', 'app'], expectedContains: 'flutter run' },
       { args: ['stop', 'app'], expectedContains: 'flutter run' },
       { args: ['restart', 'app'], expectedContains: 'flutter run' },
       { args: ['logs', 'app'], expectedContains: 'flutter run' },
       { args: ['test', 'app'], expectedContains: 'flutter test' },
+      { args: ['start', 'desktop', '--native', '--fg'], expectedContains: '--fg' },
+      { args: ['start', 'desktop', '--native', '--preview'], expectedContains: '--preview' },
+      { args: ['start', 'desktop', '--native', '--web-port', '28009'], expectedContains: '28003' },
+      { args: ['build', 'desktop', '--bundle', '--frontend-only'], expectedContains: '互斥' },
+      { args: ['build', 'server', '--frontend-only'], expectedContains: '--frontend-only' },
+      { args: ['test', 'desktop'], expectedContains: 'solid.sh test all --suite desktop' },
     ];
 
     const results = await runWithConcurrency(cases, 4, (item) => runSolidCliAsync(item.args));

@@ -910,6 +910,7 @@ export async function verifyWorkflowExtOffEndpointsRejected(
     '/admin/ext/workflow/tasks/todo/page',
     '/admin/ext/workflow/definitions/available',
     '/admin/ext/workflow/manage/instances/page',
+    '/admin/ext/workflow/phrases',
   ]) {
     const raw = await authApi.fetchRaw('GET', getPath);
     const body = (await raw.json().catch(() => ({}))) as { code?: number; msg?: string };
@@ -932,6 +933,7 @@ export async function verifyWorkflowExtOffEndpointsRejected(
     for (const gwPath of [
       '/admin/ext/workflow/definitions/page',
       '/admin/ext/workflow/tasks/todo/page',
+      '/admin/ext/workflow/phrases',
     ]) {
       const anonRaw = await anonApi.fetchRaw('GET', gwPath);
       const anonBody = (await anonRaw.json().catch(() => ({}))) as { code?: number; msg?: string };
