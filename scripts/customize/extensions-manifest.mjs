@@ -57,6 +57,13 @@ import path from 'node:path';
  * @property {string[]} [app.extraPaths] 原生 App 额外文件/目录列表
  * @property {Array<{ fileRelPath: string, markerId: string }>} [app.dartMarkerBlocks] Dart `// === EXT:<MARKER>:START/END ===` 围栏块清单
  * @property {Array<{ fileRelPath: string, markerId: string }>} [app.yamlMarkerBlocks] YAML `# === EXT:<MARKER>:START/END ===` 围栏块清单
+ * @property {object} [desktop] 跨平台桌面工作台资产声明（Tauri v2 Rust + React 19）
+ * @property {string[]} [desktop.moduleDirs] 桌面端模块目录列表（如 `['src/modules/ext-file']`）
+ * @property {string[]} [desktop.extraPaths] 桌面端额外文件/目录列表（含桥接、Rust 模块、独立 Capability 与单测）
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [desktop.jsMarkerBlocks] 桌面前端 JS/TS `// === EXT:<MARKER>:START/END ===` 围栏块清单
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [desktop.rustMarkerBlocks] 桌面 Rust `// === EXT:<MARKER>:START/END ===` 围栏块清单
+ * @property {Array<{ fileRelPath: string, markerId: string }>} [desktop.tomlMarkerBlocks] 桌面 Cargo.toml `# === EXT:<MARKER>:START/END ===` 围栏块清单
+ * @property {string[]} [desktop.packageDependencies] 仅归属该扩展的桌面端独占 npm 依赖包名列表
  * @property {object} [compose] 容器编排资产声明
  * @property {string[]} [compose.markerIds] Compose/Env 围栏标记 ID（`# === EXT:<MARKER>:START ===`）
  * @property {string[]} [compose.envVars] 需从 `.env.example` 清理的扩展专属环境变量名
@@ -335,9 +342,48 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       extraPaths: [],
       cspellWords: ['extfile'],
     },
+    desktop: {
+      moduleDirs: ['src/modules/ext-file'],
+      extraPaths: [
+        'src/bridge/ext-file.ts',
+        'src-tauri/src/modules/ext_file.rs',
+        'src-tauri/capabilities/ext-file.json',
+        'test/modules/ext-file.test.tsx',
+      ],
+      jsMarkerBlocks: [
+        { fileRelPath: 'src/app/extension-wiring.ts', markerId: 'FILE' },
+        { fileRelPath: 'src/bridge/index.ts', markerId: 'FILE' },
+      ],
+      rustMarkerBlocks: [
+        { fileRelPath: 'src-tauri/src/modules/mod.rs', markerId: 'FILE' },
+        { fileRelPath: 'src-tauri/src/lib.rs', markerId: 'FILE' },
+      ],
+      tomlMarkerBlocks: [{ fileRelPath: 'src-tauri/Cargo.toml', markerId: 'FILE' }],
+      packageDependencies: [],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-file-api-client.ts',
+        'e2e/src/core/ext-file-rules.ts',
+        'e2e/src/pages/ext-file-actions.ts',
+        'e2e/tests/e2e/ext-file.spec.ts',
+        'e2e/tests/e2e/ext-file-longtail.spec.ts',
+        'e2e/tests/e2e/ext-file-desktop.spec.ts',
+        'e2e/tests/unit/ext-file-rules.spec.ts',
+      ],
+    },
     compose: {
       markerIds: ['FILE_COMPOSE'],
-      envVars: ['SOLID_EXT_FILE_ENABLED', 'SOLID_EXT_FILE_PUBLIC_BASE_URL'],
+      envVars: [
+        'SOLID_EXT_FILE_ENABLED',
+        'SOLID_EXT_FILE_PUBLIC_BASE_URL',
+        'SOLID_EXT_FILE_SHARE_GW_REPLENISH',
+        'SOLID_EXT_FILE_SHARE_GW_BURST',
+      ],
+      envDefaults: {
+        SOLID_EXT_FILE_SHARE_GW_REPLENISH: '30',
+        SOLID_EXT_FILE_SHARE_GW_BURST: '60',
+      },
     },
   },
   {
@@ -409,6 +455,36 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       moduleDirs: ['apps/web-solid/src/modules/ext-notice'],
       extraPaths: [],
       cspellWords: [],
+    },
+    desktop: {
+      moduleDirs: ['src/modules/ext-notice'],
+      extraPaths: [
+        'src/bridge/ext-notice.ts',
+        'src-tauri/src/modules/ext_notice.rs',
+        'src-tauri/capabilities/ext-notice.json',
+        'test/modules/ext-notice.test.tsx',
+      ],
+      jsMarkerBlocks: [
+        { fileRelPath: 'src/app/extension-wiring.ts', markerId: 'NOTICE' },
+        { fileRelPath: 'src/bridge/index.ts', markerId: 'NOTICE' },
+      ],
+      rustMarkerBlocks: [
+        { fileRelPath: 'src-tauri/src/modules/mod.rs', markerId: 'NOTICE' },
+        { fileRelPath: 'src-tauri/src/lib.rs', markerId: 'NOTICE' },
+      ],
+      tomlMarkerBlocks: [{ fileRelPath: 'src-tauri/Cargo.toml', markerId: 'NOTICE' }],
+      packageDependencies: [],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-notice-api-client.ts',
+        'e2e/src/core/ext-notice-rules.ts',
+        'e2e/src/pages/ext-notice-actions.ts',
+        'e2e/tests/e2e/ext-notice.spec.ts',
+        'e2e/tests/e2e/ext-notice-degraded.spec.ts',
+        'e2e/tests/e2e/ext-notice-desktop.spec.ts',
+        'e2e/tests/unit/ext-notice-rules.spec.ts',
+      ],
     },
     compose: {
       markerIds: ['NOTICE_COMPOSE'],
@@ -1391,6 +1467,25 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       jsMarkerBlocks: [],
       cspellWords: ['taskcenter'],
     },
+    desktop: {
+      moduleDirs: ['src/modules/ext-task-center'],
+      extraPaths: [
+        'src/bridge/ext-task-center.ts',
+        'src-tauri/src/modules/ext_task_center.rs',
+        'src-tauri/capabilities/ext-task-center.json',
+        'test/modules/ext-task-center.test.tsx',
+      ],
+      jsMarkerBlocks: [
+        { fileRelPath: 'src/app/extension-wiring.ts', markerId: 'TASK_CENTER' },
+        { fileRelPath: 'src/bridge/index.ts', markerId: 'TASK_CENTER' },
+      ],
+      rustMarkerBlocks: [
+        { fileRelPath: 'src-tauri/src/modules/mod.rs', markerId: 'TASK_CENTER' },
+        { fileRelPath: 'src-tauri/src/lib.rs', markerId: 'TASK_CENTER' },
+      ],
+      tomlMarkerBlocks: [{ fileRelPath: 'src-tauri/Cargo.toml', markerId: 'TASK_CENTER' }],
+      packageDependencies: [],
+    },
     e2e: {
       extraPaths: [
         'e2e/src/clients/ext-task-center-api-client.ts',
@@ -1649,11 +1744,13 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
         'SOLID_EXT_SSO_SERVER_ISSUER',
         'SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN',
         'SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP',
+        'SOLID_EXT_SSO_SERVER_ALLOWED_CUSTOM_SCHEMES',
       ],
       envDefaults: {
         SOLID_EXT_SSO_SERVER_ISSUER: '',
         SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN: 'http://localhost:28000',
         SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP: 'false',
+        SOLID_EXT_SSO_SERVER_ALLOWED_CUSTOM_SCHEMES: '',
       },
     },
   },
@@ -1748,12 +1845,32 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       jsMarkerBlocks: [],
       cspellWords: ['jscode', 'spel'],
     },
+    desktop: {
+      moduleDirs: ['src/modules/ext-workflow'],
+      extraPaths: [
+        'src/bridge/ext-workflow.ts',
+        'src-tauri/src/modules/ext_workflow.rs',
+        'src-tauri/capabilities/ext-workflow.json',
+        'test/modules/ext-workflow.test.tsx',
+      ],
+      jsMarkerBlocks: [
+        { fileRelPath: 'src/app/extension-wiring.ts', markerId: 'WORKFLOW' },
+        { fileRelPath: 'src/bridge/index.ts', markerId: 'WORKFLOW' },
+      ],
+      rustMarkerBlocks: [
+        { fileRelPath: 'src-tauri/src/modules/mod.rs', markerId: 'WORKFLOW' },
+        { fileRelPath: 'src-tauri/src/lib.rs', markerId: 'WORKFLOW' },
+      ],
+      tomlMarkerBlocks: [{ fileRelPath: 'src-tauri/Cargo.toml', markerId: 'WORKFLOW' }],
+      packageDependencies: [],
+    },
     e2e: {
       extraPaths: [
         'e2e/src/clients/ext-workflow-api-client.ts',
         'e2e/src/core/ext-workflow-rules.ts',
         'e2e/src/pages/ext-workflow-actions.ts',
         'e2e/tests/e2e/ext-workflow.spec.ts',
+        'e2e/tests/e2e/ext-workflow-desktop.spec.ts',
         'e2e/tests/unit/ext-workflow-rules.spec.ts',
       ],
     },
@@ -1964,6 +2081,25 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       packageDependencies: [],
       packageScripts: [],
     },
+    desktop: {
+      moduleDirs: ['src/modules/ext-document'],
+      extraPaths: [
+        'src/bridge/ext-document.ts',
+        'src-tauri/src/modules/ext_document.rs',
+        'src-tauri/capabilities/ext-document.json',
+        'test/modules/ext-document.test.tsx',
+      ],
+      jsMarkerBlocks: [
+        { fileRelPath: 'src/app/extension-wiring.ts', markerId: 'DOCUMENT' },
+        { fileRelPath: 'src/bridge/index.ts', markerId: 'DOCUMENT' },
+      ],
+      rustMarkerBlocks: [
+        { fileRelPath: 'src-tauri/src/modules/mod.rs', markerId: 'DOCUMENT' },
+        { fileRelPath: 'src-tauri/src/lib.rs', markerId: 'DOCUMENT' },
+      ],
+      tomlMarkerBlocks: [{ fileRelPath: 'src-tauri/Cargo.toml', markerId: 'DOCUMENT' }],
+      packageDependencies: ['pdfjs-dist'],
+    },
     e2e: {
       extraPaths: [
         'e2e/src/mocks/gotenberg-mock-server.ts',
@@ -1971,6 +2107,7 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
         'e2e/src/core/ext-document-rules.ts',
         'e2e/src/pages/ext-document-actions.ts',
         'e2e/tests/e2e/ext-document.spec.ts',
+        'e2e/tests/e2e/ext-document-desktop.spec.ts',
         'e2e/tests/unit/ext-document-rules.spec.ts',
       ],
     },
@@ -2640,8 +2777,35 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       packageDependencies: [],
       packageScripts: [],
     },
+    desktop: {
+      moduleDirs: ['src/modules/ext-desktop'],
+      extraPaths: [
+        'src/bridge/ext-desktop.ts',
+        'src-tauri/src/modules/ext_desktop.rs',
+        'src-tauri/capabilities/ext-desktop.json',
+        'test/modules/ext-desktop.test.tsx',
+      ],
+      jsMarkerBlocks: [
+        { fileRelPath: 'src/app/extension-wiring.ts', markerId: 'DESKTOP' },
+        { fileRelPath: 'src/bridge/index.ts', markerId: 'DESKTOP' },
+      ],
+      rustMarkerBlocks: [
+        { fileRelPath: 'src-tauri/src/modules/mod.rs', markerId: 'DESKTOP' },
+        { fileRelPath: 'src-tauri/src/lib.rs', markerId: 'DESKTOP' },
+      ],
+      tomlMarkerBlocks: [{ fileRelPath: 'src-tauri/Cargo.toml', markerId: 'DESKTOP' }],
+      packageDependencies: [],
+    },
     e2e: {
-      extraPaths: [],
+      extraPaths: [
+        'e2e/src/clients/ext-desktop-api-client.ts',
+        'e2e/src/core/ext-desktop-rules.ts',
+        'e2e/src/pages/ext-desktop-actions.ts',
+        'e2e/tests/e2e/ext-desktop.spec.ts',
+        'e2e/tests/e2e/desktop-core-session.spec.ts',
+        'e2e/tests/e2e/desktop-collab.spec.ts',
+        'e2e/tests/unit/ext-desktop-rules.spec.ts',
+      ],
     },
     compose: {
       markerIds: ['DESKTOP_COMPOSE'],
@@ -2742,8 +2906,41 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       packageDependencies: [],
       packageScripts: [],
     },
+    desktop: {
+      moduleDirs: ['src/modules/ext-workspace'],
+      extraPaths: [
+        'src/bridge/ext-workspace.ts',
+        'src-tauri/src/modules/ext_workspace.rs',
+        'src-tauri/capabilities/ext-workspace.json',
+        'test/modules/ext-workspace.test.tsx',
+      ],
+      jsMarkerBlocks: [
+        { fileRelPath: 'src/app/extension-wiring.ts', markerId: 'WORKSPACE' },
+        { fileRelPath: 'src/bridge/index.ts', markerId: 'WORKSPACE' },
+      ],
+      rustMarkerBlocks: [
+        { fileRelPath: 'src-tauri/src/modules/mod.rs', markerId: 'WORKSPACE' },
+        { fileRelPath: 'src-tauri/src/lib.rs', markerId: 'WORKSPACE' },
+      ],
+      tomlMarkerBlocks: [{ fileRelPath: 'src-tauri/Cargo.toml', markerId: 'WORKSPACE' }],
+      packageDependencies: [
+        '@atlaskit/pragmatic-drag-and-drop',
+        '@tiptap/extension-link',
+        '@tiptap/extension-task-item',
+        '@tiptap/extension-task-list',
+        '@tiptap/react',
+        '@tiptap/starter-kit',
+      ],
+    },
     e2e: {
-      extraPaths: [],
+      extraPaths: [
+        'e2e/src/clients/ext-workspace-api-client.ts',
+        'e2e/src/core/ext-workspace-rules.ts',
+        'e2e/src/pages/ext-workspace-actions.ts',
+        'e2e/tests/e2e/ext-workspace.spec.ts',
+        'e2e/tests/e2e/desktop-collab.spec.ts',
+        'e2e/tests/unit/ext-workspace-rules.spec.ts',
+      ],
     },
     compose: {
       markerIds: ['WORKSPACE_COMPOSE'],
@@ -2811,6 +3008,7 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
     const adminWebVben = raw.adminWebVben && typeof raw.adminWebVben === 'object' ? raw.adminWebVben : {};
     const mp = raw.mp && typeof raw.mp === 'object' ? raw.mp : {};
     const app = raw.app && typeof raw.app === 'object' ? raw.app : {};
+    const desktop = raw.desktop && typeof raw.desktop === 'object' ? raw.desktop : {};
     const e2e = raw.e2e && typeof raw.e2e === 'object' ? raw.e2e : {};
     const compose = raw.compose && typeof raw.compose === 'object' ? raw.compose : {};
 
@@ -2859,6 +3057,9 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
     const mpHtmlMarkers = normalizeMarkerBlocks(mp, 'htmlMarkerBlocks');
     const appDartMarkers = normalizeMarkerBlocks(app, 'dartMarkerBlocks');
     const appYamlMarkers = normalizeMarkerBlocks(app, 'yamlMarkerBlocks');
+    const desktopJsMarkers = normalizeMarkerBlocks(desktop, 'jsMarkerBlocks');
+    const desktopRustMarkers = normalizeMarkerBlocks(desktop, 'rustMarkerBlocks');
+    const desktopTomlMarkers = normalizeMarkerBlocks(desktop, 'tomlMarkerBlocks');
 
     const classSuffixes = toStringArray(server.classSuffixes || server.classNames).map(normalizeClassSuffix).filter(Boolean);
     const runtimeToggleEnvVars = toStringArray(raw.runtimeToggleEnvVars);
@@ -2885,6 +3086,9 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         ...mpHtmlMarkers.map(b => b.markerId).filter(Boolean),
         ...appDartMarkers.map(b => b.markerId).filter(Boolean),
         ...appYamlMarkers.map(b => b.markerId).filter(Boolean),
+        ...desktopJsMarkers.map(b => b.markerId).filter(Boolean),
+        ...desktopRustMarkers.map(b => b.markerId).filter(Boolean),
+        ...desktopTomlMarkers.map(b => b.markerId).filter(Boolean),
         ...toStringArray(compose.markerIds),
       ]),
     );
@@ -2942,6 +3146,14 @@ export function normalizeExtensionsManifest(manifest = OFFICIAL_EXTENSIONS) {
         extraPaths: toStringArray(app.extraPaths),
         dartMarkerBlocks: appDartMarkers,
         yamlMarkerBlocks: appYamlMarkers,
+      },
+      desktop: {
+        moduleDirs: toStringArray(desktop.moduleDirs),
+        extraPaths: toStringArray(desktop.extraPaths),
+        jsMarkerBlocks: desktopJsMarkers,
+        rustMarkerBlocks: desktopRustMarkers,
+        tomlMarkerBlocks: desktopTomlMarkers,
+        packageDependencies: toStringArray(desktop.packageDependencies),
       },
       e2e: {
         extraPaths: toStringArray(e2e.extraPaths),
@@ -3199,7 +3411,7 @@ export function resolvePrunedSharedAssets(selectedIds = [], sharedAssets = SHARE
  * 收集待裁剪扩展需要跳过的底座快照扫描路径片段列表（支持按端精准隔离作用域与归零共享底座资产）。
  *
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
- * @param {'all'|'server'|'adminWeb'|'adminWebVben'|'mp'} [targetScope] 目标端作用域
+ * @param {'all'|'server'|'adminWeb'|'adminWebVben'|'mp'|'app'|'desktop'} [targetScope] 目标端作用域
  * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  * @returns {string[]} 归一化 POSIX 路径片段列表
  */
@@ -3234,6 +3446,10 @@ export function collectExtensionExclusionPaths(prunedSpecs = [], targetScope = '
     if (targetScope === 'all' || targetScope === 'app') {
       for (const d of spec.app?.moduleDirs || []) addPath(d);
       for (const p of spec.app?.extraPaths || []) addPath(p);
+    }
+    if (targetScope === 'all' || targetScope === 'desktop') {
+      for (const d of spec.desktop?.moduleDirs || []) addPath(d);
+      for (const p of spec.desktop?.extraPaths || []) addPath(p);
     }
   }
   for (const asset of prunedSharedAssets) {
@@ -3823,7 +4039,7 @@ export function buildExtensionRouteReplacements(specs = [], projectSlug = '') {
  *
  * @param {string} frontendDir 前端工程根目录
  * @param {ExtensionSpec[]} prunedSpecs 待物理裁剪扩展定义列表
- * @param {'adminWeb'|'adminWebVben'|'mp'|'app'} targetKey 前端声明字段名
+ * @param {'adminWeb'|'adminWebVben'|'mp'|'app'|'desktop'} targetKey 前端声明字段名
  * @param {import('./fs-ops.mjs').OpRecorder} ops 操作记录器
  * @param {SharedFoundationAssetSpec[]} [prunedSharedAssets] 引用计数归零的共享底座资产列表
  */
@@ -3866,6 +4082,12 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       list.push(blk.markerId);
       jsMarkersByFile.set(blk.fileRelPath, list);
     }
+    for (const blk of section.rustMarkerBlocks || []) {
+      if (!blk?.fileRelPath || !blk?.markerId) continue;
+      const list = jsMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      jsMarkersByFile.set(blk.fileRelPath, list);
+    }
     for (const blk of section.htmlMarkerBlocks || []) {
       if (!blk?.fileRelPath || !blk?.markerId) continue;
       const list = htmlMarkersByFile.get(blk.fileRelPath) || [];
@@ -3879,6 +4101,12 @@ export function pruneFrontendExtensionAssets(frontendDir, prunedSpecs, targetKey
       nginxMarkersByFile.set(blk.fileRelPath, list);
     }
     for (const blk of section.yamlMarkerBlocks || []) {
+      if (!blk?.fileRelPath || !blk?.markerId) continue;
+      const list = nginxMarkersByFile.get(blk.fileRelPath) || [];
+      list.push(blk.markerId);
+      nginxMarkersByFile.set(blk.fileRelPath, list);
+    }
+    for (const blk of section.tomlMarkerBlocks || []) {
       if (!blk?.fileRelPath || !blk?.markerId) continue;
       const list = nginxMarkersByFile.get(blk.fileRelPath) || [];
       list.push(blk.markerId);

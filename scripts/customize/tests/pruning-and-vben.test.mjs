@@ -684,7 +684,7 @@ test('single-mp prunes mall cleanly and writes mpAppId only to .env.local', asyn
     ]);
     assert.equal(res.exitCode, 0);
     assert.equal(res.report.ok, true);
-    assert.equal(res.report.schemaVersion, '1.4');
+    assert.equal(res.report.schemaVersion, '1.5');
     assert.equal(res.report.stackProfile.mpVariant, 'mp');
     assert.equal(res.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(res.report.guardReport.residualHits, []);

@@ -146,3 +146,73 @@ test('derives mp identity fields according to mall extension retention and brand
   assert.equal(brandMp.mpRepoName, 'ateng-solid-mp');
   assert.equal(brandMp.mpAppTitle, 'Nova 官方商城');
 });
+
+test('derives desktop four-domain identity fields in full and brand modes with 32-char scheme cap', () => {
+  const fullDesk = deriveIdentity(
+    validateAndNormalizeInput(
+      {
+        schemaVersion: '1.5',
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'admin-web',
+        desktopVariant: 'desktop',
+        extensions: 'desktop,workspace',
+        projectSlug: 'acme-erp',
+        javaPackage: 'com.acme.my_erp',
+        brandShortName: 'Acme ERP',
+        appTitle: 'Acme ERP 后台',
+      },
+      { hasServer: true, hasAdminWeb: true, hasDesktop: true },
+    ).config,
+  );
+  assert.equal(fullDesk.keepDesktop, true);
+  assert.equal(fullDesk.desktopRepoName, 'acme-erp-desktop');
+  assert.equal(fullDesk.desktopProductName, 'Acme ERP 桌面端');
+  assert.equal(fullDesk.desktopIdentifier, 'com.acme.myerp.desktop');
+  assert.equal(fullDesk.desktopRustLib, 'acme_erp_desktop_lib');
+  assert.equal(fullDesk.desktopUrlScheme, 'acme-erp-desktop');
+  assert.equal(fullDesk.desktopStoragePrefix, 'acme-erp-desktop');
+
+  // 超 32 位截断并去尾连字符验证
+  const longSlugDesk = deriveIdentity(
+    validateAndNormalizeInput(
+      {
+        schemaVersion: '1.5',
+        mode: 'full',
+        topology: 'single',
+        extensions: 'none',
+        projectSlug: 'super-long-enterprise-app-name',
+        brandShortName: 'LongApp',
+        overrides: { desktopIdentifier: 'com.acme.longapp.desktop' },
+      },
+      { contextMode: 'single-desktop', hasServer: false, hasAdminWeb: false, hasDesktop: true },
+    ).config,
+  );
+  assert.ok(longSlugDesk.desktopUrlScheme.length <= 32);
+  assert.equal(longSlugDesk.desktopUrlScheme.endsWith('-'), false);
+
+  const brandDesk = deriveIdentity(
+    validateAndNormalizeInput(
+      {
+        schemaVersion: '1.5',
+        mode: 'brand',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'admin-web',
+        desktopVariant: 'desktop',
+        projectSlug: 'acme-erp',
+        brandShortName: 'Acme ERP',
+        appTitle: 'Acme ERP 后台',
+        overrides: { desktopProductName: 'Acme 桌面工作台' },
+      },
+      { hasServer: true, hasAdminWeb: true, hasDesktop: true },
+    ).config,
+  );
+  assert.equal(brandDesk.desktopRepoName, 'ateng-solid-desktop');
+  assert.equal(brandDesk.desktopProductName, 'Acme 桌面工作台');
+  assert.equal(brandDesk.desktopIdentifier, 'io.github.atengk.solid.desktop');
+  assert.equal(brandDesk.desktopRustLib, 'ateng_solid_desktop_lib');
+  assert.equal(brandDesk.desktopUrlScheme, 'solid-desktop');
+  assert.equal(brandDesk.desktopStoragePrefix, 'solid-desktop');
+});

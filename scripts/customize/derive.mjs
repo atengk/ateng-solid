@@ -14,9 +14,17 @@ import {
   normalizeSharedFoundationAssets,
   resolvePrunedSharedAssets,
 } from './extensions-manifest.mjs';
-import { deriveDefaultAppIdFromJavaPackage } from './schema.mjs';
+import {
+  deriveDefaultAppIdFromJavaPackage,
+  deriveDefaultDesktopIdFromJavaPackage,
+  deriveDefaultDesktopSchemeFromSlug,
+} from './schema.mjs';
 
-export { deriveDefaultAppIdFromJavaPackage };
+export {
+  deriveDefaultAppIdFromJavaPackage,
+  deriveDefaultDesktopIdFromJavaPackage,
+  deriveDefaultDesktopSchemeFromSlug,
+};
 
 /**
  * 将 kebab-case 标识转为 PascalCase（如 acme-erp -> AcmeErp）。
@@ -243,6 +251,9 @@ export function deriveIdentity(config, context = {}) {
     appVariant = 'none',
     appVariantExplicit = false,
     appAutoPrunedWithoutMember = false,
+    desktopVariant = 'none',
+    desktopVariantExplicit = false,
+    desktopAutoPrunedForLegacySchema = false,
     overrides,
     options,
   } = config;
@@ -275,8 +286,9 @@ export function deriveIdentity(config, context = {}) {
   const keepBothFrontends = adminWebVariant === 'both';
   const keepMp = mpVariant === 'mp';
   const keepApp = appVariant === 'app';
+  const keepDesktop = desktopVariant === 'desktop';
   const hasAnyAdminWeb = keepAdminWeb || keepAdminWebVben;
-  const hasAnyFrontend = hasAnyAdminWeb || keepMp || keepApp;
+  const hasAnyFrontend = hasAnyAdminWeb || keepMp || keepApp || keepDesktop;
   const keepMallInMp = isFull ? selectedIdSet.has('mall') : true;
   const keepMallInApp = isFull ? selectedIdSet.has('mall') : true;
   const keepE2e = Boolean(options.keepE2e);
@@ -315,6 +327,20 @@ export function deriveIdentity(config, context = {}) {
     : 'io.github.atengk.solid.app';
   const appAndroidId = isFull ? overrides.appAndroidId || appId : 'io.github.atengk.solid.app';
   const appIosBundleId = isFull ? overrides.appIosBundleId || appId : 'io.github.atengk.solid.app';
+
+  const desktopRepoName = isFull ? overrides.desktopRepoName || `${artifactPrefix}-desktop` : 'ateng-solid-desktop';
+  const desktopProductName = overrides.desktopProductName || `${brandShortName} 桌面端`;
+  const desktopIdentifier = isFull
+    ? overrides.desktopIdentifier || deriveDefaultDesktopIdFromJavaPackage(javaPackage)
+    : 'io.github.atengk.solid.desktop';
+  const desktopRustLib = isFull
+    ? overrides.desktopRustLib || `${slugToSnake(desktopRepoName)}_lib`
+    : 'ateng_solid_desktop_lib';
+  const desktopUrlScheme = isFull
+    ? overrides.desktopUrlScheme || deriveDefaultDesktopSchemeFromSlug(projectSlug)
+    : 'solid-desktop';
+  const desktopStoragePrefix = isFull ? `${storagePrefix}-desktop` : 'solid-desktop';
+  const desktopUpdaterPubkey = overrides.desktopUpdaterPubkey || '';
 
   const vbenAppDir = isFull ? 'apps/web-admin' : 'apps/web-solid';
   const vbenAppPkgName = isFull ? `@${projectSlug}/web-admin` : '@ateng-solid/web-solid';
@@ -377,6 +403,9 @@ export function deriveIdentity(config, context = {}) {
     appVariant,
     appVariantExplicit: Boolean(appVariantExplicit),
     appAutoPrunedWithoutMember: Boolean(appAutoPrunedWithoutMember),
+    desktopVariant,
+    desktopVariantExplicit: Boolean(desktopVariantExplicit),
+    desktopAutoPrunedForLegacySchema: Boolean(desktopAutoPrunedForLegacySchema),
     extensionsSpec: config.extensionsSpec || 'all',
     extensionsExplicit: Boolean(config.extensionsExplicit),
     selectedExtensions: selectedExtensionSpecs.map(spec => spec.id),
@@ -399,6 +428,7 @@ export function deriveIdentity(config, context = {}) {
     keepMallInMp,
     keepApp,
     keepMallInApp,
+    keepDesktop,
     hasAnyAdminWeb,
     hasAnyFrontend,
     keepE2e,
@@ -423,6 +453,13 @@ export function deriveIdentity(config, context = {}) {
     appId,
     appAndroidId,
     appIosBundleId,
+    desktopRepoName,
+    desktopProductName,
+    desktopIdentifier,
+    desktopRustLib,
+    desktopUrlScheme,
+    desktopStoragePrefix,
+    desktopUpdaterPubkey,
     vbenAppDir,
     vbenAppPkgName,
     vbenNamespace,

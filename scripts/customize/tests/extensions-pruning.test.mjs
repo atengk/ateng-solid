@@ -1228,7 +1228,16 @@ test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID
   const fileSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'file');
   assert.ok(fileSpec);
   assert.equal(fileSpec.compose.envVars.includes('SOLID_S3_PRESIGN_ENDPOINT'), false);
-  assert.deepEqual(fileSpec.compose.envVars, ['SOLID_EXT_FILE_ENABLED', 'SOLID_EXT_FILE_PUBLIC_BASE_URL']);
+  assert.deepEqual(fileSpec.compose.envVars, [
+    'SOLID_EXT_FILE_ENABLED',
+    'SOLID_EXT_FILE_PUBLIC_BASE_URL',
+    'SOLID_EXT_FILE_SHARE_GW_REPLENISH',
+    'SOLID_EXT_FILE_SHARE_GW_BURST',
+  ]);
+  assert.deepEqual(fileSpec.compose.envDefaults, {
+    SOLID_EXT_FILE_SHARE_GW_REPLENISH: '30',
+    SOLID_EXT_FILE_SHARE_GW_BURST: '60',
+  });
   assert.deepEqual(fileSpec.server.gatewayRouteIds, ['solid-ext-file', 'solid-ext-file-public']);
   assert.deepEqual(fileSpec.server.gatewayExcludePaths, ['/public/ext/file/share/**']);
 
@@ -6935,11 +6944,13 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
     'SOLID_EXT_SSO_SERVER_ISSUER',
     'SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN',
     'SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP',
+    'SOLID_EXT_SSO_SERVER_ALLOWED_CUSTOM_SCHEMES',
   ]);
   assert.deepEqual(ssoSpec.compose.envDefaults, {
     SOLID_EXT_SSO_SERVER_ISSUER: '',
     SOLID_EXT_SSO_SERVER_ADMIN_ORIGIN: 'http://localhost:28000',
     SOLID_EXT_SSO_SERVER_ALLOW_INSECURE_HTTP: 'false',
+    SOLID_EXT_SSO_SERVER_ALLOWED_CUSTOM_SCHEMES: '',
   });
 
   // 3. Compose Env 五态渲染与 sso-server × audit-diff 正交隔离校验
@@ -7480,6 +7491,7 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
     'e2e/src/core/ext-workflow-rules.ts',
     'e2e/src/pages/ext-workflow-actions.ts',
     'e2e/tests/e2e/ext-workflow.spec.ts',
+    'e2e/tests/e2e/ext-workflow-desktop.spec.ts',
     'e2e/tests/unit/ext-workflow-rules.spec.ts',
   ]);
   assert.deepEqual(workflowSpec.compose.markerIds, ['WORKFLOW_COMPOSE']);
@@ -8647,6 +8659,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
     'e2e/src/core/ext-document-rules.ts',
     'e2e/src/pages/ext-document-actions.ts',
     'e2e/tests/e2e/ext-document.spec.ts',
+    'e2e/tests/e2e/ext-document-desktop.spec.ts',
     'e2e/tests/unit/ext-document-rules.spec.ts',
   ]);
   assert.deepEqual(docSpec.compose.markerIds, ['DOCUMENT_COMPOSE']);
@@ -11867,7 +11880,7 @@ test('REAL-EXT-41: real workspace v1.3 full matrix covers mp retention, legacy v
     // 1. 全端含 mp + member,mall + --keep-e2e + --mp-appid
     assert.equal(resFullMp.exitCode, 0);
     assert.equal(resFullMp.report.ok, true);
-    assert.equal(resFullMp.report.schemaVersion, '1.4');
+    assert.equal(resFullMp.report.schemaVersion, '1.5');
     assert.equal(resFullMp.report.stackProfile.mpVariant, 'mp');
     assert.equal(resFullMp.report.derivedIdentity.mpRepoName, 'acme-shop-mp');
     assert.equal(resFullMp.report.derivedIdentity.mpAppTitle, 'Acme Shop 商城');
@@ -12039,7 +12052,7 @@ test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, pru
     ]);
     assert.equal(okRes.exitCode, 0);
     assert.equal(okRes.report.ok, true);
-    assert.equal(okRes.report.schemaVersion, '1.4');
+    assert.equal(okRes.report.schemaVersion, '1.5');
     assert.equal(okRes.report.derivedIdentity.mpAppTitle, 'Nova');
     assert.equal(okRes.report.derivedIdentity.mpRepoName, 'nova-member-mp');
     assert.equal(okRes.report.guardReport.foundationIntegrityOk, true);
@@ -12315,7 +12328,7 @@ test('REAL-EXT-43: real workspace v1.4 full matrix covers dry-run e2e delete lis
     assert.equal(resDryRun.exitCode, 0);
     assert.equal(resDryRun.report.ok, true);
     assert.equal(resDryRun.report.dryRun, true);
-    assert.equal(resDryRun.report.schemaVersion, '1.4');
+    assert.equal(resDryRun.report.schemaVersion, '1.5');
     const dryFileDeletes = new Set(resDryRun.report.plannedOps.fileDeletes);
     for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
       assert.equal(dryFileDeletes.has(rel), true, `dry-run 删除清册应包含 ${rel}`);
@@ -12328,7 +12341,7 @@ test('REAL-EXT-43: real workspace v1.4 full matrix covers dry-run e2e delete lis
     // 断言 2：全端 polyrepo 保留原生 App
     assert.equal(resFullApp.exitCode, 0);
     assert.equal(resFullApp.report.ok, true);
-    assert.equal(resFullApp.report.schemaVersion, '1.4');
+    assert.equal(resFullApp.report.schemaVersion, '1.5');
     assert.equal(resFullApp.report.stackProfile.appVariant, 'app');
     assert.equal(resFullApp.report.derivedIdentity.appRepoName, 'acme-nova-app');
     assert.equal(resFullApp.report.derivedIdentity.appDartPackage, 'acme_nova_app');
@@ -12562,7 +12575,7 @@ test('REAL-EXT-44: real single-app standalone repo supports --logo custom assets
     ]);
     assert.equal(logoRes.exitCode, 0);
     assert.equal(logoRes.report.ok, true);
-    assert.equal(logoRes.report.schemaVersion, '1.4');
+    assert.equal(logoRes.report.schemaVersion, '1.5');
     assert.equal(logoRes.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(logoRes.report.guardReport.residualHits, []);
     assert.equal(fs.existsSync(path.join(tmpAppFullLogo, 'assets', 'brand', 'logo.png')), true);

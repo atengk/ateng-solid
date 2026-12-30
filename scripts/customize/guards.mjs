@@ -25,6 +25,7 @@ const ADMIN_WEB_ANCHORS = ['@atengk/core', '@atengk/vue', '@atengk/element-plus'
 const ADMIN_WEB_VBEN_ANCHORS = ['@vben/preferences', '@vben/layouts', '@vben/request'];
 const MP_ANCHORS = ['@wot-ui/ui', '@dcloudio/uni-app'];
 const APP_ANCHORS = ['sdk: flutter', 'flutter_riverpod', 'go_router', 'dio'];
+const DESKTOP_ANCHORS = ['react', '@base-ui/react', '@tauri-apps/api', 'tauri-build', 'tauri ='];
 const ALL_FOUNDATION_ANCHORS = [
   ...SERVER_BOOT_ANCHORS,
   ...SERVER_CLOUD_ANCHORS,
@@ -32,6 +33,7 @@ const ALL_FOUNDATION_ANCHORS = [
   ...ADMIN_WEB_VBEN_ANCHORS,
   ...MP_ANCHORS,
   ...APP_ANCHORS,
+  ...DESKTOP_ANCHORS,
 ];
 const PROTECTED_BASE_IMAGE_REGEX =
   /(?:ghcr\.io|registry\.cn-chengdu\.aliyuncs\.com)\/atengk\/(?:openjdk21-jre|nginx-unprivileged)[^\s)"'`<>]*/g;
@@ -43,6 +45,8 @@ const CODE_AND_BUILD_EXTS = new Set([
   '.yaml',
   '.sql',
   '.ts',
+  '.tsx',
+  '.jsx',
   '.vue',
   '.css',
   '.scss',
@@ -51,6 +55,8 @@ const CODE_AND_BUILD_EXTS = new Set([
   '.dart',
   '.kts',
   '.gradle',
+  '.rs',
+  '.toml',
 ]);
 
 const TEXT_SCAN_EXTS = new Set([
@@ -60,7 +66,9 @@ const TEXT_SCAN_EXTS = new Set([
   '.yaml',
   '.sql',
   '.ts',
+  '.tsx',
   '.js',
+  '.jsx',
   '.mjs',
   '.vue',
   '.css',
@@ -70,7 +78,11 @@ const TEXT_SCAN_EXTS = new Set([
   '.md',
   '.txt',
   '.sh',
+  '.rs',
   '.toml',
+  '.nsi',
+  '.wxs',
+  '.desktop',
   '.example',
   '.development',
   '.production',
@@ -98,6 +110,55 @@ const APP_IGNORED_FILES = new Set([
   'Generated.xcconfig',
   'flutter_export_environment.sh',
 ]);
+
+const DESKTOP_IGNORED_FILES = new Set([
+  'Cargo.lock',
+  'tauri.local.conf.json',
+]);
+
+const DESKTOP_SENSITIVE_EXT_REGEX = /\.(?:key|pem|p12|pfx|cer|mobileprovision)$/i;
+
+function isDesktopGeneratedOrSensitivePath(posixPath, baseName) {
+  return (
+    DESKTOP_IGNORED_FILES.has(baseName) ||
+    posixPath.includes('/src-tauri/gen/') ||
+    DESKTOP_SENSITIVE_EXT_REGEX.test(baseName)
+  );
+}
+
+function stripTomlInlineComments(content) {
+  return content
+    .split(/\r?\n/)
+    .map(line => {
+      let inDouble = false;
+      let inSingle = false;
+      let escaped = false;
+      for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i];
+        if (inDouble) {
+          if (escaped) {
+            escaped = false;
+          } else if (ch === '\\') {
+            escaped = true;
+          } else if (ch === '"') {
+            inDouble = false;
+          }
+        } else if (inSingle) {
+          if (ch === "'") {
+            inSingle = false;
+          }
+        } else if (ch === '"') {
+          inDouble = true;
+        } else if (ch === "'") {
+          inSingle = true;
+        } else if (ch === '#') {
+          return line.slice(0, i);
+        }
+      }
+      return line;
+    })
+    .join('\n');
+}
 
 /**
  * 检查目标仓库路径的工作区 Git 洁净度。
@@ -139,11 +200,11 @@ export function checkGitClean(repoDirs, force = false) {
 }
 
 /**
- * 探测上游底座未锁版联调依赖（-SNAPSHOT / file:.yalc / link: / .tgz）。
+ * 探测上游底座未锁版联调依赖（-SNAPSHOT / file:.yalc / link: / .tgz / 本地 path 依赖）。
  *
- * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, mpDir?: string, appDir?: string }} targets 端目录集合
+ * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, mpDir?: string, appDir?: string, desktopDir?: string }} targets 端目录集合
  * @param {boolean} [allowPrerelease] 是否放行未锁版底座
- * @param {{ serverMode?: string, adminWebVariant?: string, mpVariant?: string, appVariant?: string }} [profile] 拟保留架构形态
+ * @param {{ serverMode?: string, adminWebVariant?: string, mpVariant?: string, appVariant?: string, desktopVariant?: string }} [profile] 拟保留架构形态
  * @returns {{ blocked: boolean, bypassed: boolean, hits: Array<{ file: string, reason: string }> }} 检查结果
  */
 export function checkPrereleaseFoundation(targets, allowPrerelease = false, profile = {}) {
@@ -156,6 +217,8 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
   const keepAdminWebVben = adminWebVariant === 'admin-web-vben' || adminWebVariant === 'both';
   const keepMp = profile.mpVariant !== undefined ? profile.mpVariant === 'mp' : Boolean(targets.mpDir);
   const keepApp = profile.appVariant !== undefined ? profile.appVariant === 'app' : Boolean(targets.appDir);
+  const keepDesktop =
+    profile.desktopVariant !== undefined ? profile.desktopVariant === 'desktop' : Boolean(targets.desktopDir);
   const prunedServerModules = Array.isArray(profile.prunedServerModules)
     ? profile.prunedServerModules.map(m => String(m || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')).filter(Boolean)
     : [];
@@ -256,6 +319,29 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
     }
   }
 
+  if (keepDesktop && targets.desktopDir && fs.existsSync(targets.desktopDir)) {
+    const pkgPath = path.join(targets.desktopDir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      const content = fs.readFileSync(pkgPath, 'utf8');
+      if (/file:\.yalc\/|file:\.\.\/|link:|yalc:|file:[^"]*\.tgz/.test(content)) {
+        hits.push({
+          file: toPosix(pkgPath),
+          reason: '检测到桌面端工程 package.json 包含本地联调依赖（file:.yalc / file:../ / link: / .tgz）',
+        });
+      }
+    }
+    const cargoTomlPath = path.join(targets.desktopDir, 'src-tauri', 'Cargo.toml');
+    if (fs.existsSync(cargoTomlPath)) {
+      const uncommented = stripTomlInlineComments(fs.readFileSync(cargoTomlPath, 'utf8'));
+      if (/\bpath\s*=\s*["']\.\.\//.test(uncommented)) {
+        hits.push({
+          file: toPosix(cargoTomlPath),
+          reason: '检测到桌面端 src-tauri/Cargo.toml 包含本地相对路径联调依赖 (path = "../")',
+        });
+      }
+    }
+  }
+
   if (hits.length === 0) {
     return { blocked: false, bypassed: false, hits: [] };
   }
@@ -278,7 +364,7 @@ function stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns) {
   if (stripMarkerIds.length > 0) {
     if (ext === '.xml') {
       working = stripXmlMarkerBlocks(working, stripMarkerIds);
-    } else if (ext === '.yml' || ext === '.yaml' || ext === '.template' || ext === '.conf') {
+    } else if (ext === '.yml' || ext === '.yaml' || ext === '.toml' || ext === '.template' || ext === '.conf') {
       working = stripYamlMarkerBlocks(working, stripMarkerIds);
     } else if (ext === '.vue') {
       working = stripJsMarkerBlocks(working, stripMarkerIds);
@@ -291,7 +377,8 @@ function stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns) {
       ext === '.mts' ||
       ext === '.jsx' ||
       ext === '.tsx' ||
-      ext === '.dart'
+      ext === '.dart' ||
+      ext === '.rs'
     ) {
       working = stripJsMarkerBlocks(working, stripMarkerIds);
     }
@@ -347,6 +434,7 @@ function countAnchorsInDir(
       base === 'application-cloud-local.yml' ||
       base === '.env.local' ||
       APP_IGNORED_FILES.has(base) ||
+      isDesktopGeneratedOrSensitivePath(absPosix, base) ||
       /^GeneratedPluginRegistrant\./.test(base) ||
       relPosix === '/src/pages.json' ||
       relPosix === '/src/manifest.json' ||
@@ -402,6 +490,7 @@ export function captureFoundationSnapshot(scanSpec) {
   const keepAdminWebVben = Boolean(scanSpec.keepAdminWebVben) && Boolean(scanSpec.adminWebVbenDir);
   const keepMp = Boolean(scanSpec.keepMp) && Boolean(scanSpec.mpDir);
   const keepApp = Boolean(scanSpec.keepApp) && Boolean(scanSpec.appDir);
+  const keepDesktop = Boolean(scanSpec.keepDesktop) && Boolean(scanSpec.desktopDir);
   const prunedSpecs = Array.isArray(scanSpec.prunedExtensionSpecs) ? scanSpec.prunedExtensionSpecs : [];
   const prunedSharedAssets = Array.isArray(scanSpec.prunedSharedAssets) ? scanSpec.prunedSharedAssets : [];
   const stripMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs, prunedSharedAssets);
@@ -450,6 +539,14 @@ export function captureFoundationSnapshot(scanSpec) {
       stripPatterns,
     });
   }
+  if (keepDesktop) {
+    initKeys(DESKTOP_ANCHORS);
+    countAnchorsInDir(scanSpec.desktopDir, DESKTOP_ANCHORS, counts, {
+      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'desktop', prunedSharedAssets),
+      stripMarkerIds,
+      stripPatterns,
+    });
+  }
   return counts;
 }
 
@@ -488,6 +585,7 @@ function shouldScanTextFile(filePath, keepCustomizer, mode = 'full') {
     base === 'application-cloud-local.yml' ||
     base === '.env.local' ||
     APP_IGNORED_FILES.has(base) ||
+    isDesktopGeneratedOrSensitivePath(posix, base) ||
     /^GeneratedPluginRegistrant\./.test(base) ||
     posix.endsWith('.iml')
   ) {
@@ -551,6 +649,7 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     /\bateng-solid\b/g,
     /\bateng_solid\b/g,
     /\bateng_solid_app\b/g,
+    /ateng_solid_desktop(?:_lib)?\b/g,
     /io\.github\.atengk\.solid\b/g,
     /io\/github\/atengk\/solid\b/g,
     /\bateng\.solid\b/g,
@@ -561,7 +660,9 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     /\bsolid-vben-/g,
     /(?<![-a-zA-Z0-9_])solid-mp(?![a-zA-Z0-9_])/g,
     /(?<![-a-zA-Z0-9_])solid[-_]app(?![a-zA-Z0-9_])/g,
+    /(?<![-a-zA-Z0-9_])solid[-_]desktop(?![a-zA-Z0-9_])/g,
     /\batengsolid\b/g,
+    /\batengsoliddesktop\b/gi,
     /(?<![-.\w])solid-ext-[a-z0-9-]+(?![-.\w])/g,
     /\bateng-solid-vben-storage-key\b/g,
     /\bSOLID_[A-Z0-9_]+\b/g,
@@ -577,7 +678,7 @@ export function scanResiduals(scanDirs, identity, options = {}) {
 
   const checks = identity.mode === 'full' ? [...fullChecks, ...commonChecks] : commonChecks;
   if (identity.mode === 'full' && identity.redisKeyPrefix !== 'solid:') {
-    checks.push(/(?<![a-zA-Z0-9_-])solid:/g);
+    checks.push(/(?<![a-zA-Z0-9_-])solid:(?!\/\/)/g);
   }
 
   for (const dir of scanDirs) {

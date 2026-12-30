@@ -9,14 +9,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OFFICIAL_EXTENSIONS, parseExtensionSelection } from './extensions-manifest.mjs';
 
-export const SCHEMA_VERSION = '1.4';
-export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4'];
+export const SCHEMA_VERSION = '1.5';
+export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'];
 export const VALID_MODES = ['full', 'brand'];
 export const VALID_TOPOLOGIES = ['polyrepo', 'monorepo', 'single'];
 export const VALID_SERVER_MODES = ['monolith', 'cloud', 'both', 'none'];
 export const VALID_ADMIN_WEB_VARIANTS = ['admin-web', 'admin-web-vben', 'both', 'none'];
 export const VALID_MP_VARIANTS = ['mp', 'none'];
 export const VALID_APP_VARIANTS = ['app', 'none'];
+export const VALID_DESKTOP_VARIANTS = ['desktop', 'none'];
 
 const SLUG_REGEX = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 const JAVA_SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/;
@@ -25,6 +26,10 @@ export const APP_ANDROID_SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/;
 export const APP_IOS_SEGMENT_REGEX = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
 export const DART_PACKAGE_REGEX = /^[a-z][a-z0-9_]{1,63}$/;
 export const APP_SCHEME_REGEX = /^[a-z][a-z0-9]{2,31}$/;
+export const DESKTOP_ID_SEGMENT_REGEX = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
+export const DESKTOP_RUST_LIB_REGEX = /^[a-z][a-z0-9_]{1,63}$/;
+export const DESKTOP_SCHEME_REGEX = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
+const DESKTOP_PRODUCT_NAME_ILLEGAL_CHARS_REGEX = /[<>:"/\\|?*\x00-\x1f]/;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 const PASCAL_PREFIX_REGEX = /^[A-Z][A-Za-z0-9]{1,31}$/;
 const CONFIG_PREFIX_REGEX = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){0,4}$/;
@@ -202,6 +207,288 @@ export const DART_KEYWORDS = new Set([
   'while',
   'yield',
 ]);
+
+export const RUST_KEYWORDS = new Set([
+  'as',
+  'async',
+  'await',
+  'break',
+  'const',
+  'continue',
+  'crate',
+  'dyn',
+  'else',
+  'enum',
+  'extern',
+  'false',
+  'fn',
+  'for',
+  'if',
+  'impl',
+  'in',
+  'let',
+  'loop',
+  'match',
+  'mod',
+  'move',
+  'mut',
+  'pub',
+  'ref',
+  'return',
+  'self',
+  'static',
+  'struct',
+  'super',
+  'trait',
+  'true',
+  'type',
+  'unsafe',
+  'use',
+  'where',
+  'while',
+  'abstract',
+  'become',
+  'box',
+  'do',
+  'final',
+  'gen',
+  'macro',
+  'override',
+  'priv',
+  'try',
+  'typeof',
+  'unsized',
+  'virtual',
+  'yield',
+]);
+
+/** 23 项永久禁止的自定义深链高危协议黑名单（与服务端 SsoCustomSchemeSupport 1:1 对齐）。 */
+export const DESKTOP_FORBIDDEN_SCHEMES = new Set([
+  'javascript',
+  'data',
+  'file',
+  'blob',
+  'vbscript',
+  'about',
+  'mailto',
+  'filesystem',
+  'view-source',
+  'jar',
+  'ftp',
+  'ftps',
+  'ws',
+  'wss',
+  'tel',
+  'sms',
+  'urn',
+  'jndi',
+  'ldap',
+  'ldaps',
+  'rmi',
+  'gopher',
+  'dict',
+]);
+
+/**
+ * 从 Java 根包名派生跨平台桌面端合法 Reverse-DNS 应用标识（去除下划线，末段非 desktop 且不足 5 段时追加 .desktop）。
+ *
+ * @param {string} javaPackage 合法 Java 根包名
+ * @returns {string} 派生的默认桌面应用标识；无 javaPackage 时返回空串
+ */
+export function deriveDefaultDesktopIdFromJavaPackage(javaPackage) {
+  const trimmed = String(javaPackage || '').trim().toLowerCase();
+  if (!trimmed) {
+    return '';
+  }
+  const normalizedSegments = trimmed
+    .split('.')
+    .map(seg => seg.replaceAll('_', '').trim())
+    .filter(Boolean);
+  if (normalizedSegments.length === 0) {
+    return '';
+  }
+  if (normalizedSegments.at(-1) !== 'desktop' && normalizedSegments.length < 5) {
+    normalizedSegments.push('desktop');
+  }
+  return normalizedSegments.slice(0, 5).join('.');
+}
+
+/**
+ * 从 projectSlug 派生默认桌面自定义 URL Scheme（`<projectSlug>-desktop`，超 32 位截断并去尾 `-`）。
+ *
+ * @param {string} projectSlug 合法项目短名
+ * @returns {string} 派生的默认桌面协议名
+ */
+export function deriveDefaultDesktopSchemeFromSlug(projectSlug) {
+  const trimmed = String(projectSlug || '').trim().toLowerCase();
+  if (!trimmed) {
+    return '';
+  }
+  const candidate = `${trimmed}-desktop`;
+  if (candidate.length <= 32) {
+    return candidate;
+  }
+  return candidate.slice(0, 32).replace(/-+$/g, '');
+}
+
+/**
+ * 校验桌面应用展示名称（1~64 非空字符，严禁包含操作系统文件名非法字符）。
+ *
+ * @param {string} productName 待校验桌面产品展示名
+ * @returns {string[]} 错误描述列表
+ */
+export function validateDesktopProductName(productName) {
+  const errors = [];
+  const trimmed = String(productName || '').trim();
+  if (!trimmed || trimmed.length > 64) {
+    errors.push('desktopProductName 必须为 1~64 字符的非空字符串');
+    return errors;
+  }
+  if (DESKTOP_PRODUCT_NAME_ILLEGAL_CHARS_REGEX.test(trimmed)) {
+    errors.push(`desktopProductName 禁止包含文件名非法字符 (<>:"/\\|?* 或控制字符): ${trimmed}`);
+  }
+  return errors;
+}
+
+/**
+ * 校验桌面应用反向域名标识（2~5 段、严禁下划线与连续连字符、禁占位及上游保留命名空间）。
+ *
+ * @param {string} identifier 待校验桌面 Reverse-DNS 标识
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateDesktopIdentifier(identifier, mode) {
+  const errors = [];
+  const trimmed = String(identifier || '').trim();
+  if (!trimmed) {
+    errors.push('desktopIdentifier 不能为空');
+    return errors;
+  }
+  if (trimmed.includes('_')) {
+    errors.push(`desktopIdentifier 严禁包含下划线 "_"（防止 macOS/Tauri 打包拒收，当前: ${trimmed}）`);
+  }
+  if (trimmed.includes('--')) {
+    errors.push(`desktopIdentifier 禁止出现连续连字符 "--"（当前: ${trimmed}）`);
+  }
+  const segments = trimmed.split('.');
+  if (segments.length < 2 || segments.length > 5) {
+    errors.push(`desktopIdentifier 段数须在 2~5 段之间（当前: ${trimmed}）`);
+  }
+  for (const seg of segments) {
+    if (!DESKTOP_ID_SEGMENT_REGEX.test(seg)) {
+      errors.push(`desktopIdentifier 含非法段 "${seg}"（仅限小写字母开头、小写字母/数字/单连字符且不得以连字符结尾）`);
+    }
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower === 'com.tauri' || lower.startsWith('com.tauri.')) {
+    errors.push(`desktopIdentifier 禁止使用 Tauri 占位命名空间 com.tauri.*: ${trimmed}`);
+  }
+  checkCommonAppIdNamespace(trimmed, 'desktopIdentifier', mode, errors);
+  return errors;
+}
+
+/**
+ * 校验桌面 Rust 库名（严格 snake_case、禁连字符与全部 Rust 保留关键字、full 模式禁原厂标识）。
+ *
+ * @param {string} libName 待校验 Rust 库名
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateDesktopRustLib(libName, mode) {
+  const errors = [];
+  const trimmed = String(libName || '').trim();
+  if (!trimmed) {
+    errors.push('desktopRustLib 不能为空');
+    return errors;
+  }
+  if (trimmed.includes('-')) {
+    errors.push(`desktopRustLib 严禁包含连字符 "-"（须为严格 snake_case，当前: ${trimmed}）`);
+  }
+  if (!DESKTOP_RUST_LIB_REGEX.test(trimmed)) {
+    errors.push(`desktopRustLib 格式非法（须匹配 ^[a-z][a-z0-9_]{1,63}$）: ${trimmed}`);
+  } else if (RUST_KEYWORDS.has(trimmed)) {
+    errors.push(`desktopRustLib 禁止使用 Rust 保留关键字: ${trimmed}`);
+  }
+  if (
+    mode === 'full' &&
+    (trimmed === 'ateng_solid_desktop_lib' ||
+      trimmed === 'ateng_solid_desktop' ||
+      trimmed.includes('ateng_solid') ||
+      trimmed.includes('ateng_boot') ||
+      trimmed.includes('ateng_cloud'))
+  ) {
+    errors.push(`full 模式下 desktopRustLib 禁止保留上游包名标识: ${trimmed}`);
+  }
+  return errors;
+}
+
+/**
+ * 校验桌面自定义深链 URL Scheme（允许单连字符、禁双连字符、禁标准 Web 协议、23 项高危协议及 full 模式下原厂标识）。
+ *
+ * @param {string} scheme 待校验自定义深链协议名
+ * @param {'full'|'brand'} mode 定制模式
+ * @returns {string[]} 错误描述列表
+ */
+export function validateDesktopUrlScheme(scheme, mode) {
+  const errors = [];
+  const trimmed = String(scheme || '').trim();
+  if (!trimmed) {
+    errors.push('desktopUrlScheme 不能为空');
+    return errors;
+  }
+  const lower = trimmed.toLowerCase();
+  if (DESKTOP_FORBIDDEN_SCHEMES.has(lower)) {
+    errors.push(`desktopUrlScheme 命中高危协议黑名单，严禁使用: ${trimmed}`);
+    return errors;
+  }
+  if (lower === 'http' || lower === 'https') {
+    errors.push(`desktopUrlScheme 禁止使用标准 Web 协议 (${trimmed})`);
+    return errors;
+  }
+  if (trimmed.includes('--')) {
+    errors.push(`desktopUrlScheme 禁止包含连续连字符 "--": ${trimmed}`);
+  }
+  if (!DESKTOP_SCHEME_REGEX.test(trimmed)) {
+    errors.push(`desktopUrlScheme 格式非法（须匹配 ^[a-z][a-z0-9-]{1,30}[a-z0-9]$）: ${trimmed}`);
+  }
+  if (
+    mode === 'full' &&
+    (lower.includes('ateng-solid') || lower.includes('solid-desktop') || lower.includes('atengsolid'))
+  ) {
+    errors.push(`full 模式下 desktopUrlScheme 禁止包含原厂标识 (ateng-solid / solid-desktop / atengsolid): ${trimmed}`);
+  }
+  return errors;
+}
+
+/**
+ * 校验可选 Tauri Updater Ed25519 公钥文本（严禁误传入私钥内容）。
+ *
+ * @param {string} pubkey 可选公钥字符串
+ * @returns {string[]} 错误描述列表
+ */
+export function validateDesktopUpdaterPubkey(pubkey) {
+  const errors = [];
+  const trimmed = String(pubkey || '').trim();
+  if (!trimmed) {
+    return errors;
+  }
+  const inspectText = text => /private\s+key|secret\s+key|encrypted\s+secret/i.test(text);
+  if (inspectText(trimmed)) {
+    errors.push('desktopUpdaterPubkey 严禁传入私钥内容，请仅提供 Ed25519 公钥');
+    return errors;
+  }
+  if (/^[A-Za-z0-9+/=\r\n]+$/.test(trimmed)) {
+    try {
+      const decoded = Buffer.from(trimmed.replace(/\s+/g, ''), 'base64').toString('utf8');
+      if (inspectText(decoded)) {
+        errors.push('desktopUpdaterPubkey 检测到 Base64 编码的私钥内容，严禁传入私钥');
+      }
+    } catch {
+      // 非标准 Base64 文本跳过解码检查
+    }
+  }
+  return errors;
+}
 
 /**
  * 从 Java 根包名派生双端合法的默认原生应用 ID（去除下划线，末段非 app 且段数不足 5 时追加 .app）。
@@ -483,6 +770,7 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   const hasServer = context.hasServer !== false;
   const hasMp = Boolean(context.hasMp);
   const hasApp = Boolean(context.hasApp);
+  const hasDesktop = Boolean(context.hasDesktop);
   const baseDir = context.baseDir || process.cwd();
   const overrides = rawInput.overrides && typeof rawInput.overrides === 'object' ? rawInput.overrides : {};
   const opts = rawInput.options && typeof rawInput.options === 'object' ? rawInput.options : {};
@@ -494,9 +782,15 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     return fallback;
   };
 
-  if (rawInput.schemaVersion !== undefined && !SUPPORTED_SCHEMA_VERSIONS.includes(String(rawInput.schemaVersion))) {
+  const rawSchemaVersion =
+    rawInput.schemaVersion !== undefined && rawInput.schemaVersion !== null && String(rawInput.schemaVersion).trim() !== ''
+      ? String(rawInput.schemaVersion).trim()
+      : null;
+  if (rawSchemaVersion !== null && !SUPPORTED_SCHEMA_VERSIONS.includes(rawSchemaVersion)) {
     errors.push(`不支持的 schemaVersion: ${rawInput.schemaVersion}（支持: ${SUPPORTED_SCHEMA_VERSIONS.join(' / ')}）`);
   }
+  const isLegacySchemaBefore15 =
+    rawSchemaVersion !== null && ['1.0', '1.1', '1.2', '1.3', '1.4'].includes(rawSchemaVersion);
 
   const mode = String(pick('mode', 'full')).trim();
   if (!VALID_MODES.includes(mode)) {
@@ -523,6 +817,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     defaultServerMode = 'none';
     defaultAdminWebVariant = 'none';
   } else if (contextMode === 'single-app') {
+    defaultServerMode = 'none';
+    defaultAdminWebVariant = 'none';
+  } else if (contextMode === 'single-desktop') {
     defaultServerMode = 'none';
     defaultAdminWebVariant = 'none';
   }
@@ -557,6 +854,16 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     errors.push(`appVariant 必须为 ${VALID_APP_VARIANTS.join(' / ')} 之一（当前: ${rawAppTrimmed}）`);
   }
 
+  const rawDesktopCandidate = pick('desktopVariant', undefined);
+  const rawDesktopTrimmed =
+    rawDesktopCandidate !== undefined && rawDesktopCandidate !== null && String(rawDesktopCandidate).trim() !== ''
+      ? String(rawDesktopCandidate).trim().toLowerCase()
+      : null;
+  const desktopVariantExplicit = rawDesktopTrimmed !== null;
+  if (desktopVariantExplicit && !VALID_DESKTOP_VARIANTS.includes(rawDesktopTrimmed)) {
+    errors.push(`desktopVariant 必须为 ${VALID_DESKTOP_VARIANTS.join(' / ')} 之一（当前: ${rawDesktopTrimmed}）`);
+  }
+
   const extensionsManifest = context.extensionsManifest ?? OFFICIAL_EXTENSIONS;
   const manifestHasMember =
     Array.isArray(extensionsManifest) &&
@@ -577,7 +884,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     contextMode === 'single-server' ||
     contextMode === 'single-admin-web' ||
     contextMode === 'single-admin-web-vben' ||
-    contextMode === 'single-app'
+    contextMode === 'single-app' ||
+    contextMode === 'single-desktop'
   ) {
     mpVariant = mpVariantExplicit ? rawMpTrimmed : 'none';
   } else if (mpVariantExplicit) {
@@ -605,7 +913,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     contextMode === 'single-server' ||
     contextMode === 'single-admin-web' ||
     contextMode === 'single-admin-web-vben' ||
-    contextMode === 'single-mp'
+    contextMode === 'single-mp' ||
+    contextMode === 'single-desktop'
   ) {
     appVariant = appVariantExplicit ? rawAppTrimmed : 'none';
   } else if (appVariantExplicit) {
@@ -625,14 +934,39 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     appVariant = 'app';
   }
 
+  let desktopVariant = 'none';
+  let desktopAutoPrunedForLegacySchema = false;
+  if (contextMode === 'single-desktop') {
+    desktopVariant = desktopVariantExplicit ? rawDesktopTrimmed : 'desktop';
+  } else if (
+    contextMode === 'single-server' ||
+    contextMode === 'single-admin-web' ||
+    contextMode === 'single-admin-web-vben' ||
+    contextMode === 'single-mp' ||
+    contextMode === 'single-app'
+  ) {
+    desktopVariant = desktopVariantExplicit ? rawDesktopTrimmed : 'none';
+  } else if (desktopVariantExplicit) {
+    desktopVariant = rawDesktopTrimmed;
+  } else if (!hasDesktop) {
+    desktopVariant = 'none';
+  } else if (isLegacySchemaBefore15) {
+    // 兼容 1.0~1.4 旧清单：未显式传入 desktopVariant 时自动收敛移除桌面端，防击穿既有回归基线
+    desktopVariant = 'none';
+    desktopAutoPrunedForLegacySchema = true;
+  } else {
+    desktopVariant = 'desktop';
+  }
+
   if (
     contextMode === 'workspace' &&
     serverMode === 'none' &&
     adminWebVariant === 'none' &&
     mpVariant === 'none' &&
-    appVariant === 'none'
+    appVariant === 'none' &&
+    desktopVariant === 'none'
   ) {
-    errors.push('后端、管理后台前端、移动端小程序与原生 App 四端不能同时为 none（工作区至少需保留一端）');
+    errors.push('后端、管理后台前端、移动端小程序、原生 App 与跨平台桌面端五端不能同时为 none（工作区至少需保留一端）');
   }
   if (
     contextMode === 'workspace' &&
@@ -669,6 +1003,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (appVariant !== 'none') {
       errors.push('后端单仓模式下不支持指定原生 App 形态 appVariant=app');
     }
+    if (desktopVariant !== 'none') {
+      errors.push('后端单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
+    }
   } else if (contextMode === 'single-admin-web') {
     if (serverMode !== 'none') {
       errors.push('自研前端单仓模式下不支持指定后端形态 serverMode');
@@ -681,6 +1018,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
     if (appVariant !== 'none') {
       errors.push('自研前端单仓模式下不支持指定原生 App 形态 appVariant=app');
+    }
+    if (desktopVariant !== 'none') {
+      errors.push('自研前端单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
     }
   } else if (contextMode === 'single-admin-web-vben') {
     if (serverMode !== 'none') {
@@ -695,6 +1035,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (appVariant !== 'none') {
       errors.push('VBen 前端单仓模式下不支持指定原生 App 形态 appVariant=app');
     }
+    if (desktopVariant !== 'none') {
+      errors.push('VBen 前端单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
+    }
   } else if (contextMode === 'single-mp') {
     if (serverMode !== 'none') {
       errors.push('小程序单仓模式下不支持指定后端形态 serverMode');
@@ -707,6 +1050,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
     if (appVariant !== 'none') {
       errors.push('小程序单仓模式下不支持指定原生 App 形态 appVariant=app');
+    }
+    if (desktopVariant !== 'none') {
+      errors.push('小程序单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
     }
     if (extSelection.valid && manifestHasMember && !extSelection.selectedIds.includes('member')) {
       errors.push('小程序单仓模式必须保留 member 扩展（可传 --extensions member 单裁商城，禁止 --extensions none）');
@@ -724,8 +1070,27 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (appVariant !== 'app') {
       errors.push('原生 App 单仓模式下 appVariant 必须为 app');
     }
+    if (desktopVariant !== 'none') {
+      errors.push('原生 App 单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
+    }
     if (extSelection.valid && manifestHasMember && !extSelection.selectedIds.includes('member')) {
       errors.push('原生 App 单仓模式必须保留 member 扩展（可传 --extensions member 单裁商城，禁止 --extensions none）');
+    }
+  } else if (contextMode === 'single-desktop') {
+    if (serverMode !== 'none') {
+      errors.push('跨平台桌面端单仓模式下不支持指定后端形态 serverMode');
+    }
+    if (adminWebVariant !== 'none') {
+      errors.push('跨平台桌面端单仓模式下不支持指定管理后台前端变体 adminWebVariant');
+    }
+    if (mpVariant !== 'none') {
+      errors.push('跨平台桌面端单仓模式下不支持指定小程序形态 mpVariant=mp');
+    }
+    if (appVariant !== 'none') {
+      errors.push('跨平台桌面端单仓模式下不支持指定原生 App 形态 appVariant=app');
+    }
+    if (desktopVariant !== 'desktop') {
+      errors.push('跨平台桌面端单仓模式下 desktopVariant 必须为 desktop');
     }
   }
 
@@ -754,6 +1119,7 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
 
   const mpAppTitleOverride = String(pick('mpAppTitle', '')).trim();
   const appDisplayNameOverride = String(pick('appDisplayName', '')).trim();
+  const desktopProductNameOverride = String(pick('desktopProductName', '')).trim();
   const rawAppTitle = String(pick('appTitle', '')).trim();
   const appTitle =
     rawAppTitle ||
@@ -761,7 +1127,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
       ? mpAppTitleOverride || `${brandShortName} 商城`
       : contextMode === 'single-app' && brandShortName
         ? appDisplayNameOverride || `${brandShortName} 商城`
-        : '');
+        : contextMode === 'single-desktop' && brandShortName
+          ? desktopProductNameOverride || `${brandShortName} 桌面端`
+          : '');
   if (!appTitle || appTitle.length > 64) {
     errors.push('appTitle 必须为 1~64 字符的非空字符串');
   }
@@ -853,6 +1221,62 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
   }
 
+  const desktopRepoNameOverride = String(pick('desktopRepoName', '')).trim();
+  if (desktopRepoNameOverride) {
+    if (mode === 'full') {
+      validateSlugField(desktopRepoNameOverride, 'desktopRepoName', errors);
+    } else if (!SLUG_REGEX.test(desktopRepoNameOverride) || desktopRepoNameOverride.includes('--')) {
+      errors.push(`desktopRepoName 格式非法（须为 3~32 位小写字母数字及单连字符）: ${desktopRepoNameOverride}`);
+    }
+  }
+
+  if (desktopProductNameOverride) {
+    errors.push(...validateDesktopProductName(desktopProductNameOverride));
+  } else if (desktopVariant === 'desktop' && brandShortName) {
+    errors.push(...validateDesktopProductName(`${brandShortName} 桌面端`));
+  }
+
+  const desktopIdentifierOverride = String(pick('desktopIdentifier', '')).trim();
+  if (desktopIdentifierOverride) {
+    errors.push(...validateDesktopIdentifier(desktopIdentifierOverride, mode));
+  }
+
+  const desktopRustLibOverride = String(pick('desktopRustLib', '')).trim();
+  if (desktopRustLibOverride) {
+    errors.push(...validateDesktopRustLib(desktopRustLibOverride, mode));
+  }
+
+  const desktopUrlSchemeOverride = String(pick('desktopUrlScheme', '')).trim();
+  if (desktopUrlSchemeOverride) {
+    errors.push(...validateDesktopUrlScheme(desktopUrlSchemeOverride, mode));
+  }
+
+  const desktopUpdaterPubkeyOverride = String(pick('desktopUpdaterPubkey', '')).trim();
+  if (desktopUpdaterPubkeyOverride) {
+    errors.push(...validateDesktopUpdaterPubkey(desktopUpdaterPubkeyOverride));
+  }
+
+  if (mode === 'full' && desktopVariant === 'desktop') {
+    const artifactPrefixCandidate = String(pick('artifactPrefix', '')).trim() || projectSlug;
+    if (!javaPackage && !desktopIdentifierOverride) {
+      errors.push(
+        'full 模式下保留跨平台桌面端且未提供 javaPackage（serverMode=none 或 single-desktop）时，必须显式传入 --desktop-id，严禁默放占位标识',
+      );
+    } else if (javaPackage && !desktopIdentifierOverride) {
+      const derivedDesktopId = deriveDefaultDesktopIdFromJavaPackage(javaPackage);
+      if (derivedDesktopId) {
+        errors.push(...validateDesktopIdentifier(derivedDesktopId, mode));
+      }
+    }
+    if (!desktopRustLibOverride && (desktopRepoNameOverride || artifactPrefixCandidate)) {
+      const derivedDesktopRepo = desktopRepoNameOverride || `${artifactPrefixCandidate}-desktop`;
+      errors.push(...validateDesktopRustLib(`${derivedDesktopRepo.replaceAll('-', '_')}_lib`, mode));
+    }
+    if (!desktopUrlSchemeOverride && projectSlug) {
+      errors.push(...validateDesktopUrlScheme(deriveDefaultDesktopSchemeFromSlug(projectSlug), mode));
+    }
+  }
+
   if (mode === 'full' && adminWebVariant === 'both') {
     const resolvedWebName = adminWebRepoNameOverride || `${projectSlug}-admin-web`;
     const resolvedVbenName = adminWebVbenRepoNameOverride || `${projectSlug}-admin-web-vben`;
@@ -931,6 +1355,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     appVariant,
     appVariantExplicit,
     appAutoPrunedWithoutMember,
+    desktopVariant,
+    desktopVariantExplicit,
+    desktopAutoPrunedForLegacySchema,
     extensions: extSelection.selectedIds,
     extensionsSpec: extSelection.selectionMode,
     extensionsExplicit: extSelection.explicit,
@@ -954,6 +1381,12 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
       appAndroidId: appAndroidIdOverride,
       appIosBundleId: appIosBundleIdOverride,
       appUrlScheme: appUrlSchemeOverride,
+      desktopRepoName: desktopRepoNameOverride,
+      desktopProductName: desktopProductNameOverride,
+      desktopIdentifier: desktopIdentifierOverride,
+      desktopRustLib: desktopRustLibOverride,
+      desktopUrlScheme: desktopUrlSchemeOverride,
+      desktopUpdaterPubkey: desktopUpdaterPubkeyOverride,
       classPrefix: classPrefixOverride,
       configPrefix: configPrefixOverride,
       envPrefix: envPrefixOverride,
@@ -1006,6 +1439,7 @@ export function generateExampleConfig() {
     adminWebVariant: 'admin-web',
     mpVariant: 'none',
     appVariant: 'none',
+    desktopVariant: 'none',
     extensions: 'none',
     projectSlug: 'acme-erp',
     javaPackage: 'com.acme.erp',
@@ -1027,6 +1461,12 @@ export function generateExampleConfig() {
       appAndroidId: '',
       appIosBundleId: '',
       appUrlScheme: '',
+      desktopRepoName: '',
+      desktopProductName: '',
+      desktopIdentifier: '',
+      desktopRustLib: '',
+      desktopUrlScheme: '',
+      desktopUpdaterPubkey: '',
       classPrefix: '',
       configPrefix: '',
       envPrefix: '',

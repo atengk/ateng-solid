@@ -8,11 +8,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DESKTOP_FORBIDDEN_SCHEMES,
   SCHEMA_VERSION,
   SUPPORTED_SCHEMA_VERSIONS,
   generateExampleConfig,
   isValidPasswordPolicy,
   validateAndNormalizeInput,
+  validateDesktopIdentifier,
+  validateDesktopProductName,
+  validateDesktopRustLib,
+  validateDesktopUpdaterPubkey,
+  validateDesktopUrlScheme,
   validateJavaPackage,
 } from '../schema.mjs';
 
@@ -65,15 +71,18 @@ const SAMPLE_EXT_MANIFEST = [
   { id: 'notice', label: '站内信', requiresExtensions: ['file'] },
 ];
 
-test('validates schemaVersion 1.4, defaults example to none, and keeps 1.1 compatibility default all', () => {
-  assert.equal(SCHEMA_VERSION, '1.4');
-  assert.deepEqual(SUPPORTED_SCHEMA_VERSIONS, ['1.0', '1.1', '1.2', '1.3', '1.4']);
+test('validates schemaVersion 1.5, defaults example to none, and keeps 1.1 compatibility default all', () => {
+  assert.equal(SCHEMA_VERSION, '1.5');
+  assert.deepEqual(SUPPORTED_SCHEMA_VERSIONS, ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5']);
 
   const example = generateExampleConfig();
-  assert.equal(example.schemaVersion, '1.4');
+  assert.equal(example.schemaVersion, '1.5');
   assert.equal(example.mpVariant, 'none');
   assert.equal(example.appVariant, 'none');
+  assert.equal(example.desktopVariant, 'none');
   assert.equal(example.extensions, 'none');
+  assert.equal(Object.hasOwn(example.overrides, 'desktopUpdaterEndpoint'), false);
+  assert.equal(example.overrides.desktopUpdaterPubkey, '');
 
   const exampleRes = validateAndNormalizeInput(example, {
     hasServer: true,
@@ -237,4 +246,132 @@ test('validates mpVariant rules, v1.2 legacy auto-pruning, single-mp constraints
   assert.equal(singleMpBad.valid, false);
   assert.ok(singleMpBad.errors.some(e => e.includes('member')));
   assert.ok(singleMpBad.errors.some(e => e.includes('mpAppId')));
+});
+
+test('validates v1.5 desktopVariant rules, legacy <=1.4 implicit pruning, single-desktop and four-domain strong guards', () => {
+  assert.equal(DESKTOP_FORBIDDEN_SCHEMES.size, 23);
+
+  const baseWorkspace = {
+    mode: 'full',
+    topology: 'polyrepo',
+    serverMode: 'monolith',
+    adminWebVariant: 'admin-web',
+    extensions: 'none',
+    projectSlug: 'acme-erp',
+    javaPackage: 'com.acme.erp',
+    brandShortName: 'Acme ERP',
+    appTitle: '星辰 ERP 后台',
+  };
+
+  // 1. 消费 <= 1.4 旧清单且未显式传入 desktopVariant，工作区含桌面端时自动收敛为 none 并记录兼容标记
+  for (const legacyVer of ['1.0', '1.1', '1.2', '1.3', '1.4']) {
+    const legacyRes = validateAndNormalizeInput(
+      { ...baseWorkspace, schemaVersion: legacyVer },
+      { hasServer: true, hasAdminWeb: true, hasDesktop: true },
+    );
+    assert.equal(legacyRes.valid, true, `schemaVersion=${legacyVer} 应兼容通过: ${legacyRes.errors.join('; ')}`);
+    assert.equal(legacyRes.config.desktopVariant, 'none');
+    assert.equal(legacyRes.config.desktopAutoPrunedForLegacySchema, true);
+  }
+
+  // 2. 声明 1.5 或未声明旧版本且目录存在时默认保留 desktop（防非交互误删）
+  const v15DefaultKeep = validateAndNormalizeInput(
+    { ...baseWorkspace, schemaVersion: '1.5' },
+    { hasServer: true, hasAdminWeb: true, hasDesktop: true },
+  );
+  assert.equal(v15DefaultKeep.valid, true);
+  assert.equal(v15DefaultKeep.config.desktopVariant, 'desktop');
+  assert.equal(v15DefaultKeep.config.desktopAutoPrunedForLegacySchema, false);
+
+  const omittedVerKeep = validateAndNormalizeInput(baseWorkspace, {
+    hasServer: true,
+    hasAdminWeb: true,
+    hasDesktop: true,
+  });
+  assert.equal(omittedVerKeep.valid, true);
+  assert.equal(omittedVerKeep.config.desktopVariant, 'desktop');
+
+  // 3. 五端不可全为 none
+  const allNone = validateAndNormalizeInput(
+    {
+      ...baseWorkspace,
+      schemaVersion: '1.5',
+      serverMode: 'none',
+      adminWebVariant: 'none',
+      mpVariant: 'none',
+      appVariant: 'none',
+      desktopVariant: 'none',
+    },
+    { hasServer: true, hasAdminWeb: true, hasDesktop: true },
+  );
+  assert.equal(allNone.valid, false);
+  assert.ok(allNone.errors.some(e => e.includes('五端不能同时为 none')));
+
+  // 4. single-desktop 允许 --extensions none 纯内核态且缺 --desktop-id 必硬拦截
+  const singleDesktopMissingId = validateAndNormalizeInput(
+    {
+      schemaVersion: '1.5',
+      mode: 'full',
+      topology: 'single',
+      extensions: 'none',
+      projectSlug: 'acme-desk',
+      brandShortName: 'Acme Desk',
+    },
+    { contextMode: 'single-desktop', hasServer: false, hasAdminWeb: false, hasDesktop: true },
+  );
+  assert.equal(singleDesktopMissingId.valid, false);
+  assert.ok(singleDesktopMissingId.errors.some(e => e.includes('--desktop-id')));
+
+  const singleDesktopOk = validateAndNormalizeInput(
+    {
+      schemaVersion: '1.5',
+      mode: 'full',
+      topology: 'single',
+      extensions: 'none',
+      projectSlug: 'acme-desk',
+      brandShortName: 'Acme Desk',
+      overrides: {
+        desktopIdentifier: 'com.acme.desk',
+        desktopUrlScheme: 'acme-desk',
+      },
+    },
+    { contextMode: 'single-desktop', hasServer: false, hasAdminWeb: false, hasDesktop: true },
+  );
+  assert.equal(singleDesktopOk.valid, true, singleDesktopOk.errors.join('; '));
+  assert.equal(singleDesktopOk.config.desktopVariant, 'desktop');
+  assert.equal(singleDesktopOk.config.appTitle, 'Acme Desk 桌面端');
+
+  // 5. 四域标识强校验拦截（Reverse-DNS、Rust 库名、深链协议、展示名非法字符、Updater 私钥）
+  assert.ok(validateDesktopIdentifier('com.acme.my_desk', 'full').some(e => e.includes('下划线')));
+  assert.ok(validateDesktopIdentifier('com.tauri.demo', 'full').some(e => e.includes('com.tauri')));
+  assert.ok(validateDesktopIdentifier('com.example.demo', 'full').some(e => e.includes('com.example')));
+  assert.ok(validateDesktopIdentifier('io.github.atengk.demo', 'full').some(e => e.includes('io.github.atengk')));
+  assert.equal(validateDesktopIdentifier('com.acme.erp-desk', 'full').length, 0);
+
+  assert.ok(validateDesktopRustLib('acme-desk-lib', 'full').some(e => e.includes('连字符')));
+  assert.ok(validateDesktopRustLib('match', 'full').some(e => e.includes('Rust 保留关键字')));
+  assert.ok(validateDesktopRustLib('ateng_solid_desktop_lib', 'full').some(e => e.includes('上游包名')));
+  assert.equal(validateDesktopRustLib('acme_desk_lib', 'full').length, 0);
+
+  assert.equal(validateDesktopUrlScheme('acme-erp-desktop', 'full').length, 0);
+  assert.ok(validateDesktopUrlScheme('acme--desktop', 'full').some(e => e.includes('--')));
+  assert.ok(validateDesktopUrlScheme('solid-desktop', 'full').some(e => e.includes('原厂标识')));
+  assert.ok(validateDesktopUrlScheme('javascript', 'full').some(e => e.includes('高危协议黑名单')));
+  assert.ok(validateDesktopUrlScheme('file', 'full').some(e => e.includes('高危协议黑名单')));
+  assert.ok(validateDesktopUrlScheme('http', 'full').some(e => e.includes('标准 Web 协议')));
+
+  assert.ok(validateDesktopProductName('Acme:Desk*').some(e => e.includes('文件名非法字符')));
+  assert.equal(validateDesktopProductName('Acme ERP 桌面端').length, 0);
+
+  const pemPrivateHeader = ['-----BEGIN ', 'PRIVATE KEY-----'].join('');
+  const pemPrivateFooter = ['-----END ', 'PRIVATE KEY-----'].join('');
+  assert.ok(
+    validateDesktopUpdaterPubkey(`${pemPrivateHeader}\nabc\n${pemPrivateFooter}`).some(e =>
+      e.includes('私钥'),
+    ),
+  );
+  const b64Secret = Buffer.from('untrusted comment: minisign encrypted secret key\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvW\n').toString('base64');
+  assert.ok(validateDesktopUpdaterPubkey(b64Secret).some(e => e.includes('私钥')));
+  const b64Pub = Buffer.from('untrusted comment: minisign public key: AABBCCDD\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvW\n').toString('base64');
+  assert.equal(validateDesktopUpdaterPubkey(b64Pub).length, 0);
 });

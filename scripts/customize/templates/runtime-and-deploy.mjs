@@ -2273,6 +2273,26 @@ function renderComposeDesktopEnvLines(id) {
 }
 
 /**
+ * 按需生成透传至 Cloud `gateway` 容器的 `EXT:FILE_COMPOSE` 外链分享限流环境变量围栏行（full 模式下未选 `file` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposeFileGatewayEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepFile = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('file'));
+  if (!keepFile) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:FILE_COMPOSE:START ===
+      ${ep}_EXT_FILE_SHARE_GW_REPLENISH: \${${ep}_EXT_FILE_SHARE_GW_REPLENISH:-30}
+      ${ep}_EXT_FILE_SHARE_GW_BURST: \${${ep}_EXT_FILE_SHARE_GW_BURST:-60}
+      # === EXT:FILE_COMPOSE:END ===`;
+}
+
+/**
  * 按需生成透传至 Cloud `gateway` 容器的 `EXT:DESKTOP_COMPOSE` 公开通道限流环境变量围栏行（full 模式下未选 `desktop` 时返回空串）。
  *
  * @param {object} id 派生标识对象
@@ -2456,7 +2476,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${CLOUD_GATEWAY_JAVA_OPTS:--Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError}
       ${ep}_GATEWAY_PORT: "28100"
-      ${ep}_GATEWAY_MANAGEMENT_PORT: "29100"${renderComposeDesktopGatewayEnvLines(id)}
+      ${ep}_GATEWAY_MANAGEMENT_PORT: "29100"${renderComposeFileGatewayEnvLines(id)}${renderComposeDesktopGatewayEnvLines(id)}
     depends_on:
       system:
         condition: service_healthy
@@ -2648,6 +2668,7 @@ ${ep}_TRUSTED_PROXIES=
 # ${ep}_SATOKEN_ACTIVE_TIMEOUT=30m
 # ${ep}_CORS_ENABLED=false
 # ${ep}_CORS_ALLOWED_ORIGINS=
+# ${ep}_CORS_ALLOWED_CUSTOM_SCHEMES=
 # ${ep}_CORS_ALLOW_CREDENTIALS=false
 ${renderExtensionEnvTogglesSection(id)}${nacosBlock}
 `;
