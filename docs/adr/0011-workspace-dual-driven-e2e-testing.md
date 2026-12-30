@@ -1,9 +1,9 @@
 # ADR-0011: 根工作区独立双驱动 E2E 结合测试架构
 
-- **状态**：`Accepted`（`2026-12-25` 增量修订：扩展支持 `ateng-solid-mp` 消费端 H5 手机视口 `390×844` 全端协同验证、本地回环离线协议替身及商城非 `prod` 受控秒级超时覆写，坚守数据库观测探针只读边界与 `prod` 物理熔断；`2026-12-28` 增量修订：随 `Spec 12D` 工程交付收口落地原生 App 后端增量协议协同验收、单一聚合离线社交协议替身、`--suite app` 第 27 档零模拟器/零 H5 独立双切片、非 `prod` 短重认证窗口与支付宝 `APP` 零公网 RSA2 本地验签边界）
-- **日期**：`2026-12-01`（修订：`2026-12-28`）
+- **状态**：`Accepted`（`2026-12-25` 增量修订：扩展支持 `ateng-solid-mp` 消费端 H5 手机视口 `390×844` 全端协同验证、本地回环离线协议替身及商城非 `prod` 受控秒级超时覆写，坚守数据库观测探针只读边界与 `prod` 物理熔断；`2026-12-28` 增量修订：随 `Spec 12D` 工程交付收口落地原生 App 后端增量协议协同验收、单一聚合离线社交协议替身、`--suite app` 第 27 档零模拟器/零 H5 独立双切片、非 `prod` 短重认证窗口与支付宝 `APP` 零公网 RSA2 本地验签边界；`2026-12-30` 增量修订：随 `Spec 13E` 详规定稿锁定 30 档体系与零 GUI / 零 `28003` / 零新增外部 Mock 的桌面协议双态验收模型，新增 `--suite ext-desktop`、`--suite ext-workspace` 与两切片聚合 `--suite desktop`（`@desktop-core` + `@desktop-collab`）及 4 项单扩展内聚增量双标签复用，保持 `--suite ext-sso-server` 默认 Fail-Closed 基线与 Slice 2 Opt-in 自定义 Scheme 动态 CORS 正反双态边界，待拆单实施）
+- **日期**：`2026-12-01`（修订：`2026-12-30`）
 - **作者**：`Ateng`
-- **关联模块**：`ateng-solid` 根工作区、`e2e/`（[`e2e/CONTEXT.md`](../../e2e/CONTEXT.md)）、[`scripts/solid.sh`](../../scripts/solid.sh)、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/CONTEXT.md)、[`ateng-solid-mp`](../../ateng-solid-mp/CONTEXT.md)、[`ateng-solid-app`](../../ateng-solid-app/CONTEXT.md)（[`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0003`](./0003-tenant-toggle-auth-boundary-and-seed-strategy.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0014`](./0014-cross-platform-native-app-architecture.md) · [`Spec 11D`](../specs/phase3-spec11d-e2e-and-customize.md) · [`Spec 12D`](../specs/phase4-spec12d-e2e-and-customize.md)）
+- **关联模块**：`ateng-solid` 根工作区、`e2e/`（[`e2e/CONTEXT.md`](../../e2e/CONTEXT.md)）、[`scripts/solid.sh`](../../scripts/solid.sh)、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/CONTEXT.md)、[`ateng-solid-mp`](../../ateng-solid-mp/CONTEXT.md)、[`ateng-solid-app`](../../ateng-solid-app/CONTEXT.md)、[`ateng-solid-desktop`](../../ateng-solid-desktop/CONTEXT.md)（[`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0003`](./0003-tenant-toggle-auth-boundary-and-seed-strategy.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0014`](./0014-cross-platform-native-app-architecture.md) · [`ADR-0015`](./0015-cross-platform-desktop-and-companion-architecture.md) · [`Spec 11D`](../specs/phase3-spec11d-e2e-and-customize.md) · [`Spec 12D`](../specs/phase4-spec12d-e2e-and-customize.md) · [`Spec 13E`](../specs/phase5-spec13e-workspace-e2e-and-customize.md)）
 
 ---
 
@@ -38,6 +38,10 @@
    - 根仓 `e2e/` 严守纯 Node 22 + Playwright 轻量化单引擎，**绝不引入 Appium、Android Emulator 或 macOS iOS Simulator**；原生界面交互、Widget 状态机与真机能力完全归口 `ateng-solid-app` 子仓（`test/` 离线单测、`test/live/` 真连契约冒烟与真机人工签收清单）；
    - 通过独立双标签套件（`ext-member-app.spec.ts` / `ext-mall-app.spec.ts`）与第 27 档聚合 `--suite app`，在不拉起 `ateng-solid-mp:28002` 与 `wechat-mp-mock-server.ts` 的前提下，串联双轨管理端 UI + `/app/**` 原生协议直调（带 `X-Client-App-Id`/`X-Client-Channel`/`X-App-Platform`）+ 单一聚合本地回环离线社交替身（同时托管微信开放平台与 Sign in with Apple，零公网与零真实密钥）+ `ALIPAY + APP` 临时 RSA-2048 零公网加签与 `time_expire` 格式核验；
    - 依托后端既有非 `prod` 参数 `ateng.solid.ext.member.account-delete-reauth-window=5s`，在严守只读观测边界下真实黑盒验收纯三方未绑手机超窗 `127027` 拦截与重登注销闭环。
+7. **跨平台桌面工作台协议协同验收、30 档体系与零 OS GUI 驱动边界（`2026-12-30` 新增）**：
+   - 根仓 `e2e/` 严守纯 Node 22 + Playwright 单引擎边界，**绝不引入 `tauri-driver` 或 `@wdio/tauri-service` 嵌入式驱动插件，绝不启动桌面原生窗口或 `28003`，亦不新增外部 Mock 进程**；桌面端前端交互、Rust 原生逻辑与真机硬件外设归口 `ateng-solid-desktop` 子仓离线单测、双速 CI 与非阻塞真机人工签收清单；
+   - `e2e/` 升至 **30 档**，新增 `--suite ext-desktop`、`--suite ext-workspace` 与两切片聚合 **`--suite desktop`**（Slice 1 `@desktop-core` 验证 `DESKTOP` 长会话、个人会话自管、MFA 设备防篡改、`ext-desktop` Tauri `204`/`200` 裸 JSON 与防伪 `129010` 擦除闭环、`ext-workspace` 双向冲突/墓碑同步与离职清理；Slice 2 `@desktop-collab` 验证 6 源并发聚合检索、任务终态通知桥接、Opt-in 自定义 Scheme SSO + `B97`/`C27` 动态 CORS + 末会话防误杀 SSO，以及 4 项单扩展内聚增量双标签套件 `ext-{file,document,notice,workflow}-desktop.spec.ts`）；
+   - 保持独立 `--suite ext-sso-server` 默认 Fail-Closed 基线不开启自定义 Scheme，与 Slice 2 Opt-in 放行形成正反双态守卫，并同步补齐 `smoke`/`cloud-parity` 的 `ext=off` 纯内核防回归。
 
 ---
 
