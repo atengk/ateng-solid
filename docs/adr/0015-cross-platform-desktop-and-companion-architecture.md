@@ -1,6 +1,6 @@
 # ADR-0015: 跨平台桌面工作台架构 (`ateng-solid-desktop`)、Tauri v2 + React 19 选型与多模块协同决策
 
-- **状态**：`Accepted`（架构蓝图、高保真交互原型套件与 3 项上游纯通用底座议题已审定定稿，待按 [`Spec 13A ~ 13E`](../specs/phase5-desktop-blueprint.md#7-下游分阶段实施路线图-spec-13a--13e) 顺位进入详规与编码实施）
+- **状态**：`Accepted`（架构蓝图、高保真交互原型套件已审定定稿，3 项上游纯通用底座议题 `B97`/`B98`/`C27` 均已在 `dev` 闭环并无痕刷新本地 `1.2.3-SNAPSHOT` / `1.2.1-SNAPSHOT` 验真就绪，待按 [`Spec 13A ~ 13E`](../specs/phase5-desktop-blueprint.md#7-下游分阶段实施路线图-spec-13a--13e) 顺位进入详规与编码实施）
 - **日期**：`2026-12-29`
 - **作者**：`Ateng`
 - **关联模块**：`ateng-solid` 根工作区、`ateng-solid-desktop`（待 `Spec 13C` 建仓）、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/README.md)、[`e2e`](../../e2e/README.md)（[`第五阶段架构蓝图`](../specs/phase5-desktop-blueprint.md) · [`高保真桌面原型`](../prototypes/phase5-desktop/README.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](./0009-unified-low-conflict-port-scheme.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ADR-0014`](./0014-cross-platform-native-app-architecture.md)）

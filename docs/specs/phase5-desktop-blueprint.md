@@ -166,9 +166,9 @@ flowchart LR
 - **Cloud 精简三壳与网关防线**：零新增微服务进程；新增的 2 条公开路径族（`/public/ext/desktop/**` 与 `/public/ext/file/share/**`）全量纳入网关 `anonymous-only-paths`（剥离伪造内部头 + 签发 `Same-Token`）、排除加解密/验签、挂载 IP 限流与 `prod` Fail-Fast 守卫，同步更新三处网关路由真源（`cloud-gateway/application.yml`、`deploy/nacos/ateng-solid-cloud-gateway.yaml`、`deploy/nacos/gateway-routes.json`）。
 - **双轨管理端 1:1 最小同步（仅 4 处治理面）**：① 在线会话页增加 `loginDevice` 筛选列；② `ext-desktop` 新增「桌面版本发布」（`platform_only`）与「桌面终端信任与远程擦除」2 页；③ `ext-file` 增量挂接「外链分享」Tab；④ `ext-document` 模板表单增量挂接「打印预设」折叠区（`ext-workspace` 零后台管理页）。
 
-### 5.2 上游底座通用增强台账（仅 3 项已正式建单，`ateng-ui` 零改造）
+### 5.2 上游底座通用增强台账（仅 3 项已闭环并刷新本地 `-SNAPSHOT` 验真就绪，`ateng-ui` 零改造）
 
-严格遵循 [`ADR-0004`](../adr/0004-foundation-driven-framework-coevolution.md) 与 [`foundation-first-gate.md`](../agents/foundation-first-gate.md)，以下 3 项纯通用增强已正式向 `atengk/ateng-boot` 与 `atengk/ateng-cloud` 建单并同步登记至 [`foundation-enhancements-checklist.md`](./foundation-enhancements-checklist.md)。**因桌面生产态统一走 Rust 原生 HTTP，此 3 项均不阻塞前期 `Spec 13A ~ 13D` 研发，可与既有第三/四阶段快照（`B90~B96`/`C26`）合流一次递进发版锁版**：
+严格遵循 [`ADR-0004`](../adr/0004-foundation-driven-framework-coevolution.md) 与 [`foundation-first-gate.md`](../agents/foundation-first-gate.md)，以下 3 项纯通用增强均已在 `atengk/ateng-boot`（`dev` @ `588a016c`）与 `atengk/ateng-cloud`（`dev` @ `d185224`）闭环关单，并已于隔离归档副本无痕刷新至本地 `1.2.3-SNAPSHOT` / `1.2.1-SNAPSHOT` 且经 `javap` 字节码验真就绪，同步登记至 [`foundation-enhancements-checklist.md`](./foundation-enhancements-checklist.md)（合入 `main` 前与 `B90~B96`/`C26` 合流一次递进发版锁版）：
 
 | 编号 | 目标底座与模块 | 上游 Issue | 通用能力与向后兼容设计摘要 |
 | :---: | :--- | :---: | :--- |
@@ -213,7 +213,7 @@ flowchart LR
 
 | 实施阶段 | 下游详规 | 前置准入门禁 | 核心交付物与里程碑验收标准 |
 | :---: | :--- | :--- | :--- |
-| **底座协同（并行不阻塞）** | 底座增强 (`B97` / `B98` / `C27`) | 已于上游建单登记（[`#1296`](https://github.com/atengk/ateng-boot/issues/1296)、[`#1297`](https://github.com/atengk/ateng-boot/issues/1297)、[`#228`](https://github.com/atengk/ateng-cloud/issues/228)） | 不阻塞 `Spec 13A ~ 13D` 启动；与第三/四阶段本地快照（`B90~B96`/`C26`）在上游 `dev` 合流后一次递进发布并完成 `main` 四项双轴锁版 |
+| **底座协同（已完成本地验真）** | 底座增强 (`B97` / `B98` / `C27`) | **已完成（`dev` 闭环并刷新本地 `1.2.3-SNAPSHOT` / `1.2.1-SNAPSHOT` 验真就绪）** | [`#1296`](https://github.com/atengk/ateng-boot/issues/1296)（`b9307bb5`）、[`#1297`](https://github.com/atengk/ateng-boot/issues/1297)（`588a016c`）与 [`#228`](https://github.com/atengk/ateng-cloud/issues/228)（`d185224`）均已闭环并无痕刷新本地快照，合入 `main` 前与 `B90~B96`/`C26` 合流一次递进发版锁版 |
 | **Phase 5-A** | **`Spec 13A`**：内核多设备安全接缝、既有 6 项扩展增量联动与双轨管理端同步 | 蓝图与 `ADR-0015` 定稿 | `auth`/`common` 桌面 `7d/24h` 会话、员工会话自管、单端登出防误杀 SSO、`SolidGlobalSearchProvider` SPI 与 `system-api` 同事卡；`ext-file` 断点/秒传/外链/个人库、`ext-document` 打印预设/审计、`ext-notice` 游标/免打扰、`ext-task-center` 通知桥、`ext-workflow` 批量同意、`ext-sso-server` 自定义 Scheme；双管理端同步 3 处治理面 |
 | **Phase 5-B** | **`Spec 13B`**：新建双官方扩展 `ext-desktop` 与 `ext-workspace` 及 Cloud 三壳/管理端同步 | `Spec 13A` 闭环 | 落地 `ateng-solid-ext-desktop`（`68000`/`129000`/Flyway `280`、签名更新清单、终端台账与 `129010` 擦除闭环）+ 双管理端 2 治理页；落地 `ateng-solid-ext-workspace`（`69000`/`130000`/Flyway `290`、3 表个人隔离同步、通讯录与并发聚合检索）；Cloud 网关 2 条公开防线、三处路由真源与 ArchUnit 守卫 |
 | **Phase 5-C** | **`Spec 13C`**：`ateng-solid-desktop` 独立建仓与 Tauri v2 + React 19 纯内核底盘（6 项常驻） | `Spec 13A` 就绪；**Windows 本地编译机补装 MSVC Build Tools (`link.exe`)** | 创建 `atengk/ateng-solid-desktop`（`main`+`dev`、`LICENSE`、双速 CI、三档签名模板）；落地 React 19 + `@base-ui/react` + React Compiler + `typescript ~6.0.3` + Rust 统一 HTTP/SSE + `keyring`/`rusqlite` 分库/`store` + 4 类窗口 + 纯内核 6 项常驻闭环（含 `xcap` 截屏标注与零上云剪贴板历史） |
