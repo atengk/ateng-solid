@@ -541,10 +541,24 @@ export function captureFoundationSnapshot(scanSpec) {
   }
   if (keepDesktop) {
     initKeys(DESKTOP_ANCHORS);
+    const desktopSkipSubDirs = collectExtensionExclusionPaths(prunedSpecs, 'desktop', prunedSharedAssets);
+    const hasPrunedDesktopExt = prunedSpecs.some(
+      spec =>
+        (spec?.desktop?.moduleDirs?.length || 0) > 0 ||
+        (spec?.desktop?.extraPaths?.length || 0) > 0,
+    );
+    if (hasPrunedDesktopExt) {
+      // 任一桌面扩展被裁剪时 adapters/desktop.mjs 会删除总集成测试（内含 react / @tauri-apps/api 引用），须前置预排除
+      desktopSkipSubDirs.push('/test/modules/all-extensions-integration.test.tsx');
+    }
+    // 裁剪桌面独占依赖（如 workspace 的 @tiptap/react）时会移除含锚点子串的依赖名，须同步预剥离防误报
+    const desktopDepPatterns = prunedSpecs.flatMap(spec =>
+      (spec?.desktop?.packageDependencies || []).map(dep => `"${dep}"`),
+    );
     countAnchorsInDir(scanSpec.desktopDir, DESKTOP_ANCHORS, counts, {
-      skipSubDirs: collectExtensionExclusionPaths(prunedSpecs, 'desktop', prunedSharedAssets),
+      skipSubDirs: desktopSkipSubDirs,
       stripMarkerIds,
-      stripPatterns,
+      stripPatterns: [...stripPatterns, ...desktopDepPatterns],
     });
   }
   return counts;

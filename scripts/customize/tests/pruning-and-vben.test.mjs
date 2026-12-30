@@ -351,12 +351,13 @@ test('schema rejects none+none and allows serverMode=none without javaPackage', 
     adminWebVariant: 'none',
     mpVariant: 'none',
     appVariant: 'none',
+    desktopVariant: 'none',
     projectSlug: 'only-err',
     brandShortName: 'Err',
     appTitle: 'Err Console',
   });
   assert.equal(bothNone.valid, false);
-  assert.ok(bothNone.errors.some(e => e.includes('四端不能同时为 none')));
+  assert.ok(bothNone.errors.some(e => e.includes('五端不能同时为 none')));
 
   const frontendOnly = validateAndNormalizeInput({
     mode: 'full',

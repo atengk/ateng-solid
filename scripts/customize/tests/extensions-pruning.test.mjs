@@ -1210,7 +1210,7 @@ test('E2E-EXT-7: promptInteractive defaults extensions selection to none when us
     { mode: 'workspace' },
     { input, output, extensionsManifest: SYNTHETIC_EXTENSIONS },
   );
-  for (let i = 0; i < 14; i += 1) {
+  for (let i = 0; i < 15; i += 1) {
     await new Promise(resolve => setImmediate(resolve));
     input.write('\n');
   }
@@ -1222,6 +1222,7 @@ test('E2E-EXT-7: promptInteractive defaults extensions selection to none when us
   assert.equal(collected.adminWebVariant, 'admin-web');
   assert.equal(collected.mpVariant, 'none');
   assert.equal(collected.appVariant, 'none');
+  assert.equal(collected.desktopVariant, 'none');
 });
 
 test('REAL-EXT-1: OFFICIAL_EXTENSIONS registers file cleanly and preserves SOLID_S3_PRESIGN_ENDPOINT across full/brand env templates', () => {
@@ -1437,20 +1438,25 @@ function copyRealWorkspaceWithoutHeavyDirs(srcRoot, dstRoot) {
     '.flutter-plugins-dependencies',
     'Generated.xcconfig',
     'flutter_export_environment.sh',
+    'tauri.local.conf.json',
   ]);
+  const desktopSensitiveFileRegex = /\.(?:key|pem|p12|pfx)$/i;
   const stack = [[srcRoot, dstRoot]];
   while (stack.length > 0) {
     const [curSrc, curDst] = stack.pop();
+    const curDirName = path.basename(curSrc);
     fs.mkdirSync(curDst, { recursive: true });
     for (const entry of fs.readdirSync(curSrc, { withFileTypes: true })) {
       if (entry.isDirectory()) {
-        if (skipDirs.has(entry.name)) continue;
+        // 精准跳过重型缓存与桌面端 Tauri 自动生成的 src-tauri/gen 目录（不误伤业务 src/gen 目录）
+        if (skipDirs.has(entry.name) || (entry.name === 'gen' && curDirName === 'src-tauri')) continue;
         stack.push([path.join(curSrc, entry.name), path.join(curDst, entry.name)]);
       } else if (entry.isFile()) {
         if (
           skipFiles.has(entry.name) ||
           entry.name.endsWith('.iml') ||
-          /^GeneratedPluginRegistrant\./.test(entry.name)
+          /^GeneratedPluginRegistrant\./.test(entry.name) ||
+          desktopSensitiveFileRegex.test(entry.name)
         ) {
           continue;
         }
@@ -11710,6 +11716,150 @@ function resolveFlutterForTest() {
   }
 }
 
+/**
+ * 探测本机是否可用 Rust Cargo 工具链（设置 SOLID_SKIP_RUST_VERIFY=1 时强制跳过真实 Rust 校验）。
+ *
+ * @returns {string|null} 可用时返回命令名 `'cargo'`，否则返回 `null`
+ */
+function resolveCargoForTest() {
+  if (process.env.SOLID_SKIP_RUST_VERIFY === '1') {
+    return null;
+  }
+  try {
+    execFileSync('cargo', ['--version'], {
+      stdio: 'pipe',
+      shell: process.platform === 'win32',
+    });
+    return 'cargo';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 判断当前宿主是否具备 Rust MSVC 链接条件（非 Windows 默认就绪；Windows 探测 cl.exe 或 VS C++ Build Tools）。
+ *
+ * @returns {boolean} 是否可直接执行 cargo check / cargo test
+ */
+function hasWindowsMsvcLinkerForTest() {
+  if (process.platform !== 'win32') {
+    return true;
+  }
+  try {
+    execFileSync('where.exe', ['cl.exe'], { stdio: 'pipe' });
+    return true;
+  } catch {
+    // 回退使用 vswhere 探测已安装的 Visual Studio C++ Build Tools
+  }
+  const programFilesX86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const vswherePath = path.join(programFilesX86, 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+  if (fs.existsSync(vswherePath)) {
+    try {
+      const installPath = execFileSync(
+        vswherePath,
+        [
+          '-latest',
+          '-products',
+          '*',
+          '-requires',
+          'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+          '-property',
+          'installationPath',
+        ],
+        { encoding: 'utf8', stdio: 'pipe' },
+      ).trim();
+      if (installPath) {
+        return true;
+      }
+    } catch {
+      // 探测异常按缺 MSVC 链接器处理
+    }
+  }
+  return false;
+}
+
+/**
+ * 对脱壳裁剪后的桌面端真实副本执行自适应前端五步 + Rust 离线校验：
+ * - 若真实桌面仓已安装 node_modules，以只读软链接复用并实跑 typecheck / lint / test / build / check:ext-prune；
+ * - 若检测到 cargo 且未设 SOLID_SKIP_RUST_VERIFY=1，始终实跑 cargo fmt --check；
+ * - 在 Linux/macOS 或具 MSVC 链接器的 Windows 宿主全量实跑 cargo check / cargo test；
+ *   在缺少 MSVC 链接器的 Windows 宿主输出清晰降级原因并放行，不阻断测试套件。
+ *
+ * @param {string} targetDir 脱壳裁剪后的临时桌面仓根目录
+ * @param {string} realDesktopRoot 真实工作区中的 ateng-solid-desktop 目录
+ */
+function runAdaptiveDesktopVerifyForTest(targetDir, realDesktopRoot) {
+  const realNodeModules = path.join(realDesktopRoot, 'node_modules');
+  const tmpNodeModules = path.join(targetDir, 'node_modules');
+  let linkedNodeModules = false;
+
+  try {
+    if (fs.existsSync(realNodeModules)) {
+      fs.symlinkSync(realNodeModules, tmpNodeModules, process.platform === 'win32' ? 'junction' : 'dir');
+      linkedNodeModules = true;
+      for (const script of ['typecheck', 'lint', 'test', 'build', 'check:ext-prune']) {
+        execFileSync('pnpm', ['--config.verify-deps-before-run=false', 'run', script], {
+          cwd: targetDir,
+          stdio: 'pipe',
+          shell: process.platform === 'win32',
+        });
+      }
+    }
+  } finally {
+    if (linkedNodeModules) {
+      try {
+        fs.unlinkSync(tmpNodeModules);
+      } catch {
+        // 忽略解绑异常
+      }
+    }
+  }
+
+  const cargoBin = resolveCargoForTest();
+  if (!cargoBin) {
+    return;
+  }
+
+  execFileSync(cargoBin, ['fmt', '--manifest-path', 'src-tauri/Cargo.toml', '--all', '--', '--check'], {
+    cwd: targetDir,
+    stdio: 'pipe',
+    shell: process.platform === 'win32',
+  });
+
+  if (!hasWindowsMsvcLinkerForTest()) {
+    process.stderr.write(
+      '[REAL-EXT-49] Windows 宿主缺少 MSVC 链接器 (cl.exe / Visual Studio C++ Build Tools)，已降级仅执行 cargo fmt --check 并跳过 cargo check/test（可设 SOLID_SKIP_RUST_VERIFY=1 全跳 Rust 校验）\n',
+    );
+    return;
+  }
+
+  try {
+    execFileSync(cargoBin, ['check', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets'], {
+      cwd: targetDir,
+      stdio: 'pipe',
+      shell: process.platform === 'win32',
+    });
+    execFileSync(cargoBin, ['test', '--manifest-path', 'src-tauri/Cargo.toml'], {
+      cwd: targetDir,
+      stdio: 'pipe',
+      shell: process.platform === 'win32',
+    });
+  } catch (err) {
+    const rawOutput = [
+      err?.message || '',
+      err?.stderr ? String(err.stderr) : '',
+      err?.stdout ? String(err.stdout) : '',
+    ].join('\n');
+    if (process.platform === 'win32' && /link\.exe|msvc|linker .* not found|LNK\d{4}/i.test(rawOutput)) {
+      process.stderr.write(
+        '[REAL-EXT-49] Windows 宿主运行期检测到缺少 MSVC 链接器 (link.exe)，已降级仅保留 cargo fmt --check 校验结果（可设 SOLID_SKIP_RUST_VERIFY=1 全跳 Rust 校验）\n',
+      );
+      return;
+    }
+    throw err;
+  }
+}
+
 function listDartFilesRecursive(rootDir) {
   const result = [];
   if (!fs.existsSync(rootDir)) {
@@ -13463,5 +13613,809 @@ test('REAL-EXT-47: real workspace 5-way desktop × workspace cross-pruning matri
     fs.rmSync(dirOnlyWorkspace, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirNone, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(dirBrandBoth, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-48: real workspace v1.5 5-state desktop matrix covers dry-run e2e list, polyrepo retention, legacy v1.4 convergence, monorepo desktop-ci and brand mode', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-desktop'))) {
+    return;
+  }
+
+  const bashBin = resolveBashForTest();
+  const dirDryRun = makeTempDir('solid-real-v15-dry-');
+  const dirFullDesktop = makeTempDir('solid-real-v15-full-desktop-');
+  const dirLegacyV14 = makeTempDir('solid-real-v15-legacy-v14-');
+  const dirMonoDesktop = makeTempDir('solid-real-v15-mono-desktop-');
+  const dirBrandDesktop = makeTempDir('solid-real-v15-brand-desktop-');
+  const legacyManifestPath = path.join(os.tmpdir(), `solid-legacy-v14-${Date.now()}.json`);
+  const desktopRelatedE2ePaths = [
+    'e2e/tests/e2e/ext-desktop.spec.ts',
+    'e2e/tests/e2e/desktop-core-session.spec.ts',
+    'e2e/tests/e2e/desktop-collab.spec.ts',
+    'e2e/tests/e2e/ext-workspace.spec.ts',
+    'e2e/tests/e2e/ext-file-desktop.spec.ts',
+    'e2e/tests/e2e/ext-document-desktop.spec.ts',
+    'e2e/tests/e2e/ext-notice-desktop.spec.ts',
+    'e2e/tests/e2e/ext-workflow-desktop.spec.ts',
+  ];
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirDryRun);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirFullDesktop);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirLegacyV14);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirMonoDesktop);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandDesktop);
+
+    fs.writeFileSync(
+      legacyManifestPath,
+      JSON.stringify({
+        schemaVersion: '1.4',
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'admin-web',
+        extensions: 'none',
+        projectSlug: 'acme-legacy',
+        javaPackage: 'com.acme.legacy',
+        brandShortName: 'Acme Legacy',
+        appTitle: 'Acme 旧清单后台',
+      }),
+      'utf8',
+    );
+
+    const prevCwd = process.cwd();
+    let resDryRun;
+    let resFullDesktop;
+    let resLegacyV14;
+    let resMonoDesktop;
+    let resBrandDesktop;
+    try {
+      // 1. --dry-run --json 核验 schemaVersion 1.5、扩展 E2E 清理清册与零磁盘写入
+      process.chdir(dirDryRun);
+      resDryRun = await runCli([
+        '--dry-run',
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'desktop',
+        '--extensions',
+        'none',
+        '--keep-e2e',
+        '--slug',
+        'acme-dry',
+        '--package',
+        'com.acme.dry',
+        '--brand',
+        'Acme Dry',
+        '--title',
+        'Acme Dry 后台',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 2. Polyrepo 全端保留 --desktop desktop + --primary-color + 部分桌面扩展 + --keep-e2e
+      process.chdir(dirFullDesktop);
+      resFullDesktop = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'desktop',
+        '--extensions',
+        'desktop,workspace,file',
+        '--keep-e2e',
+        '--slug',
+        'acme-desk',
+        '--package',
+        'com.acme.desk',
+        '--brand',
+        'Acme Desk',
+        '--title',
+        'Acme 后台',
+        '--primary-color',
+        '#0f766e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 3. 消费旧版 v1.4 清单（未显式传 desktopVariant）自动收敛裁净桌面仓并输出兼容性告警
+      process.chdir(dirLegacyV14);
+      resLegacyV14 = await runCli([
+        '--config',
+        legacyManifestPath,
+        '--keep-e2e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 4. Monorepo 聚合保留 --desktop desktop（生成轻量 ubuntu-22.04 desktop-ci 与精准 .gitignore）
+      process.chdir(dirMonoDesktop);
+      resMonoDesktop = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'monorepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'desktop',
+        '--extensions',
+        'desktop,workspace',
+        '--slug',
+        'acme-mono',
+        '--package',
+        'com.acme.mono',
+        '--brand',
+        'Acme Mono',
+        '--title',
+        'Acme 单仓后台',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 5. brand 轻度换标保留 --desktop desktop（换展示名与主色，保留四域原标识与双锁文件）
+      process.chdir(dirBrandDesktop);
+      resBrandDesktop = await runCli([
+        '--mode',
+        'brand',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'desktop',
+        '--extensions',
+        'desktop,workspace',
+        '--slug',
+        'acme-brand',
+        '--brand',
+        'Acme Brand',
+        '--title',
+        'Acme 换标后台',
+        '--primary-color',
+        '#0f766e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 断言 1：dry-run 报告 schemaVersion 1.5、完整列出桌面相关 E2E 删除清册且零磁盘写入
+    assert.equal(resDryRun.exitCode, 0);
+    assert.equal(resDryRun.report.ok, true);
+    assert.equal(resDryRun.report.dryRun, true);
+    assert.equal(resDryRun.report.schemaVersion, '1.5');
+    assert.equal(resDryRun.report.stackProfile.desktopVariant, 'desktop');
+    const dryFileDeletes = new Set(resDryRun.report.plannedOps.fileDeletes);
+    for (const rel of desktopRelatedE2ePaths) {
+      assert.equal(dryFileDeletes.has(rel), true, `dry-run 删除清册应包含桌面相关 E2E 资产 ${rel}`);
+      assert.equal(fs.existsSync(path.join(dirDryRun, rel)), true, `dry-run 不得真实删除 ${rel}`);
+    }
+    assert.equal(fs.existsSync(path.join(dirDryRun, 'ateng-solid-desktop', 'src-tauri', 'Cargo.lock')), true);
+
+    // 断言 2：Polyrepo 保留桌面端与四域同步、主色围栏换色、Cargo.lock 清理、Updater 公钥清洗及零残留
+    assert.equal(resFullDesktop.exitCode, 0);
+    assert.equal(resFullDesktop.report.ok, true);
+    assert.equal(resFullDesktop.report.schemaVersion, '1.5');
+    assert.equal(resFullDesktop.report.stackProfile.desktopVariant, 'desktop');
+    assert.equal(resFullDesktop.report.derivedIdentity.desktopRepoName, 'acme-desk-desktop');
+    assert.equal(resFullDesktop.report.derivedIdentity.desktopProductName, 'Acme Desk 桌面端');
+    assert.equal(resFullDesktop.report.derivedIdentity.desktopIdentifier, 'com.acme.desk.desktop');
+    assert.equal(resFullDesktop.report.derivedIdentity.desktopRustLib, 'acme_desk_desktop_lib');
+    assert.equal(resFullDesktop.report.derivedIdentity.desktopUrlScheme, 'acme-desk-desktop');
+    assert.equal(resFullDesktop.report.derivedIdentity.desktopStoragePrefix, 'acme-desk-desktop');
+    assert.equal(resFullDesktop.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resFullDesktop.report.guardReport.residualHits, []);
+
+    const fullDeskDir = path.join(dirFullDesktop, 'acme-desk-desktop');
+    assert.equal(fs.existsSync(fullDeskDir), true);
+    assert.equal(fs.existsSync(path.join(dirFullDesktop, 'ateng-solid-desktop')), false);
+    assert.equal(fs.existsSync(path.join(fullDeskDir, 'scripts', 'customize')), false);
+    assert.equal(fs.existsSync(path.join(fullDeskDir, 'LICENSE')), true);
+    assert.equal(fs.existsSync(path.join(fullDeskDir, 'src-tauri', 'Cargo.lock')), false);
+    assert.equal(fs.existsSync(path.join(fullDeskDir, 'test', 'modules', 'all-extensions-integration.test.tsx')), false);
+
+    const fullTauriConf = JSON.parse(
+      fs.readFileSync(path.join(fullDeskDir, 'src-tauri', 'tauri.conf.json'), 'utf8'),
+    );
+    assert.equal(fullTauriConf.productName, 'Acme Desk 桌面端');
+    assert.equal(fullTauriConf.identifier, 'com.acme.desk.desktop');
+    assert.equal(fullTauriConf.mainBinaryName, 'acme-desk-desktop');
+    assert.equal(fullTauriConf.build.devUrl, 'http://localhost:28003');
+    assert.equal(fullTauriConf.build.frontendDist, '../dist');
+    assert.ok(String(fullTauriConf.app?.security?.csp || '').includes("default-src 'self'"));
+    assert.deepEqual(fullTauriConf.plugins?.['deep-link']?.desktop?.schemes, ['acme-desk-desktop']);
+    assert.equal(fullTauriConf.plugins?.updater?.pubkey, '');
+
+    const fullCargo = fs.readFileSync(path.join(fullDeskDir, 'src-tauri', 'Cargo.toml'), 'utf8');
+    assert.match(fullCargo, /^name\s*=\s*"acme-desk-desktop"$/m);
+    assert.match(fullCargo, /^name\s*=\s*"acme_desk_desktop_lib"$/m);
+    const fullMainRs = fs.readFileSync(path.join(fullDeskDir, 'src-tauri', 'src', 'main.rs'), 'utf8');
+    assert.equal(fullMainRs.includes('acme_desk_desktop_lib::run()'), true);
+    const fullBrandRs = fs.readFileSync(path.join(fullDeskDir, 'src-tauri', 'src', 'core', 'brand.rs'), 'utf8');
+    assert.equal(fullBrandRs.includes('APP_SHORT_NAME: &str = "Acme Desk";'), true);
+    assert.equal(fullBrandRs.includes('APP_DISPLAY_NAME: &str = "Acme Desk 桌面端";'), true);
+    assert.equal(fullBrandRs.includes('APP_IDENTIFIER: &str = "com.acme.desk.desktop";'), true);
+    assert.equal(fullBrandRs.includes('URL_SCHEME: &str = "acme-desk-desktop";'), true);
+    assert.equal(fullBrandRs.includes('EVENT_STATE_CHANGED: &str = "solid://state-changed";'), true);
+
+    const fullBrandTs = fs.readFileSync(path.join(fullDeskDir, 'src', 'core', 'config', 'brand.ts'), 'utf8');
+    assert.equal(fullBrandTs.includes("shortName: 'Acme Desk'"), true);
+    assert.equal(fullBrandTs.includes("appTitle: import.meta.env.VITE_APP_TITLE || 'Acme Desk 桌面端'"), true);
+    assert.equal(fullBrandTs.includes("identifier: 'com.acme.desk.desktop'"), true);
+    assert.equal(fullBrandTs.includes("storagePrefix: 'acme-desk-desktop'"), true);
+    assert.equal(fullBrandTs.includes("urlScheme: 'acme-desk-desktop'"), true);
+    assert.equal(fullBrandTs.includes("markMode: 'monogram'"), true);
+    assert.equal(fullBrandTs.includes("primaryColorLight: '#0F766E'"), true);
+
+    const fullTokensCss = fs.readFileSync(path.join(fullDeskDir, 'src', 'styles', 'tokens.css'), 'utf8');
+    assert.equal(fullTokensCss.includes('--solid-desktop-primary-light: #0f766e;'), true);
+    assert.equal(fullTokensCss.includes('--solid-desktop-brand: var(--solid-desktop-primary);'), true);
+
+    const fullRuntimeSh = path.join(dirFullDesktop, 'scripts', 'acme-desk.sh');
+    const fullRuntimeShText = fs.readFileSync(fullRuntimeSh, 'utf8');
+    assert.equal(fullRuntimeShText.includes('DESKTOP_DIR'), true);
+    assert.equal(fullRuntimeShText.includes('28003'), true);
+    assert.equal(fullRuntimeShText.includes('desktop_start()'), true);
+    execFileSync(bashBin, ['-n', path.basename(fullRuntimeSh)], { cwd: path.dirname(fullRuntimeSh), stdio: 'pipe' });
+
+    for (const keptE2e of [
+      'e2e/tests/e2e/ext-desktop.spec.ts',
+      'e2e/tests/e2e/ext-workspace.spec.ts',
+      'e2e/tests/e2e/ext-file-desktop.spec.ts',
+    ]) {
+      assert.equal(fs.existsSync(path.join(dirFullDesktop, keptE2e)), true, `保留扩展时应保留 ${keptE2e}`);
+    }
+    for (const removedE2e of [
+      'e2e/tests/e2e/ext-document-desktop.spec.ts',
+      'e2e/tests/e2e/ext-notice-desktop.spec.ts',
+      'e2e/tests/e2e/ext-workflow-desktop.spec.ts',
+    ]) {
+      assert.equal(fs.existsSync(path.join(dirFullDesktop, removedE2e)), false, `未选扩展时应清理 ${removedE2e}`);
+    }
+
+    // 断言 3：旧版 v1.4 清单隐式收敛桌面端并输出 DESKTOP_PRUNED_FOR_LEGACY_SCHEMA，既有端不受损
+    assert.equal(resLegacyV14.exitCode, 0);
+    assert.equal(resLegacyV14.report.stackProfile.desktopVariant, 'none');
+    assert.equal(
+      resLegacyV14.report.warnings.some(w => w.startsWith('DESKTOP_PRUNED_FOR_LEGACY_SCHEMA')),
+      true,
+    );
+    assert.equal(resLegacyV14.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resLegacyV14.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(dirLegacyV14, 'ateng-solid-desktop')), false);
+    assert.equal(fs.existsSync(path.join(dirLegacyV14, 'acme-legacy-desktop')), false);
+    assert.equal(fs.existsSync(path.join(dirLegacyV14, 'acme-legacy-server')), true);
+    assert.equal(fs.existsSync(path.join(dirLegacyV14, 'acme-legacy-admin-web')), true);
+    const legacyRuntimeSh = path.join(dirLegacyV14, 'scripts', 'acme-legacy.sh');
+    assert.equal(fs.readFileSync(legacyRuntimeSh, 'utf8').includes('DESKTOP_DIR'), false);
+    execFileSync(bashBin, ['-n', path.basename(legacyRuntimeSh)], {
+      cwd: path.dirname(legacyRuntimeSh),
+      stdio: 'pipe',
+    });
+
+    // 断言 4：Monorepo 聚合含桌面端、生成轻量 ubuntu-22.04 desktop-ci 与精准 .gitignore
+    assert.equal(resMonoDesktop.exitCode, 0);
+    assert.equal(resMonoDesktop.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resMonoDesktop.report.guardReport.residualHits, []);
+    const monoDeskDir = path.join(dirMonoDesktop, 'acme-mono-desktop');
+    assert.equal(fs.existsSync(monoDeskDir), true);
+    assert.equal(fs.existsSync(path.join(monoDeskDir, '.git')), false);
+    assert.equal(fs.existsSync(path.join(monoDeskDir, '.github')), false);
+    assert.equal(fs.existsSync(path.join(monoDeskDir, '.githooks')), false);
+    const monoGitignore = fs.readFileSync(path.join(dirMonoDesktop, '.gitignore'), 'utf8');
+    assert.equal(monoGitignore.includes('/ateng-solid-desktop/'), false);
+    assert.equal(monoGitignore.includes('src-tauri/target/'), true);
+    assert.equal(monoGitignore.includes('src-tauri/gen/'), true);
+    assert.equal(monoGitignore.includes('tauri.local.conf.json'), true);
+    const monoCi = fs.readFileSync(path.join(dirMonoDesktop, '.github', 'workflows', 'ci.yml'), 'utf8');
+    assert.equal(monoCi.includes('desktop_changed'), true);
+    assert.equal(monoCi.includes('acme-mono-desktop/**'), true);
+    assert.equal(monoCi.includes('desktop-ci:'), true);
+    assert.equal(monoCi.includes('runs-on: ubuntu-22.04'), true);
+    assert.equal(monoCi.includes('pnpm check:ext-prune'), true);
+    assert.equal(monoCi.includes('macos-latest'), false, 'Monorepo 默认 CI 模板不得硬塞高成本 macos-latest');
+    assert.equal(monoCi.includes('windows-latest'), false, 'Monorepo 默认 CI 模板不得硬塞高成本 windows-latest');
+
+    // 断言 5：brand 轻度换标保留原厂四域标识与双锁文件，仅换展示名与双态主色
+    assert.equal(resBrandDesktop.exitCode, 0);
+    assert.equal(resBrandDesktop.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandDesktop.report.guardReport.residualHits, []);
+    const brandDeskDir = path.join(dirBrandDesktop, 'ateng-solid-desktop');
+    assert.equal(fs.existsSync(brandDeskDir), true);
+    assert.equal(fs.existsSync(path.join(brandDeskDir, 'src-tauri', 'Cargo.lock')), true);
+    assert.equal(fs.existsSync(path.join(brandDeskDir, 'pnpm-lock.yaml')), true);
+    const brandTauriConf = JSON.parse(
+      fs.readFileSync(path.join(brandDeskDir, 'src-tauri', 'tauri.conf.json'), 'utf8'),
+    );
+    assert.equal(brandTauriConf.productName, 'Acme Brand 桌面端');
+    assert.equal(brandTauriConf.identifier, 'io.github.atengk.solid.desktop');
+    assert.equal(brandTauriConf.mainBinaryName, 'ateng-solid-desktop');
+    assert.deepEqual(brandTauriConf.plugins?.['deep-link']?.desktop?.schemes, ['solid-desktop']);
+    const brandTs = fs.readFileSync(path.join(brandDeskDir, 'src', 'core', 'config', 'brand.ts'), 'utf8');
+    assert.equal(brandTs.includes("shortName: 'Acme Brand'"), true);
+    assert.equal(brandTs.includes("appTitle: import.meta.env.VITE_APP_TITLE || 'Acme Brand 桌面端'"), true);
+    assert.equal(brandTs.includes("identifier: 'io.github.atengk.solid.desktop'"), true);
+    assert.equal(brandTs.includes("storagePrefix: 'solid-desktop'"), true);
+    assert.equal(brandTs.includes("urlScheme: 'solid-desktop'"), true);
+    assert.equal(brandTs.includes("primaryColorLight: '#0F766E'"), true);
+    assert.equal(brandTs.includes("markMode: 'monogram'"), true);
+    const brandTokensCss = fs.readFileSync(path.join(brandDeskDir, 'src', 'styles', 'tokens.css'), 'utf8');
+    assert.equal(brandTokensCss.includes('--solid-desktop-primary-light: #0f766e;'), true);
+  } finally {
+    fs.rmSync(legacyManifestPath, { force: true });
+    fs.rmSync(dirDryRun, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirFullDesktop, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirLegacyV14, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirMonoDesktop, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirBrandDesktop, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-49: real single-desktop standalone repo supports --logo custom assets, partial/pure-kernel extension pruning and adaptive frontend/Rust verify', async () => {
+  const realDesktopRoot = path.resolve(import.meta.dirname, '..', '..', '..', 'ateng-solid-desktop');
+  if (!fs.existsSync(realDesktopRoot)) {
+    return;
+  }
+
+  const tmpDesktopLogo = makeTempDir('solid-real-single-desktop-logo-');
+  const tmpDesktopFile = makeTempDir('solid-real-single-desktop-file-');
+  const tmpDesktopKernel = makeTempDir('solid-real-single-desktop-kernel-');
+  const tmpLogoPng = path.join(os.tmpdir(), `solid-desktop-logo-1x1-${Date.now()}.png`);
+  // 合法最小 1x1 透明 PNG
+  const tinyPngBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  const sampleUpdaterPubkey = Buffer.from(
+    'untrusted comment: minisign public key: AABBCCDD11223344\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvW\n',
+  ).toString('base64');
+
+  const allDesktopExtMeta = [
+    { id: 'desktop', fence: 'DESKTOP', snake: 'desktop' },
+    { id: 'workspace', fence: 'WORKSPACE', snake: 'workspace' },
+    { id: 'notice', fence: 'NOTICE', snake: 'notice' },
+    { id: 'workflow', fence: 'WORKFLOW', snake: 'workflow' },
+    { id: 'file', fence: 'FILE', snake: 'file' },
+    { id: 'document', fence: 'DOCUMENT', snake: 'document' },
+    { id: 'task-center', fence: 'TASK_CENTER', snake: 'task_center' },
+  ];
+  const fenceCarrierRels = [
+    'src/app/extension-wiring.ts',
+    'src/bridge/index.ts',
+    'src-tauri/Cargo.toml',
+    'src-tauri/src/modules/mod.rs',
+    'src-tauri/src/lib.rs',
+  ];
+
+  try {
+    fs.writeFileSync(tmpLogoPng, Buffer.from(tinyPngBase64, 'base64'));
+    copyRealSingleRepoWithoutHeavyDirs(realDesktopRoot, tmpDesktopLogo);
+    copyRealSingleRepoWithoutHeavyDirs(realDesktopRoot, tmpDesktopFile);
+    copyRealSingleRepoWithoutHeavyDirs(realDesktopRoot, tmpDesktopKernel);
+
+    // 预置模拟本地忽略配置，核验脱壳严禁触碰或触发残留误报
+    const localEnvContent = 'VITE_PROXY_TARGET=http://127.0.0.1:28999\n';
+    const localTauriConfContent = '{"productName":"LocalDevOverride"}\n';
+    writeFile(path.join(tmpDesktopLogo, '.env.local'), localEnvContent);
+    writeFile(path.join(tmpDesktopLogo, 'src-tauri', 'tauri.local.conf.json'), localTauriConfContent);
+
+    // 1. single-desktop 全量保留 7 扩展 + --logo + --desktop-updater-pubkey + 本地凭据保护
+    const logoRes = await runCli([
+      '--cwd',
+      tmpDesktopLogo,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--extensions',
+      'all',
+      '--slug',
+      'nova-desk',
+      '--brand',
+      'Nova',
+      '--primary-color',
+      '#0f766e',
+      '--desktop-id',
+      'com.nova.desk.app',
+      '--desktop-scheme',
+      'nova-desk',
+      '--desktop-updater-pubkey',
+      sampleUpdaterPubkey,
+      '--logo',
+      tmpLogoPng,
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(logoRes.exitCode, 0);
+    assert.equal(logoRes.report.ok, true);
+    assert.equal(logoRes.report.schemaVersion, '1.5');
+    assert.equal(logoRes.report.stackProfile.desktopVariant, 'desktop');
+    assert.equal(logoRes.report.stackProfile.serverMode, 'none');
+    assert.equal(logoRes.report.stackProfile.adminWebVariant, 'none');
+    assert.equal(logoRes.report.stackProfile.mpVariant, 'none');
+    assert.equal(logoRes.report.stackProfile.appVariant, 'none');
+    assert.equal(logoRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(logoRes.report.guardReport.residualHits, []);
+
+    assert.equal(fs.existsSync(path.join(tmpDesktopLogo, 'src', 'assets', 'brand', 'logo.png')), true);
+    assert.equal(fs.existsSync(path.join(tmpDesktopLogo, 'src-tauri', 'icons', 'source-logo.png')), true);
+    assert.equal(fs.existsSync(path.join(tmpDesktopLogo, 'scripts', 'customize')), false);
+    assert.equal(fs.existsSync(path.join(tmpDesktopLogo, 'LICENSE')), true);
+    assert.equal(fs.existsSync(path.join(tmpDesktopLogo, 'src-tauri', 'Cargo.lock')), false);
+    // 全量保留 7 扩展时未变更 npm 依赖，应原样保留 pnpm-lock.yaml
+    assert.equal(fs.existsSync(path.join(tmpDesktopLogo, 'pnpm-lock.yaml')), true);
+    assert.equal(
+      fs.existsSync(path.join(tmpDesktopLogo, 'test', 'modules', 'all-extensions-integration.test.tsx')),
+      true,
+    );
+
+    const logoBrandTs = fs.readFileSync(path.join(tmpDesktopLogo, 'src', 'core', 'config', 'brand.ts'), 'utf8');
+    assert.equal(logoBrandTs.includes("import customBrandLogo from '@/assets/brand/logo.png';"), true);
+    assert.equal(logoBrandTs.includes("markMode: 'custom'"), true);
+    assert.equal(logoBrandTs.includes('customLogoSrc: customBrandLogo'), true);
+    assert.equal(logoBrandTs.includes("identifier: 'com.nova.desk.app'"), true);
+    assert.equal(logoBrandTs.includes("urlScheme: 'nova-desk'"), true);
+
+    const logoTauriConf = JSON.parse(
+      fs.readFileSync(path.join(tmpDesktopLogo, 'src-tauri', 'tauri.conf.json'), 'utf8'),
+    );
+    assert.equal(logoTauriConf.plugins?.updater?.pubkey, sampleUpdaterPubkey);
+    assert.equal(fs.readFileSync(path.join(tmpDesktopLogo, '.env.local'), 'utf8'), localEnvContent);
+    assert.equal(
+      fs.readFileSync(path.join(tmpDesktopLogo, 'src-tauri', 'tauri.local.conf.json'), 'utf8'),
+      localTauriConfContent,
+    );
+    assert.equal(
+      logoRes.report.warnings.some(w => w.includes('.env.local')),
+      true,
+    );
+    assert.equal(
+      logoRes.report.warnings.some(w => w.includes('tauri.local.conf.json')),
+      true,
+    );
+    assert.equal(
+      logoRes.report.nextSteps.some(s => s.includes('pnpm tauri icon src-tauri/icons/source-logo.png')),
+      true,
+    );
+
+    // 2. single-desktop 单留单项扩展（--extensions file）+ 无 --logo 降级 monogram
+    const fileOnlyRes = await runCli([
+      '--cwd',
+      tmpDesktopFile,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--extensions',
+      'file',
+      '--slug',
+      'nova-file',
+      '--brand',
+      'Nova File',
+      '--desktop-id',
+      'com.nova.file.desktop',
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(fileOnlyRes.exitCode, 0);
+    assert.equal(fileOnlyRes.report.ok, true);
+    assert.equal(fileOnlyRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(fileOnlyRes.report.guardReport.residualHits, []);
+
+    const fileBrandTs = fs.readFileSync(path.join(tmpDesktopFile, 'src', 'core', 'config', 'brand.ts'), 'utf8');
+    assert.equal(fileBrandTs.includes("markMode: 'monogram'"), true);
+    assert.equal(fileBrandTs.includes("customLogoSrc: ''"), true);
+    assert.equal(fs.existsSync(path.join(tmpDesktopFile, 'src-tauri', 'Cargo.lock')), false);
+    // 裁掉 workspace 与 document 导致独占 npm 依赖变化，应清理过期 pnpm-lock.yaml 并引导重装
+    assert.equal(fs.existsSync(path.join(tmpDesktopFile, 'pnpm-lock.yaml')), false);
+    assert.equal(
+      fileOnlyRes.report.nextSteps.some(s => s.includes('pnpm install')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(tmpDesktopFile, 'test', 'modules', 'all-extensions-integration.test.tsx')),
+      false,
+    );
+
+    for (const keptRel of [
+      'src/modules/ext-file',
+      'src/bridge/ext-file.ts',
+      'src-tauri/src/modules/ext_file.rs',
+      'src-tauri/capabilities/ext-file.json',
+      'test/modules/ext-file.test.tsx',
+    ]) {
+      assert.equal(fs.existsSync(path.join(tmpDesktopFile, keptRel)), true, `单留 file 时应保留 ${keptRel}`);
+    }
+    for (const ext of allDesktopExtMeta.filter(e => e.id !== 'file')) {
+      for (const removedRel of [
+        `src/modules/ext-${ext.id}`,
+        `src/bridge/ext-${ext.id}.ts`,
+        `src-tauri/src/modules/ext_${ext.snake}.rs`,
+        `src-tauri/capabilities/ext-${ext.id}.json`,
+        `test/modules/ext-${ext.id}.test.tsx`,
+      ]) {
+        assert.equal(fs.existsSync(path.join(tmpDesktopFile, removedRel)), false, `单留 file 时应净除 ${removedRel}`);
+      }
+    }
+    const fileOnlyPkg = JSON.parse(fs.readFileSync(path.join(tmpDesktopFile, 'package.json'), 'utf8'));
+    for (const prunedDep of [
+      '@atlaskit/pragmatic-drag-and-drop',
+      '@tiptap/extension-link',
+      '@tiptap/extension-task-item',
+      '@tiptap/extension-task-list',
+      '@tiptap/react',
+      '@tiptap/starter-kit',
+      'pdfjs-dist',
+    ]) {
+      assert.equal(fileOnlyPkg.dependencies?.[prunedDep], undefined, `单留 file 时应移除独占依赖 ${prunedDep}`);
+    }
+    for (const carrierRel of fenceCarrierRels) {
+      const content = fs.readFileSync(path.join(tmpDesktopFile, carrierRel), 'utf8');
+      assert.equal(content.includes('EXT:FILE:START'), true, `${carrierRel} 应保留 EXT:FILE 围栏`);
+      for (const ext of allDesktopExtMeta.filter(e => e.id !== 'file')) {
+        assert.equal(
+          content.includes(`EXT:${ext.fence}:`),
+          false,
+          `${carrierRel} 不得残留已裁剪围栏 EXT:${ext.fence}`,
+        );
+      }
+    }
+    // 16 项纯进程内 solid:// 事件边界保持完整
+    assert.equal(
+      fs.readFileSync(path.join(tmpDesktopFile, 'src', 'bridge', 'events.ts'), 'utf8').includes('solid://state-changed'),
+      true,
+    );
+    assert.equal(
+      fs
+        .readFileSync(path.join(tmpDesktopFile, 'src-tauri', 'src', 'core', 'brand.rs'), 'utf8')
+        .includes('solid://state-changed'),
+      true,
+    );
+
+    // 3. single-desktop 纯内核零扩展态（--extensions none）
+    const kernelRes = await runCli([
+      '--cwd',
+      tmpDesktopKernel,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--extensions',
+      'none',
+      '--slug',
+      'nova-core',
+      '--brand',
+      'Nova Core',
+      '--desktop-id',
+      'com.nova.core.desktop',
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(kernelRes.exitCode, 0);
+    assert.equal(kernelRes.report.ok, true);
+    assert.equal(kernelRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(kernelRes.report.guardReport.residualHits, []);
+    assert.equal(
+      fs.existsSync(path.join(tmpDesktopKernel, 'test', 'modules', 'all-extensions-integration.test.tsx')),
+      false,
+    );
+    for (const ext of allDesktopExtMeta) {
+      for (const removedRel of [
+        `src/modules/ext-${ext.id}`,
+        `src/bridge/ext-${ext.id}.ts`,
+        `src-tauri/src/modules/ext_${ext.snake}.rs`,
+        `src-tauri/capabilities/ext-${ext.id}.json`,
+        `test/modules/ext-${ext.id}.test.tsx`,
+      ]) {
+        assert.equal(fs.existsSync(path.join(tmpDesktopKernel, removedRel)), false, `纯内核态应净除 ${removedRel}`);
+      }
+    }
+    for (const carrierRel of fenceCarrierRels) {
+      const content = fs.readFileSync(path.join(tmpDesktopKernel, carrierRel), 'utf8');
+      assert.equal(/EXT:[A-Z_]+:(?:START|END)/.test(content), false, `纯内核态 ${carrierRel} 不得残留任何 EXT 围栏`);
+    }
+    assert.equal(
+      fs.readFileSync(path.join(tmpDesktopKernel, 'AGENTS.md'), 'utf8').includes('纯内核常驻态'),
+      true,
+    );
+
+    // 4. 对单留扩展态与纯内核态真实副本执行前端五步（含自适应 check:ext-prune）与自适应 Rust 校验
+    runAdaptiveDesktopVerifyForTest(tmpDesktopFile, realDesktopRoot);
+    runAdaptiveDesktopVerifyForTest(tmpDesktopKernel, realDesktopRoot);
+  } finally {
+    fs.rmSync(tmpLogoPng, { force: true });
+    fs.rmSync(tmpDesktopLogo, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpDesktopFile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpDesktopKernel, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-50: enforces four-domain Desktop ID validation, Cargo.toml local path prerelease block and desktop copy filter hygiene', async () => {
+  const realDesktopRoot = path.resolve(import.meta.dirname, '..', '..', '..', 'ateng-solid-desktop');
+  if (!fs.existsSync(realDesktopRoot)) {
+    return;
+  }
+
+  const tmpDesktopGuard = makeTempDir('solid-real-desktop-guard-');
+  const tmpFilterSrc = makeTempDir('solid-desktop-copy-filter-src-');
+  const tmpFilterDst = makeTempDir('solid-desktop-copy-filter-dst-');
+
+  try {
+    copyRealSingleRepoWithoutHeavyDirs(realDesktopRoot, tmpDesktopGuard);
+
+    const baseArgs = extra => [
+      '--cwd',
+      tmpDesktopGuard,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--extensions',
+      'none',
+      '--slug',
+      'acme-desk',
+      '--brand',
+      'Acme Desk',
+      '--force',
+      '--no-verify',
+      '--dry-run',
+      '--json',
+      ...extra,
+    ];
+
+    // 1. single-desktop 无 javaPackage 必填 --desktop-id
+    const missingIdRes = await runCli(baseArgs([]));
+    assert.equal(missingIdRes.exitCode, 1);
+    assert.equal(missingIdRes.report.errors.some(err => err.includes('--desktop-id')), true);
+
+    // 2. 拦截保留命名空间（com.example.* / com.tauri.* / io.github.atengk.*）与含下划线的 desktopIdentifier
+    for (const badId of [
+      'com.example.desk',
+      'com.tauri.desk',
+      'io.github.atengk.solid.desk',
+      'com.acme.my_desk',
+    ]) {
+      const res = await runCli(baseArgs(['--desktop-id', badId]));
+      assert.equal(res.exitCode, 1, `应拦截非法 desktopIdentifier: ${badId}`);
+    }
+
+    // 3. 拦截含连字符或 Rust 保留关键字的 desktopRustLib
+    for (const badLib of ['acme-desk-lib', 'match', 'async']) {
+      const res = await runCli(baseArgs(['--desktop-id', 'com.acme.desk', '--desktop-rust-lib', badLib]));
+      assert.equal(res.exitCode, 1, `应拦截非法 desktopRustLib: ${badLib}`);
+    }
+
+    // 4. 拦截含原厂标识、连续连字符、标准 Web 协议或 23 项高危黑名单的 desktopUrlScheme
+    for (const badScheme of [
+      'ateng-solid-desk',
+      'solid-desktop',
+      'atengsolid',
+      'javascript',
+      'file',
+      'http',
+      'acme--desk',
+    ]) {
+      const res = await runCli(baseArgs(['--desktop-id', 'com.acme.desk', '--desktop-scheme', badScheme]));
+      assert.equal(res.exitCode, 1, `应拦截非法 desktopUrlScheme: ${badScheme}`);
+    }
+
+    // 5. 拦截非法文件名字符展示名与私钥文本注入 Updater 公钥字段
+    const badTitleRes = await runCli(baseArgs(['--desktop-id', 'com.acme.desk', '--desktop-title', 'Acme:Desk*']));
+    assert.equal(badTitleRes.exitCode, 1);
+
+    const fakePrivateKey = `${['-----BEGIN ', 'PRIVATE KEY-----'].join('')}\nMOCK\n${['-----END ', 'PRIVATE KEY-----'].join('')}`;
+    const privateKeyRes = await runCli(
+      baseArgs(['--desktop-id', 'com.acme.desk', '--desktop-updater-pubkey', fakePrivateKey]),
+    );
+    assert.equal(privateKeyRes.exitCode, 1);
+
+    // 6. 合法四域独立覆写（允许单连字符 identifier 与 scheme、snake_case Rust 库名）正常放行
+    const validOverrideRes = await runCli(
+      baseArgs([
+        '--desktop-id',
+        'com.acme-corp.desk-app',
+        '--desktop-rust-lib',
+        'acme_desk_core_lib',
+        '--desktop-scheme',
+        'acme-desk',
+      ]),
+    );
+    assert.equal(validOverrideRes.exitCode, 0);
+    assert.equal(validOverrideRes.report.ok, true);
+    assert.equal(validOverrideRes.report.derivedIdentity.desktopIdentifier, 'com.acme-corp.desk-app');
+    assert.equal(validOverrideRes.report.derivedIdentity.desktopRustLib, 'acme_desk_core_lib');
+    assert.equal(validOverrideRes.report.derivedIdentity.desktopUrlScheme, 'acme-desk');
+
+    // 7. src-tauri/Cargo.toml 注入未注释 path = "../" 触发退出码 3 拦截，传 --allow-prerelease 放行
+    const cargoPath = path.join(tmpDesktopGuard, 'src-tauri', 'Cargo.toml');
+    const origCargo = fs.readFileSync(cargoPath, 'utf8');
+    fs.writeFileSync(
+      cargoPath,
+      origCargo.replace(/^\[dependencies\]\r?\n/m, '[dependencies]\nlocal_demo_crate = { path = "../local-crate" }\n'),
+      'utf8',
+    );
+    const blockedRes = await runCli(baseArgs(['--desktop-id', 'com.acme.desk']));
+    assert.equal(blockedRes.exitCode, 3);
+    assert.equal(blockedRes.report.guardReport.prereleaseBlocked, true);
+    assert.equal(
+      blockedRes.report.guardReport.prereleaseHits.some(hit => hit.reason.includes('path = "../"')),
+      true,
+    );
+
+    const allowedRes = await runCli(baseArgs(['--desktop-id', 'com.acme.desk', '--allow-prerelease']));
+    assert.equal(allowedRes.exitCode, 0);
+    assert.equal(
+      allowedRes.report.warnings.some(w => w.startsWith('PRERELEASE_FOUNDATION_ALLOWED')),
+      true,
+    );
+
+    // 8. 验证 copyRealWorkspaceWithoutHeavyDirs 精准跳过桌面生成物 src-tauri/gen 与本地私密配置/密钥，不误伤普通 src/gen
+    writeFile(path.join(tmpFilterSrc, 'src-tauri', 'Cargo.toml'), '[package]\nname = "sample"\n');
+    writeFile(path.join(tmpFilterSrc, 'src-tauri', 'tauri.conf.json'), '{}\n');
+    writeFile(path.join(tmpFilterSrc, 'src', 'gen', 'keep.ts'), 'export const keep = true;\n');
+    writeFile(path.join(tmpFilterSrc, 'src-tauri', 'gen', 'schemas', 'desktop-schema.json'), '{}\n');
+    writeFile(path.join(tmpFilterSrc, 'src-tauri', 'tauri.local.conf.json'), '{"productName":"local"}\n');
+    for (const secretFile of ['src-tauri/signing.key', 'certs/dev.pem', 'certs/apple.p12', 'certs/win.pfx']) {
+      writeFile(path.join(tmpFilterSrc, secretFile), 'placeholder-secret\n');
+    }
+
+    copyRealWorkspaceWithoutHeavyDirs(tmpFilterSrc, tmpFilterDst);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'src-tauri', 'Cargo.toml')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'src-tauri', 'tauri.conf.json')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'src', 'gen', 'keep.ts')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'src-tauri', 'gen')), false);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'src-tauri', 'tauri.local.conf.json')), false);
+    for (const secretFile of ['src-tauri/signing.key', 'certs/dev.pem', 'certs/apple.p12', 'certs/win.pfx']) {
+      assert.equal(fs.existsSync(path.join(tmpFilterDst, secretFile)), false, `拷贝应跳过私密文件 ${secretFile}`);
+    }
+  } finally {
+    fs.rmSync(tmpDesktopGuard, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpFilterSrc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpFilterDst, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

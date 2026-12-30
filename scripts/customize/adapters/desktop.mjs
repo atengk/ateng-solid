@@ -511,6 +511,8 @@ export function customizeDesktop(desktopDir, id, ops, warnings = []) {
       }
       if (isFull) {
         next = formatUpdaterPubkeyConstForRustfmt(next);
+        // 剥离全部扩展围栏后（如 modules/mod.rs 纯内核态）收敛末尾多余空行，确保 cargo fmt --check 恒通过
+        next = next.replace(/\n{2,}$/, '\n');
       }
       if (replaceAuthor) {
         next = next.replace(/@author\s+Ateng\b/g, `@author ${id.authorName}`);

@@ -409,6 +409,8 @@ test('single-desktop detection precedes single-admin-web, executes full/brand ad
     brandDir,
     '--mode',
     'brand',
+    '--slug',
+    'nova-desk',
     '--brand',
     'Nova Desk',
     '--title',

@@ -393,7 +393,9 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
   if (isFull) {
     testReplacements.push(
       [/ateng-solid-admin-web/g, id.adminWebRepoName],
+      [/ateng-solid-desktop/g, id.desktopRepoName || `${id.projectSlug}-desktop`],
       [/ateng-solid-server/g, id.serverRepoName],
+      [/(?<![-a-zA-Z0-9_])solid-desktop(?![a-zA-Z0-9_])/g, id.desktopUrlScheme || `${id.projectSlug}-desktop`],
       ...extRouteReplacements,
       [/\bateng-solid-screen\b/g, `${id.projectSlug}-screen`],
       [/\bAteng Solid\b/g, id.brandShortName],
@@ -432,7 +434,9 @@ export function customizeAdminWeb(adminWebDir, id, ops, warnings) {
     [/ateng\.solid/g, id.configPrefix],
     [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
     [/ateng-solid-admin-web/g, id.adminWebRepoName],
+    [/ateng-solid-desktop/g, id.desktopRepoName || `${id.projectSlug}-desktop`],
     [/ateng-solid-server/g, id.serverRepoName],
+    [/(?<![-a-zA-Z0-9_])solid-desktop(?![a-zA-Z0-9_])/g, id.desktopUrlScheme || `${id.projectSlug}-desktop`],
     ...extRouteReplacements,
     [/\bAteng Solid\b/g, id.brandShortName],
     [/\bateng-solid\b/g, id.projectSlug],

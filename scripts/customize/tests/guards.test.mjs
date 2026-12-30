@@ -347,7 +347,7 @@ test('declares 7 desktop extension domains, prunes JS/Rust/TOML fences & exclusi
     ),
   );
 
-  const ops = new OpRecorder({ dryRun: false });
+  const ops = new OpRecorder(tmpDir, false);
   pruneFrontendExtensionAssets(tmpDir, [wsSpec], 'desktop', ops);
   assert.equal(fs.existsSync(path.join(tmpDir, 'src', 'modules', 'ext-workspace')), false);
   assert.equal(fs.existsSync(path.join(tmpDir, 'src-tauri', 'capabilities', 'ext-workspace.json')), false);
