@@ -34,6 +34,9 @@ function buildActiveStackBullets(id) {
   if (id.keepApp) {
     lines.push(`- 跨平台原生 App（Android + iOS）：[\`${id.appRepoName}\`](./${id.appRepoName})（Flutter / Dart 3 / Riverpod / GoRouter / Dio，包名 \`${id.appDartPackage}\`）`);
   }
+  if (id.keepDesktop) {
+    lines.push(`- 跨平台桌面工作台（28003）：[\`${id.desktopRepoName}\`](./${id.desktopRepoName})（Tauri v2 Rust 原生壳 + React 19 / \`@base-ui/react\` / Tailwind v4，标识 \`${id.desktopIdentifier}\`）`);
+  }
   return lines;
 }
 
@@ -51,6 +54,7 @@ export function renderRootAgentsMd(id) {
   if (id.keepAdminWebVben) activeRepos.push(`\`${id.adminWebVbenRepoName}\``);
   if (id.keepMp) activeRepos.push(`\`${id.mpRepoName}\``);
   if (id.keepApp) activeRepos.push(`\`${id.appRepoName}\``);
+  if (id.keepDesktop) activeRepos.push(`\`${id.desktopRepoName}\``);
 
   const repoRule = isMono
     ? `- **单仓统一管理（Monorepo）**：留存子工程同处单一 Git 仓库（${activeRepos.join('、')}），统一使用 \`dev\`（日常开发）+ \`main\`（只读发布）与 Conventional Commits；未获明确指令前改动保留工作区，暂存显式指定路径（禁 \`git add .\`/\`-A\`）。`
@@ -67,6 +71,7 @@ export function renderRootAgentsMd(id) {
     id.keepAdminWebVben ? 'Vue Vben Admin v5' : '',
     id.keepMp ? 'UniApp + Wot UI v2' : '',
     id.keepApp ? 'Flutter' : '',
+    id.keepDesktop ? 'Tauri v2 + React 19' : '',
   ]
     .filter(Boolean)
     .join(' 与 ');
@@ -77,6 +82,10 @@ export function renderRootAgentsMd(id) {
   if (id.keepAdminWebVben) versionSources.push(`\`${id.adminWebVbenRepoName}/package.json\``);
   if (id.keepMp) versionSources.push(`\`${id.mpRepoName}/package.json\``);
   if (id.keepApp) versionSources.push(`\`${id.appRepoName}/pubspec.yaml\``);
+  if (id.keepDesktop) {
+    versionSources.push(`\`${id.desktopRepoName}/package.json\``);
+    versionSources.push(`\`${id.desktopRepoName}/src-tauri/Cargo.toml\``);
+  }
 
   const targets = [
     id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp) ? 'all' : '',
@@ -85,6 +94,7 @@ export function renderRootAgentsMd(id) {
     id.keepAdminWebVben ? 'admin-web-vben' : '',
     id.keepMp ? 'mp' : '',
     id.keepApp ? 'app' : '',
+    id.keepDesktop ? 'desktop' : '',
   ]
     .filter(Boolean)
     .join('|');
@@ -97,6 +107,7 @@ export function renderRootAgentsMd(id) {
     id.keepAdminWebVben ? `[\`${id.adminWebVbenRepoName}/AGENTS.md\`](./${id.adminWebVbenRepoName}/AGENTS.md)` : '',
     id.keepMp ? `[\`${id.mpRepoName}/AGENTS.md\`](./${id.mpRepoName}/AGENTS.md)` : '',
     id.keepApp ? `[\`${id.appRepoName}/AGENTS.md\`](./${id.appRepoName}/AGENTS.md)` : '',
+    id.keepDesktop ? `[\`${id.desktopRepoName}/AGENTS.md\`](./${id.desktopRepoName}/AGENTS.md)` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -171,6 +182,9 @@ export function renderRootReadmeMd(id) {
   if (id.keepApp) {
     repoRows.push(`| [\`${id.appRepoName}\`](./${id.appRepoName}) | 跨平台原生 App 消费端工程（Android + iOS） | Flutter / Dart 3 / Riverpod / GoRouter / Dio |`);
   }
+  if (id.keepDesktop) {
+    repoRows.push(`| [\`${id.desktopRepoName}\`](./${id.desktopRepoName}) | 跨平台企业员工桌面效率工作台 | Tauri v2 (Rust) / React 19 / \`@base-ui/react\` / Tailwind CSS v4 |`);
+  }
   if (id.keepE2e) {
     repoRows.push(`| [\`e2e\`](./e2e) | 全栈双驱动 E2E 结合测试套件 | Node 22+ / Playwright / Vitest |`);
   }
@@ -200,6 +214,9 @@ export function renderRootReadmeMd(id) {
   if (id.keepApp) {
     copySteps.push(`cp ${id.appRepoName}/config/dart_defines.example.json ${id.appRepoName}/config/dart_defines.local.json`);
   }
+  if (id.keepDesktop) {
+    copySteps.push(`cp ${id.desktopRepoName}/.env.example ${id.desktopRepoName}/.env.local`);
+  }
 
   const testCmds = [];
   if (id.keepServer) {
@@ -216,6 +233,9 @@ export function renderRootReadmeMd(id) {
   }
   if (id.keepApp) {
     testCmds.push(`- 原生 App 离线门禁：\`cd ${id.appRepoName} && flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze --fatal-infos && flutter test --exclude-tags live-backend\``);
+  }
+  if (id.keepDesktop) {
+    testCmds.push(`- 跨平台桌面工作台八步门禁：\`cd ${id.desktopRepoName} && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune && cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml\``);
   }
 
   const securityTip = id.keepServer
@@ -283,6 +303,9 @@ export function renderRootContextMapMd(id) {
   if (id.keepApp) {
     contexts.push(`- **[Native App 跨平台原生端](./${id.appRepoName}/CONTEXT.md)**（\`${id.appRepoName}\`）：Flutter Android + iOS 双原生消费端（Android \`${id.appAndroidId}\` / iOS \`${id.appIosBundleId}\`），品牌真源收敛于 \`lib/core/config/brand_config.dart\`。`);
   }
+  if (id.keepDesktop) {
+    contexts.push(`- **[Desktop 跨平台桌面工作台](./${id.desktopRepoName}/CONTEXT.md)**（\`${id.desktopRepoName}\`）：Tauri v2 Rust 原生壳 + React 19 B 端员工效率工作台（Identifier \`${id.desktopIdentifier}\` / Scheme \`${id.desktopUrlScheme}://\`），品牌真源收敛于 \`src/core/config/brand.ts\` 与 \`src-tauri/src/core/brand.rs\`。`);
+  }
   if (id.keepE2e) {
     contexts.push(`- **[E2E 全栈测试套件](./e2e/CONTEXT.md)**（\`e2e/\`）：跨端黑盒双驱动验收测试。`);
   }
@@ -316,6 +339,10 @@ export function renderRootLlmsTxt(id) {
   if (id.keepAdminWebVben) versionSources.push(`[${id.adminWebVbenRepoName}/package.json](./${id.adminWebVbenRepoName}/package.json)`);
   if (id.keepMp) versionSources.push(`[${id.mpRepoName}/package.json](./${id.mpRepoName}/package.json)`);
   if (id.keepApp) versionSources.push(`[${id.appRepoName}/pubspec.yaml](./${id.appRepoName}/pubspec.yaml)`);
+  if (id.keepDesktop) {
+    versionSources.push(`[${id.desktopRepoName}/package.json](./${id.desktopRepoName}/package.json)`);
+    versionSources.push(`[${id.desktopRepoName}/src-tauri/Cargo.toml](./${id.desktopRepoName}/src-tauri/Cargo.toml)`);
+  }
 
   const subLinks = [];
   if (id.keepServer) {
@@ -332,6 +359,9 @@ export function renderRootLlmsTxt(id) {
   }
   if (id.keepApp) {
     subLinks.push(`- [${id.appRepoName} AI 索引](./${id.appRepoName}/llms.txt) | [原生 App 规范](./${id.appRepoName}/AGENTS.md)`);
+  }
+  if (id.keepDesktop) {
+    subLinks.push(`- [${id.desktopRepoName} AI 索引](./${id.desktopRepoName}/llms.txt) | [桌面工作台规范](./${id.desktopRepoName}/AGENTS.md)`);
   }
 
   return `# ${id.projectSlug}
@@ -377,7 +407,7 @@ export function renderExtensionGuideMd(id) {
 
 | 层级 | 工程载体 | 职责边界 |
 | :--- | :--- | :--- |
-| **底层基础设施** | ${[id.keepServer ? '`ateng-boot`' : '', id.keepCloud ? '`ateng-cloud`' : '', id.keepAdminWeb ? '`@atengk/*`' : '', id.keepAdminWebVben ? '`@vben/*`' : '', id.keepMp ? '`@wot-ui/ui` / UniApp' : '', id.keepApp ? 'Flutter / Dart 3' : ''].filter(Boolean).join(' / ')} | 提供通用基础能力与 UI 套件；按配置与 SPI 消费，不篡改上游版本锁 |
+| **底层基础设施** | ${[id.keepServer ? '`ateng-boot`' : '', id.keepCloud ? '`ateng-cloud`' : '', id.keepAdminWeb ? '`@atengk/*`' : '', id.keepAdminWebVben ? '`@vben/*`' : '', id.keepMp ? '`@wot-ui/ui` / UniApp' : '', id.keepApp ? 'Flutter / Dart 3' : '', id.keepDesktop ? 'Tauri v2 / React 19 / `@base-ui/react`' : ''].filter(Boolean).join(' / ')} | 提供通用基础能力与 UI 套件；按配置与 SPI 消费，不篡改上游版本锁 |
 | **通用管理内核** | ${id.keepServer ? `\`${id.moduleNames.common}\` / \`${id.moduleNames.security}\` / \`${id.moduleNames.system}\` / \`${id.moduleNames.auth}\` 与` : ''}管理端基础页 | 承载认证、RBAC、组织架构、多租户、动态字典与审计日志；尽量保持内核稳定与最小修改 |
 | **项目二开业务域** | 后端 \`biz-*\` 模块与前端独立业务模块/视图 | 承载具体业务领域逻辑、业务表（\`biz_*\`）与业务页面 |`,
   ];
@@ -441,6 +471,23 @@ export function renderExtensionGuideMd(id) {
 3. **本地敏感文件隔离**：\`config/dart_defines.local.json\`、\`android/key.properties\`、\`android/local.properties\` 严禁提交版本库。`);
   }
 
+  if (id.keepDesktop) {
+    const idx =
+      (id.keepServer ? 1 : 0) +
+      (id.keepAdminWeb ? 1 : 0) +
+      (id.keepAdminWebVben ? 1 : 0) +
+      (id.keepMp ? 1 : 0) +
+      (id.keepApp ? 1 : 0) +
+      2;
+    sections.push(`---
+
+## ${idx}. 跨平台桌面工作台（\`${id.desktopRepoName}\`）扩展建议
+
+1. **无环分层与生态隔离**：延续 Tauri v2 Rust 托管网关 + React 19 + \`@base-ui/react\`，严禁引入 \`@atengk/*\` 或 \`radix-ui\`；业务层严禁绕过 \`src/bridge/\` 裸调 Tauri API。
+2. **四域标识与扩展边界**：二进制名 \`${id.desktopRepoName}\`、Identifier \`${id.desktopIdentifier}\`、Rust Lib \`${id.desktopRustLib}\` 与 Scheme \`${id.desktopUrlScheme}://\` 已独立收敛；新增业务模块落入 \`src/modules/\` 与 \`src-tauri/src/modules/\`，保持零横向耦合。
+3. **本地敏感文件隔离**：\`.env.local\`、\`src-tauri/tauri.local.conf.json\` 及 \`*.key\`/\`*.pem\`/\`*.p12\`/\`*.pfx\` 严禁提交版本库。`);
+  }
+
   return `${sections.join('\n\n')}\n`;
 }
 
@@ -462,7 +509,8 @@ export function renderIssueTrackerMd(id) {
   if (id.keepAdminWebVben) scopes.push(`   - \`[admin-web-vben]\`：VBen 前端 \`${id.adminWebVbenRepoName}\` 变更；`);
   if (id.keepMp) scopes.push(`   - \`[mp]\`：移动端小程序 \`${id.mpRepoName}\` 变更；`);
   if (id.keepApp) scopes.push(`   - \`[app]\`：跨平台原生 App \`${id.appRepoName}\` 变更；`);
-  if (id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepApp)) {
+  if (id.keepDesktop) scopes.push(`   - \`[desktop]\`：跨平台桌面工作台 \`${id.desktopRepoName}\` 变更；`);
+  if (id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepApp || id.keepDesktop)) {
     scopes.push(`   - \`[fullstack]\`：跨端联调与发布配置任务。`);
   }
 
@@ -687,6 +735,52 @@ ${extLine}
 }
 
 /**
+ * 构建跨平台桌面工作台工程二开态 AGENTS.md。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} Markdown 正文
+ */
+export function renderDesktopAgentsMd(id) {
+  const desktopExtIds = ['desktop', 'workspace', 'notice', 'workflow', 'file', 'document', 'task-center'];
+  const selectedSet = new Set(id.selectedExtensions || []);
+  const retainedExts = id.mode === 'full' ? desktopExtIds.filter(extId => selectedSet.has(extId)) : desktopExtIds;
+  const extLine =
+    retainedExts.length === 0
+      ? '- **扩展形态**：已物理裁剪全部可选桌面扩展，当前为纯内核常驻态（3 项常驻入口：聚焦 / 剪贴板历史 / 设置）。'
+      : `- **扩展形态**：已保留 ${retainedExts.length} 项零耦合桌面扩展（${retainedExts.map(e => `\`ext-${e}\``).join('、')}），各扩展间严禁横向导入，挂载统一收口于 \`src/app/extension-wiring.ts\` 与 \`EXT:*\` 围栏。`;
+
+  return `# ${id.desktopRepoName} 跨平台桌面工作台工程规范 (AGENTS.md)
+
+\`${id.desktopRepoName}\` 是 **${id.desktopProductName}** 基于 **Tauri v2（Rust 原生壳）+ React 19** 构建的跨平台企业员工桌面效率工作台（开发端口 \`28003\`）。依赖版本真源见根目录 [\`package.json\`](./package.json) 与 [\`src-tauri/Cargo.toml\`](./src-tauri/Cargo.toml)。
+
+---
+
+## 1. 四域标识、生态隔离与无环分层硬红线
+
+- **四域工程标识**：仓库与主二进制名 \`${id.desktopRepoName}\` · Bundle \`identifier\` \`${id.desktopIdentifier}\` · Rust Library 名 \`${id.desktopRustLib}\` · 存储前缀 \`${id.desktopStoragePrefix}\` · 自定义 URL Scheme \`${id.desktopUrlScheme}://\`。
+- **渲染栈与禁用依赖黑名单**：采用 React 19 + Vite 8 + Tailwind CSS v4（\`--solid-desktop-*\`）+ \`@base-ui/react\`；严禁引入 \`@atengk/*\`、\`radix-ui\`、\`tauri-plugin-sql\`、\`tauri-plugin-stronghold\`、\`printers\`、\`tauri-plugin-printer\`、\`tauri-driver\`、\`@wdio/tauri-service\`。
+- **Rust 托管网关与凭据零入 WebView**：所有 \`/admin/**\` 与 \`/public/**\` 请求由前端传相对路径经 Rust 单例 \`reqwest::Client\` 发出；严禁向 WebView 暴露明文 \`satoken-admin\`，业务层严禁绕过 \`src/bridge/\` 裸调 Tauri API。
+- **品牌单源与进程内事件边界**：品牌名称、主色、Logo 模式与四域标识统一收敛于 \`src/core/config/brand.ts\`、\`src-tauri/src/core/brand.rs\` 与 \`src/styles/tokens.css\`；16 项纯进程内跨窗广播事件名 \`solid://*\` 保持稳定不变。
+${extLine}
+- **零明文凭据**：严禁提交 \`.env.local\`、\`src-tauri/tauri.local.conf.json\`、\`*.key\`、\`*.pem\`、\`*.p12\`、\`*.pfx\`；主干分支严禁 \`Cargo.toml\` 残留 \`path = "../"\` 本地路径依赖。
+- **代码署名**：新建源码文件头部统一使用 \`@author ${id.authorName}\`。
+
+---
+
+## 2. 离线验证门禁与按需必读
+
+- **推送前八步全量离线门禁**：
+  \`\`\`bash
+  pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune
+  cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+  cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+  cargo test --manifest-path src-tauri/Cargo.toml
+  \`\`\`
+- **规范索引**：[\`docs/agents/contracts.md\`](./docs/agents/contracts.md) · [\`docs/agents/coding-standards.md\`](./docs/agents/coding-standards.md) · [\`docs/agents/extension-guide.md\`](./docs/agents/extension-guide.md) · [\`docs/agents/issue-tracker.md\`](./docs/agents/issue-tracker.md) · [\`CONTEXT.md\`](./CONTEXT.md) · [\`llms.txt\`](./llms.txt)
+`;
+}
+
+/**
  * 构建 Monorepo 路径过滤聚合 CI 工作流（按保留端动态生成 Job）。
  *
  * @param {object} id 派生标识对象
@@ -867,6 +961,79 @@ export function renderMonorepoCiYaml(id) {
           flutter build apk --debug${pruneCmd}`);
   }
 
+  if (id.keepDesktop) {
+    outputs.push(`      desktop_changed: \${{ steps.filter.outputs.desktop_changed }}`);
+    filters.push(`            desktop_changed:\n              - '${id.desktopRepoName}/**'`);
+    jobs.push(`  desktop-ci:
+    name: 跨平台桌面工作台静态与单测门禁 (${id.desktopRepoName})
+    runs-on: ubuntu-22.04
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.desktop_changed == 'true'
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Linux Tauri 系统依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \\
+            pkg-config \\
+            libclang-dev \\
+            libxcb1-dev \\
+            libxrandr-dev \\
+            libdbus-1-dev \\
+            libpipewire-0.3-dev \\
+            libwayland-dev \\
+            libwebkit2gtk-4.1-dev \\
+            libappindicator3-dev \\
+            librsvg2-dev \\
+            patchelf \\
+            libssl-dev \\
+            libgtk-3-dev
+
+      - name: 安装 pnpm 11
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: 配置 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: ${id.desktopRepoName}/pnpm-lock.yaml
+
+      - name: 配置 Rust Stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: 缓存 Rust 构建产物
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${id.desktopRepoName}/src-tauri -> target
+
+      - name: 执行前端五步与 Rust 三步离线门禁
+        working-directory: ${id.desktopRepoName}
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install
+          fi
+          pnpm typecheck
+          pnpm lint
+          pnpm test
+          pnpm build
+          pnpm check:ext-prune
+          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml`);
+  }
+
   outputs.push(`      scripts: \${{ steps.filter.outputs.scripts }}`);
   filters.push(`            scripts:\n              - 'scripts/**'\n              - '.githooks/**'\n              - '.github/workflows/**'`);
 
@@ -876,6 +1043,7 @@ export function renderMonorepoCiYaml(id) {
   if (id.keepAdminWebVben) allCheckNeeds.push('admin-web-vben-check');
   if (id.keepMp) allCheckNeeds.push('mp-ci');
   if (id.keepApp) allCheckNeeds.push('app-ci');
+  if (id.keepDesktop) allCheckNeeds.push('desktop-ci');
   const allCheckChecks = allCheckNeeds
     .map(name => `"\${{ needs.${name}.result }}"`)
     .join(' ');
@@ -969,10 +1137,14 @@ export function renderMonorepoWorkspaceSh(id) {
   const chmodAppScripts = id.keepApp
     ? `  if [[ -d "$ROOT_DIR/${id.appRepoName}/scripts" ]]; then\n    chmod +x "$ROOT_DIR/${id.appRepoName}/scripts/"*.sh 2>/dev/null || true\n  fi\n`
     : '';
+  const chmodDesktopScripts = id.keepDesktop
+    ? `  if [[ -d "$ROOT_DIR/${id.desktopRepoName}/scripts" ]]; then\n    chmod +x "$ROOT_DIR/${id.desktopRepoName}/scripts/"*.sh 2>/dev/null || true\n  fi\n`
+    : '';
   const tools = [];
   if (id.keepServer) tools.push('java', 'mvn');
-  if (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp) tools.push('node', 'pnpm');
+  if (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepDesktop) tools.push('node', 'pnpm');
   if (id.keepApp) tools.push('flutter', 'dart');
+  if (id.keepDesktop) tools.push('rustc', 'cargo');
 
   return `#!/usr/bin/env bash
 # ==============================================================================
@@ -997,7 +1169,7 @@ cmd_init() {
   if [[ -d "$ROOT_DIR/scripts" ]]; then
     chmod +x "$ROOT_DIR/scripts/"*.sh 2>/dev/null || true
   fi
-${chmodServerScripts}${chmodAppScripts}  for cmd in ${tools.join(' ')}; do
+${chmodServerScripts}${chmodAppScripts}${chmodDesktopScripts}  for cmd in ${tools.join(' ')}; do
     if command -v "$cmd" >/dev/null 2>&1; then
       log_ok "工具就绪: $cmd"
     else

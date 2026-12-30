@@ -157,3 +157,367 @@ test('blocks prerelease fixture when allow-prerelease is omitted and succeeds on
   assert.ok(rewrittenScriptsReadme.includes('acme-erp.sh'));
   assert.ok(!rewrittenScriptsReadme.includes('ateng-solid'));
 });
+
+function buildMinimalDesktopFixture(desktopDir, { includeAllExts = true } = {}) {
+  fs.mkdirSync(path.join(desktopDir, 'src', 'core', 'config'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'src', 'styles'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'src', 'bridge'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'src', 'app'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'test', 'core'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'test', 'modules'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'src-tauri', 'src', 'core'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'src-tauri', 'src', 'modules'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'src-tauri', 'capabilities'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'src-tauri', 'icons'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'docs', 'agents'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'docs', 'adr'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, 'scripts'), { recursive: true });
+  fs.mkdirSync(path.join(desktopDir, '.github', 'workflows'), { recursive: true });
+
+  fs.writeFileSync(
+    path.join(desktopDir, 'package.json'),
+    `${JSON.stringify(
+      {
+        name: 'ateng-solid-desktop',
+        version: '0.1.0',
+        description: 'ateng-solid 跨平台企业员工桌面效率工作台（Tauri v2 + React 19）',
+        repository: { type: 'git', url: 'https://github.com/atengk/ateng-solid-desktop.git' },
+        dependencies: {
+          react: '^19.3.1',
+          '@base-ui/react': '^1.10.0',
+          '@tauri-apps/api': '^2.13.0',
+          'pdfjs-dist': '^6.5.438',
+          '@tiptap/react': '^3.35.3',
+        },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  fs.writeFileSync(path.join(desktopDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+  fs.writeFileSync(path.join(desktopDir, 'LICENSE'), 'Apache License 2.0\nCopyright 2026 Ateng (atengk)\n');
+  fs.writeFileSync(path.join(desktopDir, '.env.example'), '# ateng-solid-desktop\nVITE_APP_TITLE=Ateng Solid Desktop\n');
+  fs.writeFileSync(path.join(desktopDir, '.env.development'), 'VITE_APP_TITLE=Ateng Solid Desktop\n');
+  fs.writeFileSync(path.join(desktopDir, '.env.production'), 'VITE_APP_TITLE=Ateng Solid Desktop\n');
+  fs.writeFileSync(path.join(desktopDir, '.env.local'), 'VITE_PROXY_TARGET=http://127.0.0.1:29999\n');
+  fs.writeFileSync(
+    path.join(desktopDir, 'vite.config.ts'),
+    `const defaults = {\n  shortName: readString('shortName', 'Ateng Solid'),\n  appTitle: readString('appTitle', 'Ateng Solid Desktop'),\n  storagePrefix: readString('storagePrefix', 'solid-desktop'),\n};\nexport const plugin = { name: 'solid-desktop-brand-html-sync' };\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src', 'core', 'config', 'brand.ts'),
+    `/**\n * 品牌配置。\n *\n * @author Ateng\n */\n\nexport const BRAND_CONFIG = {\n  shortName: 'Ateng Solid',\n  appTitle: import.meta.env.VITE_APP_TITLE || 'Ateng Solid Desktop',\n  identifier: 'io.github.atengk.solid.desktop',\n  storagePrefix: 'solid-desktop',\n  urlScheme: 'solid-desktop',\n  markMode: 'default',\n  customLogoSrc: '',\n  primaryColorLight: '#1D4ED8',\n  primaryColorDark: '#3B82F6',\n};\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src', 'styles', 'tokens.css'),
+    `/* Ateng Solid Desktop · Precision Slate & Cobalt (--solid-desktop-*) */\n:root {\n  /* === BRAND_PRIMARY_TOKENS_START === */\n  --solid-desktop-primary-light: #1d4ed8;\n  --solid-desktop-primary-dark: #3b82f6;\n  --solid-desktop-primary-hover-light: #1e40af;\n  --solid-desktop-primary-hover-dark: #2563eb;\n  --solid-desktop-primary-soft-light: #eff6ff;\n  --solid-desktop-primary-soft-dark: rgba(59, 130, 246, 0.16);\n  /* === BRAND_PRIMARY_TOKENS_END === */\n}\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src', 'bridge', 'events.ts'),
+    `export const SOLID_EVENTS = {\n  STATE_CHANGED: 'solid://state-changed',\n} as const;\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src', 'bridge', 'index.ts'),
+    `export { SOLID_EVENTS } from './events';\n// === EXT:FILE:START ===\nexport * from './ext-file';\n// === EXT:FILE:END ===\n// === EXT:DOCUMENT:START ===\nexport * from './ext-document';\n// === EXT:DOCUMENT:END ===\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src', 'app', 'extension-wiring.ts'),
+    `// === EXT:FILE:START ===\nimport { extFile } from '@/modules/ext-file';\n// === EXT:FILE:END ===\n// === EXT:DOCUMENT:START ===\nimport { extDoc } from '@/modules/ext-document';\n// === EXT:DOCUMENT:END ===\nexport const slices = [];\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'test', 'core', 'shell-smoke.test.tsx'),
+    `render(<SolidBrandMark />);\nexpect(screen.getByTestId('brand-mark-default')).toBeInTheDocument();\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'test', 'modules', 'all-extensions-integration.test.tsx'),
+    'export const allExt = true;\n',
+  );
+  if (includeAllExts) {
+    for (const [kebab, snake] of [
+      ['file', 'file'],
+      ['document', 'document'],
+    ]) {
+      fs.mkdirSync(path.join(desktopDir, 'src', 'modules', `ext-${kebab}`), { recursive: true });
+      fs.writeFileSync(path.join(desktopDir, 'src', 'modules', `ext-${kebab}`, 'index.ts'), `export const ext = '${kebab}';\n`);
+      fs.writeFileSync(path.join(desktopDir, 'src', 'bridge', `ext-${kebab}.ts`), `export const bridge = '${kebab}';\n`);
+      fs.writeFileSync(path.join(desktopDir, 'src-tauri', 'src', 'modules', `ext_${snake}.rs`), `pub fn init() {}\n`);
+      fs.writeFileSync(path.join(desktopDir, 'src-tauri', 'capabilities', `ext-${kebab}.json`), `{"identifier":"ext-${kebab}"}\n`);
+      fs.writeFileSync(path.join(desktopDir, 'test', 'modules', `ext-${kebab}.test.tsx`), `export const t = '${kebab}';\n`);
+    }
+  }
+  fs.writeFileSync(
+    path.join(desktopDir, 'src-tauri', 'tauri.conf.json'),
+    `${JSON.stringify(
+      {
+        productName: 'Ateng Solid Desktop',
+        version: '0.1.0',
+        identifier: 'io.github.atengk.solid.desktop',
+        mainBinaryName: 'ateng-solid-desktop',
+        build: { devUrl: 'http://localhost:28003', frontendDist: '../dist' },
+        app: {
+          windows: [
+            { label: 'main', title: 'Ateng Solid Desktop' },
+            { label: 'spotlight', title: 'Ateng Solid Spotlight' },
+            { label: 'tray-popover', title: 'Ateng Solid Tray' },
+          ],
+          security: { csp: "default-src 'self'" },
+        },
+        plugins: {
+          'deep-link': { desktop: { schemes: ['solid-desktop'] } },
+          updater: { pubkey: 'UPSTREAM_OLD_PUBKEY' },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  fs.writeFileSync(path.join(desktopDir, 'src-tauri', 'tauri.local.conf.json'), '{"productName":"LocalOverride"}\n');
+  fs.writeFileSync(path.join(desktopDir, 'src-tauri', 'Cargo.lock'), 'name = "ateng-solid-desktop"\n');
+  fs.writeFileSync(
+    path.join(desktopDir, 'src-tauri', 'Cargo.toml'),
+    `[package]\nname = "ateng-solid-desktop"\nversion = "0.1.0"\ndescription = "ateng-solid 跨平台企业员工桌面效率工作台原生内核"\nauthors = ["Ateng"]\nrepository = "https://github.com/atengk/ateng-solid-desktop"\n\n[lib]\nname = "ateng_solid_desktop_lib"\n\n[build-dependencies]\ntauri-build = "2"\n\n[dependencies]\ntauri = "2"\n# === EXT:DOCUMENT:START ===\nwindows = "0.62"\n# === EXT:DOCUMENT:END ===\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src-tauri', 'src', 'main.rs'),
+    `//! Ateng Solid Desktop 原生二进制入口。\nfn main() {\n    ateng_solid_desktop_lib::run();\n}\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src-tauri', 'src', 'lib.rs'),
+    `//! Ateng Solid Desktop 原生内核库入口。\n// === EXT:FILE:START ===\npub fn use_file() {}\n// === EXT:FILE:END ===\n// === EXT:DOCUMENT:START ===\npub fn use_doc() {}\n// === EXT:DOCUMENT:END ===\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src-tauri', 'src', 'modules', 'mod.rs'),
+    `// === EXT:FILE:START ===\npub mod ext_file;\n// === EXT:FILE:END ===\n// === EXT:DOCUMENT:START ===\npub mod ext_document;\n// === EXT:DOCUMENT:END ===\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src-tauri', 'src', 'core', 'brand.rs'),
+    `pub const APP_SHORT_NAME: &str = "Ateng Solid";\npub const APP_DISPLAY_NAME: &str = "Ateng Solid Desktop";\npub const APP_STORAGE_PREFIX: &str = "solid-desktop";\npub const APP_USER_AGENT_PRODUCT: &str = "AtengSolidDesktop";\npub const APP_IDENTIFIER: &str = "io.github.atengk.solid.desktop";\npub const PREFERENCES_STORE_FILE: &str = "solid-desktop-preferences.json";\npub const URL_SCHEME: &str = "solid-desktop";\npub const TRAY_ICON_ID: &str = "solid-desktop-tray";\npub const EVENT_STATE_CHANGED: &str = "solid://state-changed";\n`,
+  );
+  fs.writeFileSync(
+    path.join(desktopDir, 'src-tauri', 'src', 'core', 'secrets.rs'),
+    `pub fn is_dev() -> bool { std::env::var("SOLID_DESKTOP_DEV_MEMORY_KEYRING").as_deref() == Ok("1") }\n`,
+  );
+  fs.writeFileSync(path.join(desktopDir, 'docs', 'agents', 'foundation-first-gate.md'), '# gate\n');
+  fs.writeFileSync(path.join(desktopDir, 'docs', 'agents', 'issue-tracker.md'), '-R atengk/ateng-solid\n');
+  fs.writeFileSync(path.join(desktopDir, 'docs', 'adr', '0001-demo.md'), '# adr\n');
+  fs.writeFileSync(path.join(desktopDir, '.github', 'workflows', 'build-native.yml'), 'SOLID_DESKTOP_UPDATER_PUBKEY: ${{ secrets.SOLID_DESKTOP_UPDATER_PUBKEY }}\nreleaseName: Ateng Solid Desktop\n');
+}
+
+test('single-desktop detection precedes single-admin-web, executes full/brand adaptation, dual lockfile policy, and logo slots', async t => {
+  // 1. full 模式 + --logo + 仅留 file 扩展（裁掉 document 触发 pnpm-lock.yaml 清理与 all-extensions-integration 清理）
+  const fullDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-single-desktop-full-'));
+  const logoFile = path.join(fullDir, '_input-logo.png');
+  t.after(() => fs.rmSync(fullDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  buildMinimalDesktopFixture(fullDir);
+  // 故意放置 src/config/brand.ts 验证 single-desktop 探测顺位严格优先于 single-admin-web
+  fs.mkdirSync(path.join(fullDir, 'src', 'config'), { recursive: true });
+  fs.writeFileSync(path.join(fullDir, 'src', 'config', 'brand.ts'), 'export const placeholder = 1;\n');
+  fs.writeFileSync(logoFile, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+
+  const dryRes = await runCli([
+    '--cwd',
+    fullDir,
+    '--slug',
+    'acme-desk',
+    '--brand',
+    'Acme Desk',
+    '--title',
+    '星辰桌面端',
+    '--desktop-id',
+    'com.acme.desk',
+    '--extensions',
+    'file',
+    '--primary-color',
+    '#0f766e',
+    '--logo',
+    logoFile,
+    '--dry-run',
+    '--json',
+  ]);
+  assert.equal(dryRes.exitCode, 0);
+  assert.equal(dryRes.report.schemaVersion, '1.5');
+  assert.equal(dryRes.report.stackProfile.desktopVariant, 'desktop');
+  assert.equal(dryRes.report.derivedIdentity.desktopIdentifier, 'com.acme.desk');
+  assert.equal(dryRes.report.derivedIdentity.desktopRustLib, 'acme_desk_desktop_lib');
+  // 演练零落盘
+  assert.equal(fs.existsSync(path.join(fullDir, 'src-tauri', 'Cargo.lock')), true);
+
+  const execRes = await runCli([
+    '--cwd',
+    fullDir,
+    '--slug',
+    'acme-desk',
+    '--brand',
+    'Acme Desk',
+    '--title',
+    '星辰桌面端',
+    '--desktop-id',
+    'com.acme.desk',
+    '--extensions',
+    'file',
+    '--primary-color',
+    '#0f766e',
+    '--logo',
+    logoFile,
+    '--json',
+  ]);
+  assert.equal(execRes.exitCode, 0);
+  assert.equal(execRes.report.ok, true);
+  assert.equal(execRes.report.guardReport.foundationIntegrityOk, true);
+  assert.deepEqual(execRes.report.guardReport.residualHits, []);
+
+  // 双锁文件与总集成测试清理
+  assert.equal(fs.existsSync(path.join(fullDir, 'src-tauri', 'Cargo.lock')), false);
+  assert.equal(fs.existsSync(path.join(fullDir, 'pnpm-lock.yaml')), false);
+  assert.equal(fs.existsSync(path.join(fullDir, 'test', 'modules', 'all-extensions-integration.test.tsx')), false);
+  assert.equal(fs.existsSync(path.join(fullDir, 'src', 'modules', 'ext-document')), false);
+  assert.equal(fs.existsSync(path.join(fullDir, 'src', 'modules', 'ext-file')), true);
+
+  // Tauri 配置、受保护字段与公钥清洗
+  const tauriConf = JSON.parse(fs.readFileSync(path.join(fullDir, 'src-tauri', 'tauri.conf.json'), 'utf8'));
+  assert.equal(tauriConf.identifier, 'com.acme.desk');
+  assert.equal(tauriConf.mainBinaryName, 'acme-desk-desktop');
+  assert.equal(tauriConf.build.devUrl, 'http://localhost:28003');
+  assert.equal(tauriConf.build.frontendDist, '../dist');
+  assert.equal(tauriConf.app.security.csp, "default-src 'self'");
+  assert.equal(tauriConf.plugins.updater.pubkey, '');
+  assert.deepEqual(tauriConf.plugins['deep-link'].desktop.schemes, ['acme-desk-desktop']);
+
+  // Rust 与前端品牌单源、solid:// 保护、Logo 槽位与私有文件保护
+  const brandRs = fs.readFileSync(path.join(fullDir, 'src-tauri', 'src', 'core', 'brand.rs'), 'utf8');
+  assert.ok(brandRs.includes('APP_IDENTIFIER: &str = "com.acme.desk"'));
+  assert.ok(brandRs.includes('EVENT_STATE_CHANGED: &str = "solid://state-changed"'));
+  const brandTs = fs.readFileSync(path.join(fullDir, 'src', 'core', 'config', 'brand.ts'), 'utf8');
+  assert.ok(brandTs.includes("import customBrandLogo from '@/assets/brand/logo.png';"));
+  assert.ok(brandTs.includes("markMode: 'custom'"));
+  assert.ok(brandTs.includes("identifier: 'com.acme.desk'"));
+  assert.equal(fs.existsSync(path.join(fullDir, 'src', 'assets', 'brand', 'logo.png')), true);
+  assert.equal(fs.existsSync(path.join(fullDir, 'src-tauri', 'icons', 'source-logo.png')), true);
+  assert.equal(fs.readFileSync(path.join(fullDir, '.env.local'), 'utf8'), 'VITE_PROXY_TARGET=http://127.0.0.1:29999\n');
+  assert.equal(fs.readFileSync(path.join(fullDir, 'src-tauri', 'tauri.local.conf.json'), 'utf8'), '{"productName":"LocalOverride"}\n');
+  assert.ok(fs.readFileSync(path.join(fullDir, 'LICENSE'), 'utf8').includes('Copyright 2026 Ateng'));
+  assert.ok(execRes.report.nextSteps.some(s => s.includes('pnpm tauri icon src-tauri/icons/source-logo.png')));
+  assert.ok(execRes.report.nextSteps.some(s => s.includes('pnpm install')));
+
+  // 2. brand 模式（不传 --logo）：双锁保留、四域工程标识保持原厂、markMode 切换为 monogram
+  const brandDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-single-desktop-brand-'));
+  t.after(() => fs.rmSync(brandDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  buildMinimalDesktopFixture(brandDir);
+
+  const brandRes = await runCli([
+    '--cwd',
+    brandDir,
+    '--mode',
+    'brand',
+    '--brand',
+    'Nova Desk',
+    '--title',
+    '星云工作台',
+    '--desktop-title',
+    '星云桌面端',
+    '--json',
+  ]);
+  assert.equal(brandRes.exitCode, 0);
+  assert.equal(brandRes.report.ok, true);
+  assert.equal(fs.existsSync(path.join(brandDir, 'src-tauri', 'Cargo.lock')), true);
+  assert.equal(fs.existsSync(path.join(brandDir, 'pnpm-lock.yaml')), true);
+  const brandTauri = JSON.parse(fs.readFileSync(path.join(brandDir, 'src-tauri', 'tauri.conf.json'), 'utf8'));
+  assert.equal(brandTauri.productName, '星云桌面端');
+  assert.equal(brandTauri.identifier, 'io.github.atengk.solid.desktop');
+  const brandTsAfter = fs.readFileSync(path.join(brandDir, 'src', 'core', 'config', 'brand.ts'), 'utf8');
+  assert.ok(brandTsAfter.includes("markMode: 'monogram'"));
+});
+
+test('monorepo workspace handles desktop retention (desktop-ci + gitignore) and desktop pruning (zero residue)', async t => {
+  // 1. 保留 desktop 的 Monorepo
+  const keepDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-mono-desktop-keep-'));
+  t.after(() => fs.rmSync(keepDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  buildMinimalWorkspaceFixture(keepDir);
+  buildMinimalDesktopFixture(path.join(keepDir, 'ateng-solid-desktop'));
+  fs.mkdirSync(path.join(keepDir, '.github', 'workflows'), { recursive: true });
+  fs.writeFileSync(path.join(keepDir, '.github', 'workflows', 'ci.yml'), 'name: CI\n');
+  fs.appendFileSync(path.join(keepDir, '.gitignore'), '/ateng-solid-desktop/\n');
+
+  const keepRes = await runCli([
+    '--cwd',
+    keepDir,
+    '--topology',
+    'monorepo',
+    '--server-mode',
+    'monolith',
+    '--admin-web',
+    'admin-web',
+    '--desktop',
+    'desktop',
+    '--extensions',
+    'none',
+    '--slug',
+    'acme-erp',
+    '--package',
+    'com.acme.erp',
+    '--brand',
+    'Acme ERP',
+    '--title',
+    '星辰 ERP 管理后台',
+    '--json',
+  ]);
+  assert.equal(keepRes.exitCode, 0);
+  assert.equal(keepRes.report.ok, true);
+  assert.equal(fs.existsSync(path.join(keepDir, 'acme-erp-desktop', 'AGENTS.md')), true);
+  const monoCi = fs.readFileSync(path.join(keepDir, '.github', 'workflows', 'ci.yml'), 'utf8');
+  assert.ok(monoCi.includes('desktop-ci:'));
+  assert.ok(monoCi.includes('runs-on: ubuntu-22.04'));
+  assert.ok(monoCi.includes('pnpm check:ext-prune'));
+  const monoGi = fs.readFileSync(path.join(keepDir, '.gitignore'), 'utf8');
+  assert.ok(monoGi.includes('src-tauri/target/'));
+  assert.ok(monoGi.includes('src-tauri/gen/'));
+  assert.ok(monoGi.includes('tauri.local.conf.json'));
+  const runtimeSh = fs.readFileSync(path.join(keepDir, 'scripts', 'acme-erp.sh'), 'utf8');
+  assert.ok(runtimeSh.includes('desktop_start()'));
+  assert.ok(runtimeSh.includes('desktop_build()'));
+
+  // 2. 裁剪 desktop 的 Monorepo：根仓脚本、忽略规则与 CI 零桌面残留
+  const pruneDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-mono-desktop-prune-'));
+  t.after(() => fs.rmSync(pruneDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  buildMinimalWorkspaceFixture(pruneDir);
+  buildMinimalDesktopFixture(path.join(pruneDir, 'ateng-solid-desktop'));
+  fs.mkdirSync(path.join(pruneDir, '.github', 'workflows'), { recursive: true });
+  fs.writeFileSync(path.join(pruneDir, '.github', 'workflows', 'ci.yml'), 'name: CI\n');
+  fs.appendFileSync(path.join(pruneDir, '.gitignore'), '/ateng-solid-desktop/\n');
+
+  const pruneRes = await runCli([
+    '--cwd',
+    pruneDir,
+    '--topology',
+    'monorepo',
+    '--server-mode',
+    'monolith',
+    '--admin-web',
+    'admin-web',
+    '--desktop',
+    'none',
+    '--extensions',
+    'none',
+    '--slug',
+    'acme-erp',
+    '--package',
+    'com.acme.erp',
+    '--brand',
+    'Acme ERP',
+    '--title',
+    '星辰 ERP 管理后台',
+    '--json',
+  ]);
+  assert.equal(pruneRes.exitCode, 0);
+  assert.equal(pruneRes.report.ok, true);
+  assert.equal(fs.existsSync(path.join(pruneDir, 'ateng-solid-desktop')), false);
+  assert.equal(fs.existsSync(path.join(pruneDir, 'acme-erp-desktop')), false);
+  const prunedCi = fs.readFileSync(path.join(pruneDir, '.github', 'workflows', 'ci.yml'), 'utf8');
+  assert.equal(prunedCi.includes('desktop-ci'), false);
+  const prunedGi = fs.readFileSync(path.join(pruneDir, '.gitignore'), 'utf8');
+  assert.equal(prunedGi.includes('src-tauri'), false);
+  assert.equal(prunedGi.includes('desktop'), false);
+  const prunedSh = fs.readFileSync(path.join(pruneDir, 'scripts', 'acme-erp.sh'), 'utf8');
+  assert.equal(prunedSh.includes('desktop_start'), false);
+  assert.equal(prunedSh.includes('DESKTOP_DIR'), false);
+});

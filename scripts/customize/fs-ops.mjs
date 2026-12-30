@@ -616,8 +616,22 @@ export function cleanupCustomizerTools(context, id, ops) {
         ? path.join(context.rootDir, id.appRepoName)
         : ''
       : context.appDir;
+  const desktopFinalDir =
+    context.mode === 'workspace'
+      ? id.keepDesktop && context.desktopDir
+        ? path.join(context.rootDir, id.desktopRepoName)
+        : ''
+      : context.desktopDir;
 
-  const targets = [context.rootDir, serverFinalDir, webFinalDir, vbenFinalDir, mpFinalDir, appFinalDir].filter(Boolean);
+  const targets = [
+    context.rootDir,
+    serverFinalDir,
+    webFinalDir,
+    vbenFinalDir,
+    mpFinalDir,
+    appFinalDir,
+    desktopFinalDir,
+  ].filter(Boolean);
   for (const base of targets) {
     ops.deleteFile(path.join(base, 'scripts', 'customize.sh'));
     ops.deleteDir(path.join(base, 'scripts', 'customize'));

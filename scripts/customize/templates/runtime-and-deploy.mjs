@@ -8,8 +8,47 @@
  * @since 2026-12-02
  */
 
+function buildActiveSuiteList(id) {
+  const suites = ['all', 'smoke', 'tenant', 'auth'];
+  if (id.keepCloud) suites.push('cloud');
+  const selectedSet = new Set(id.selectedExtensions || []);
+  const isFull = id.mode === 'full';
+  const hasExt = extId => !isFull || selectedSet.has(extId);
+  const extSuiteOrder = [
+    'file',
+    'notice',
+    'openapi',
+    'auth-otp',
+    'job-local',
+    'auth-social',
+    'auth-mfa',
+    'open-platform',
+    'screen',
+    'message',
+    'task-center',
+    'audit-diff',
+    'sso-server',
+    'workflow',
+    'pay',
+    'document',
+    'i18n',
+    'ai',
+    'member',
+    'mall',
+  ];
+  for (const extId of extSuiteOrder) {
+    if (hasExt(extId)) suites.push(`ext-${extId}`);
+  }
+  if (id.keepMp) suites.push('mp');
+  if (id.keepApp) suites.push('app');
+  if (hasExt('desktop')) suites.push('ext-desktop');
+  if (hasExt('workspace')) suites.push('ext-workspace');
+  if (id.keepDesktop) suites.push('desktop');
+  return suites;
+}
+
 function renderHelpText(id, flags) {
-  const { scriptCmd, hasAnyWeb, primaryWebTarget, vbenTarget } = flags;
+  const { scriptCmd, hasAnyWebRuntime, primaryWebTarget, vbenTarget } = flags;
   const targets = ['all'];
   if (id.keepServer) targets.push('server');
   if (id.keepAdminWeb) targets.push('admin-web');
@@ -18,6 +57,7 @@ function renderHelpText(id, flags) {
   }
   if (id.keepMp) targets.push('mp');
   if (id.keepApp) targets.push('app');
+  if (id.keepDesktop) targets.push('desktop');
   const targetUsage = targets.join('|');
 
   const subcmds = [
@@ -26,7 +66,7 @@ function renderHelpText(id, flags) {
     '  restart [目标]    重启服务（先停后启，可组合 --build）',
     '  status  [目标]    查看运行状态、PID、端口与日志文件',
     '  logs    [目标]    查看日志（不传目标默认聚合查看全部运行日志）',
-    '  build   [目标]    构建产物',
+    `  build   [目标]    构建产物${id.keepDesktop ? '（desktop 执行 8 步离线门禁）' : ''}`,
     '  check   [目标]    轻量巡检（工具链、本地配置文件、依赖安装与端口状态）',
   ];
   if (flags.hasE2e) {
@@ -52,6 +92,9 @@ function renderHelpText(id, flags) {
   if (id.keepApp) {
     aliases.push(`  app               ${id.appRepoName} 跨平台原生 App（别名: flutter, native-app，非 Web 服务目标）`);
   }
+  if (id.keepDesktop) {
+    aliases.push(`  desktop           ${id.desktopRepoName} 跨平台桌面工作台（别名: tauri，默认 Vite 端口 28003；--native 前台启动 Tauri 原生窗口）`);
+  }
 
   const opts = [];
   if (id.serverMode === 'both') {
@@ -66,11 +109,12 @@ function renderHelpText(id, flags) {
       opts.push('      --server-port <port>    指定单体后端端口（默认: 28100）');
     }
   }
-  if (hasAnyWeb) {
+  if (hasAnyWebRuntime) {
     const portNotes = [];
     if (id.keepAdminWeb) portNotes.push('28000');
     if (id.keepAdminWebVben) portNotes.push('28001');
     if (id.keepMp) portNotes.push('28002');
+    if (id.keepDesktop) portNotes.push('28003');
     const defaultPortNote = portNotes.join(' / ');
     opts.push(`      --web-port <port>       指定前端端口（默认读取对应前端 .env* 中 VITE_PORT 或 ${defaultPortNote}）`);
   }
@@ -83,21 +127,26 @@ function renderHelpText(id, flags) {
     opts.push('      --jvm-opts "<opts>"     透传自定义 JVM 参数至后端脚本（覆盖 JAVA_OPTS）');
     opts.push(`      --server-args "<args>"  自定义后端 Spring Boot 应用参数（覆盖 ${id.envPrefix}_APP_ARGS）`);
   }
-  if (hasAnyWeb) {
+  if (hasAnyWebRuntime) {
     opts.push(`      --web-args "<args>"     自定义前端 Vite 启动参数（覆盖 ${id.envPrefix}_WEB_ARGS）`);
   }
   opts.push('      --build                 启动或重启前先构建产物');
   if (id.keepApp) {
     opts.push('      --apk                   build app 时附加执行 flutter build apk --debug');
   }
+  if (id.keepDesktop) {
+    opts.push('      --native, --tauri       start/restart desktop 时改用前台 pnpm tauri dev 启动原生桌面窗口（禁与 --fg/--preview/--web-port 混用）');
+    opts.push('      --frontend-only         build desktop 时仅执行前端 5 步离线门禁（跳过 Rust 与打包，与 --bundle 互斥）');
+    opts.push('      --bundle                build desktop 时在 8 步离线门禁通过后追加执行 pnpm tauri build 原生打包');
+  }
   if (id.keepServer) {
     opts.push('      --clean                 后端构建时执行 clean package');
   }
   opts.push('      --with-tests            构建时执行测试/门禁');
-  if (hasAnyWeb) {
+  if (hasAnyWebRuntime) {
     opts.push('      --preview               前端改用 pnpm preview 验证生产 dist 构建产物');
   }
-  opts.push('      --fg                    单服务前台调试模式（不可与 all 或 cloud 多壳混用）');
+  opts.push(`      --fg                    单服务前台调试模式（不可与 all、cloud 多壳${id.keepDesktop ? '或 desktop --native ' : ''}混用）`);
   opts.push('      --force                 stop/restart 时强制清理未纳管的端口占用进程');
   if (id.keepServer) {
     opts.push(`      --skip-env-check        跳过本地/prod 必填 ${id.envPrefix}_* 环境变量校验`);
@@ -110,8 +159,9 @@ function renderHelpText(id, flags) {
     opts.push('      --error                 查看后端 prod 错误日志 (*-error.log)');
   }
   if (flags.hasE2e) {
+    const suiteListStr = buildActiveSuiteList(id).join('|');
     opts.push('      --smoke                 test 子命令仅执行 @smoke 冒烟分层');
-    opts.push('      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud)');
+    opts.push(`      --suite <tier>          test 子命令指定测试分层 (${suiteListStr})`);
     opts.push('      --with-unit             test 子命令同步执行 e2e 离线守卫单测');
     opts.push('      --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)');
     opts.push('      --captcha <true|false|matrix>  test 子命令切换验证码开关态');
@@ -562,8 +612,9 @@ ${invokeArgsBlock}
 
 function renderWebRuntimeSection(id, flags) {
   const { vbenTarget, primaryWebTarget } = flags;
+  const fallbackTarget = primaryWebTarget || (id.keepDesktop ? 'desktop' : 'admin-web');
 
-  const caseMapping = (adminWebExpr, vbenExpr, mpExpr = '$MP_DIR') => {
+  const caseMapping = (adminWebExpr, vbenExpr, mpExpr = '$MP_DIR', desktopExpr = '$DESKTOP_DIR') => {
     const branches = [];
     if (id.keepAdminWeb) {
       branches.push(`    admin-web) printf '%s' "${adminWebExpr}" ;;`);
@@ -574,11 +625,20 @@ function renderWebRuntimeSection(id, flags) {
     if (id.keepMp) {
       branches.push(`    mp) printf '%s' "${mpExpr}" ;;`);
     }
-    if (branches.length === 1) {
-      const onlyExpr = id.keepAdminWeb ? adminWebExpr : id.keepAdminWebVben ? vbenExpr : mpExpr;
-      return `  printf '%s' "${onlyExpr}"`;
+    if (id.keepDesktop) {
+      branches.push(`    desktop) printf '%s' "${desktopExpr}" ;;`);
     }
-    return `  case "\${1:-${primaryWebTarget}}" in\n${branches.join('\n')}\n    *) printf '%s' "${id.keepAdminWeb ? adminWebExpr : id.keepAdminWebVben ? vbenExpr : mpExpr}" ;;\n  esac`;
+    const defaultExpr = id.keepAdminWeb
+      ? adminWebExpr
+      : id.keepAdminWebVben
+        ? vbenExpr
+        : id.keepMp
+          ? mpExpr
+          : desktopExpr;
+    if (branches.length === 1) {
+      return `  printf '%s' "${defaultExpr}"`;
+    }
+    return `  case "\${1:-${fallbackTarget}}" in\n${branches.join('\n')}\n    *) printf '%s' "${defaultExpr}" ;;\n  esac`;
   };
 
   const devArgsClauses = [];
@@ -618,12 +678,22 @@ function renderWebRuntimeSection(id, flags) {
       fi
       ;;`);
   }
+  if (id.keepDesktop) {
+    devArgsClauses.push(`    desktop)
+      if [[ "$run_mode" == "preview" ]]; then
+        cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
+      else
+        cmd_args=("pnpm" "run" "dev" "--port" "$web_port")
+      fi
+      ;;`);
+  }
   const devArgsBlock = `  case "$variant" in\n${devArgsClauses.join('\n')}\n  esac`;
 
-  const proxyFn = id.keepServer
-    ? `
+  const proxyFn =
+    id.keepServer || id.keepDesktop
+      ? `
 resolve_web_proxy_target() {
-  local variant="\${1:-${flags.primaryWebTarget}}"
+  local variant="\${1:-${fallbackTarget}}"
   local env_dir target=""
   env_dir="$(web_env_dir_for "$variant")"
   target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
@@ -632,30 +702,30 @@ resolve_web_proxy_target() {
   fi
   printf '%s' "\${target:-http://127.0.0.1:28100}"
 }`
-    : '';
+      : '';
 
   return `web_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR', '$ADMIN_WEB_VBEN_DIR', '$MP_DIR')}
+${caseMapping('$ADMIN_WEB_DIR', '$ADMIN_WEB_VBEN_DIR', '$MP_DIR', '$DESKTOP_DIR')}
 }
 
 web_repo_name_for() {
-${caseMapping(id.adminWebRepoName, id.adminWebVbenRepoName, id.mpRepoName)}
+${caseMapping(id.adminWebRepoName, id.adminWebVbenRepoName, id.mpRepoName, id.desktopRepoName)}
 }
 
 web_env_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}`, '$MP_DIR')}
+${caseMapping('$ADMIN_WEB_DIR', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}`, '$MP_DIR', '$DESKTOP_DIR')}
 }
 
 web_dist_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR/dist', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}/dist`, '$MP_DIR/dist/build/h5')}
+${caseMapping('$ADMIN_WEB_DIR/dist', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}/dist`, '$MP_DIR/dist/build/h5', '$DESKTOP_DIR/dist')}
 }
 
 web_default_port_for() {
-${caseMapping('28000', '28001', '28002')}
+${caseMapping('28000', '28001', '28002', '28003')}
 }
 
 web_state_key_for() {
-${caseMapping('admin-web', vbenTarget, 'mp')}
+${caseMapping('admin-web', vbenTarget, 'mp', 'desktop')}
 }
 
 resolve_web_port() {
@@ -796,10 +866,12 @@ web_build() {
   if [[ "$OPT_WITH_TESTS" == "true" ]]; then
     if [[ "$variant" == "mp" ]]; then
       log_info "正在执行 $variant 五步质量门禁、双端构建与主包体积校验 (typecheck + lint + test + build)..."
+      pnpm typecheck && pnpm lint && pnpm test && pnpm build
+    ${id.keepDesktop ? `elif [[ "$variant" == "desktop" ]]; then\n      log_info "正在执行 $variant 前端五步质量门禁与构建 (typecheck + lint + test + build + check:ext-prune)..."\n      pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune` : ''}
     else
       log_info "正在执行 $variant 四合一质量门禁与构建 (typecheck + lint + test + build)..."
+      pnpm typecheck && pnpm lint && pnpm test && pnpm build
     fi
-    pnpm typecheck && pnpm lint && pnpm test && pnpm build
   else
     log_info "正在构建 $variant 生产产物 (pnpm build)..."
     pnpm build
@@ -1239,7 +1311,7 @@ run_playwright_slice() {
 }
 
 cmd_test() {
-  if [[ "$TARGET" == "server" ]]; then
+  ${id.keepApp ? 'if [[ "$TARGET" == "app" ]]; then app_reject_lifecycle "test"; fi\n  ' : ''}${id.keepDesktop ? 'if [[ "$TARGET" == "desktop" ]]; then print_desktop_test_guidance; fi\n  ' : ''}if [[ "$TARGET" == "server" ]]; then
     log_err "test 子命令需要面向前端结合测试"
     exit 1
   fi
@@ -1326,6 +1398,264 @@ cmd_test() {
 }`;
 }
 
+function renderDesktopRuntimeSection(id, flags) {
+  if (!id.keepDesktop) return '';
+  const { scriptCmd, hasE2e } = flags;
+  const repoName = id.desktopRepoName;
+  const srvPortExpr = id.keepServer ? '$(resolve_server_port)' : '28100';
+  const e2eHintLine = hasE2e
+    ? `  printf "  - 全栈桌面协议双态验收（零启动 28003 / 零桌面 GUI）: bash ${scriptCmd} test all --suite desktop\\n" >&2\n`
+    : '';
+
+  return `ensure_desktop_repo() {
+  if [[ ! -d "$DESKTOP_DIR" || ! -f "$DESKTOP_DIR/package.json" || ! -f "$DESKTOP_DIR/src-tauri/Cargo.toml" || ! -f "$DESKTOP_DIR/src-tauri/tauri.conf.json" ]]; then
+    log_err "未找到完整的桌面端工程目录: $DESKTOP_DIR（需含 package.json 与 src-tauri/{Cargo.toml,tauri.conf.json}）"
+    exit 1
+  fi
+}
+
+detect_windows_msvc_linker() {
+  if ! is_windows; then
+    return 0
+  fi
+  if command -v cl.exe >/dev/null 2>&1 || command -v cl >/dev/null 2>&1; then
+    return 0
+  fi
+  local link_bin=""
+  link_bin="$(command -v link 2>/dev/null || true)"
+  if [[ -n "$link_bin" && "$link_bin" != /usr/bin/* && "$link_bin" != /bin/* ]]; then
+    return 0
+  fi
+  local vswhere_bin="" vs_install=""
+  for vswhere_bin in \\
+    "/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" \\
+    "/c/Program Files/Microsoft Visual Studio/Installer/vswhere.exe"; do
+    if [[ -x "$vswhere_bin" ]]; then
+      vs_install="$("$vswhere_bin" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>/dev/null | tr -d '\\r' || true)"
+      if [[ -n "$vs_install" ]]; then
+        return 0
+      fi
+    fi
+  done
+  local cl_path=""
+  for cl_path in \\
+    "/c/Program Files/Microsoft Visual Studio/"*/*"/VC/Tools/MSVC/"*"/bin/"*/*/cl.exe \\
+    "/c/Program Files (x86)/Microsoft Visual Studio/"*/*"/VC/Tools/MSVC/"*"/bin/"*/*/cl.exe; do
+    if [[ -f "$cl_path" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+print_windows_msvc_guidance() {
+  printf "  Windows 编译 Rust/Tauri 原生目标需要 Visual Studio C++ Build Tools (MSVC cl.exe / link.exe 与 Windows SDK)：\\n" >&2
+  printf "  - 推荐一键安装: winget install Microsoft.VisualStudio.2022.BuildTools --override \\"--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended\\"\\n" >&2
+  printf "  - 无 MSVC 环境下仍可执行纯前端流程: bash ${scriptCmd} start desktop | bash ${scriptCmd} build desktop --frontend-only\\n" >&2
+}
+
+print_desktop_test_guidance() {
+  log_err "${repoName} 遵循零 OS GUI WebDriver 红线，不支持直接运行 ${scriptCmd} test desktop"
+  printf "  - 前端 5 步离线门禁: bash ${scriptCmd} build desktop --frontend-only\\n" >&2
+  printf "  - 完整 8 步离线门禁（前端 5 步 + Rust 3 步）: bash ${scriptCmd} build desktop\\n" >&2
+${e2eHintLine}  printf "  - 本地预览 / 原生窗口调试: bash ${scriptCmd} start desktop | bash ${scriptCmd} start desktop --native\\n" >&2
+  exit 1
+}
+
+desktop_check() {
+  local allow_missing_rust="\${1:-false}"
+  ensure_desktop_repo
+  printf "\\n%b=== ${repoName} 双态桌面工程环境巡检 ===%b\\n" "\${C_BOLD}" "\${C_RESET}"
+  log_ok "工程骨架完整: package.json + src-tauri/{Cargo.toml,tauri.conf.json}"
+
+  local failed=false missing_rust=false
+  check_web_toolchain || failed=true
+  check_web_deps "desktop" || failed=true
+
+  if [[ -f "$DESKTOP_DIR/.env.local" ]]; then
+    log_ok "已检测到本地环境覆写: .env.local"
+  elif [[ -f "$DESKTOP_DIR/.env.development" ]]; then
+    log_ok "使用默认开发配置: .env.development"
+  else
+    log_warn "未检测到 .env.development 或 .env.local ($DESKTOP_DIR)"
+  fi
+
+  local desktop_port proxy_target
+  desktop_port="$(resolve_web_port "desktop")"
+  proxy_target="$(resolve_web_proxy_target "desktop")"
+  log_info "生效 Vite 端口: $desktop_port | 默认后端地址: $proxy_target"
+
+  read_web_state "desktop"
+  local port_pids
+  port_pids="$(get_port_pids "$desktop_port" || true)"
+  if [[ -n "$port_pids" ]]; then
+    if [[ -n "$WEB_STATE_PID" ]] && is_pid_alive "$WEB_STATE_PID" "$WEB_STATE_WINPID"; then
+      log_ok "端口 $desktop_port 由本脚本纳管桌面前端预览监听中 (PID: $WEB_STATE_PID)"
+    else
+      log_warn "端口 $desktop_port 已被外部进程占用 (PID: $(printf '%s' "$port_pids" | tr '\\n' ' '))"
+    fi
+  else
+    log_ok "端口 $desktop_port 当前空闲可用"
+  fi
+
+  if command -v rustc >/dev/null 2>&1; then
+    log_ok "Rust 编译器就绪: $(rustc --version 2>/dev/null | head -n 1 | tr -d '\\r')"
+  else
+    missing_rust=true
+    if [[ "$allow_missing_rust" == "true" ]]; then
+      log_warn "未检测到 rustc 命令（check all 仅告警放行；如需原生窗口或 Rust 门禁请安装 Rust）"
+    else
+      log_err "未检测到 rustc 命令，请先安装 Rust 工具链 (https://rustup.rs)"
+    fi
+  fi
+
+  if command -v cargo >/dev/null 2>&1; then
+    log_ok "Cargo 包管理器就绪: $(cargo --version 2>/dev/null | head -n 1 | tr -d '\\r')"
+  else
+    missing_rust=true
+    if [[ "$allow_missing_rust" == "true" ]]; then
+      log_warn "未检测到 cargo 命令（check all 仅告警放行；如需原生窗口或 Rust 门禁请安装 Rust）"
+    else
+      log_err "未检测到 cargo 命令，请先安装 Rust 工具链 (https://rustup.rs)"
+    fi
+  fi
+
+  if is_windows; then
+    if detect_windows_msvc_linker; then
+      log_ok "Windows MSVC C++ 链接器就绪 (Visual Studio C++ Build Tools)"
+    else
+      log_warn "未检测到 Windows MSVC C++ 链接器 (cl.exe / link.exe)，本地 Rust 编译与原生打包将受阻"
+      print_windows_msvc_guidance
+    fi
+  fi
+
+  [[ "$failed" == "true" ]] && return 1
+  [[ "$missing_rust" == "true" && "$allow_missing_rust" != "true" ]] && return 1
+  return 0
+}
+
+desktop_build() {
+  ensure_desktop_repo
+  check_web_toolchain
+  check_web_deps "desktop"
+
+  cd "$DESKTOP_DIR" || exit 1
+  local total_steps="8"
+  [[ "$OPT_FRONTEND_ONLY" == "true" ]] && total_steps="5"
+
+  log_info "[desktop 1/\${total_steps}] 正在执行 TypeScript 静态类型检查 (pnpm typecheck)..."
+  pnpm typecheck
+  log_info "[desktop 2/\${total_steps}] 正在执行 ESLint 规范检查 (pnpm lint)..."
+  pnpm lint
+  log_info "[desktop 3/\${total_steps}] 正在执行前端单元测试 (pnpm test)..."
+  pnpm test
+  log_info "[desktop 4/\${total_steps}] 正在构建前端静态产物 (pnpm build)..."
+  pnpm build
+  log_info "[desktop 5/\${total_steps}] 正在执行桌面扩展真裁剪守卫 (pnpm check:ext-prune)..."
+  pnpm check:ext-prune
+
+  if [[ "$OPT_FRONTEND_ONLY" == "true" ]]; then
+    log_ok "${repoName} 前端 5 步离线门禁全部通过（已按 --frontend-only 跳过 Rust 与原生打包）"
+    return 0
+  fi
+
+  if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
+    log_err "未检测到 rustc/cargo 工具链，无法执行 Rust 离线门禁；请安装 Rust 或追加 --frontend-only"
+    exit 1
+  fi
+  if is_windows && ! detect_windows_msvc_linker; then
+    log_err "Windows 宿主未检测到 MSVC C++ 链接器 (cl.exe / link.exe)，无法编译 Rust/Tauri 原生目标"
+    print_windows_msvc_guidance
+    exit 1
+  fi
+
+  log_info "[desktop 6/8] 正在执行 Rust 格式校验 (cargo fmt --all -- --check)..."
+  cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+  log_info "[desktop 7/8] 正在执行 Rust Clippy 零告警静态检查 (cargo clippy --all-targets -- -D warnings)..."
+  cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+  log_info "[desktop 8/8] 正在执行 Rust 单元测试 (cargo test)..."
+  cargo test --manifest-path src-tauri/Cargo.toml
+
+  if [[ "$OPT_BUNDLE" == "true" ]]; then
+    log_info "[desktop bundle] 正在构建跨平台原生桌面安装包 (pnpm tauri build)..."
+    pnpm tauri build
+    log_ok "${repoName} 8 步离线门禁与原生安装包构建完成: $DESKTOP_DIR/src-tauri/target/release/bundle"
+  else
+    log_ok "${repoName} 8 步离线全量门禁全部通过"
+  fi
+}
+
+desktop_status() {
+  local srv_port="${srvPortExpr}"
+  if [[ ! -d "$DESKTOP_DIR" || ! -f "$DESKTOP_DIR/package.json" ]]; then
+    printf "\\n%b=== ${repoName} Status ===%b\\n" "\${C_BOLD}" "\${C_RESET}"
+    printf "%b[MISSING]%b ${repoName} 尚未就绪\\n" "\${C_YELLOW}" "\${C_RESET}"
+    return 0
+  fi
+
+  web_status "desktop"
+
+  local rust_state="Rust工具链未安装"
+  if command -v rustc >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
+    rust_state="$(rustc --version 2>/dev/null | head -n 1 | tr -d '\\r')"
+    [[ -z "$rust_state" ]] && rust_state="Rust已就绪"
+  fi
+  local deps_state="待执行 pnpm install"
+  [[ -d "$DESKTOP_DIR/node_modules" ]] && deps_state="前端依赖已就绪"
+  local msvc_suffix=""
+  if is_windows; then
+    if detect_windows_msvc_linker; then
+      msvc_suffix=" | MSVC已就绪"
+    else
+      msvc_suffix=" | MSVC未安装"
+    fi
+  fi
+  printf "%b[DESKTOP]%b toolchain: %s | %s%s\\n" "\${C_CYAN}" "\${C_RESET}" "$rust_state" "$deps_state" "$msvc_suffix"
+  printf "          suggest api: http://127.0.0.1:%s | native: bash ${scriptCmd} start desktop --native\\n" "$srv_port"
+}
+
+desktop_start() {
+  ensure_desktop_repo
+  if [[ "$OPT_NATIVE" == "true" ]]; then
+    check_web_toolchain
+    check_web_deps "desktop"
+    if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
+      log_err "启动 Tauri 原生桌面窗口需要本机安装 rustc 与 cargo (https://rustup.rs)"
+      exit 1
+    fi
+    if is_windows && ! detect_windows_msvc_linker; then
+      log_err "Windows 宿主未检测到 MSVC C++ 链接器 (cl.exe / link.exe)，无法启动 Tauri 原生桌面窗口"
+      print_windows_msvc_guidance
+      exit 1
+    fi
+    local dev_port="28003"
+    local existing_pids
+    existing_pids="$(get_port_pids "$dev_port" || true)"
+    if [[ -n "$existing_pids" ]]; then
+      log_err "桌面默认开发端口 \${dev_port} 已被占用 (PID: $(printf '%s' "$existing_pids" | tr '\\n' ' '))，请先停止占用进程"
+      exit 1
+    fi
+    log_info "正在前台启动 ${repoName} 原生桌面开发窗口 (pnpm tauri dev | 端口: \${dev_port}，按 Ctrl+C 退出)..."
+    cd "$DESKTOP_DIR" || exit 1
+    if [[ "\${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+      exec pnpm tauri dev "\${TRAILING_ARGS[@]}"
+    else
+      exec pnpm tauri dev
+    fi
+  fi
+
+  web_start "desktop"
+}
+
+desktop_stop() {
+  web_stop "desktop"
+}
+
+desktop_logs() {
+  web_logs "desktop"
+}`;
+}
+
 /**
  * 生成按当前所选技术栈精确裁剪后的全栈运行时控制脚本（替代 solid.sh / <slug>.sh）。
  *
@@ -1338,6 +1668,7 @@ export function renderWorkspaceRuntimeSh(id) {
   const scriptCmd = isFull ? `scripts/${id.artifactPrefix}.sh` : 'scripts/solid.sh';
   const hasAnyAdminWeb = id.keepAdminWeb || id.keepAdminWebVben;
   const hasAnyWeb = hasAnyAdminWeb || id.keepMp;
+  const hasAnyWebRuntime = hasAnyWeb || id.keepDesktop;
   const vbenTarget = isFull && !id.keepAdminWeb ? 'admin-web' : 'admin-web-vben';
   const primaryWebTarget = id.keepAdminWeb ? 'admin-web' : id.keepAdminWebVben ? vbenTarget : id.keepMp ? 'mp' : '';
   const hasE2e = Boolean(id.keepE2e && id.keepServer && hasAnyAdminWeb);
@@ -1346,6 +1677,7 @@ export function renderWorkspaceRuntimeSh(id) {
     scriptCmd,
     hasAnyAdminWeb,
     hasAnyWeb,
+    hasAnyWebRuntime,
     vbenTarget,
     primaryWebTarget,
     hasE2e,
@@ -1361,6 +1693,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepAdminWebVben) pathVars.push(`ADMIN_WEB_VBEN_DIR="$ROOT_DIR/${id.adminWebVbenRepoName}"`);
   if (id.keepMp) pathVars.push(`MP_DIR="$ROOT_DIR/${id.mpRepoName}"`);
   if (id.keepApp) pathVars.push(`APP_DIR="$ROOT_DIR/${id.appRepoName}"`);
+  if (id.keepDesktop) pathVars.push(`DESKTOP_DIR="$ROOT_DIR/${id.desktopRepoName}"`);
 
   const optModeInit =
     id.serverMode === 'cloud'
@@ -1375,6 +1708,8 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepAdminWebVben) webCaseList.push(vbenTarget);
   if (id.keepMp) webCaseList.push('mp');
   const webCasesPattern = webCaseList.join('|');
+  const webArgCasesList = [...webCaseList, ...(id.keepDesktop ? ['desktop'] : [])];
+  const webArgCasesExpr = webArgCasesList.map(t => `"$TARGET" == "${t}"`).join(' || ');
 
   const normalizeBranches = ['    all) printf \'all\' ;;'];
   if (id.keepServer) normalizeBranches.push('    server|srv|backend) printf \'server\' ;;');
@@ -1390,12 +1725,16 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepApp) {
     normalizeBranches.push("    app|flutter|native-app) printf 'app' ;;");
   }
+  if (id.keepDesktop) {
+    normalizeBranches.push("    desktop|tauri) printf 'desktop' ;;");
+  }
 
   const targetAcceptTokens = ['all'];
   if (id.keepServer) targetAcceptTokens.push('server', 'srv', 'backend');
   if (hasAnyAdminWeb) targetAcceptTokens.push('admin-web', 'web', 'admin', 'frontend', 'admin-web-vben', 'vben', 'web-vben');
   if (id.keepMp) targetAcceptTokens.push('mp', 'mini-program');
   if (id.keepApp) targetAcceptTokens.push('app', 'flutter', 'native-app');
+  if (id.keepDesktop) targetAcceptTokens.push('desktop', 'tauri');
 
   const logEntriesBuilder = [];
   if (id.keepServer) {
@@ -1441,6 +1780,11 @@ export function renderWorkspaceRuntimeSh(id) {
     available_tags+=("mp"); available_files+=("$LOG_DIR/mp.log"); available_colors+=("\${C_GREEN}")
   fi`);
   }
+  if (id.keepDesktop) {
+    logEntriesBuilder.push(`  if [[ -f "$LOG_DIR/desktop.log" ]]; then
+    available_tags+=("desktop"); available_files+=("$LOG_DIR/desktop.log"); available_colors+=("\${C_GREEN}")
+  fi`);
+  }
 
   const startAllBody = [];
   if (id.keepServer && hasAnyWeb) {
@@ -1454,6 +1798,8 @@ export function renderWorkspaceRuntimeSh(id) {
     startAllBody.push('      invoke_server start');
   } else if (hasAnyWeb) {
     startAllBody.push('      web_start "$OPT_WEB_VARIANT"');
+  } else if (id.keepDesktop) {
+    startAllBody.push('      desktop_start');
   }
 
   const stopAllBody = [];
@@ -1465,6 +1811,9 @@ export function renderWorkspaceRuntimeSh(id) {
   }
   if (id.keepMp) {
     stopAllBody.push('      { [[ -d "$MP_DIR" ]] || [[ -f "$PID_DIR/mp.pid" ]]; } && web_stop "mp" || true');
+  }
+  if (id.keepDesktop) {
+    stopAllBody.push('      [[ -f "$PID_DIR/desktop.pid" ]] && desktop_stop || true');
   }
   if (id.keepServer) stopAllBody.push('      [[ -f "$(active_server_script)" ]] && invoke_server stop || true');
 
@@ -1502,10 +1851,16 @@ export function renderWorkspaceRuntimeSh(id) {
         app_status
       fi`);
   }
+  if (id.keepDesktop) {
+    statusAllBody.push(`      if [[ -d "$DESKTOP_DIR" ]]; then
+        desktop_status
+      fi`);
+  }
 
   const buildAllBody = [];
   if (id.keepServer) buildAllBody.push('      invoke_server build');
   if (hasAnyWeb) buildAllBody.push('      web_build "$OPT_WEB_VARIANT"');
+  if (!id.keepServer && !hasAnyWeb && id.keepDesktop) buildAllBody.push('      desktop_build');
 
   const checkAllBody = ['      local check_ok=true'];
   if (id.keepServer) checkAllBody.push('      invoke_server check || check_ok=false');
@@ -1513,6 +1868,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepAdminWebVben) checkAllBody.push(`      web_check "${vbenTarget}" || check_ok=false`);
   if (id.keepMp) checkAllBody.push('      web_check "mp" || check_ok=false');
   if (id.keepApp) checkAllBody.push('      if [[ -d "$APP_DIR" ]]; then app_check "true" || true; fi');
+  if (id.keepDesktop) checkAllBody.push('      if [[ -d "$DESKTOP_DIR" ]]; then desktop_check "true" || check_ok=false; fi');
   checkAllBody.push('      [[ "$check_ok" == "true" ]] || exit 1');
 
   const proxyWarningHelper =
@@ -1545,7 +1901,7 @@ export function renderWorkspaceRuntimeSh(id) {
     eqPatterns.push('-p=*', '--profile=*', '--env-file=*', '--jvm-opts=*', '--server-args=*');
     if (id.keepMonolith) eqPatterns.push('--server-port=*', '--jar=*');
   }
-  if (hasAnyWeb) eqPatterns.push('--web-port=*', '--web-args=*');
+  if (hasAnyWebRuntime) eqPatterns.push('--web-port=*', '--web-args=*');
   if (hasE2e) eqPatterns.push('--browser=*', '--captcha=*', '--tenant=*', '--suite=*');
 
   const optCaseClauses = [];
@@ -1585,7 +1941,7 @@ export function renderWorkspaceRuntimeSh(id) {
       --skip-env-check) OPT_SKIP_ENV_CHECK=true; shift ;;
       --error) OPT_ERROR_LOG=true; shift ;;`);
   }
-  if (hasAnyWeb) {
+  if (hasAnyWebRuntime) {
     optCaseClauses.push(`      --web-port)
         [[ "$#" -ge 2 ]] || { log_err "$1 缺少参数"; exit 1; }
         OPT_WEB_PORT="$2"; is_positive_int "$OPT_WEB_PORT" || { log_err "--web-port 必须为正整数"; exit 1; }
@@ -1597,6 +1953,11 @@ export function renderWorkspaceRuntimeSh(id) {
   }
   if (id.keepApp) {
     optCaseClauses.push('      --apk) OPT_APK=true; shift ;;');
+  }
+  if (id.keepDesktop) {
+    optCaseClauses.push(`      --native|--tauri) OPT_NATIVE=true; shift ;;
+      --bundle) OPT_BUNDLE=true; shift ;;
+      --frontend-only) OPT_FRONTEND_ONLY=true; shift ;;`);
   }
   if (hasE2e) {
     optCaseClauses.push(`      --smoke) OPT_TEST_SMOKE=true; shift ;;
@@ -1661,7 +2022,7 @@ LOG_STREAM_PIDS=()
 LOG_STREAM_WINPIDS=()
 OPT_BUILD=false
 OPT_APK=false
-OPT_CLEAN=false
+${id.keepDesktop ? 'OPT_NATIVE=false\nOPT_BUNDLE=false\nOPT_FRONTEND_ONLY=false\n' : ''}OPT_CLEAN=false
 OPT_WITH_TESTS=false
 OPT_PREVIEW=false
 OPT_FG=false
@@ -1742,6 +2103,33 @@ validate_runtime_args() {
     fi
   fi
 
+  ${
+    id.keepDesktop
+      ? `if [[ "$OPT_NATIVE" == "true" ]]; then
+    if [[ ( "$ACTION" != "start" && "$ACTION" != "restart" ) || "$TARGET" != "desktop" ]]; then
+      log_err "--native / --tauri 仅支持与 start desktop 或 restart desktop 组合使用"
+      exit 1
+    fi
+    [[ "$OPT_FG" == "true" ]] && { log_err "--native / --tauri 强制前台运行，不允许与 --fg 组合"; exit 1; }
+    [[ "$OPT_PREVIEW" == "true" ]] && { log_err "--native / --tauri 不允许与 --preview 组合"; exit 1; }
+    [[ -n "$OPT_WEB_PORT" || "$OPT_SINGLE_PORT_SET" == "true" ]] && { log_err "--native / --tauri 固定使用端口 28003，不支持 --web-port / --port"; exit 1; }
+    [[ "$OPT_WEB_ARGS_SET" == "true" ]] && { log_err "--native / --tauri 不支持 --web-args（请使用末尾 -- 透传）"; exit 1; }
+  fi
+  if [[ "$OPT_BUNDLE" == "true" && ( "$ACTION" != "build" || "$TARGET" != "desktop" ) ]]; then
+    log_err "--bundle 仅支持与 build desktop 组合使用"
+    exit 1
+  fi
+  if [[ "$OPT_FRONTEND_ONLY" == "true" && ( "$ACTION" != "build" || "$TARGET" != "desktop" ) ]]; then
+    log_err "--frontend-only 仅支持与 build desktop 组合使用"
+    exit 1
+  fi
+  if [[ "$OPT_BUNDLE" == "true" && "$OPT_FRONTEND_ONLY" == "true" ]]; then
+    log_err "--bundle 与 --frontend-only 互斥，请仅保留其一"
+    exit 1
+  fi`
+      : ''
+  }
+
   if [[ "$ACTION" != "start" && "$ACTION" != "restart" ]]; then
     return 0
   fi
@@ -1778,8 +2166,8 @@ validate_runtime_args() {
 
   RESOLVED_WEB_ARGS_ARR=()
   ${
-    hasAnyWeb
-      ? `if [[ "$TARGET" == "all" || "$TARGET" == ${webCasesPattern.replace(/\|/g, ' || "$TARGET" == ')} ]]; then
+    hasAnyWebRuntime
+      ? `if [[ ${id.keepDesktop ? '"$OPT_NATIVE" != "true" && ' : ''}( "$TARGET" == "all" || ${webArgCasesExpr} ) ]]; then
     [[ -n "$OPT_WEB_ARGS" ]] && { split_cli_args "$OPT_WEB_ARGS"; [[ "\${#SPLIT_ARGS_RESULT[@]}" -gt 0 ]] && RESOLVED_WEB_ARGS_ARR=("\${SPLIT_ARGS_RESULT[@]}"); }
     [[ "$TARGET" != "server" && "$TARGET" != "all" && "\${#TRAILING_ARGS[@]}" -gt 0 ]] && RESOLVED_WEB_ARGS_ARR+=("\${TRAILING_ARGS[@]}")
     if [[ "\${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
@@ -1796,7 +2184,7 @@ validate_runtime_args() {
 
 ${id.keepServer ? renderServerRuntimeSection(id) : ''}
 
-${hasAnyWeb ? renderWebRuntimeSection(id, flags) : ''}
+${hasAnyWebRuntime ? renderWebRuntimeSection(id, flags) : ''}
 
 ${id.keepApp ? `ensure_app_repo() {
   if [[ ! -d "$APP_DIR" || ! -f "$APP_DIR/pubspec.yaml" ]]; then
@@ -1876,6 +2264,8 @@ app_status() {
   printf "%b[READY]%b ${id.appRepoName} (非 Web 原生客户端，%s)\\n" "\${C_GREEN}" "\${C_RESET}" "$sdk_state"
 }` : ''}
 
+${renderDesktopRuntimeSection(id, flags)}
+
 ${proxyWarningHelper}
 
 tail_stream_with_tag() {
@@ -1939,6 +2329,7 @@ ${startAllBody.join('\n')}
     ${id.keepServer ? 'server)\n      invoke_server start\n      ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern})\n      web_start "$TARGET"\n      ;;` : ''}
     ${id.keepApp ? 'app)\n      app_reject_lifecycle "start"\n      ;;' : ''}
+    ${id.keepDesktop ? 'desktop)\n      desktop_start\n      ;;' : ''}
   esac
 }
 
@@ -1950,6 +2341,7 @@ ${stopAllBody.join('\n')}
     ${id.keepServer ? 'server)\n      invoke_server stop\n      ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern})\n      web_stop "$TARGET"\n      ;;` : ''}
     ${id.keepApp ? 'app)\n      app_reject_lifecycle "stop"\n      ;;' : ''}
+    ${id.keepDesktop ? 'desktop)\n      desktop_stop\n      ;;' : ''}
   esac
 }
 
@@ -1971,6 +2363,7 @@ ${statusAllBody.join('\n')}
     ${id.keepServer ? 'server)\n      invoke_server status\n      ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern})\n      web_status "$TARGET"\n      ;;` : ''}
     ${id.keepApp ? 'app)\n      app_status\n      ;;' : ''}
+    ${id.keepDesktop ? 'desktop)\n      desktop_status\n      ;;' : ''}
   esac
 }
 
@@ -1980,6 +2373,7 @@ cmd_logs() {
     ${id.keepServer ? 'server) invoke_server logs ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern}) web_logs "$TARGET" ;;` : ''}
     ${id.keepApp ? 'app) app_reject_lifecycle "logs" ;;' : ''}
+    ${id.keepDesktop ? 'desktop) desktop_logs ;;' : ''}
   esac
 }
 
@@ -1991,6 +2385,7 @@ ${buildAllBody.join('\n')}
     ${id.keepServer ? 'server) invoke_server build ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern}) web_build "$TARGET" ;;` : ''}
     ${id.keepApp ? 'app) app_build ;;' : ''}
+    ${id.keepDesktop ? 'desktop) desktop_build ;;' : ''}
   esac
 }
 
@@ -2002,6 +2397,7 @@ ${checkAllBody.join('\n')}
     ${id.keepServer ? 'server) invoke_server check ;;' : ''}
     ${hasAnyWeb ? `${webCasesPattern}) web_check "$TARGET" ;;` : ''}
     ${id.keepApp ? 'app) app_check "false" ;;' : ''}
+    ${id.keepDesktop ? 'desktop) desktop_check "false" ;;' : ''}
   esac
 }
 

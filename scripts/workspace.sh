@@ -292,6 +292,7 @@ get_repo_adapter_file() {
     ateng-solid-admin-web-vben) printf '%s\n' "scripts/customize/adapters/admin-web-vben.mjs" ;;
     ateng-solid-mp) printf '%s\n' "scripts/customize/adapters/mp.mjs" ;;
     ateng-solid-app) printf '%s\n' "scripts/customize/adapters/app.mjs" ;;
+    ateng-solid-desktop) printf '%s\n' "scripts/customize/adapters/desktop.mjs" ;;
     *) printf '%s\n' "" ;;
   esac
 }

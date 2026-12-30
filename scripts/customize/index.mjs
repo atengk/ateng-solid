@@ -38,18 +38,21 @@ function detectWorkspaceContext(cwd) {
   const vbenSub = path.join(abs, 'ateng-solid-admin-web-vben');
   const mpSub = path.join(abs, 'ateng-solid-mp');
   const appSub = path.join(abs, 'ateng-solid-app');
+  const desktopSub = path.join(abs, 'ateng-solid-desktop');
   if (
     fs.existsSync(path.join(abs, 'scripts', 'workspace.sh')) ||
     fs.existsSync(srvSub) ||
     fs.existsSync(webSub) ||
     fs.existsSync(vbenSub) ||
     fs.existsSync(mpSub) ||
-    fs.existsSync(appSub)
+    fs.existsSync(appSub) ||
+    fs.existsSync(desktopSub)
   ) {
     const hasWeb = fs.existsSync(webSub);
     const hasVben = fs.existsSync(vbenSub);
     const hasMp = fs.existsSync(mpSub);
     const hasApp = fs.existsSync(appSub);
+    const hasDesktop = fs.existsSync(desktopSub);
     return {
       mode: 'workspace',
       rootDir: abs,
@@ -58,10 +61,12 @@ function detectWorkspaceContext(cwd) {
       adminWebVbenDir: hasVben ? vbenSub : '',
       mpDir: hasMp ? mpSub : '',
       appDir: hasApp ? appSub : '',
+      desktopDir: hasDesktop ? desktopSub : '',
       hasServer: fs.existsSync(srvSub),
       hasAdminWeb: hasWeb || hasVben,
       hasMp,
       hasApp,
+      hasDesktop,
     };
   }
 
@@ -80,14 +85,16 @@ function detectWorkspaceContext(cwd) {
       adminWebVbenDir: '',
       mpDir: '',
       appDir: '',
+      desktopDir: '',
       hasServer: true,
       hasAdminWeb: false,
       hasMp: false,
       hasApp: false,
+      hasDesktop: false,
     };
   }
 
-  // 2b. 单仓独立跨平台原生 App（pubspec.yaml 含 sdk: flutter，与 pom.xml / package.json 正交）
+  // 3. 单仓独立跨平台原生 App（pubspec.yaml 含 sdk: flutter，与 pom.xml / package.json 正交）
   const pubspecPath = path.join(abs, 'pubspec.yaml');
   if (fs.existsSync(pubspecPath)) {
     let isFlutterApp = false;
@@ -105,16 +112,41 @@ function detectWorkspaceContext(cwd) {
         adminWebVbenDir: '',
         mpDir: '',
         appDir: abs,
+        desktopDir: '',
         hasServer: false,
         hasAdminWeb: false,
         hasMp: false,
         hasApp: true,
+        hasDesktop: false,
       };
     }
   }
 
-  // 3. 单仓独立移动端小程序（必须先于 single-admin-web 探测，因两者均含 package.json 与 src/config/brand.ts）
+  // 4. 单仓独立跨平台桌面工作台（必须先于 single-admin-web 探测，判定 src-tauri/{tauri.conf.json,Cargo.toml} + package.json）
   const pkgPath = path.join(abs, 'package.json');
+  if (
+    fs.existsSync(pkgPath) &&
+    fs.existsSync(path.join(abs, 'src-tauri', 'tauri.conf.json')) &&
+    fs.existsSync(path.join(abs, 'src-tauri', 'Cargo.toml'))
+  ) {
+    return {
+      mode: 'single-desktop',
+      rootDir: abs,
+      serverDir: '',
+      adminWebDir: '',
+      adminWebVbenDir: '',
+      mpDir: '',
+      appDir: '',
+      desktopDir: abs,
+      hasServer: false,
+      hasAdminWeb: false,
+      hasMp: false,
+      hasApp: false,
+      hasDesktop: true,
+    };
+  }
+
+  // 5. 单仓独立移动端小程序（必须先于 single-admin-web 探测，因两者均含 package.json 与 src/config/brand.ts）
   if (fs.existsSync(pkgPath)) {
     let isUniMpPkg = false;
     try {
@@ -136,15 +168,17 @@ function detectWorkspaceContext(cwd) {
         adminWebVbenDir: '',
         mpDir: abs,
         appDir: '',
+        desktopDir: '',
         hasServer: false,
         hasAdminWeb: false,
         hasMp: true,
         hasApp: false,
+        hasDesktop: false,
       };
     }
   }
 
-  // 4. 单仓独立自研版前端
+  // 6. 单仓独立自研版前端
   if (fs.existsSync(pkgPath) && fs.existsSync(path.join(abs, 'src', 'config', 'brand.ts'))) {
     return {
       mode: 'single-admin-web',
@@ -154,14 +188,16 @@ function detectWorkspaceContext(cwd) {
       adminWebVbenDir: '',
       mpDir: '',
       appDir: '',
+      desktopDir: '',
       hasServer: false,
       hasAdminWeb: true,
       hasMp: false,
       hasApp: false,
+      hasDesktop: false,
     };
   }
 
-  // 5. 单仓独立 VBen 生态版前端
+  // 7. 单仓独立 VBen 生态版前端
   if (
     fs.existsSync(pkgPath) &&
     fs.existsSync(path.join(abs, 'apps', 'web-solid', 'src', 'preferences.ts'))
@@ -174,10 +210,12 @@ function detectWorkspaceContext(cwd) {
       adminWebVbenDir: abs,
       mpDir: '',
       appDir: '',
+      desktopDir: '',
       hasServer: false,
       hasAdminWeb: true,
       hasMp: false,
       hasApp: false,
+      hasDesktop: false,
     };
   }
 
@@ -189,10 +227,12 @@ function detectWorkspaceContext(cwd) {
     adminWebVbenDir: '',
     mpDir: '',
     appDir: '',
+    desktopDir: '',
     hasServer: false,
     hasAdminWeb: false,
     hasMp: false,
     hasApp: false,
+    hasDesktop: false,
   };
 }
 
@@ -215,6 +255,8 @@ function parseCliArgs(argv) {
     '--mp-variant': 'mpVariant',
     '--app': 'appVariant',
     '--app-variant': 'appVariant',
+    '--desktop': 'desktopVariant',
+    '--desktop-variant': 'desktopVariant',
     '--extensions': 'extensions',
     '--slug': 'projectSlug',
     '--package': 'javaPackage',
@@ -241,6 +283,12 @@ function parseCliArgs(argv) {
     '--app-android-id': 'appAndroidId',
     '--app-ios-bundle-id': 'appIosBundleId',
     '--app-scheme': 'appUrlScheme',
+    '--desktop-repo-name': 'desktopRepoName',
+    '--desktop-title': 'desktopProductName',
+    '--desktop-id': 'desktopIdentifier',
+    '--desktop-rust-lib': 'desktopRustLib',
+    '--desktop-scheme': 'desktopUrlScheme',
+    '--desktop-updater-pubkey': 'desktopUpdaterPubkey',
     '--git-base-url': 'gitBaseUrl',
     '--author': 'authorName',
     '--primary-color': 'primaryColor',
@@ -351,6 +399,7 @@ function showHelp() {
   --admin-web <variant>               前端形态: admin-web | admin-web-vben | both | none
   --mp <variant>                      移动端小程序形态: mp | none（交互/--init-config 默认 none；开启且保留后端时需含 member 扩展）
   --app <variant>                     跨平台原生 App 形态: app | none（交互/--init-config 默认 none；开启且保留后端时需含 member 扩展）
+  --desktop <variant>                 跨平台桌面工作台形态: desktop | none（交互/--init-config 默认 none；与 member/mall 无关）
   --extensions <all|none|csv>         可插拔扩展选择（非交互默认 all 兼容全留，--init-config/交互/Skill 推荐 none 极简核）
   --keep-e2e                          full 模式下保留并改造根 e2e 测试套件（默认裁剪）
 
@@ -380,6 +429,12 @@ function showHelp() {
   --app-android-id <android.id>       独立覆写 Android namespace/applicationId（允许 _，禁 -）
   --app-ios-bundle-id <bundle.id>     独立覆写 iOS PRODUCT_BUNDLE_IDENTIFIER（允许 -，禁 _）
   --app-scheme <scheme>               显式覆写深链与支付回跳 URL Scheme（紧凑小写字母数字）
+  --desktop-repo-name <name>          显式覆写桌面端仓库与主二进制名（默认 <slug>-desktop）
+  --desktop-title <title>             显式覆写桌面端展示名与主窗标题（默认 <brand> 桌面端）
+  --desktop-id <reverse.dns>          显式覆写桌面端 Tauri Reverse-DNS 标识（禁 _；无 javaPackage 时必填）
+  --desktop-rust-lib <snake_case>     显式覆写桌面端 Rust Library 名称（默认 <desktop_repo>_lib）
+  --desktop-scheme <scheme>           显式覆写桌面端自定义深链协议（允许单连字符，默认 <slug>-desktop）
+  --desktop-updater-pubkey <pubkey>   可选覆写 Tauri Updater Ed25519 公钥（严禁传私钥；full 留空清洗为 ""）
   --reset-git                         重置为干净初始仓库（高危：会清空原 Git 提交历史）
   --replace-author                    覆盖存量源码中的 @author Ateng
   --keep-upstream-docs                将原厂 docs/{adr,specs,prototypes} 移入 docs/upstream-reference/ 保留
@@ -421,11 +476,15 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
     let adminWebVariant = seedData.adminWebVariant;
     let mpVariant = seedData.mpVariant;
     let appVariant = seedData.appVariant;
+    let desktopVariant = seedData.desktopVariant;
     let mpAppTitle = seedData.mpAppTitle || seedData.overrides?.mpAppTitle || '';
     let mpAppId = seedData.mpAppId || seedData.overrides?.mpAppId || '';
     let appDisplayName = seedData.appDisplayName || seedData.overrides?.appDisplayName || '';
     let appId = seedData.appId || seedData.overrides?.appId || '';
     let appUrlScheme = seedData.appUrlScheme || seedData.overrides?.appUrlScheme || '';
+    let desktopProductName = seedData.desktopProductName || seedData.overrides?.desktopProductName || '';
+    let desktopIdentifier = seedData.desktopIdentifier || seedData.overrides?.desktopIdentifier || '';
+    let desktopUrlScheme = seedData.desktopUrlScheme || seedData.overrides?.desktopUrlScheme || '';
     if (context.mode === 'workspace') {
       serverMode = await ask(
         '3. 后端架构形态 (monolith/cloud/both/none)',
@@ -443,31 +502,46 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
         '5b. 跨平台原生 App 形态 (app/none)',
         seedData.appVariant || 'none',
       );
+      desktopVariant = await ask(
+        '5c. 跨平台桌面工作台形态 (desktop/none)',
+        seedData.desktopVariant || 'none',
+      );
     } else if (context.mode === 'single-server') {
       serverMode = await ask('3. 后端架构形态 (monolith/cloud/both)', seedData.serverMode || 'monolith');
       adminWebVariant = 'none';
       mpVariant = 'none';
       appVariant = 'none';
+      desktopVariant = 'none';
     } else if (context.mode === 'single-admin-web') {
       serverMode = 'none';
       adminWebVariant = 'admin-web';
       mpVariant = 'none';
       appVariant = 'none';
+      desktopVariant = 'none';
     } else if (context.mode === 'single-admin-web-vben') {
       serverMode = 'none';
       adminWebVariant = 'admin-web-vben';
       mpVariant = 'none';
       appVariant = 'none';
+      desktopVariant = 'none';
     } else if (context.mode === 'single-mp') {
       serverMode = 'none';
       adminWebVariant = 'none';
       mpVariant = 'mp';
       appVariant = 'none';
+      desktopVariant = 'none';
     } else if (context.mode === 'single-app') {
       serverMode = 'none';
       adminWebVariant = 'none';
       mpVariant = 'none';
       appVariant = 'app';
+      desktopVariant = 'none';
+    } else if (context.mode === 'single-desktop') {
+      serverMode = 'none';
+      adminWebVariant = 'none';
+      mpVariant = 'none';
+      appVariant = 'none';
+      desktopVariant = 'desktop';
     }
 
     const defaultExtSeed =
@@ -503,7 +577,9 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
       seedData.appTitle ||
         (context.mode === 'single-mp' || context.mode === 'single-app'
           ? `${brandShortName} 商城`
-          : `${brandShortName} 管理后台`),
+          : context.mode === 'single-desktop'
+            ? `${brandShortName} 桌面端`
+            : `${brandShortName} 管理后台`),
     );
     if (mpVariant === 'mp') {
       mpAppTitle = await ask('10b. 小程序标题 mpAppTitle (留空按扩展自动派生)', mpAppTitle);
@@ -517,6 +593,14 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
       );
       appUrlScheme = await ask('10f. 原生 App URL Scheme appUrlScheme (留空按代号派生)', appUrlScheme);
     }
+    if (desktopVariant === 'desktop') {
+      desktopProductName = await ask('10g. 桌面端产品展示名 desktopProductName (留空默认 "<品牌短名> 桌面端")', desktopProductName);
+      desktopIdentifier = await ask(
+        `10h. 桌面端 Reverse-DNS 标识 desktopIdentifier (${mode === 'full' && !javaPackage ? '无 javaPackage 必填' : '留空从 javaPackage 派生'})`,
+        desktopIdentifier,
+      );
+      desktopUrlScheme = await ask('10i. 桌面端深链协议 desktopUrlScheme (留空默认 <slug>-desktop)', desktopUrlScheme);
+    }
     const primaryColor = await ask('11. 品牌主色 primaryColor (留空保持 #1d4ed8)', seedData.primaryColor || '');
     const initPassword = await ask('12. 系统初始密码 initPassword', seedData.initPassword || 'ChangeMe@2026');
     const gitBaseUrl = await ask('13. Git 仓库前缀 URL (可选)', seedData.gitBaseUrl || '');
@@ -529,6 +613,7 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
       adminWebVariant,
       mpVariant,
       appVariant,
+      desktopVariant,
       extensions,
       projectSlug,
       javaPackage,
@@ -541,6 +626,9 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
         ...(appDisplayName ? { appDisplayName } : {}),
         ...(appId ? { appId } : {}),
         ...(appUrlScheme ? { appUrlScheme } : {}),
+        ...(desktopProductName ? { desktopProductName } : {}),
+        ...(desktopIdentifier ? { desktopIdentifier } : {}),
+        ...(desktopUrlScheme ? { desktopUrlScheme } : {}),
       },
       primaryColor,
       initPassword,
@@ -565,6 +653,7 @@ function resolveFinalDirs(context, id) {
       finalAdminWebVbenDir: id.keepAdminWebVben ? context.adminWebVbenDir : '',
       finalMpDir: id.keepMp ? context.mpDir : '',
       finalAppDir: id.keepApp ? context.appDir : '',
+      finalDesktopDir: id.keepDesktop ? context.desktopDir : '',
     };
   }
   return {
@@ -588,6 +677,10 @@ function resolveFinalDirs(context, id) {
       id.keepApp && context.appDir
         ? path.join(context.rootDir, isFull ? id.appRepoName : 'ateng-solid-app')
         : '',
+    finalDesktopDir:
+      id.keepDesktop && context.desktopDir
+        ? path.join(context.rootDir, isFull ? id.desktopRepoName : 'ateng-solid-desktop')
+        : '',
   };
 }
 
@@ -599,12 +692,18 @@ function runVerification(context, id, ops, warnings = []) {
     adminWebVbenPassed: null,
     mpPassed: null,
     appPassed: null,
+    desktopPassed: null,
+    desktopRustPassed: null,
     errors: [],
   };
-  const { finalServerDir, finalAdminWebDir, finalAdminWebVbenDir, finalMpDir, finalAppDir } = resolveFinalDirs(
-    context,
-    id,
-  );
+  const {
+    finalServerDir,
+    finalAdminWebDir,
+    finalAdminWebVbenDir,
+    finalMpDir,
+    finalAppDir,
+    finalDesktopDir,
+  } = resolveFinalDirs(context, id);
 
   if (finalServerDir && fs.existsSync(finalServerDir)) {
     try {
@@ -690,6 +789,88 @@ function runVerification(context, id, ops, warnings = []) {
     }
   }
 
+  // 桌面端双段门禁：前端 5 步全模式硬执行；Rust 3 步按全栈告警放行 / single-desktop 硬拦截分层处理
+  if (finalDesktopDir && fs.existsSync(finalDesktopDir)) {
+    let desktopFrontendOk = true;
+    try {
+      for (const cmd of ['typecheck', 'lint', 'test', 'build', 'check:ext-prune']) {
+        execFileSync('pnpm', ['run', cmd], {
+          cwd: finalDesktopDir,
+          stdio: 'pipe',
+          shell: process.platform === 'win32',
+        });
+      }
+    } catch (err) {
+      desktopFrontendOk = false;
+      verifyReport.errors.push(`桌面端前端校验失败 (${ops.rel(finalDesktopDir)}): ${err.message}`);
+    }
+
+    let hasCargo = false;
+    try {
+      execFileSync('cargo', ['--version'], {
+        stdio: 'pipe',
+        shell: process.platform === 'win32',
+      });
+      hasCargo = true;
+    } catch {
+      hasCargo = false;
+    }
+
+    if (!hasCargo) {
+      if (context.mode === 'single-desktop') {
+        verifyReport.desktopRustPassed = false;
+        verifyReport.desktopPassed = false;
+        verifyReport.errors.push('桌面端单仓校验失败：未检测到 cargo / rustc 工具链，请安装 Rust (https://rustup.rs)');
+      } else {
+        verifyReport.desktopRustPassed = null;
+        verifyReport.desktopPassed = desktopFrontendOk;
+        warnings.push('VERIFY_DESKTOP_RUST_SKIPPED_NO_CARGO: 未检测到 cargo 工具链，已跳过桌面端 Rust 自动校验');
+      }
+    } else {
+      try {
+        // full 模式已清理过期 Cargo.lock，首跑不附加 --locked 以允许 Cargo 自动刷新锁文件
+        execFileSync('cargo', ['fmt', '--manifest-path', 'src-tauri/Cargo.toml', '--all', '--', '--check'], {
+          cwd: finalDesktopDir,
+          stdio: 'pipe',
+          shell: process.platform === 'win32',
+        });
+        execFileSync(
+          'cargo',
+          ['clippy', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets', '--', '-D', 'warnings'],
+          {
+            cwd: finalDesktopDir,
+            stdio: 'pipe',
+            shell: process.platform === 'win32',
+          },
+        );
+        execFileSync('cargo', ['test', '--manifest-path', 'src-tauri/Cargo.toml'], {
+          cwd: finalDesktopDir,
+          stdio: 'pipe',
+          shell: process.platform === 'win32',
+        });
+        verifyReport.desktopRustPassed = true;
+        verifyReport.desktopPassed = desktopFrontendOk;
+      } catch (err) {
+        verifyReport.desktopRustPassed = false;
+        verifyReport.desktopPassed = false;
+        const rawOutput = [
+          err.message || '',
+          err.stderr ? String(err.stderr) : '',
+          err.stdout ? String(err.stdout) : '',
+        ].join('\n');
+        const isWindowsMsvcMissing =
+          process.platform === 'win32' && /link\.exe|msvc|linker .* not found|LNK\d{4}/i.test(rawOutput);
+        if (isWindowsMsvcMissing) {
+          verifyReport.errors.push(
+            `桌面端 Rust 校验失败 (${ops.rel(finalDesktopDir)})：Windows 宿主缺少 MSVC C++ 链接器 (link.exe)，请安装 Visual Studio C++ Build Tools (Desktop development with C++) 后重试`,
+          );
+        } else {
+          verifyReport.errors.push(`桌面端 Rust 校验失败 (${ops.rel(finalDesktopDir)}): ${err.message}`);
+        }
+      }
+    }
+  }
+
   return verifyReport;
 }
 
@@ -716,6 +897,9 @@ function collectPruningSummary(context, id) {
   }
   if (!id.keepApp && context.hasApp) {
     pruned.push('跨平台原生 App 端 (ateng-solid-app)');
+  }
+  if (!id.keepDesktop && context.hasDesktop) {
+    pruned.push('跨平台桌面工作台 (ateng-solid-desktop)');
   }
 
   if (context.mode === 'workspace') {
@@ -801,6 +985,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     'adminWebVariant',
     'mpVariant',
     'appVariant',
+    'desktopVariant',
     'extensions',
     'projectSlug',
     'javaPackage',
@@ -836,6 +1021,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     hasAdminWeb: context.hasAdminWeb,
     hasMp: context.hasMp,
     hasApp: context.hasApp,
+    hasDesktop: context.hasDesktop,
     baseDir: manifestDir,
     extensionsManifest,
   });
@@ -868,7 +1054,9 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
 
   const prunedItems = collectPruningSummary(context, id);
   if (prunedItems.length > 0) {
-    warnings.push(`STACK_PRUNING_DELETIONS: 将按选型 [${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant}] 物理删除 -> ${prunedItems.join('；')}`);
+    warnings.push(
+      `STACK_PRUNING_DELETIONS: 将按选型 [${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant}] 物理删除 -> ${prunedItems.join('；')}`,
+    );
   }
   if (id.mpAutoPrunedWithoutMember) {
     warnings.push(
@@ -878,6 +1066,11 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   if (id.appAutoPrunedWithoutMember) {
     warnings.push(
       'APP_AUTO_PRUNED_WITHOUT_MEMBER: 未显式指定 --app 且所选扩展不含 member，已自动将 appVariant 收敛为 none 并移除 ateng-solid-app',
+    );
+  }
+  if (id.desktopAutoPrunedForLegacySchema) {
+    warnings.push(
+      'DESKTOP_PRUNED_FOR_LEGACY_SCHEMA: 检测到旧版清单 (schemaVersion <= 1.4) 且未显式指定 desktopVariant，已自动将 desktopVariant 收敛为 none 并移除 ateng-solid-desktop',
     );
   }
   if (id.mode === 'full' && id.prunedExtensionSpecs.length > 0) {
@@ -906,6 +1099,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     context.adminWebVbenDir,
     context.mpDir,
     context.appDir,
+    context.desktopDir,
   ].filter(Boolean);
   const gitCheck = checkGitClean(repoDirs, id.options.force);
   if (!gitCheck.clean) {
@@ -935,6 +1129,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       adminWebVbenDir: context.adminWebVbenDir,
       mpDir: context.mpDir,
       appDir: context.appDir,
+      desktopDir: context.desktopDir,
     },
     id.options.allowPrerelease,
     {
@@ -942,6 +1137,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       adminWebVariant: id.adminWebVariant,
       mpVariant: id.mpVariant,
       appVariant: id.appVariant,
+      desktopVariant: id.desktopVariant,
       prunedServerModules:
         id.mode === 'full' ? id.prunedExtensionSpecs.flatMap(spec => spec.server?.mavenModules || []) : [],
     },
@@ -982,12 +1178,14 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     adminWebVbenDir: context.adminWebVbenDir,
     mpDir: context.mpDir,
     appDir: context.appDir,
+    desktopDir: context.desktopDir,
     keepServer: id.keepServer && Boolean(context.serverDir),
     keepCloud: id.keepCloud,
     keepAdminWeb: id.keepAdminWeb && Boolean(context.adminWebDir),
     keepAdminWebVben: id.keepAdminWebVben && Boolean(context.adminWebVbenDir),
     keepMp: id.keepMp && Boolean(context.mpDir),
     keepApp: id.keepApp && Boolean(context.appDir),
+    keepDesktop: id.keepDesktop && Boolean(context.desktopDir),
     prunedExtensionSpecs: id.mode === 'full' ? id.prunedExtensionSpecs : [],
     prunedSharedAssets: id.mode === 'full' ? id.prunedSharedAssets : [],
   });
@@ -995,7 +1193,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   const ops = new OpRecorder(context.rootDir, flags.dryRun);
 
   logInfo(
-    `开始${flags.dryRun ? '演练 (dry-run)' : '执行'} [${id.mode} / ${id.topology} / ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant}] -> ${id.projectSlug}`,
+    `开始${flags.dryRun ? '演练 (dry-run)' : '执行'} [${id.mode} / ${id.topology} / ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant}] -> ${id.projectSlug}`,
     flags.json,
   );
   if (context.serverDir && id.keepServer) {
@@ -1018,6 +1216,11 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     const { customizeApp } = await import('./adapters/app.mjs');
     customizeApp(context.appDir, id, ops, warnings);
   }
+  let desktopResult = { pnpmLockRemoved: false, sourceLogoRelPath: '' };
+  if (context.desktopDir && id.keepDesktop) {
+    const { customizeDesktop } = await import('./adapters/desktop.mjs');
+    desktopResult = customizeDesktop(context.desktopDir, id, ops, warnings) || desktopResult;
+  }
   if (context.mode === 'workspace') {
     const { customizeRootAndTopology } = await import('./adapters/root.mjs');
     customizeRootAndTopology(context, id, ops, warnings);
@@ -1027,10 +1230,14 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   let foundationCheck = { ok: true, diffs: [] };
   let residualHits = [];
   if (!flags.dryRun) {
-    const { finalServerDir, finalAdminWebDir, finalAdminWebVbenDir, finalMpDir, finalAppDir } = resolveFinalDirs(
-      context,
-      id,
-    );
+    const {
+      finalServerDir,
+      finalAdminWebDir,
+      finalAdminWebVbenDir,
+      finalMpDir,
+      finalAppDir,
+      finalDesktopDir,
+    } = resolveFinalDirs(context, id);
     const finalScanDirs = [context.rootDir];
 
     const afterSnapshot = captureFoundationSnapshot({
@@ -1039,12 +1246,14 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       adminWebVbenDir: finalAdminWebVbenDir,
       mpDir: finalMpDir,
       appDir: finalAppDir,
+      desktopDir: finalDesktopDir,
       keepServer: id.keepServer && Boolean(finalServerDir),
       keepCloud: id.keepCloud,
       keepAdminWeb: id.keepAdminWeb && Boolean(finalAdminWebDir),
       keepAdminWebVben: id.keepAdminWebVben && Boolean(finalAdminWebVbenDir),
       keepMp: id.keepMp && Boolean(finalMpDir),
       keepApp: id.keepApp && Boolean(finalAppDir),
+      keepDesktop: id.keepDesktop && Boolean(finalDesktopDir),
     });
     foundationCheck = verifyFoundationIntegrity(beforeSnapshot, afterSnapshot);
     residualHits = scanResiduals(finalScanDirs, id, { keepCustomizer: id.options.keepCustomizer });
@@ -1064,6 +1273,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
             finalAdminWebVbenDir: id.keepAdminWebVben ? context.adminWebVbenDir : '',
             finalMpDir: id.keepMp ? context.mpDir : '',
             finalAppDir: id.keepApp ? context.appDir : '',
+            finalDesktopDir: id.keepDesktop ? context.desktopDir : '',
           }
         : resolveFinalDirs(context, id);
 
@@ -1086,6 +1296,9 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
         if (resolved.finalAppDir) {
           applyGitAction(resolved.finalAppDir, id.appRepoName, id, ops, warnings);
         }
+        if (resolved.finalDesktopDir) {
+          applyGitAction(resolved.finalDesktopDir, id.desktopRepoName, id, ops, warnings);
+        }
       }
     } else if (context.mode === 'single-server' && id.mode === 'full') {
       applyGitAction(context.serverDir, id.serverRepoName, id, ops, warnings);
@@ -1097,6 +1310,8 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       applyGitAction(context.mpDir, id.mpRepoName, id, ops, warnings);
     } else if (context.mode === 'single-app' && id.mode === 'full') {
       applyGitAction(context.appDir, id.appRepoName, id, ops, warnings);
+    } else if (context.mode === 'single-desktop' && id.mode === 'full') {
+      applyGitAction(context.desktopDir, id.desktopRepoName, id, ops, warnings);
     }
   }
 
@@ -1107,6 +1322,8 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     adminWebVbenPassed: null,
     mpPassed: null,
     appPassed: null,
+    desktopPassed: null,
+    desktopRustPassed: null,
     errors: [],
   };
   if (!flags.dryRun && id.options.verify && foundationCheck.ok && residualHits.length === 0) {
@@ -1141,6 +1358,26 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
         `重建原生 App 锁文件并执行四步离线门禁: cd ${context.mode === 'workspace' ? id.appRepoName : '.'} && flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze --fatal-infos && flutter test --exclude-tags live-backend`,
       );
     }
+    if (id.keepDesktop && context.desktopDir) {
+      const desktopTargetDir = context.mode === 'workspace' ? id.desktopRepoName : '.';
+      nextSteps.push(
+        `运行桌面端八步离线门禁: cd ${desktopTargetDir} && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune && cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml`,
+      );
+    }
+  }
+  if (id.keepDesktop && context.desktopDir && !flags.dryRun) {
+    const desktopTargetDir = context.mode === 'workspace' ? id.desktopRepoName : '.';
+    if (desktopResult.pnpmLockRemoved) {
+      nextSteps.push(`桌面端裁剪独占 npm 依赖后已清理过期锁文件，请执行重建: cd ${desktopTargetDir} && pnpm install`);
+    }
+    if (desktopResult.sourceLogoRelPath) {
+      nextSteps.push(
+        `已预置品牌源图 ${desktopResult.sourceLogoRelPath}，请运行官方图标命令生成跨平台原生多分辨率图标: cd ${desktopTargetDir} && pnpm tauri icon ${desktopResult.sourceLogoRelPath}`,
+      );
+    }
+    nextSteps.push(
+      '桌面端发布前请按需配置本地忽略的 .env.local 与 src-tauri/tauri.local.conf.json，并在 CI 配置签名与更新公钥密钥',
+    );
   }
   if (id.keepApp && context.appDir && !flags.dryRun) {
     nextSteps.push(
@@ -1155,7 +1392,9 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       verifyReport.adminWebPassed !== false &&
       verifyReport.adminWebVbenPassed !== false &&
       verifyReport.mpPassed !== false &&
-      verifyReport.appPassed !== false);
+      verifyReport.appPassed !== false &&
+      verifyReport.desktopPassed !== false &&
+      verifyReport.desktopRustPassed !== false);
   const ok = guardPassed && verifyPassed;
 
   const report = {
@@ -1169,6 +1408,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       adminWebVariant: id.adminWebVariant,
       mpVariant: id.mpVariant,
       appVariant: id.appVariant,
+      desktopVariant: id.desktopVariant,
       keepE2e: id.keepE2e,
       extensionsSpec: id.extensionsSpec,
       selectedExtensions: id.selectedExtensions,
@@ -1191,6 +1431,12 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       appAndroidId: id.appAndroidId,
       appIosBundleId: id.appIosBundleId,
       appUrlScheme: id.appUrlScheme,
+      desktopRepoName: id.desktopRepoName,
+      desktopProductName: id.desktopProductName,
+      desktopIdentifier: id.desktopIdentifier,
+      desktopRustLib: id.desktopRustLib,
+      desktopUrlScheme: id.desktopUrlScheme,
+      desktopStoragePrefix: id.desktopStoragePrefix,
       vbenAppDir: id.vbenAppDir,
       vbenNamespace: id.vbenNamespace,
       moduleNames: id.moduleNames,
@@ -1221,7 +1467,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   } else {
     process.stdout.write(`\n=== 脚手架定制${flags.dryRun ? '演练' : '执行'}报告 ===\n`);
     process.stdout.write(
-      `项目代号: ${id.projectSlug} | 模式: ${id.mode} | 拓扑: ${id.topology} | 架构选型: ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant}\n`,
+      `项目代号: ${id.projectSlug} | 模式: ${id.mode} | 拓扑: ${id.topology} | 架构选型: ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant}\n`,
     );
     process.stdout.write(
       `变更文件数: ${report.plannedOps.fileUpdatesCount} | 重命名目录: ${report.plannedOps.dirRenames.length} | 删除目录: ${report.plannedOps.dirDeletes.length} | 删除文件: ${report.plannedOps.fileDeletes.length}\n`,
