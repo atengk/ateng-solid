@@ -50,6 +50,31 @@ export interface NoticeInboxVO {
   publishTime?: string | null;
   isRead: number;
   readTime?: string | null;
+  isHidden?: number;
+}
+
+export interface NoticeInboxSyncVO {
+  items: NoticeInboxVO[];
+  nextSincePublishTime?: string | null;
+  nextAfterNoticeId?: string | null;
+  hasMore: boolean;
+}
+
+export interface NoticeUserPrefVO {
+  dndEnabled: boolean;
+  dndStartTime?: string | null;
+  dndEndTime?: string | null;
+  mutedTypes: string[];
+  allowUrgentBreakthrough: boolean;
+  updateTime?: string | null;
+}
+
+export interface NoticeUserPrefUpdatePayload {
+  dndEnabled?: boolean | null;
+  dndStartTime?: string | null;
+  dndEndTime?: string | null;
+  mutedTypes?: string[] | null;
+  allowUrgentBreakthrough?: boolean | null;
 }
 
 export interface NoticeReceiptVO {
@@ -98,6 +123,7 @@ export interface NoticeInboxQuery {
   noticeType?: NoticeType;
   level?: NoticeLevel;
   isRead?: number;
+  sincePublishTime?: string;
 }
 
 export interface TargetDeptOption {
@@ -322,6 +348,61 @@ export class ExtNoticeApiClient {
   /** 个人隐藏（不伪造已读） */
   async hideInboxNotice(id: string): Promise<void> {
     await this.client.call<void>('PUT', `/admin/ext/notice/inbox/${encodeURIComponent(id)}/hide`);
+  }
+
+  /** 个人收件箱元组游标增量同步（按 `publish_time ASC, id ASC` 升序返回，含已隐藏条目） */
+  async syncInbox(params: {
+    sincePublishTime?: string;
+    afterNoticeId?: string | number;
+    limit?: number;
+  } = {}): Promise<NoticeInboxSyncVO> {
+    return this.client.call<NoticeInboxSyncVO>('GET', '/admin/ext/notice/inbox/sync', {
+      params,
+    });
+  }
+
+  /** 个人收件箱增量游标同步负向校验（如 `111010` 非法游标） */
+  async syncInboxExpectBizError(
+    params: {
+      sincePublishTime?: string;
+      afterNoticeId?: string | number;
+      limit?: number;
+    },
+    expectedCodes: number[],
+  ): Promise<number> {
+    const envelope = await this.client.callExpectBizError(
+      'GET',
+      '/admin/ext/notice/inbox/sync',
+      expectedCodes,
+      { params },
+    );
+    return envelope.code;
+  }
+
+  /** 查询个人通知免打扰与静音偏好 */
+  async getPreferences(): Promise<NoticeUserPrefVO> {
+    return this.client.call<NoticeUserPrefVO>('GET', '/admin/ext/notice/preferences');
+  }
+
+  /** 保存个人通知免打扰与静音偏好 */
+  async updatePreferences(payload: NoticeUserPrefUpdatePayload): Promise<NoticeUserPrefVO> {
+    return this.client.call<NoticeUserPrefVO>('PUT', '/admin/ext/notice/preferences', {
+      data: payload,
+    });
+  }
+
+  /** 保存个人通知偏好负向校验（如 `111011` 非法配置） */
+  async updatePreferencesExpectBizError(
+    payload: NoticeUserPrefUpdatePayload | Record<string, unknown>,
+    expectedCodes: number[],
+  ): Promise<number> {
+    const envelope = await this.client.callExpectBizError(
+      'PUT',
+      '/admin/ext/notice/preferences',
+      expectedCodes,
+      { data: payload },
+    );
+    return envelope.code;
   }
 
   /** 原始 HTTP 探针（核验 403 / 404 / 111005 / 111007 / 111009） */

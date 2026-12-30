@@ -32,7 +32,7 @@ import {
  */
 
 describe('ext-document pure rules and binary fixtures', () => {
-  it('declares canonical extension metadata, 3 tables, 13 menu seeds, 6 object prefixes, and 22 error codes', () => {
+  it('declares canonical extension metadata, 3 tables, 13 menu seeds, 6 object prefixes, and 25 error codes', () => {
     expect(EXT_DOCUMENT_EXTENSION_ID).toBe('document');
     expect(EXT_DOCUMENT_TABLES).toEqual(['ext_doc_template', 'ext_doc_seal', 'ext_doc_record']);
     expect(EXT_DOCUMENT_MENU_IDS).toHaveLength(13);
@@ -47,9 +47,9 @@ describe('ext-document pure rules and binary fixtures', () => {
       'doc/artifact/permanent/',
     ]);
     const codeValues = Object.values(EXT_DOCUMENT_CODES);
-    expect(codeValues).toHaveLength(22);
+    expect(codeValues).toHaveLength(25);
     expect(Math.min(...codeValues)).toBe(124001);
-    expect(Math.max(...codeValues)).toBe(124022);
+    expect(Math.max(...codeValues)).toBe(124025);
   });
 
   it('builds valid .docx, PNG, CSV, fake SVG, and multi-page PDF binary fixtures', () => {

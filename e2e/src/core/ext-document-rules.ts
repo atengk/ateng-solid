@@ -46,7 +46,7 @@ export const EXT_DOCUMENT_KEY_PREFIXES = [
 ] as const;
 
 /**
- * `ExtDocumentResultCode`（`124001 ~ 124022`）完整常量映射表。
+ * `ExtDocumentResultCode`（`124001 ~ 124025`）完整常量映射表。
  */
 export const EXT_DOCUMENT_CODES = {
   TEMPLATE_NOT_FOUND: 124001,
@@ -71,6 +71,9 @@ export const EXT_DOCUMENT_CODES = {
   RECORD_NOT_FOUND: 124020,
   RECORD_ARTIFACT_CLEANED: 124021,
   PERMANENT_ARCHIVE_FORBIDDEN: 124022,
+  PRINT_PRESET_INVALID: 124023,
+  PRINT_LIMIT_EXCEEDED: 124024,
+  PRINT_AUDIT_INVALID: 124025,
 } as const;
 
 export interface BuildDocxTemplateOptions {

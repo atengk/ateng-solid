@@ -8,6 +8,13 @@ import type { ExtCheckableMenuNode } from './extension-off-rules';
  * @since 2026-12-05
  */
 
+export const EXT_NOTICE_CODES = {
+  NOTICE_BIZ_URL_INVALID: 111005,
+  NOTICE_SSE_FORBIDDEN: 111009,
+  NOTICE_SYNC_CURSOR_INVALID: 111010,
+  NOTICE_PREFERENCE_INVALID: 111011,
+} as const;
+
 export interface SseEventFrame {
   id?: string;
   event?: string;

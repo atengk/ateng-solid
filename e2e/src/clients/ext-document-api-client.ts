@@ -57,6 +57,29 @@ export interface DocTemplateFieldSchema {
   childFields?: DocTemplateFieldSchema[] | null;
 }
 
+export type DocPaperSize = 'A4' | 'A5' | 'LETTER' | 'THERMAL_80MM';
+export type DocPrintOrientation = 'PORTRAIT' | 'LANDSCAPE';
+
+export interface DocPrintPresetDTO {
+  paperSize?: DocPaperSize | string | null;
+  orientation?: DocPrintOrientation | string | null;
+  marginTopMm?: number | null;
+  marginRightMm?: number | null;
+  marginBottomMm?: number | null;
+  marginLeftMm?: number | null;
+  defaultCopies?: number | null;
+  maxPrintCount?: number | null;
+}
+
+export interface DocPrintAuditVO {
+  recordId: string;
+  printCount: number;
+  maxPrintCount?: number | null;
+  alreadyPrintedBefore: boolean;
+  lastPrintedAt: string;
+  lastPrintedBy: string;
+}
+
 export interface DocTemplatePageItemVO {
   id: string;
   tenantId: string;
@@ -70,6 +93,7 @@ export interface DocTemplatePageItemVO {
   fileSha256: string;
   templateRevision: number;
   defaultRetentionPolicy: DocumentRetentionPolicy;
+  printPreset?: DocPrintPresetDTO | null;
   platformShared: boolean;
   isShared: boolean;
   canManage: boolean;
@@ -93,6 +117,7 @@ export interface DocTemplateOptionVO {
   templateType: DocumentTemplateType;
   templateRevision: number;
   defaultRetentionPolicy: DocumentRetentionPolicy;
+  printPreset?: DocPrintPresetDTO | null;
   isShared: boolean;
   fieldSchema: DocTemplateFieldSchema[];
 }
@@ -242,6 +267,10 @@ export interface DocRecordPageItemVO {
   durationMs: number;
   traceId?: string | null;
   createTime: string;
+  printPreset?: DocPrintPresetDTO | null;
+  printCount?: number;
+  lastPrintedAt?: string | null;
+  lastPrintedBy?: string | null;
   canPreview: boolean;
   canDownload: boolean;
   canRegovern: boolean;
@@ -270,6 +299,7 @@ export interface DocTemplateCreateInput {
   description?: string;
   defaultRetentionPolicy?: DocumentRetentionPolicy;
   platformShared?: boolean;
+  printPresetJson?: string;
 }
 
 export interface DocSealCreateInput {
@@ -396,6 +426,9 @@ export class ExtDocumentApiClient {
     if (input.platformShared !== undefined) {
       multipart.platformShared = String(input.platformShared);
     }
+    if (input.printPresetJson !== undefined) {
+      multipart.printPresetJson = input.printPresetJson;
+    }
     return multipart;
   }
 
@@ -465,6 +498,7 @@ export class ExtDocumentApiClient {
       description?: string | null;
       defaultRetentionPolicy?: DocumentRetentionPolicy;
       platformShared?: boolean;
+      printPreset?: DocPrintPresetDTO | null;
       fieldSchema?: DocTemplateFieldSchema[];
       version?: number;
     },
@@ -957,6 +991,36 @@ export class ExtDocumentApiClient {
       'GET',
       `${ADMIN_DOC_BASE}/records/${encodeURIComponent(id)}/download-url`,
       expectedCodes,
+    );
+  }
+
+  /**
+   * 上报文档本机打印审计回执并校验原子打印次数硬上限（`POST /admin/ext/document/records/{id}/print-audit`）。
+   */
+  async printAudit(
+    id: string,
+    payload: { copies?: number; printerName?: string } = {},
+  ): Promise<DocPrintAuditVO> {
+    return this.client.call<DocPrintAuditVO>(
+      'POST',
+      `${ADMIN_DOC_BASE}/records/${encodeURIComponent(id)}/print-audit`,
+      { data: payload },
+    );
+  }
+
+  /**
+   * 上报打印审计回执并断言命中预期业务错误码（如 `124024` 原子超限 / `124025` 非法参数 / `124020` 越权）。
+   */
+  async printAuditExpectError(
+    id: string,
+    payload: { copies?: number; printerName?: string },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'POST',
+      `${ADMIN_DOC_BASE}/records/${encodeURIComponent(id)}/print-audit`,
+      expectedCodes,
+      { data: payload },
     );
   }
 }

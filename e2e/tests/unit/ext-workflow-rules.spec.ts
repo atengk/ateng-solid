@@ -24,15 +24,15 @@ import {
  */
 
 describe('ext-workflow pure E2E rules & fixture builders', () => {
-  it('locks 25 module error codes (120001~120025), EMPTY_ASSIGNEE_FAIL_FAST (65018), 7 menu seeds and 8 Flyway tables', () => {
+  it('locks 29 module error codes (120001~120029), EMPTY_ASSIGNEE_FAIL_FAST (65018), 7 menu seeds and 9 Flyway tables', () => {
     const codeValues = Object.values(EXT_WORKFLOW_CODES);
-    expect(codeValues).toHaveLength(26);
-    expect(new Set(codeValues).size).toBe(26);
+    expect(codeValues).toHaveLength(30);
+    expect(new Set(codeValues).size).toBe(30);
     expect(EXT_WORKFLOW_CODES.EMPTY_ASSIGNEE_FAIL_FAST).toBe(65018);
     const moduleCodes = codeValues.filter((c) => c !== EXT_WORKFLOW_CODES.EMPTY_ASSIGNEE_FAIL_FAST);
-    expect(moduleCodes).toHaveLength(25);
+    expect(moduleCodes).toHaveLength(29);
     expect(Math.min(...moduleCodes)).toBe(120001);
-    expect(Math.max(...moduleCodes)).toBe(120025);
+    expect(Math.max(...moduleCodes)).toBe(120029);
     expect(EXT_WORKFLOW_MENU_IDS).toEqual([
       '59000',
       '59100',
@@ -42,7 +42,7 @@ describe('ext-workflow pure E2E rules & fixture builders', () => {
       '59400',
       '59401',
     ]);
-    expect(EXT_WORKFLOW_TABLES).toHaveLength(8);
+    expect(EXT_WORKFLOW_TABLES).toHaveLength(9);
     expect(CANONICAL_WIDGET_TYPES.size).toBe(17);
     expect(EXT_WORKFLOW_PRESET_KEYS.EXPENSE_CLAIM).toBe('preset_expense_claim');
     expect(EXT_WORKFLOW_SERVICE_HANDLER_KEY).toBe('workflow_amount_risk_tag');

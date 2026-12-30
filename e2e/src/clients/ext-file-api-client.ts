@@ -12,6 +12,21 @@ import { assertTestPrefix } from '../core/guards';
 
 export type ExtFileCategory = 'IMAGE' | 'DOCUMENT' | 'TEXT' | 'ARCHIVE' | 'OTHER';
 export type ExtFileUploadMode = 'PRESIGNED_SINGLE' | 'PRESIGNED_MULTIPART' | 'SERVER_PROXY';
+export type ExtFileBizScope = 'LEDGER' | 'PERSONAL_DROP';
+export type ExtFileShareStatus = 'ACTIVE' | 'REVOKED';
+
+export const EXT_FILE_DESKTOP_CODES = {
+  FILE_NOT_FOUND: 110001,
+  UPLOAD_SESSION_INVALID: 110004,
+  UPLOAD_CONFIRM_FAILED: 110006,
+  FILE_SHARE_NOT_FOUND: 110010,
+  FILE_SHARE_EXPIRED_OR_REVOKED: 110011,
+  FILE_SHARE_DOWNLOAD_LIMIT_EXCEEDED: 110012,
+  FILE_SHARE_EXTRACT_CODE_INVALID: 110013,
+  FILE_SHARE_LOCKED: 110014,
+  FILE_SHARE_PARAM_INVALID: 110015,
+  FILE_PERSONAL_ACCESS_DENIED: 110016,
+} as const;
 
 export interface ExtFilePageQuery {
   current?: number;
@@ -42,6 +57,8 @@ export interface ExtFileVO {
   bizType?: string | null;
   bizId?: string | null;
   remark?: string | null;
+  contentSha256?: string | null;
+  bizScope?: ExtFileBizScope;
   createTime: string;
 }
 
@@ -71,6 +88,7 @@ export interface FileUploadInitInput {
   bizType?: string;
   bizId?: string;
   remark?: string;
+  contentSha256?: string;
 }
 
 export interface FileUploadPartUrlVO {
@@ -89,6 +107,76 @@ export interface FileUploadInitVO {
   uploadUrl?: string | null;
   uploadHeaders?: Record<string, string>;
   partUrls?: FileUploadPartUrlVO[];
+  instantUploaded?: boolean;
+  file?: ExtFileVO | null;
+  bizScope?: ExtFileBizScope;
+}
+
+export interface FileUploadSessionVO {
+  uploadToken: string;
+  uploadMode: ExtFileUploadMode;
+  bizScope?: ExtFileBizScope;
+  objectKey: string;
+  originalName: string;
+  fileSize: number;
+  partSize: number;
+  totalParts: number;
+  uploadedParts: number[];
+  uploadUrl?: string | null;
+  uploadHeaders?: Record<string, string>;
+  remainingPartUrls?: FileUploadPartUrlVO[];
+  expireAt: string;
+}
+
+export interface FileShareCreateInput {
+  fileId: string;
+  expireDays?: number;
+  expireTime?: string;
+  permanent?: boolean;
+  extractCode?: string;
+  maxDownloads?: number;
+}
+
+export interface FileShareVO {
+  id: string;
+  fileId: string;
+  originalName: string;
+  fileSize: number;
+  fileExt: string;
+  bizScope?: ExtFileBizScope;
+  fileDeleted?: boolean;
+  shareCode: string;
+  hasExtractCode: boolean;
+  extractCode?: string | null;
+  expireTime?: string | null;
+  maxDownloads?: number | null;
+  downloadCount: number;
+  status: ExtFileShareStatus;
+  revokedTime?: string | null;
+  creatorUserId?: string;
+  creatorUserName?: string;
+  createTime: string;
+}
+
+export interface FileSharePublicMetaVO {
+  shareCode: string;
+  originalName: string;
+  fileSize: number;
+  fileExt: string;
+  hasExtractCode: boolean;
+  expireTime?: string | null;
+  maxDownloads?: number | null;
+  remainingDownloads?: number | null;
+  available: boolean;
+}
+
+export interface FileShareAccessVO {
+  shareCode: string;
+  originalName: string;
+  fileSize: number;
+  downloadUrl: string;
+  expireAt: string;
+  remainingDownloads?: number | null;
 }
 
 export interface FileUploadPartVO {
@@ -216,8 +304,33 @@ export class ExtFileApiClient {
         ...(input.bizType ? { bizType: input.bizType } : {}),
         ...(input.bizId ? { bizId: input.bizId } : {}),
         ...(input.remark ? { remark: input.remark } : {}),
+        ...(input.contentSha256 ? { contentSha256: input.contentSha256 } : {}),
       },
     });
+  }
+
+  /**
+   * 查询后台台账上传会话进度并按剩余 TTL 续签分片 URL（绝不延长原过期时间）。
+   */
+  async getUploadSession(uploadToken: string): Promise<FileUploadSessionVO> {
+    return this.client.call<FileUploadSessionVO>(
+      'GET',
+      `/admin/ext/file/upload/session/${encodeURIComponent(uploadToken)}`,
+    );
+  }
+
+  /**
+   * 后台上传会话查询负向校验（如跨视角/跨人 `110004`）。
+   */
+  async getUploadSessionExpectError(
+    uploadToken: string,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'GET',
+      `/admin/ext/file/upload/session/${encodeURIComponent(uploadToken)}`,
+      expectedCodes,
+    );
   }
 
   /**
@@ -489,5 +602,318 @@ export class ExtFileApiClient {
     });
     const envelope = (await resp.json()) as ResultEnvelope<unknown>;
     return { status: resp.status(), envelope };
+  }
+
+  // ==================== 个人快传空间 (/admin/ext/file/my/**) ====================
+
+  async pageMyFiles(
+    query: { current?: number; size?: number; originalName?: string; bizScope?: ExtFileBizScope } = {},
+  ): Promise<PageResult<ExtFileVO>> {
+    return this.client.call<PageResult<ExtFileVO>>('GET', '/admin/ext/file/my/page', {
+      params: { current: 1, size: 20, ...query },
+    });
+  }
+
+  async getMyAccessUrl(
+    id: string,
+    disposition: 'attachment' | 'inline' = 'attachment',
+  ): Promise<FileAccessUrlVO> {
+    return this.client.call<FileAccessUrlVO>(
+      'GET',
+      `/admin/ext/file/my/${encodeURIComponent(id)}/access-url`,
+      { params: { disposition } },
+    );
+  }
+
+  async getMyAccessUrlExpectError(
+    id: string,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'GET',
+      `/admin/ext/file/my/${encodeURIComponent(id)}/access-url`,
+      expectedCodes,
+    );
+  }
+
+  async deleteMyFiles(ids: string | readonly string[]): Promise<void> {
+    const idList = Array.isArray(ids) ? ids : [ids];
+    if (idList.length === 0) {
+      return;
+    }
+    const pathIds = idList.map((item) => encodeURIComponent(item)).join(',');
+    await this.client.call<void>('DELETE', `/admin/ext/file/my/${pathIds}`);
+  }
+
+  async deleteMyFilesExpectError(
+    ids: string | readonly string[],
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    const idList = Array.isArray(ids) ? ids : [ids];
+    const pathIds = idList.map((item) => encodeURIComponent(item)).join(',');
+    return this.client.callExpectBizError('DELETE', `/admin/ext/file/my/${pathIds}`, expectedCodes);
+  }
+
+  async initMyUpload(input: FileUploadInitInput): Promise<FileUploadInitVO> {
+    assertTestPrefix(input.originalName);
+    return this.client.call<FileUploadInitVO>('POST', '/admin/ext/file/my/upload/init', {
+      data: {
+        originalName: input.originalName,
+        fileSize: input.fileSize,
+        ...(input.contentType ? { contentType: input.contentType } : {}),
+        ...(input.accessLevel ? { accessLevel: input.accessLevel } : {}),
+        ...(input.bizType ? { bizType: input.bizType } : {}),
+        ...(input.bizId ? { bizId: input.bizId } : {}),
+        ...(input.remark ? { remark: input.remark } : {}),
+        ...(input.contentSha256 ? { contentSha256: input.contentSha256 } : {}),
+      },
+    });
+  }
+
+  async uploadMyProxyPart(
+    uploadToken: string,
+    partNumber: number,
+    chunk: Buffer,
+    auth: RawAuthContext,
+  ): Promise<FileUploadPartVO> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/octet-stream',
+      'satoken-admin': auth.token,
+    };
+    if (auth.tenantId !== undefined) {
+      headers['X-Tenant-Id'] = auth.tenantId;
+    }
+    const resp = await this.request.fetch(
+      `${this.cleanBaseUrl}/admin/ext/file/my/upload/proxy/${encodeURIComponent(uploadToken)}/${partNumber}`,
+      {
+        method: 'PUT',
+        headers,
+        data: chunk,
+        timeout: HTTP_TIMEOUT_MS,
+      },
+    );
+    if (resp.status() !== 200) {
+      throw new Error(`个人快传分片代理 HTTP 状态异常: ${resp.status()}`);
+    }
+    const envelope = (await resp.json()) as ResultEnvelope<FileUploadPartVO>;
+    if (envelope.code !== 200) {
+      throw new Error(`个人快传分片代理业务失败 (${envelope.code}): ${envelope.msg}`);
+    }
+    return envelope.data;
+  }
+
+  async getMyUploadSession(uploadToken: string): Promise<FileUploadSessionVO> {
+    return this.client.call<FileUploadSessionVO>(
+      'GET',
+      `/admin/ext/file/my/upload/session/${encodeURIComponent(uploadToken)}`,
+    );
+  }
+
+  async getMyUploadSessionExpectError(
+    uploadToken: string,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'GET',
+      `/admin/ext/file/my/upload/session/${encodeURIComponent(uploadToken)}`,
+      expectedCodes,
+    );
+  }
+
+  async confirmMyUpload(uploadToken: string): Promise<ExtFileVO> {
+    return this.client.call<ExtFileVO>('POST', '/admin/ext/file/my/upload/confirm', {
+      data: { uploadToken },
+    });
+  }
+
+  async abortMyUpload(uploadToken: string): Promise<void> {
+    await this.client.call<void>('POST', '/admin/ext/file/my/upload/abort', {
+      data: { uploadToken },
+    });
+  }
+
+  /**
+   * 完成个人空间 `/admin/ext/file/my/upload/**` 完整上传闭环（支持秒传直出、三模路由与可选首片后暂停查询会话）。
+   */
+  async uploadMyFileComplete(input: {
+    fileName: string;
+    contentType: string;
+    bytes: Buffer;
+    accessLevel?: ExtFileAccessLevel;
+    contentSha256?: string;
+    remark?: string;
+    auth: RawAuthContext;
+    onAfterFirstPart?: (init: FileUploadInitVO) => Promise<void>;
+  }): Promise<{ init: FileUploadInitVO; file: ExtFileVO }> {
+    const init = await this.initMyUpload({
+      originalName: input.fileName,
+      fileSize: input.bytes.byteLength,
+      contentType: input.contentType,
+      accessLevel: input.accessLevel,
+      contentSha256: input.contentSha256,
+      remark: input.remark,
+    });
+    if (init.instantUploaded && init.file) {
+      return { init, file: init.file };
+    }
+
+    const numericPartSize = Number(init.partSize);
+    const numericTotalParts = Math.max(1, Number(init.totalParts) || 1);
+    const partSize =
+      Number.isFinite(numericPartSize) && numericPartSize > 0
+        ? numericPartSize
+        : input.bytes.byteLength;
+
+    if (init.uploadMode === 'SERVER_PROXY') {
+      for (let partNumber = 1; partNumber <= numericTotalParts; partNumber += 1) {
+        const start = (partNumber - 1) * partSize;
+        const end = Math.min(input.bytes.byteLength, start + partSize);
+        await this.uploadMyProxyPart(
+          init.uploadToken,
+          partNumber,
+          input.bytes.subarray(start, end),
+          input.auth,
+        );
+        if (partNumber === 1 && input.onAfterFirstPart) {
+          await input.onAfterFirstPart(init);
+        }
+      }
+    } else if (init.uploadMode === 'PRESIGNED_SINGLE') {
+      if (!init.uploadUrl) {
+        throw new Error('个人快传 PRESIGNED_SINGLE 缺少 uploadUrl');
+      }
+      await this.uploadPresignedPut(init.uploadUrl, input.bytes, init.uploadHeaders);
+      if (input.onAfterFirstPart) {
+        await input.onAfterFirstPart(init);
+      }
+    } else if (init.uploadMode === 'PRESIGNED_MULTIPART') {
+      const partUrls = init.partUrls ?? [];
+      for (let i = 0; i < partUrls.length; i += 1) {
+        const part = partUrls[i]!;
+        const start = (part.partNumber - 1) * partSize;
+        const end = Math.min(input.bytes.byteLength, start + partSize);
+        await this.uploadPresignedPut(
+          part.uploadUrl,
+          input.bytes.subarray(start, end),
+          part.headers,
+        );
+        if (i === 0 && input.onAfterFirstPart) {
+          await input.onAfterFirstPart(init);
+        }
+      }
+    }
+
+    const file = await this.confirmMyUpload(init.uploadToken);
+    return { init, file };
+  }
+
+  async createMyShare(input: FileShareCreateInput): Promise<FileShareVO> {
+    return this.client.call<FileShareVO>('POST', '/admin/ext/file/my/shares', { data: input });
+  }
+
+  async createMyShareExpectError(
+    input: FileShareCreateInput,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError('POST', '/admin/ext/file/my/shares', expectedCodes, {
+      data: input,
+    });
+  }
+
+  async pageMyShares(
+    query: { current?: number; size?: number; status?: string; shareCode?: string } = {},
+  ): Promise<PageResult<FileShareVO>> {
+    return this.client.call<PageResult<FileShareVO>>('GET', '/admin/ext/file/my/shares/page', {
+      params: { current: 1, size: 20, ...query },
+    });
+  }
+
+  async revokeMyShare(id: string): Promise<void> {
+    await this.client.call<void>(
+      'PUT',
+      `/admin/ext/file/my/shares/${encodeURIComponent(id)}/revoke`,
+    );
+  }
+
+  // ==================== 管理端外链分享治理 (/admin/ext/file/shares/**) ====================
+
+  async createShare(input: FileShareCreateInput): Promise<FileShareVO> {
+    return this.client.call<FileShareVO>('POST', '/admin/ext/file/shares', { data: input });
+  }
+
+  async createShareExpectError(
+    input: FileShareCreateInput,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError('POST', '/admin/ext/file/shares', expectedCodes, {
+      data: input,
+    });
+  }
+
+  async pageShares(
+    query: {
+      current?: number;
+      size?: number;
+      status?: string;
+      originalName?: string;
+      shareCode?: string;
+      fileId?: string;
+    } = {},
+  ): Promise<PageResult<FileShareVO>> {
+    return this.client.call<PageResult<FileShareVO>>('GET', '/admin/ext/file/shares/page', {
+      params: { current: 1, size: 20, ...query },
+    });
+  }
+
+  async revokeShare(id: string): Promise<void> {
+    await this.client.call<void>(
+      'PUT',
+      `/admin/ext/file/shares/${encodeURIComponent(id)}/revoke`,
+    );
+  }
+
+  // ==================== 公开匿名外链两步提取 (/public/ext/file/share/**) ====================
+
+  async getPublicShareMeta(shareCode: string): Promise<FileSharePublicMetaVO> {
+    return this.client.call<FileSharePublicMetaVO>(
+      'GET',
+      `/public/ext/file/share/${encodeURIComponent(shareCode)}`,
+    );
+  }
+
+  async getPublicShareMetaExpectError(
+    shareCode: string,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'GET',
+      `/public/ext/file/share/${encodeURIComponent(shareCode)}`,
+      expectedCodes,
+    );
+  }
+
+  async accessPublicShare(shareCode: string, extractCode?: string): Promise<FileShareAccessVO> {
+    return this.client.call<FileShareAccessVO>(
+      'POST',
+      `/public/ext/file/share/${encodeURIComponent(shareCode)}/access`,
+      {
+        data: extractCode !== undefined ? { extractCode } : {},
+      },
+    );
+  }
+
+  async accessPublicShareExpectError(
+    shareCode: string,
+    expectedCodes: number[],
+    extractCode?: string,
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'POST',
+      `/public/ext/file/share/${encodeURIComponent(shareCode)}/access`,
+      expectedCodes,
+      {
+        data: extractCode !== undefined ? { extractCode } : {},
+      },
+    );
   }
 }

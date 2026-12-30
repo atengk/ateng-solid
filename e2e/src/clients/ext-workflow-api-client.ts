@@ -120,6 +120,36 @@ export interface WorkflowTaskVO {
   assigneeName?: string | null;
   assigneeInactive: boolean;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED' | 'CANCELLED';
+  quickApproveAllowed?: boolean;
+}
+
+export interface WorkflowBatchApproveItemVO {
+  taskId: string;
+  instanceId?: string | null;
+  success: boolean;
+  code: number;
+  message: string;
+  instanceStatus?: string | null;
+}
+
+export interface WorkflowBatchApproveResultVO {
+  totalCount: number;
+  successCount: number;
+  failCount: number;
+  items: WorkflowBatchApproveItemVO[];
+}
+
+export interface WorkflowApprovalPhraseVO {
+  id: string;
+  content: string;
+  sort: number;
+  createTime?: string;
+  updateTime?: string;
+}
+
+export interface WorkflowApprovalPhraseListVO {
+  builtInPhrases: string[];
+  customPhrases: WorkflowApprovalPhraseVO[];
 }
 
 export interface WorkflowTaskHistoryVO {
@@ -512,6 +542,92 @@ export class ExtWorkflowApiClient {
 
   async markCcReadBatch(ccIds: string[]): Promise<number> {
     return this.client.call<number>('PUT', `${WORKFLOW_BASE}/cc/read-batch`, { data: { ccIds } });
+  }
+
+  // ---------- 桌面协同快捷批量同意与个人常用审批语（5 端点） ----------
+
+  async batchApproveTasks(input: {
+    taskIds: string[];
+    comment?: string;
+  }): Promise<WorkflowBatchApproveResultVO> {
+    return this.client.call<WorkflowBatchApproveResultVO>(
+      'POST',
+      `${WORKFLOW_BASE}/tasks/batch-approve`,
+      { data: input },
+    );
+  }
+
+  async batchApproveTasksExpectError(
+    input: { taskIds: string[]; comment?: string },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'POST',
+      `${WORKFLOW_BASE}/tasks/batch-approve`,
+      expectedCodes,
+      { data: input },
+    );
+  }
+
+  async listApprovalPhrases(): Promise<WorkflowApprovalPhraseListVO> {
+    return this.client.call<WorkflowApprovalPhraseListVO>('GET', `${WORKFLOW_BASE}/phrases`);
+  }
+
+  async createApprovalPhrase(input: {
+    content: string;
+    sort?: number;
+  }): Promise<WorkflowApprovalPhraseVO> {
+    return this.client.call<WorkflowApprovalPhraseVO>('POST', `${WORKFLOW_BASE}/phrases`, {
+      data: input,
+    });
+  }
+
+  async createApprovalPhraseExpectError(
+    input: { content: string; sort?: number },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError('POST', `${WORKFLOW_BASE}/phrases`, expectedCodes, {
+      data: input,
+    });
+  }
+
+  async updateApprovalPhrase(
+    id: string,
+    input: { content: string; sort?: number },
+  ): Promise<WorkflowApprovalPhraseVO> {
+    return this.client.call<WorkflowApprovalPhraseVO>(
+      'PUT',
+      `${WORKFLOW_BASE}/phrases/${encodeURIComponent(id)}`,
+      { data: input },
+    );
+  }
+
+  async updateApprovalPhraseExpectError(
+    id: string,
+    input: { content: string; sort?: number },
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'PUT',
+      `${WORKFLOW_BASE}/phrases/${encodeURIComponent(id)}`,
+      expectedCodes,
+      { data: input },
+    );
+  }
+
+  async deleteApprovalPhrase(id: string): Promise<void> {
+    await this.client.call<void>('DELETE', `${WORKFLOW_BASE}/phrases/${encodeURIComponent(id)}`);
+  }
+
+  async deleteApprovalPhraseExpectError(
+    id: string,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.client.callExpectBizError(
+      'DELETE',
+      `${WORKFLOW_BASE}/phrases/${encodeURIComponent(id)}`,
+      expectedCodes,
+    );
   }
 
   // ---------- 实例监控与特权干预（4 端点） ----------

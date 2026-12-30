@@ -36,6 +36,10 @@ export const EXT_WORKFLOW_CODES = {
   REPORT_LINE_DEPTH_EXCEEDED: 120023,
   TASK_OPERATOR_NOT_MATCH: 120024,
   UPLOAD_SESSION_UNAVAILABLE: 120025,
+  BATCH_APPROVE_REQUIRED_FIELD_MISSING: 120026,
+  BATCH_APPROVE_LIMIT_EXCEEDED: 120027,
+  APPROVAL_PHRASE_NOT_FOUND: 120028,
+  APPROVAL_PHRASE_LIMIT_EXCEEDED: 120029,
   /** 对齐底座 EmptyAssigneePolicy.FAIL_FAST 空审批人快速失败异常码（ADR-0023） */
   EMPTY_ASSIGNEE_FAIL_FAST: 65018,
 } as const;
@@ -68,6 +72,7 @@ export const EXT_WORKFLOW_TABLES = [
   'ext_wf_task_history',
   'ext_wf_cc_record',
   'ext_wf_attachment',
+  'ext_wf_approval_phrase',
 ] as const;
 
 export const EXT_WORKFLOW_PRESET_KEYS = {

@@ -296,6 +296,73 @@ export class SolidApiClient {
   }
 
   /**
+   * 使用自定义授权模式（如 `mfa` 二阶段认证）直接登录。
+   */
+  async loginWithGrant(input: {
+    grantType: string;
+    tenantCode?: string;
+    extras: Record<string, unknown>;
+    headers?: Record<string, string>;
+  }): Promise<AdminLoginResponse> {
+    return this.call<AdminLoginResponse>('POST', '/admin/auth/login', {
+      data: {
+        grantType: input.grantType,
+        ...(input.tenantCode ? { tenantCode: input.tenantCode } : {}),
+        extras: input.extras,
+      },
+      headers: input.headers,
+    });
+  }
+
+  /**
+   * 查询当前登录员工在归属租户下的个人在线会话列表（当前会话置顶）。
+   */
+  async listProfileSessions(): Promise<OnlineSessionItem[]> {
+    const data = await this.call<OnlineSessionItem[]>('GET', '/admin/auth/profile/sessions');
+    return data ?? [];
+  }
+
+  /**
+   * 在个人中心下线本人另一端活跃在线会话。
+   */
+  async kickoutProfileSession(sessionId: string): Promise<void> {
+    await this.call<void>(
+      'DELETE',
+      `/admin/auth/profile/sessions/${encodeURIComponent(sessionId)}`,
+    );
+  }
+
+  /**
+   * 尝试通过个人会话自管接口下线目标会话，并断言命中预期业务错误码（如自踢 `101007`、越权 `403`）。
+   */
+  async kickoutProfileSessionExpectError(
+    sessionId: string,
+    expectedCodes: number[],
+  ): Promise<ResultEnvelope<unknown>> {
+    return this.callExpectBizError(
+      'DELETE',
+      `/admin/auth/profile/sessions/${encodeURIComponent(sessionId)}`,
+      expectedCodes,
+    );
+  }
+
+  /**
+   * 分页查询租户在线会话台账（支持按 `loginDevice` / `deviceId` 筛选）。
+   */
+  async pageOnlineSessions(params?: {
+    current?: number;
+    size?: number;
+    username?: string;
+    clientIp?: string;
+    loginDevice?: string;
+    deviceId?: string;
+  }): Promise<PageResult<OnlineSessionItem>> {
+    return this.call<PageResult<OnlineSessionItem>>('GET', '/admin/auth/online/page', {
+      params: { current: 1, size: 20, ...params },
+    });
+  }
+
+  /**
    * 采样后端 HTTP `Date` 响应头时间戳（毫秒），用于跨主机/容器时差容错的过期时间计算。
    *
    * @return 后端服务器当前 Unix 毫秒时间戳（响应头缺失时回退本地时钟）

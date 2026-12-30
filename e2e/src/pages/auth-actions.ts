@@ -386,3 +386,143 @@ export async function verifyOnlineSessionsAndKickoutThroughUi(
     records: initialRecords,
   };
 }
+
+/**
+ * 在双轨管理端 `/system/online` 按账号与 `loginDevice=DESKTOP` 筛选在线会话，
+ * 校验接口透传 `loginDevice=DESKTOP`、页面展示「桌面工作台」标签，并在展开默认隐藏的「终端指纹」列后断言目标 `deviceId` 可见。
+ *
+ * @param page    已登录具备在线会话权限的管理端页面
+ * @param variant 目标管理端形态（`admin-web` 或 `admin-web-vben`）
+ * @param options 待筛选的测试账号、预期设备指纹与可选会话句柄
+ * @return 筛选后命中的桌面在线会话记录
+ */
+export async function verifyOnlineSessionDeviceFilterThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  options: {
+    username: string;
+    expectedDeviceId: string;
+    expectedSessionId?: string;
+    rawTokensToCheck?: string[];
+  },
+): Promise<OnlineSessionItem> {
+  // 1. 导航至 /system/online 等待首屏会话列表加载完毕
+  const initPagePromise = page.waitForResponse(
+    (resp) => resp.url().includes('/admin/auth/online/page') && resp.request().method() === 'GET',
+  );
+  await navigateMenuOrUrl(page, '在线会话', '/system/online');
+  expect((await initPagePromise).status()).toBe(200);
+  await expect(page.getByTestId('online-session-page')).toBeVisible({ timeout: 15_000 });
+
+  // 2. 填入测试账号并从登录终端下拉框选择「桌面工作台」（value = DESKTOP）
+  await fillTestIdInput(page, 'online-query-username', options.username);
+  const deviceSelect = page.getByTestId('online-query-device');
+  await expect(deviceSelect).toBeVisible();
+  await deviceSelect.click();
+  if (variant === 'admin-web') {
+    await page
+      .locator('.el-select-dropdown__item:visible')
+      .filter({ hasText: '桌面工作台' })
+      .first()
+      .click();
+  } else {
+    await page
+      .locator('.ant-select-item-option')
+      .filter({ hasText: '桌面工作台' })
+      .first()
+      .click();
+  }
+
+  // 3. 点击查询并断言 GET /admin/auth/online/page 携带 loginDevice=DESKTOP 且返回目标桌面会话与 deviceId
+  const filteredRespPromise = page.waitForResponse((resp) => {
+    if (!resp.url().includes('/admin/auth/online/page') || resp.request().method() !== 'GET') {
+      return false;
+    }
+    try {
+      const sp = new URL(resp.url()).searchParams;
+      return sp.get('loginDevice') === 'DESKTOP' && sp.get('username') === options.username;
+    } catch {
+      return false;
+    }
+  });
+  await page
+    .locator('main')
+    .getByRole('button', { name: /^(?:查\s*询|搜\s*索)$/ })
+    .first()
+    .click();
+
+  const filteredResp = await filteredRespPromise;
+  expect(filteredResp.status()).toBe(200);
+  const envelope = (await filteredResp.json()) as ResultEnvelope<PageResult<OnlineSessionItem>>;
+  expect(envelope.code, `按 DESKTOP 筛选在线会话失败: ${envelope.msg}`).toBe(200);
+
+  const records = envelope.data.records ?? [];
+  if (options.rawTokensToCheck && options.rawTokensToCheck.length > 0) {
+    assertSessionPayloadSanitized(records, options.rawTokensToCheck);
+  }
+  const matched = records.find(
+    (item) =>
+      item.username === options.username &&
+      item.loginDevice === 'DESKTOP' &&
+      item.deviceId === options.expectedDeviceId &&
+      (!options.expectedSessionId || item.sessionId === options.expectedSessionId),
+  );
+  expect(
+    matched,
+    `${variant} 在线会话按 DESKTOP 筛选应命中 ${options.username} / ${options.expectedDeviceId}`,
+  ).toBeDefined();
+
+  // 4. 校验表格可见「桌面工作台」终端标签，并展开默认隐藏的「终端指纹」列核验 deviceId 可见
+  const tableRegion = page.getByTestId('online-session-page');
+  await expect(tableRegion.getByText('桌面工作台').first()).toBeVisible({ timeout: 10_000 });
+
+  if (variant === 'admin-web') {
+    const colSettingBtn = page.locator('.at-table__tool-btn[aria-label="列设置"]').first();
+    if (await colSettingBtn.isVisible().catch(() => false)) {
+      await colSettingBtn.click();
+      const deviceIdItem = page
+        .locator('.at-table-column-setting__item')
+        .filter({ hasText: '终端指纹' })
+        .first();
+      if (await deviceIdItem.isVisible().catch(() => false)) {
+        const checkbox = deviceIdItem.locator('input[type="checkbox"]').first();
+        if (!(await checkbox.isChecked().catch(() => true))) {
+          await checkbox.click();
+        }
+        await expect(tableRegion.getByText(options.expectedDeviceId).first()).toBeVisible({
+          timeout: 10_000,
+        });
+      }
+      await page.keyboard.press('Escape').catch(() => {});
+    }
+  } else {
+    // VBen 端：通过 VxeGrid 自定义列工具按钮打开弹窗并勾选「终端指纹」列
+    const vxeCustomBtn = tableRegion
+      .locator('.vxe-custom--wrapper button, button[title*="列"], button[title*="自定义"]')
+      .first();
+    if (await vxeCustomBtn.isVisible().catch(() => false)) {
+      await vxeCustomBtn.click();
+      const optionItem = page
+        .locator('.vxe-table-custom-popup--body, .vxe-custom--option-wrapper')
+        .getByText('终端指纹')
+        .first();
+      if (await optionItem.isVisible().catch(() => false)) {
+        await optionItem.click();
+        const confirmBtn = page
+          .locator('.vxe-table-custom-popup--footer, .vxe-custom--footer')
+          .getByRole('button', { name: /确\s*定|确\s*认/ })
+          .first();
+        if (await confirmBtn.isVisible().catch(() => false)) {
+          await confirmBtn.click();
+        }
+        await expect(tableRegion.getByText(options.expectedDeviceId).first()).toBeVisible({
+          timeout: 10_000,
+        });
+      } else {
+        await page.keyboard.press('Escape').catch(() => {});
+      }
+    }
+  }
+
+  return matched!;
+}

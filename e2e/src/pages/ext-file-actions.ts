@@ -524,3 +524,93 @@ export async function verifyDirectApiBlockedWithoutAuthOrPerm(
   const raw = await api.fetchRaw('GET', '/admin/ext/file/page');
   expect([401, 403]).toContain(raw.status);
 }
+
+/**
+ * 在双轨管理端 `/ext/file` 切至「外链分享」Tab，校验目标外链展示与提取码零明文脱敏，并通过二次确认弹窗完成撤销。
+ *
+ * @param page    已登录且具备 `ext:file:share:manage` 权限的页面
+ * @param variant 目标管理端形态（`admin-web` / `admin-web-vben`）
+ * @param options 待校验与撤销的目标外链标识与明文提取码（用于断言 DOM 零泄漏）
+ * @return 无返回值
+ */
+export async function verifyFileShareTabAndRevokeThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  options: {
+    shareId: string;
+    shareCode: string;
+    originalName: string;
+    rawExtractCode?: string;
+  },
+): Promise<void> {
+  // 1. 切换至「外链分享」Tab 并等待分页接口返回
+  const sharePagePromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes('/admin/ext/file/shares/page') && resp.request().method() === 'GET',
+  );
+  const sharesTab = page.getByTestId('ext-file-tab-shares');
+  await expect(sharesTab, `${variant} 外链分享 Tab 应对授权管理员可见`).toBeVisible({
+    timeout: 15_000,
+  });
+  await sharesTab.click();
+  const sharePageResp = await sharePagePromise;
+  expect(sharePageResp.status()).toBe(200);
+  const pageEnvelope = (await sharePageResp.json()) as ResultEnvelope<
+    PageResult<{ id: string; shareCode: string; extractCode?: string | null }>
+  >;
+  expect(pageEnvelope.code, `${variant} 外链分享分页失败: ${pageEnvelope.msg}`).toBe(200);
+  for (const item of pageEnvelope.data.records ?? []) {
+    expect(item.extractCode ?? null, '后台外链分享列表接口严禁回传明文 extractCode').toBeNull();
+  }
+
+  // 2. 按短码检索精确定位目标行，避免分页干扰
+  const codeInput = await resolveInputLocator(page, 'ext-file-share-query-code');
+  await codeInput.fill(options.shareCode);
+  const filteredPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes('/admin/ext/file/shares/page') && resp.request().method() === 'GET',
+  );
+  const searchBtn = page
+    .locator('main')
+    .getByRole('button', { name: /^(?:查\s*询|搜\s*索)$/ })
+    .first();
+  if (await searchBtn.isVisible().catch(() => false)) {
+    await searchBtn.click();
+  } else {
+    await codeInput.press('Enter');
+  }
+  expect((await filteredPromise).status()).toBe(200);
+
+  // 3. 核验表格包含短码与文件名，且整个外链表格 DOM 严禁泄漏明文提取码
+  const shareTable = page.getByTestId('ext-file-share-table');
+  await expect(shareTable).toBeVisible({ timeout: 10_000 });
+  await expect(shareTable.getByText(options.shareCode).first()).toBeVisible({ timeout: 10_000 });
+  await expect(shareTable.getByText(options.originalName).first()).toBeVisible({ timeout: 10_000 });
+  if (options.rawExtractCode) {
+    const tableText = await shareTable.innerText();
+    expect(
+      tableText.includes(options.rawExtractCode),
+      `${variant} 外链分享表格不得渲染明文提取码 "${options.rawExtractCode}"`,
+    ).toBe(false);
+  }
+
+  // 4. 点击「撤销」并经二次确认弹窗提交，校验接口返回 200 且按钮转为禁用态
+  const revokeBtn = page.getByTestId(`ext-file-share-revoke-btn-${options.shareId}`).first();
+  await expect(revokeBtn).toBeVisible({ timeout: 10_000 });
+  await expect(revokeBtn).toBeEnabled();
+  await revokeBtn.click();
+
+  await expect(page.getByText('撤销外链分享确认')).toBeVisible({ timeout: 10_000 });
+  const revokeRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/file/shares/${options.shareId}/revoke`) &&
+      resp.request().method() === 'PUT',
+  );
+  await page.getByRole('button', { name: '确认撤销' }).last().click();
+
+  const revokeResp = await revokeRespPromise;
+  expect(revokeResp.status()).toBe(200);
+  const revokeEnvelope = (await revokeResp.json()) as ResultEnvelope<void>;
+  expect(revokeEnvelope.code, `${variant} 撤销外链分享失败: ${revokeEnvelope.msg}`).toBe(200);
+  await expect(revokeBtn).toBeDisabled({ timeout: 10_000 });
+}

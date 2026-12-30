@@ -3,6 +3,7 @@ import type { AdminLoginResponse } from '../clients/api-client';
 import {
   fillTestIdInput,
   navigateMenuOrUrl,
+  resolveInputLocator,
   waitForLoginConfigResponse,
   type AdminWebVariant,
 } from './admin-actions';
@@ -274,4 +275,176 @@ export async function verifyDocumentTabsAndUploadDrawersUi(
     await regovernBtn.click();
     await expect(page.getByTestId('doc-govern-workbench')).toBeVisible();
   }
+}
+
+/**
+ * 在双轨管理端 `/ext/document` 模板抽屉中展开「本机打印预设」折叠区，配置纸张规格与最大打印次数并保存，
+ * 断言 `PUT /admin/ext/document/templates/{id}` 成功落库返回对应 `printPreset`。
+ *
+ * @param page    已登录具备模板编辑权限的页面
+ * @param variant 目标管理端形态（`admin-web` / `admin-web-vben`）
+ * @param options 待编辑模板 ID、名称及目标打印预设参数
+ * @return 更新后后端返回的模板详情
+ */
+export async function configureTemplatePrintPresetThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  options: {
+    templateId: string;
+    templateCode: string;
+    paperSizeLabelRegex: RegExp;
+    maxPrintCount: number;
+  },
+): Promise<{ printPreset?: { paperSize?: string | null; maxPrintCount?: number | null } | null }> {
+  // 1. 确保停留在模板管理 Tab 并定位目标模板行
+  await page.getByTestId('ext-document-tab-templates').click();
+  const tplTable = page.getByTestId('doc-tpl-table');
+  await expect(tplTable).toBeVisible({ timeout: 15_000 });
+
+  const targetRow = tplTable.locator('tr').filter({ hasText: options.templateCode }).first();
+  await expect(targetRow, `${variant} 模板列表应命中 ${options.templateCode}`).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // 2. 点击行内「配置」(admin-web) / 「编辑」(vben) 打开模板编辑抽屉
+  const detailPromise = page
+    .waitForResponse(
+      (resp) =>
+        resp.url().includes(`/admin/ext/document/templates/${options.templateId}`) &&
+        resp.request().method() === 'GET',
+      { timeout: 10_000 },
+    )
+    .catch(() => null);
+  await targetRow.getByRole('button', { name: /^(?:配\s*置|编\s*辑)$/ }).first().click();
+  await detailPromise;
+
+  const drawer = page.getByTestId('doc-tpl-drawer');
+  await expect(drawer, `${variant} 模板编辑抽屉应打开`).toBeVisible({ timeout: 15_000 });
+
+  // 3. 展开折叠的「本机打印预设」区域并开启开关
+  const presetSection = page.getByTestId('doc-tpl-print-preset-section');
+  const isOpen = await presetSection.evaluate((el) => el.hasAttribute('open'));
+  if (!isOpen) {
+    await page.getByTestId('doc-tpl-print-preset-toggle').click();
+  }
+  await expect(page.getByTestId('doc-tpl-print-preset-body')).toBeVisible({ timeout: 10_000 });
+
+  const enableHost = page.getByTestId('doc-tpl-print-preset-enabled');
+  const alreadyChecked = await enableHost.evaluate((el) => {
+    const inner = el.matches('[role="switch"], input[type="checkbox"]')
+      ? el
+      : el.querySelector('[role="switch"], input[type="checkbox"]');
+    if (inner?.getAttribute('aria-checked') === 'true') return true;
+    if (inner instanceof HTMLInputElement && inner.checked) return true;
+    return el.classList.contains('is-checked') || el.classList.contains('ant-switch-checked');
+  });
+  if (!alreadyChecked) {
+    await enableHost.click();
+  }
+
+  // 4. 选择纸张规格并填入打印次数硬上限
+  const paperSelect = page.getByTestId('doc-tpl-print-paper-size');
+  await expect(paperSelect).toBeVisible();
+  await paperSelect.click();
+  if (variant === 'admin-web') {
+    await page
+      .locator('.el-select-dropdown__item:visible')
+      .filter({ hasText: options.paperSizeLabelRegex })
+      .first()
+      .click();
+  } else {
+    await page
+      .locator('.ant-select-item-option')
+      .filter({ hasText: options.paperSizeLabelRegex })
+      .first()
+      .click();
+  }
+
+  const maxCountInput = await resolveInputLocator(page, 'doc-tpl-print-max-count');
+  await maxCountInput.fill(String(options.maxPrintCount));
+
+  // 5. 点击保存并断言 PUT /templates/{id} 落库成功
+  const saveRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/document/templates/${options.templateId}`) &&
+      resp.request().method() === 'PUT',
+  );
+  const saveBtn =
+    variant === 'admin-web'
+      ? page.getByRole('button', { name: /保存配置|保\s*存/ }).last()
+      : page.locator('[role="dialog"]:visible').last().getByRole('button', { name: /确\s*认|保\s*存/ }).last();
+  await saveBtn.click();
+
+  const updated = await unwrapResultResponse<{
+    printPreset?: { paperSize?: string | null; maxPrintCount?: number | null } | null;
+  }>(await saveRespPromise, `${variant} 保存模板打印预设`);
+  await expect(drawer).toBeHidden({ timeout: 10_000 });
+  return updated;
+}
+
+/**
+ * 在双轨管理端 `/ext/document` 归档台账页签及详情抽屉中核验打印累计次数与末次打印时间回显。
+ *
+ * @param page    已登录具备文档记录查询权限的页面
+ * @param variant 目标管理端形态（`admin-web` / `admin-web-vben`）
+ * @param options 待核验记录 ID、预期打印次数与可选上限
+ * @return 无返回值
+ */
+export async function verifyRecordPrintAuditInUi(
+  page: Page,
+  variant: AdminWebVariant,
+  options: {
+    recordId: string;
+    expectedPrintCount: number;
+    expectedMaxPrintCount?: number;
+  },
+): Promise<void> {
+  // 1. 切换至「生成与治理台账」Tab 并等待记录分页接口刷新
+  const recordPagePromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes('/admin/ext/document/records/page') && resp.request().method() === 'GET',
+  );
+  await page.getByTestId('ext-document-tab-records').click();
+  expect((await recordPagePromise).status(), `${variant} 台账列表刷新应返回 200`).toBe(200);
+  await expect(page.getByTestId('doc-record-table')).toBeVisible({ timeout: 15_000 });
+
+  // 2. 断言表格行内打印次数与末次打印时间列均回显非空实值
+  const rowCountCell = page.getByTestId(`doc-record-print-count-${options.recordId}`).first();
+  const rowTimeCell = page.getByTestId(`doc-record-last-printed-at-${options.recordId}`).first();
+  await expect(rowCountCell, `${variant} 台账列表应展示记录打印次数`).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(rowCountCell).toContainText(`${options.expectedPrintCount} 次`);
+  await expect(rowTimeCell).toBeVisible();
+  const rowTimeText = (await rowTimeCell.innerText()).trim();
+  expect(rowTimeText, `${variant} 台账列表末次打印时间不得为占位符 "--"`).not.toBe('--');
+  expect(rowTimeText).toMatch(/\d{4}-\d{2}-\d{2}/);
+
+  // 3. 点击该行「详情」按钮打开记录详情抽屉，核验 printCount / maxPrintCount / lastPrintedAt
+  const targetRow = page
+    .getByTestId('doc-record-table')
+    .locator('tr')
+    .filter({ has: page.getByTestId(`doc-record-print-count-${options.recordId}`) })
+    .first();
+  const detailRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/document/records/${options.recordId}`) &&
+      resp.request().method() === 'GET',
+  );
+  await targetRow.getByRole('button', { name: /详\s*情/ }).first().click();
+  expect((await detailRespPromise).status(), `${variant} 获取记录详情应返回 200`).toBe(200);
+
+  const detailCount = page.getByTestId('doc-record-detail-print-count');
+  const detailTime = page.getByTestId('doc-record-detail-last-printed-at');
+  await expect(detailCount, `${variant} 详情抽屉应显示打印次数`).toBeVisible({ timeout: 15_000 });
+  await expect(detailCount).toContainText(`${options.expectedPrintCount} 次`);
+  if (options.expectedMaxPrintCount !== undefined) {
+    await expect(detailCount).toContainText(`上限 ${options.expectedMaxPrintCount} 次`);
+  }
+  await expect(detailTime).toBeVisible();
+  const detailTimeText = (await detailTime.innerText()).trim();
+  expect(detailTimeText, `${variant} 详情抽屉末次打印时间不得为空占位`).not.toBe('--');
+  expect(detailTimeText).toMatch(/\d{4}-\d{2}-\d{2}/);
+
+  await closeActiveOverlay(page, detailCount);
 }
