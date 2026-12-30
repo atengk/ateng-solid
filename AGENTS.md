@@ -21,8 +21,8 @@
 ## 2. 工作区命令 (`scripts/workspace.sh` / `scripts/solid.sh`)
 
 ```bash
-bash scripts/workspace.sh <sync | init | status | sync-rules | check-rules | checkout dev>
-bash scripts/solid.sh <start | stop | restart | status | logs | build | check> [all|server|admin-web|admin-web-vben|mp]
+bash scripts/workspace.sh <sync | init | status | sync-rules | check-rules | sync-tools | check-tools | checkout dev>
+bash scripts/solid.sh <start | stop | restart | status | logs | build | check | test> [all|server|admin-web|admin-web-vben|mp|app|desktop]
 ```
 
 ---

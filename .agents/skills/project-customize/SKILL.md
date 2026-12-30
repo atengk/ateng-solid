@@ -37,31 +37,35 @@ description: >-
      - `monolith`（仅保留单体 6 模块，删除 `cloud/`、`nacos/`、`cloud.sh`、`compose.cloud.yaml`）
      - `cloud`（保留 Cloud 三壳 + `<slug>-core-tests` 纯测试模块，删除单体生产代码与 `server.sh`）
      - `both`（保留同源双装配） / `none`（仅前端项目，移除后端）
-  3. `adminWebVariant`：管理端形态（必问，交互推荐 `admin-web`；`serverMode`、`adminWebVariant`、`mpVariant`、`appVariant` 四端禁止同时为 `none`）：
+  3. `adminWebVariant`：管理端形态（必问，交互推荐 `admin-web`；`serverMode`、`adminWebVariant`、`mpVariant`、`appVariant`、`desktopVariant` 五端禁止同时为 `none`）：
      - `admin-web`（仅保留自研极简版，删除 `admin-web-vben/`）
      - `admin-web-vben`（仅保留 VBen 生态版并收敛仓名为 `<slug>-admin-web`，删除 `admin-web/` 与 `solid-admin-ux` Skill）
-     - `both`（保留双管理端） / `none`（仅后端或纯移动端项目，移除 PC 管理端）
+     - `both`（保留双管理端） / `none`（仅后端、移动端或纯桌面项目，移除 PC 管理端）
   4. `mpVariant`：移动端小程序与 H5 形态（必问，Schema `1.3+`，默认推荐 `none`）：
      - `mp`（保留 `ateng-solid-mp` 并按 `projectSlug` 派生 `<slug>-mp`；开启后端时 `extensions` 必须包含 `member`，可单选 `member` 单裁商城或同时选 `member,mall`）
      - `none`（物理移除 `ateng-solid-mp/`）
-  5. `appVariant`：跨平台原生 App 形态（必问，Schema `1.4`，默认推荐 `none`）：
+  5. `appVariant`：跨平台原生 App 形态（必问，Schema `1.4+`，默认推荐 `none`）：
      - `app`（保留 `ateng-solid-app` 并按 `projectSlug` 派生 `<slug>-app`；开启后端时 `extensions` 必须包含 `member`，可单选 `member` 单裁商城或同时选 `member,mall`）
      - `none`（物理移除 `ateng-solid-app/`）
-  6. `extensions`：可插拔扩展选择（全量共 **20 项**官方扩展，清单见 `scripts/customize/README.md`；必问，交互/新开项目默认 `none` 极简内核；若启用 `mpVariant: 'mp'` 或 `appVariant: 'app'` 且开启后端则须包含 `member`）：
-     - `full` 模式下将对未选扩展执行前后端/小程序/原生 App/网关/POM/YAML/`cspell.json` 物理无残留裁剪；
+  6. `desktopVariant`：跨平台企业桌面工作台形态（必问，Schema `1.5`，默认推荐 `none`）：
+     - `desktop`（保留 `ateng-solid-desktop` 并按 `projectSlug` 派生 `<slug>-desktop`；**独立于 `member`/`mall`**，支持 `--extensions none` 纯内核脱壳，按 `extensions` 双向裁齐 7 项零耦合桌面扩展）
+     - `none`（物理移除 `ateng-solid-desktop/`）
+  7. `extensions`：可插拔扩展选择（全量共 **22 项**官方扩展，清单见 `scripts/customize/README.md`；必问，交互/新开项目默认 `none` 极简内核；若启用 `mpVariant: 'mp'` 或 `appVariant: 'app'` 且开启后端则须包含 `member`）：
+     - `full` 模式下将对未选扩展执行前后端/小程序/原生 App/桌面端/网关/POM/YAML/`cspell.json` 物理无残留裁剪；
      - `brand` 模式下保留全部扩展源码，仅按选型更新非 `prod` 配置与 `.env.example` 的运行期默认开关
-  7. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）
-  8. `brandShortName`：侧栏与登录面板品牌短名（如 `Acme ERP`）
-  9. `appTitle`：应用显示全称（如 `星辰 ERP 管理后台`）
-  10. `topology`：目标仓库拓扑（`polyrepo` 保持多仓 / `monorepo` 合并为单 Git 仓 / `single` 仅改单仓）
+  8. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）
+  9. `brandShortName`：侧栏与登录面板品牌短名（如 `Acme ERP`）
+  10. `appTitle`：应用显示全称（如 `星辰 ERP 管理后台`）
+  11. `topology`：目标仓库拓扑（`polyrepo` 保持多仓 / `monorepo` 合并为单 Git 仓 / `single` 仅改单仓，含 `single-desktop` 等 7 类上下文）
 - **可选定制项**：
   - `mode`：`full`（默认全量白标脱壳）或 `brand`（仅换标换库名，保留包名，仍支持裁剪）
   - `keepE2e`：`full` 模式默认 `false` 删除 `e2e/` 与测试子命令；需要保留则设为 `true`
-  - `adminWebRepoName` / `adminWebVbenRepoName` / `mpRepoName` / `appRepoName`：显式覆写对应前端/移动端仓库目录名（单选 VBen 默认自动收敛为 `<slug>-admin-web`，小程序默认 `<slug>-mp`，原生 App 默认 `<slug>-app`）
+  - `adminWebRepoName` / `adminWebVbenRepoName` / `mpRepoName` / `appRepoName` / `desktopRepoName`：显式覆写对应前端/移动端/桌面端仓库目录名（单选 VBen 收敛 `<slug>-admin-web`，其余默认 `<slug>-{mp,app,desktop}`）
   - `mpAppTitle` / `mpAppId`：小程序标题（留空按是否保留 `mall` 自动派生）与微信小程序 AppID（零凭据约束：**仅写入本地 `.env.local`，严禁写入受跟踪文件或报告输出**）
-  - `appDisplayName` / `appDartPackage` / `appId` / `appAndroidId` / `appIosBundleId` / `appUrlScheme`：原生 App 标题、Dart 包名（`snake_case` + 禁关键字）、统一双端 ID（纯小写字母数字交集）与双端独立覆写（Android 允 `_` 禁 `-`；iOS 允 `-` 禁 `_` 防拒审）；**无 `javaPackage` 且保留 `app` 时必须传入 `appId` 或同时提供双端 ID**（严禁 `com.example.*`）
+  - `appDisplayName` / `appDartPackage` / `appId` / `appAndroidId` / `appIosBundleId` / `appUrlScheme`：原生 App 标题、Dart 包名（`snake_case` + 禁关键字）、统一双端 ID 与双端独立覆写（Android 允 `_` 禁 `-`；iOS 允 `-` 禁 `_`）；**无 `javaPackage` 且保留 `app` 时必填 `appId` 或双端 ID**（禁 `com.example.*`）
+  - `desktopProductName` / `desktopIdentifier` / `desktopRustLib` / `desktopUrlScheme` / `desktopUpdaterPubkey`：桌面应用名称、反向域名应用标识（禁 `_`/`com.tauri.*`/`com.example.*`；**无 `javaPackage` 且保留 `desktop` 时必填 `desktopIdentifier`**）、Rust 库名（`snake_case` 禁关键字）、深链 Scheme（禁 23 项高危保留 Scheme）与 Updater Minisign 公钥（禁私钥，不设静态更新源）；进程内事件 `solid://*` 与 `--solid-desktop-*` CSS 变量刻意保持稳定
   - `primaryColor`：6 位 Hex 主色（如 `#0f766e`，不填保留默认钴蓝）
-  - `logoPath` / `faviconPath`：自定义图形路径（不传则自动降级为首字母几何徽标与匹配主色 Favicon；原生 App 零生成器依赖，传 `--logo` 拷贝至 `assets/brand/logo.<ext>` 并切 `custom`，未传切 `monogram`）
+  - `logoPath` / `faviconPath`：自定义图形路径（不传则自动降级为首字母几何徽标与匹配主色 Favicon；原生 App 拷贝至 `assets/brand/logo.<ext>`，桌面端拷贝至 `public/brand-logo.<ext>` 并按需运行 `pnpm tauri icon` 刷新多分辨率原生图标）
   - `initPassword`：`sys.user.initPassword` 初始密码（默认中性占位 `ChangeMe@2026`）
   - `gitBaseUrl`：目标团队仓库前缀（如 `https://github.com/acme-org`）
   - `authorName`：下游二开新建源码默认作者名
@@ -75,8 +79,8 @@ node scripts/customize/index.mjs --config "<scratch>/customize.json" --dry-run -
 ```
 
 向用户清晰呈现预演报告核心摘要：
-- `stackProfile`（选定的 `serverMode`、`adminWebVariant`、`mpVariant`、`appVariant`、`keepE2e`、`extensionsSpec`、`selectedExtensions`、`prunedExtensions`）与 **拟物理删除目录/文件清单**（`plannedOps.dirDeletes` / `plannedOps.fileDeletes`）；
-- 派生标识全表（`groupId`、`serverRepoName`、`adminWebRepoName`、`adminWebVbenRepoName`、`mpRepoName`、`mpAppTitle`、`appRepoName`、`appDartPackage`、`appDisplayName`、`appAndroidId`、`appIosBundleId`、`appUrlScheme`、`classPrefix`、`configPrefix`、`envPrefix`、`redisKeyPrefix`、`dbName`、`storagePrefix`）；
+- `stackProfile`（选定的 `serverMode`、`adminWebVariant`、`mpVariant`、`appVariant`、`desktopVariant`、`keepE2e`、`extensionsSpec`、`selectedExtensions`、`prunedExtensions`）与 **拟物理删除目录/文件清单**（`plannedOps.dirDeletes` / `plannedOps.fileDeletes`）；
+- 派生标识全表（`groupId`、`serverRepoName`、`adminWebRepoName`、`adminWebVbenRepoName`、`mpRepoName`、`mpAppTitle`、`appRepoName`、`appDartPackage`、`appDisplayName`、`appAndroidId`、`appIosBundleId`、`appUrlScheme`、`desktopRepoName`、`desktopProductName`、`desktopIdentifier`、`desktopRustLib`、`desktopUrlScheme`、`classPrefix`、`configPrefix`、`envPrefix`、`redisKeyPrefix`、`dbName`、`storagePrefix`）；
 - 计划重命名目录/文件数、更新文件数；
 - 任何阻塞或警告（特别关注 `prereleaseBlocked` 是否因拟保留端含 `-SNAPSHOT`/`file:.yalc` 触发——若处于联调测试且用户明确同意，方可在正式执行时附加 `--allow-prerelease`；若选 `monorepo` 或 `--reset-git`，必须高亮提示 `DANGEROUS_GIT_RESET`）。
 
@@ -100,10 +104,11 @@ node scripts/customize/index.mjs --config "<scratch>/customize.json" --json
 - **前端**（若保留 `admin-web` 或 `admin-web-vben`，含单选收敛名）：进入对应前端目录运行 `pnpm typecheck && pnpm lint && pnpm test && pnpm build`
 - **小程序**（若保留 `mp`）：进入对应小程序目录运行 `pnpm typecheck && pnpm lint && pnpm test && pnpm build:h5 && pnpm build:mp-weixin && pnpm check:size`
 - **原生 App**（若保留 `app`）：进入对应原生 App 目录运行 `flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze --fatal-infos && flutter test --exclude-tags live-backend`（如保留 `mall`，加跑 `bash scripts/check-mall-prune.sh`；`pubspec.lock` 在 `full` 脱壳后已清理需经 `flutter pub get` 重建）
+- **桌面工作台**（若保留 `desktop`）：进入对应桌面目录先执行前端 5 步离线门禁 `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune`，再于 `src-tauri/` 执行 Rust 3 步门禁 `cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings && cargo test`（`full` 脱壳已清理 `Cargo.lock`，如裁剪了含独占 npm 依赖的扩展则需先 `pnpm install` 刷新 `pnpm-lock.yaml`）
 
 ### 第 5 步：交接与退场汇报
 
 `full` 模式自检通过后会自动清理 `scripts/customize/`、`scripts/customize.sh` 及本引导 Skill，并将留存的 `AGENTS.md` / `llms.txt` / `docs/agents/` 切换为下游二开态。向用户汇报：
 - 最终保留的工程目录与新的工作区入口（`AGENTS.md`、`docs/agents/extension-guide.md`）；
-- 后端/前端/小程序/原生 App 验证通过情况；
-- 安全提醒：首次建库后尽快更改 `sys.user.initPassword`（默认 `ChangeMe@2026`）及生产环境敏感凭据；如保留 `mp` 且传入了 `mpAppId`，提醒核对本机 `.env.local` 中的 `VITE_WX_APPID`；如保留 `app`，提醒上架前补齐本地 `config/dart_defines.local.json`、`android/key.properties`、在 Xcode 挂接 `Runner.entitlements` 并替换 `applinks:example.com`、在 `BrandConfig` 回填运营主体与备案号，以及按需刷新原生多分辨率图标与启动闪屏（详见 `docs/deployment.md`）。
+- 后端/前端/小程序/原生 App/桌面端验证通过情况；
+- 安全提醒：首次建库后尽快更改 `sys.user.initPassword`（默认 `ChangeMe@2026`）及生产环境敏感凭据；如保留 `mp` 且传入了 `mpAppId`，提醒核对本机 `.env.local` 中的 `VITE_WX_APPID`；如保留 `app`，提醒上架前补齐本地 `config/dart_defines.local.json`、`android/key.properties`、`Runner.entitlements` 与备案占位并刷新多分辨率图标（详见 `docs/deployment.md`）；如保留 `desktop`，提醒按需执行 `pnpm tauri icon <1024x1024.png>` 生成多分辨率桌面图标，并按桌面端 `docs/deployment.md` 配置 Tauri Updater Ed25519 密钥、代码签名 Secrets 与服务端自定义 Scheme/CORS 白名单。

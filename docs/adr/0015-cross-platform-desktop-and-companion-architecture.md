@@ -1,6 +1,6 @@
 # ADR-0015: 跨平台桌面工作台架构 (`ateng-solid-desktop`)、Tauri v2 + React 19 选型与多模块协同决策
 
-- **状态**：`Accepted`（架构蓝图、高保真交互原型套件与 3 项上游纯通用底座议题 `B97`/`B98`/`C27` 均已完成闭环验真；[`Spec 13A`](../specs/phase5-spec13a-kernel-and-extensions-sync.md) ~ [`Spec 13D`](../specs/phase5-spec13d-desktop-extensions-and-native-print.md) 均已在 `dev` 分支完成工程交付与 1:1 文档收口；[`Spec 13E`](../specs/phase5-spec13e-workspace-e2e-and-customize.md)（[`#437`](https://github.com/atengk/ateng-solid/issues/437)）详规已定稿，待拆单实施工作区脚本、30 档 E2E 与脱壳 `v1.5` 收口）
+- **状态**：`Accepted`（**全期工程交付与全仓 1:1 文档收口已完成**——架构蓝图、高保真交互原型套件、3 项上游纯通用底座议题 `B97`/`B98`/`C27` 及 [`Spec 13A`](../specs/phase5-spec13a-kernel-and-extensions-sync.md) ~ [`Spec 13E`](../specs/phase5-spec13e-workspace-e2e-and-customize.md)（[`#437`](https://github.com/atengk/ateng-solid/issues/437) / `T1 ~ T8`）均已在 `dev` 分支完成闭环交付；三平台打包签名与真机签收见 [`ateng-solid-desktop/docs/deployment.md`](../../ateng-solid-desktop/docs/deployment.md)，上游底座 `B90~B98`/`C26~C27` 正式发版与 `main` 锁版独立交接）
 - **日期**：`2026-12-29`（修订：`2026-12-30`）
 - **作者**：`Ateng`
 - **关联模块**：`ateng-solid` 根工作区、[`ateng-solid-desktop`](../../ateng-solid-desktop/CONTEXT.md)、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/README.md)、[`e2e`](../../e2e/README.md)（[`第五阶段架构蓝图`](../specs/phase5-desktop-blueprint.md) · [`Spec 13E`](../specs/phase5-spec13e-workspace-e2e-and-customize.md) · [`高保真桌面原型`](../prototypes/phase5-desktop/README.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](./0009-unified-low-conflict-port-scheme.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) · [`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ADR-0014`](./0014-cross-platform-native-app-architecture.md)）
@@ -48,7 +48,7 @@
 - **内核多设备安全接缝**：新增 `X-Client-Device` / `X-Device-Id`（严禁复用 `X-App-Id` / `X-App-Key`），借 `sa-token.dynamic-active-timeout` 签发可配 `7d / 24h` 桌面长会话；MFA 二阶段透传设备信息；`ProfileController` 新增员工本人在线设备列表与精准下线；修正 `AuthService#logout` 仅在无剩余活跃会话时级联吊销 OAuth2 令牌家族。
 - **新建双官方可插拔扩展（均挂 `cloud-system`、严守 `ADR-0005` 双层开关）**：
   - **`ateng-solid-ext-desktop`**（`68000~68999` / `129000~129999` / Flyway `280`）：平台统一发版（`platform_only = 1`、Tauri Updater 公开端点 `204`/`200` JSON）+ 租户隔离终端信任台账 + 防伪设备签名核验 `129010` 远程擦除与 `wipe-ack` 审计回执；
-  - **`ateng-solid-ext-workspace`**（`69000~69999` / `130000~130999` / Flyway `290`）：`isTenantPackageGated = true`，3 张强个人隔离表（`ext_ws_{note,todo,snippet}`）支持双向增量同步（轻量条目 LWW、长文本便签冲突自动保留本机冲突副本）+ `system-api` 全员只读脱敏同事卡 + `common` `SolidGlobalSearchProvider` SPI 零 ES 并发聚合检索。
+  - **`ateng-solid-ext-workspace`**（`69000~69999` / `130000~130999` / Flyway `290`）：`isTenantPackageGated = false`（经 `Spec 13B` 校准以保障全租户员工开箱可用），3+1 张强个人隔离表（`ext_ws_{note,todo,snippet}` 与单调游标表 `ext_ws_sync_cursor`）支持双向增量同步（轻量条目 LWW 墓碑优先、长文本便签冲突自动保留本机冲突副本）+ `system-api` 全员只读脱敏同事卡 + `common` `SolidGlobalSearchProvider` SPI 零 ES 6 源并发聚合检索。
 - **既有扩展深度演进与联动**：`ext-file` 补断点续传查询/续签、同租户 `storage.copy` SHA-256 秒传、`ext_file_share` 受控外链（`/public/ext/file/share/**`）与 `/admin/ext/file/my/**` 个人快传库；`ext-document` 补打印预设与防重打印审计回执；联动补齐 `ext-notice` 游标/免打扰、`ext-task-center` 完成通知桥、`ext-workflow` 无表单快捷批量审批与 `ext-sso-server` 受控 `allow-custom-scheme-redirect`。
 - **Cloud 三壳不变与双管理端最小同步**：2 条公开路径族全量纳入网关 `anonymous-only-paths` + 限流 + 三处路由同步；双轨管理端（`admin-web` / `admin-web-vben`）仅 1:1 同步 4 处精简治理面（在线会话设备筛选、`ext-desktop` 2 页、`ext-file` 外链 Tab、`ext-document` 打印预设折叠区）。
 
@@ -69,7 +69,7 @@
 
 ### 2.7 脚手架白标脱壳升级 (`SCHEMA_VERSION = '1.5'`)
 
-引入 `desktopVariant` / `single-desktop`（**探测顺位强制排在 `single-admin-web` 之前**）、旧清单 `<= 1.4` 隐式收敛（`DESKTOP_PRUNED_FOR_LEGACY_SCHEMA`）、四域强校验标识与 `full` 模式 `Cargo.lock`/Updater 安全清洗、22 项扩展双向 `desktop` 裁剪域（整删独立 `capabilities/ext-<id>.json`）、`guards.mjs` 6 项 React/Rust 守卫补齐（含 `DESKTOP_ANCHORS`）、`--verify` 双段门禁（全栈缺 `cargo` 告警放行、`single-desktop` 硬拦截）及 `REAL-EXT-46 ~ 48` 真实副本回归。
+引入 `desktopVariant` / `single-desktop`（**探测顺位强制排在 `single-admin-web` 之前**）、旧清单 `<= 1.4` 隐式收敛（`DESKTOP_PRUNED_FOR_LEGACY_SCHEMA`）、四域强校验标识与 `full` 模式双锁文件清理、22 项扩展双向 `desktop` 裁剪域（整删独立 `capabilities/ext-<id>.json`）、`guards.mjs` 6 项 React/Rust 守卫补齐（含 `DESKTOP_ANCHORS`）、`--verify` 双段门禁（全栈缺 `cargo` 告警放行、`single-desktop` 硬拦截）及 `REAL-EXT-48 ~ 50` 真实副本回归。
 
 ---
 
@@ -105,7 +105,8 @@
 3. **凭据零入 WebView 的 Rust 托管网关深化**：明确所有 `/admin/**` 与 `/public/**` 经 Rust Command 统一发出并由 Rust 校验站内相对路径与激活连接配置基址、`satoken-admin` 永远不进入 WebView JS 内存（具体仓内权衡下沉至子仓 `ateng-solid-desktop/docs/adr/0001-...`）。
 4. **Spotlight 零 Radix 原语收口**：`Spec 13C` 实测 `cmdk` 强传递依赖 `@radix-ui/react-dialog` 等 16 个 `@radix-ui/*` 子包，违反本仓锁文件零 `radix-ui` 红线；遂采用自研零 Radix 原生 ARIA `combobox` + `listbox` 命令面板承载 `Spotlight`，在保持全套键盘与中文 IME 防误触体验的同时 100% 守住 `@base-ui/react` 单一无头原语红线。
 
-### `2026-12-30`（[`Spec 13E`](../specs/phase5-spec13e-workspace-e2e-and-customize.md) 收口详规实证校准）
-1. **Updater 公钥双源统一与静态端点废除**：鉴于 `ADR-0002` 已将更新端点改为按激活连接配置与通道运行期动态构造，脱壳 `v1.5` 正式废除已无实际载体的静态 `--desktop-updater-endpoint` 参数，仅保留可选 `--desktop-updater-pubkey`；同时 `ext_desktop.rs` 升级为优先读取 `tauri.conf.json` `plugins.updater.pubkey` 并兼容回落编译期 `SOLID_DESKTOP_UPDATER_PUBKEY`。
-2. **`solid://*` 纯进程内事件划入刻意稳定边界**：桌面端 16 个跨窗广播事件名 `solid://*` 对操作系统、用户与网络完全不可见，参照 `--solid-desktop-*` 与 `sys_*` 划入 `ADR-0008` 刻意稳定边界，脱壳 `v1.5` 仅改写四域标识、品牌文案与主色令牌，不重写进程内事件协议。
-3. **真实副本脱壳回归编号校准**：因 `Spec 13B` 已占用至 `REAL-EXT-47`，第五阶段桌面脱壳真实副本回归正式定序为 `REAL-EXT-48 ~ 50`，并在 Windows 缺 MSVC `link.exe` 宿主机下保留自适应降级诊断（绝不静默假绿）。
+### `2026-12-30`（[`Spec 13E`](../specs/phase5-spec13e-workspace-e2e-and-customize.md) 收口实证校准与交付完成）
+1. **CSS 语义色收口与构建 HTML 单源同步**：修复 `tokens.css` 与 `index.css` 语义色变量映射偏差，并接入 `vite.config.ts` `transformIndexHtml` 将 `BRAND_CONFIG` 同步注入 `index.html`，统一前端与 Rust `brand.rs` 单源品牌契约。
+2. **Updater 公钥双源统一与静态端点废除**：鉴于 `ADR-0002` 已将更新端点改为按激活连接配置与通道运行期动态构造，脱壳 `v1.5` 正式废除已无实际载体的静态 `--desktop-updater-endpoint` 参数，仅保留可选 `--desktop-updater-pubkey`；同时 `ext_desktop.rs` 升级为优先读取 `tauri.conf.json` `plugins.updater.pubkey` 并兼容回落编译期 `SOLID_DESKTOP_UPDATER_PUBKEY`。
+3. **`solid://*` 纯进程内事件划入刻意稳定边界**：桌面端 16 个跨窗广播事件名 `solid://*` 对操作系统、用户与网络完全不可见，参照 `--solid-desktop-*` 与 `sys_*` 划入 `ADR-0008` 刻意稳定边界，脱壳 `v1.5` 仅改写四域标识、品牌文案与主色令牌，不重写进程内事件协议。
+4. **真实副本脱壳回归编号校准与部署手册落盘**：因 `Spec 13B` 已占用至 `REAL-EXT-47`，第五阶段桌面脱壳真实副本回归正式定序并落地为 **`REAL-EXT-48 ~ 50`**，在 Windows 缺 MSVC `link.exe` 宿主机下保留自适应降级诊断（绝不静默假绿）；同期落盘 [`ateng-solid-desktop/docs/deployment.md`](../../ateng-solid-desktop/docs/deployment.md) 承载三平台构建、三档渐进签名与 5 项非阻塞真机人工签收清单。
