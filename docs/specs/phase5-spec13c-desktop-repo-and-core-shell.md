@@ -1,6 +1,6 @@
 # 第五阶段详细实施规格 — Spec 13C：`ateng-solid-desktop` 独立建仓与 Tauri v2 + React 19 纯内核底盘（6 项常驻）
 
-> **文档状态**：`已定稿 · 待拆单执行`（追踪规格单：[`atengk/ateng-solid#421`](https://github.com/atengk/ateng-solid/issues/421)；依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁；前置 [`Spec 13A`](./phase5-spec13a-kernel-and-extensions-sync.md) 与 [`Spec 13B`](./phase5-spec13b-ext-desktop-and-ext-workspace.md) 后端多设备安全接缝、个人在线设备自管及双官方扩展均已在 `dev` 闭环落地，上游底座 `B97` / `B98` / `C27` 本地 `-SNAPSHOT` 已验真就绪）。
+> **文档状态**：`已完成工程交付与 1:1 文档收口`（追踪规格单：[`atengk/ateng-solid#421`](https://github.com/atengk/ateng-solid/issues/421)，子工单 `#422 ~ #427` 已全部在 `dev` 交付闭环；前置 [`Spec 13A`](./phase5-spec13a-kernel-and-extensions-sync.md) 与 [`Spec 13B`](./phase5-spec13b-ext-desktop-and-ext-workspace.md) 后端多设备安全接缝、个人在线设备自管及双官方扩展均已在 `dev` 闭环落地，上游底座 `B97` / `B98` / `C27` 本地 `-SNAPSHOT` 已验真就绪）。
 >
 > **上游蓝图、ADR 与领域真源**：
 > - [第五阶段跨平台桌面端架构总蓝图](./phase5-desktop-blueprint.md)
@@ -242,5 +242,5 @@ CREATE VIRTUAL TABLE clipboard_items_fts USING fts5(
 - **脱敏诊断包（Redacted Diagnostic Bundle）**：一键打包本机运行日志与环境摘要、并自动剔除令牌与口令等敏感字段的离线排障压缩包。_避免混用_：原始运行日志、崩溃转储。
 
 ### 7.2 补充说明与下游拆单衔接
-- **推送前门禁纪律**：遵循工作区验证时机规范，日常增量改动保持工作区最小校验，推送远端前执行全量验证门禁（前端四合一 + Rust 静态/单测或远端 CI 验真）。
+- **实施实证校准注记 (`2026-12-30`)**：① 实测上游 `cmdk` 强传递依赖 `@radix-ui/react-dialog` 等 16 个 `@radix-ui/*` 包，触发本仓锁文件零 `radix-ui` 禁用黑名单；`SpotlightView` 改以零 Radix 原生 ARIA `combobox` + `listbox` 原语实现，兼顾键盘导航、中文 IME 防误触与 `@base-ui/react` 单一原语红线。② Tauri 2.13 已将 `TrayIconBuilder::icon_as_template` 标记为弃用，实际代码使用官方推荐无告警替代 `TrayIconBuilder::icon_templated`，且 Linux Wayland 启动期跳过加载 X11 全局热键后端并清晰标注 `unsupported`。
 - **下游垂直切片拆单建议（`/to-tickets`）**：建议按 6 个可独立验证切片拆单实施——`T1` 独立建仓、四域坐标、治理守卫、双速 CI 与根仓 `workspace.sh` 最小挂接 ➔ `T2` Rust 全托管 HTTP 网关、三层存储（`keyring` / `Scoped Local Vault` / `store`）、`X-Device-Id` 与 6 位离线 PIN 锁屏 ➔ `T3` 前端 React 19 + `@base-ui/react` 基线、Tokens/双语、四窗壳/托盘/热键、纯浏览器降级与 `extension-wiring` 8 槽位 ➔ `T4` 多环境 Connection Profile、多态企业登录（账密/OTP/MFA 首绑）与离线受控工作态 ➔ `T5` 纯内核高频能力闭环（今日聚焦、低功耗零上云剪贴板历史、全局截屏选区标注、`Spotlight`、Web 书签、设置与在线设备/改密/脱敏诊断包） ➔ `T6` 三层离线全量测试补齐、子仓 `ADR-0001` 与 1:1 文档收口。
