@@ -2,7 +2,7 @@ import { request as playwrightRequest } from '@playwright/test';
 import { SolidApiClient } from '../../src/clients/api-client';
 import { ExtDocumentApiClient } from '../../src/clients/ext-document-api-client';
 import {
-  buildMinimalPdfBytes,
+  buildMinimalAcroFormPdfBytes,
   EXT_DOCUMENT_CODES,
 } from '../../src/core/ext-document-rules';
 import { expect, test } from '../../src/fixtures/test-fixtures';
@@ -63,7 +63,7 @@ test.describe('ext-document 打印预设配置与防重原子审计双态闭环 
       tenantId: '0',
     });
 
-    const pdfTemplateBytes = buildMinimalPdfBytes(1, {
+    const pdfTemplateBytes = buildMinimalAcroFormPdfBytes(['doc_title'], {
       lines: [`E2E Desktop Print Audit Template ${suffix}`],
     });
     const templateCode = `e2e_print_${suffix}`;
@@ -138,7 +138,7 @@ test.describe('ext-document 打印预设配置与防重原子审计双态闭环 
 
     // 5. 零 Gotenberg 渲染 PDF_FORM 模板产出合法归档 PDF 记录
     const renderResult = await docApi.renderTemplate(createdTpl.id, {
-      variables: {},
+      variables: { doc_title: `E2E Desktop Print ${suffix}` },
       outputFormat: 'PDF',
       retentionPolicy: 'STANDARD',
       bizType: 'e2e_desktop_print',

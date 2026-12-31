@@ -416,13 +416,15 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
     const gwFileShareOffBody = (await gwFileShareOffRaw.json().catch(() => ({}))) as {
       code?: number;
     };
+    const gwFileShareOffRejected =
+      gwFileShareOffRaw.status() === 404 ||
+      gwFileShareOffBody.code === 404 ||
+      gwFileShareOffRaw.status() === 401 ||
+      gwFileShareOffBody.code === 401 ||
+      gwFileShareOffRaw.status() === 403 ||
+      gwFileShareOffBody.code === 403;
     expect(
-      gwFileShareOffRaw.status() !== 200 &&
-        gwFileShareOffRaw.status() !== 204 &&
-        (gwFileShareOffRaw.status() === 404 ||
-          gwFileShareOffBody.code === 404 ||
-          gwFileShareOffRaw.status() === 401 ||
-          gwFileShareOffRaw.status() === 403),
+      gwFileShareOffRaw.status() !== 204 && gwFileShareOffRejected,
       `Cloud 网关 ${targetVariant} ext=off 匿名访问 /public/ext/file/share/dummy1234567 应被拒止，实际 HTTP=${gwFileShareOffRaw.status()} code=${String(gwFileShareOffBody.code)}`,
     ).toBe(true);
 

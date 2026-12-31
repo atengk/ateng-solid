@@ -468,7 +468,7 @@ test('monorepo workspace handles desktop retention (desktop-ci + gitignore) and 
   assert.equal(fs.existsSync(path.join(keepDir, 'acme-erp-desktop', 'AGENTS.md')), true);
   const monoCi = fs.readFileSync(path.join(keepDir, '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.ok(monoCi.includes('desktop-ci:'));
-  assert.ok(monoCi.includes('runs-on: ubuntu-22.04'));
+  assert.ok(monoCi.includes('runs-on: ubuntu-24.04'));
   assert.ok(monoCi.includes('pnpm check:ext-prune'));
   const monoGi = fs.readFileSync(path.join(keepDir, '.gitignore'), 'utf8');
   assert.ok(monoGi.includes('src-tauri/target/'));

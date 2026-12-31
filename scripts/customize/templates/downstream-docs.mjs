@@ -966,7 +966,7 @@ export function renderMonorepoCiYaml(id) {
     filters.push(`            desktop_changed:\n              - '${id.desktopRepoName}/**'`);
     jobs.push(`  desktop-ci:
     name: 跨平台桌面工作台静态与单测门禁 (${id.desktopRepoName})
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     needs: [detect-changes]
     if: needs.detect-changes.outputs.desktop_changed == 'true'
     timeout-minutes: 30

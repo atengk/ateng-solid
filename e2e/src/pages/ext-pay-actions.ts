@@ -76,6 +76,7 @@ export async function verifyPayExtOffPagesNotFound(page: Page): Promise<void> {
   await page.goto('/ext/pay');
   await expect(page.getByText('404 · 页面不存在')).toBeVisible();
   await expect(page.locator('[data-testid="ext-pay-page"], [data-testid^="pay-"]')).toHaveCount(0);
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
 }
 
 /**

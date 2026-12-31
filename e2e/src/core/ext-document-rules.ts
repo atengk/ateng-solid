@@ -242,6 +242,23 @@ export function buildMinimalPdfBytes(pageCount = 2, options: MinimalPdfOptions =
 }
 
 /**
+ * 构造含标准 AcroForm 交互式文本域的最小合法 `%PDF-1.4` 表单模板（供 `PDF_FORM` 零 Gotenberg 填充与展平验收）。
+ *
+ * @param fieldNames 表单域名称列表（默认 `['doc_title']`）
+ * @param options    可选页面文本行与尺寸配置
+ * @return 含 `/AcroForm` 与 `/Tx` 文本域的合法 PDF 二进制 Buffer
+ */
+export function buildMinimalAcroFormPdfBytes(
+  fieldNames: string[] = ['doc_title'],
+  options: Omit<MinimalPdfOptions, 'acroFormFields'> = {},
+): Buffer {
+  return createMinimalPdfBytes(1, {
+    ...options,
+    acroFormFields: fieldNames.length > 0 ? fieldNames : ['doc_title'],
+  });
+}
+
+/**
  * 构造 UTF-8 CSV 批量套打数据文件缓冲区。
  *
  * @param headers 表头列名数组

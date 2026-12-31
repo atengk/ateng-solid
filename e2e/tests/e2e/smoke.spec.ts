@@ -9,6 +9,7 @@ import {
 } from '../../src/core/extension-off-rules';
 import { expect, test } from '../../src/fixtures/test-fixtures';
 import {
+  gotoExtOffNotFoundPage,
   loginThroughUi,
   verifyAndUpdateProfileThroughUi,
   verifyCoreSystemPagesThroughUi,
@@ -174,13 +175,15 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     const extFileShareOffBody = (await extFileShareOffRaw.json().catch(() => ({}))) as {
       code?: number;
     };
+    const extFileShareOffRejected =
+      extFileShareOffRaw.status() === 404 ||
+      extFileShareOffBody.code === 404 ||
+      extFileShareOffRaw.status() === 401 ||
+      extFileShareOffBody.code === 401 ||
+      extFileShareOffRaw.status() === 403 ||
+      extFileShareOffBody.code === 403;
     expect(
-      extFileShareOffRaw.status() !== 200 &&
-        extFileShareOffRaw.status() !== 204 &&
-        (extFileShareOffRaw.status() === 404 ||
-          extFileShareOffBody.code === 404 ||
-          extFileShareOffRaw.status() === 401 ||
-          extFileShareOffRaw.status() === 403),
+      extFileShareOffRaw.status() !== 204 && extFileShareOffRejected,
       `ext=off 纯内核模式匿名直访 /public/ext/file/share/dummy1234567 应被拒止，实际 HTTP=${extFileShareOffRaw.status()} code=${String(extFileShareOffBody.code)}`,
     ).toBe(true);
 
@@ -360,40 +363,32 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       maskedPhoneSuffix: initialPhone.slice(-4),
     });
 
-    // 验证 ext=off 纯内核模式下直接访问 /ext/openapi 与 /ext/job-local 路由落入 404 兜底页
-    await page.goto('/ext/openapi');
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(page.getByTestId('openapi-iframe')).toHaveCount(0);
-    await expect(page.getByTestId('openapi-swagger-iframe')).toHaveCount(0);
-
-    await page.goto('/ext/job-local');
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(page.getByTestId('job-local-table')).toHaveCount(0);
-    await expect(page.getByTestId('job-local-cluster-bar')).toHaveCount(0);
-
-    await page.goto('/ext/auth-mfa');
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(page.getByTestId('mfa-admin-page')).toHaveCount(0);
-    await expect(page.getByTestId('mfa-admin-table')).toHaveCount(0);
-
-    await page.goto('/ext/screen');
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(page.getByTestId('ext-screen-page')).toHaveCount(0);
-    await expect(page.getByTestId('screen-table')).toHaveCount(0);
-
-    await page.goto('/ext/message');
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(page.getByTestId('message-page')).toHaveCount(0);
-    await expect(page.getByTestId('message-channel-table')).toHaveCount(0);
-
-    await page.goto('/ext/sso-server');
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(page.getByTestId('sso-server-page')).toHaveCount(0);
-    await expect(page.getByTestId('sso-client-table')).toHaveCount(0);
-
-    await page.goto('/sso/consent');
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(page.getByTestId('sso-consent-page')).toHaveCount(0);
+    // 验证 ext=off 纯内核模式下直接访问各已停用扩展路由全部落入 404 兜底页
+    await gotoExtOffNotFoundPage(page, '/ext/openapi', [
+      '[data-testid="openapi-iframe"]',
+      '[data-testid="openapi-swagger-iframe"]',
+    ]);
+    await gotoExtOffNotFoundPage(page, '/ext/job-local', [
+      '[data-testid="job-local-table"]',
+      '[data-testid="job-local-cluster-bar"]',
+    ]);
+    await gotoExtOffNotFoundPage(page, '/ext/auth-mfa', [
+      '[data-testid="mfa-admin-page"]',
+      '[data-testid="mfa-admin-table"]',
+    ]);
+    await gotoExtOffNotFoundPage(page, '/ext/screen', [
+      '[data-testid="ext-screen-page"]',
+      '[data-testid="screen-table"]',
+    ]);
+    await gotoExtOffNotFoundPage(page, '/ext/message', [
+      '[data-testid="message-page"]',
+      '[data-testid="message-channel-table"]',
+    ]);
+    await gotoExtOffNotFoundPage(page, '/ext/sso-server', [
+      '[data-testid="sso-server-page"]',
+      '[data-testid="sso-client-table"]',
+    ]);
+    await gotoExtOffNotFoundPage(page, '/sso/consent', ['[data-testid="sso-consent-page"]']);
 
     await verifyWorkflowExtOffPagesNotFound(page);
 

@@ -430,6 +430,8 @@ function countAnchorsInDir(
     const base = path.basename(absPosix);
     if (
       absPosix.includes('/scripts/customize/') ||
+      base === 'pnpm-lock.yaml' ||
+      base === 'yalc.lock' ||
       base === 'application-local.yml' ||
       base === 'application-cloud-local.yml' ||
       base === '.env.local' ||

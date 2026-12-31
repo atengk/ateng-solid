@@ -13647,6 +13647,14 @@ test('REAL-EXT-48: real workspace v1.5 5-state desktop matrix covers dry-run e2e
     copyRealWorkspaceWithoutHeavyDirs(realRoot, dirMonoDesktop);
     copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBrandDesktop);
 
+    // 上游仓库未强制提交 Cargo.lock，在临时副本前置落盘占位锁文件以确定性验证 dry-run/full/brand 三态锁文件策略
+    for (const copyRoot of [dirDryRun, dirFullDesktop, dirMonoDesktop, dirBrandDesktop]) {
+      const lockPath = path.join(copyRoot, 'ateng-solid-desktop', 'src-tauri', 'Cargo.lock');
+      if (!fs.existsSync(lockPath)) {
+        fs.writeFileSync(lockPath, '# fixture lockfile for REAL-EXT-48\nversion = 4\n', 'utf8');
+      }
+    }
+
     fs.writeFileSync(
       legacyManifestPath,
       JSON.stringify({
@@ -13754,7 +13762,7 @@ test('REAL-EXT-48: real workspace v1.5 5-state desktop matrix covers dry-run e2e
         '--json',
       ]);
 
-      // 4. Monorepo 聚合保留 --desktop desktop（生成轻量 ubuntu-22.04 desktop-ci 与精准 .gitignore）
+      // 4. Monorepo 聚合保留 --desktop desktop（生成轻量 ubuntu-24.04 desktop-ci 与精准 .gitignore）
       process.chdir(dirMonoDesktop);
       resMonoDesktop = await runCli([
         '--mode',
@@ -13937,7 +13945,7 @@ test('REAL-EXT-48: real workspace v1.5 5-state desktop matrix covers dry-run e2e
       stdio: 'pipe',
     });
 
-    // 断言 4：Monorepo 聚合含桌面端、生成轻量 ubuntu-22.04 desktop-ci 与精准 .gitignore
+    // 断言 4：Monorepo 聚合含桌面端、生成轻量 ubuntu-24.04 desktop-ci 与精准 .gitignore
     assert.equal(resMonoDesktop.exitCode, 0);
     assert.equal(resMonoDesktop.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resMonoDesktop.report.guardReport.residualHits, []);
@@ -13955,7 +13963,7 @@ test('REAL-EXT-48: real workspace v1.5 5-state desktop matrix covers dry-run e2e
     assert.equal(monoCi.includes('desktop_changed'), true);
     assert.equal(monoCi.includes('acme-mono-desktop/**'), true);
     assert.equal(monoCi.includes('desktop-ci:'), true);
-    assert.equal(monoCi.includes('runs-on: ubuntu-22.04'), true);
+    assert.equal(monoCi.includes('runs-on: ubuntu-24.04'), true);
     assert.equal(monoCi.includes('pnpm check:ext-prune'), true);
     assert.equal(monoCi.includes('macos-latest'), false, 'Monorepo 默认 CI 模板不得硬塞高成本 macos-latest');
     assert.equal(monoCi.includes('windows-latest'), false, 'Monorepo 默认 CI 模板不得硬塞高成本 windows-latest');

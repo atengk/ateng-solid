@@ -74,6 +74,7 @@ export async function verifyWorkflowExtOffPagesNotFound(page: Page): Promise<voi
     await expect(
       page.locator('[data-testid^="wf-"], [data-testid^="start-card-"]'),
     ).toHaveCount(0);
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
   }
 }
 
@@ -92,7 +93,7 @@ export async function loginForWorkflowThroughUi(
       sessionStorage.clear();
     });
   }
-  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'));
+  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'), false);
   if (loginConfig.captchaEnabled) {
     throw new Error('ext-workflow E2E 用例需在 SOLID_AUTH_CAPTCHA_ENABLED=false 下执行');
   }

@@ -66,6 +66,8 @@ export interface MinimalPdfOptions {
   widthPt?: number;
   /** 页面高度（pt，默认 A4 842） */
   heightPt?: number;
+  /** 可选首页 AcroForm 文本表单域名称列表（非空时自动写入 `/AcroForm` 与可展平 `/Tx` 文本域） */
+  acroFormFields?: string[];
 }
 
 const DEFAULT_HOST = '127.0.0.1';
@@ -98,8 +100,12 @@ export function createMinimalPdfBytes(pageCount = 1, options: MinimalPdfOptions 
   const widthPt = options.widthPt ?? 595;
   const heightPt = options.heightPt ?? 842;
   const customLines = options.lines ?? [];
+  const acroFormFields = (options.acroFormFields ?? [])
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0);
 
-  // 对象编号分配：1=Catalog, 2=Pages, 3=Helvetica Font, 后续每页占用 (Page, Content) 两个对象
+  // 对象编号分配：1=Catalog, 2=Pages, 3=Helvetica Font, 后续每页占用 (Page, Content) 两个对象，
+  // 若声明了 acroFormFields，则在所有页面对象后追加合并型 Widget/Text 字段对象与 AcroForm 字典对象
   const objects: Array<{ id: number; body: Buffer }> = [];
   const kidsRefs: string[] = [];
   let nextObjId = 4;
@@ -109,6 +115,11 @@ export function createMinimalPdfBytes(pageCount = 1, options: MinimalPdfOptions 
     id: fontObjId,
     body: Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', 'ascii'),
   });
+
+  const firstPageObjId = nextObjId;
+  const fieldStartObjId = nextObjId + safePageCount * 2;
+  const fieldRefs = acroFormFields.map((_, idx) => `${fieldStartObjId + idx} 0 R`);
+  const acroFormObjId = acroFormFields.length > 0 ? fieldStartObjId + acroFormFields.length : null;
 
   for (let pageIdx = 1; pageIdx <= safePageCount; pageIdx += 1) {
     const pageObjId = nextObjId;
@@ -138,20 +149,49 @@ export function createMinimalPdfBytes(pageCount = 1, options: MinimalPdfOptions 
       Buffer.from('\nendstream', 'ascii'),
     ]);
 
+    const annotsEntry =
+      pageIdx === 1 && fieldRefs.length > 0 ? ` /Annots [${fieldRefs.join(' ')}]` : '';
     objects.push({
       id: pageObjId,
       body: Buffer.from(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${widthPt} ${heightPt}] /Resources << /Font << /F1 ${fontObjId} 0 R >> >> /Contents ${contentObjId} 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${widthPt} ${heightPt}] /Resources << /Font << /F1 ${fontObjId} 0 R >> >> /Contents ${contentObjId} 0 R${annotsEntry} >>`,
         'ascii',
       ),
     });
     objects.push({ id: contentObjId, body: contentDict });
   }
 
+  if (acroFormObjId !== null) {
+    acroFormFields.forEach((fieldName, idx) => {
+      const fieldObjId = fieldStartObjId + idx;
+      const topY = Math.max(100, heightPt - 180 - idx * 32);
+      const bottomY = topY - 24;
+      objects.push({
+        id: fieldObjId,
+        body: Buffer.from(
+          `<< /Type /Annot /Subtype /Widget /FT /Tx /T (${escapePdfLiteralText(fieldName)}) /V () /DA (/Helv 12 Tf 0 g) /Rect [72 ${bottomY} 360 ${topY}] /P ${firstPageObjId} 0 R /F 4 >>`,
+          'ascii',
+        ),
+      });
+    });
+    objects.push({
+      id: acroFormObjId,
+      body: Buffer.from(
+        `<< /Fields [${fieldRefs.join(' ')}] /DR << /Font << /Helv ${fontObjId} 0 R >> >> /DA (/Helv 12 Tf 0 g) >>`,
+        'ascii',
+      ),
+    });
+  }
+
+  const catalogBody =
+    acroFormObjId !== null
+      ? `<< /Type /Catalog /Pages 2 0 R /AcroForm ${acroFormObjId} 0 R >>`
+      : '<< /Type /Catalog /Pages 2 0 R >>';
+
   objects.unshift(
     {
       id: 1,
-      body: Buffer.from('<< /Type /Catalog /Pages 2 0 R >>', 'ascii'),
+      body: Buffer.from(catalogBody, 'ascii'),
     },
     {
       id: 2,

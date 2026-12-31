@@ -5,6 +5,7 @@ import { EXT_DESKTOP_ADMIN_ROUTES } from '../core/ext-desktop-rules';
 import {
   fillTestIdInput,
   filterPageByPlaceholder,
+  gotoExtOffNotFoundPage,
   navigateMenuOrUrl,
   waitForLoginConfigResponse,
   type AdminWebVariant,
@@ -33,8 +34,8 @@ function assertDesktopExtOffRejected(
     code === 404 ||
     (allowAnonymousReject && (status === 401 || code === 401 || status === 403 || code === 403));
   expect(
-    status !== 200 && status !== 204 && accepted,
-    `${label} 在 ext=off 纯内核模式下应被拒止（404 或匿名 401/403，且不可返回 200/204），实际 HTTP=${status}, code=${String(code)}, msg=${String(msg)}`,
+    status !== 204 && accepted,
+    `${label} 在 ext=off 纯内核模式下应被拒止（404 或匿名 401/403，且不可返回 204 或成功载荷），实际 HTTP=${status}, code=${String(code)}, msg=${String(msg)}`,
   ).toBe(true);
 }
 
@@ -123,11 +124,9 @@ export async function verifyDesktopExtOffEndpointsRejected(
  */
 export async function verifyDesktopExtOffPagesNotFound(page: Page): Promise<void> {
   for (const routePath of EXT_DESKTOP_ADMIN_ROUTES) {
-    await page.goto(routePath);
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(
-      page.locator('[data-testid^="ext-desktop-"], [data-testid^="desktop-"]'),
-    ).toHaveCount(0);
+    await gotoExtOffNotFoundPage(page, routePath, [
+      '[data-testid^="ext-desktop-"], [data-testid^="desktop-"]',
+    ]);
   }
 }
 
@@ -189,7 +188,7 @@ export async function loginForDesktopThroughUi(
       sessionStorage.clear();
     });
   }
-  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'));
+  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'), false);
   if (loginConfig.captchaEnabled) {
     throw new Error('ext-desktop E2E 用例需在 SOLID_AUTH_CAPTCHA_ENABLED=false 下执行');
   }

@@ -13,6 +13,7 @@ import {
   assertZipMagicBytes,
   buildBatchCsvBuffer,
   buildFakeSvgAsPngBuffer,
+  buildMinimalAcroFormPdfBytes,
   buildMinimalPdfBytes,
   buildValidDocxTemplateBuffer,
   buildValidSealPngBuffer,
@@ -77,6 +78,16 @@ describe('ext-document pure rules and binary fixtures', () => {
     const pdf51 = buildMinimalPdfBytes(51);
     assertPdfMagicBytes(pdf51, '51-page pdf');
     expect(pdf51.toString('ascii')).toContain('/Count 51');
+
+    const acroPdf = buildMinimalAcroFormPdfBytes(['doc_title', 'doc_no'], {
+      lines: ['ACROFORM_FIXTURE'],
+    });
+    assertPdfMagicBytes(acroPdf, 'acroform pdf');
+    const acroText = acroPdf.toString('ascii');
+    expect(acroText).toContain('/AcroForm');
+    expect(acroText).toContain('/FT /Tx');
+    expect(acroText).toContain('/T (doc_title)');
+    expect(acroText).toContain('/T (doc_no)');
 
     const csv = buildBatchCsvBuffer(['title', 'memo'], [{ title: '合同A', memo: '含,逗号' }]);
     expect(csv.toString('utf8')).toBe('title,memo\n合同A,"含,逗号"\n');

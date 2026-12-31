@@ -131,7 +131,7 @@ test.describe('ext-workflow 快捷批量同意与个人常用审批语双态闭�
     targetVariant,
     registerCleanup,
   }) => {
-    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 300_000 : 210_000);
+    test.setTimeout(e2eConfig.serverMode === 'cloud' ? 420_000 : 300_000);
     if (!e2eConfig.adminPassword) {
       throw new Error(
         '未解析到超级管理员密码，请配置 E2E_ADMIN_PASSWORD 或本地 application-local.yml 中 super-admin-password',
@@ -316,8 +316,11 @@ test.describe('ext-workflow 快捷批量同意与个人常用审批语双态闭�
 
     const createdPhraseIds: string[] = [];
     registerCleanup(async () => {
-      for (const pid of createdPhraseIds) {
-        await wfApiA.deleteApprovalPhrase(pid).catch(() => {});
+      // 分批并发清理，避免远程高 RTT 下 20 条串行删除拉长 teardown 耗时
+      for (let i = 0; i < createdPhraseIds.length; i += 5) {
+        await Promise.all(
+          createdPhraseIds.slice(i, i + 5).map((pid) => wfApiA.deleteApprovalPhrase(pid).catch(() => {})),
+        );
       }
     });
 
@@ -348,13 +351,21 @@ test.describe('ext-workflow 快捷批量同意与个人常用审批语双态闭�
       EXT_WORKFLOW_CODES.APPROVAL_PHRASE_NOT_FOUND,
     ]);
 
-    // 6.2 补齐至 20 条自定义常用语后，新增第 21 条触发 120029
-    for (let idx = 2; idx <= 20; idx += 1) {
-      const created = await wfApiA.createApprovalPhrase({
-        content: `e2e_常用语_${idx}_${suffix}`,
-        sort: idx,
-      });
-      createdPhraseIds.push(created.id);
+    // 6.2 分批并发补齐至 20 条自定义常用语（每批 5 条，与上限无竞态且大幅降低远程 RTT 耗时），随后新增第 21 条触发 120029
+    const remainingIndices = Array.from({ length: 19 }, (_, offset) => offset + 2);
+    for (let i = 0; i < remainingIndices.length; i += 5) {
+      const batch = remainingIndices.slice(i, i + 5);
+      const createdBatch = await Promise.all(
+        batch.map((idx) =>
+          wfApiA.createApprovalPhrase({
+            content: `e2e_常用语_${idx}_${suffix}`,
+            sort: idx,
+          }),
+        ),
+      );
+      for (const created of createdBatch) {
+        createdPhraseIds.push(created.id);
+      }
     }
     const fullList = await wfApiA.listApprovalPhrases();
     expect(fullList.customPhrases).toHaveLength(20);

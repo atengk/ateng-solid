@@ -47,7 +47,7 @@ export async function loginExtThroughUi(
     expectExtFileMenu: boolean;
   },
 ): Promise<ExtLoginUiResult> {
-  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'));
+  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'), false);
   if (loginConfig.captchaEnabled) {
     throw new Error('ext-file 用例需在 SOLID_AUTH_CAPTCHA_ENABLED=false 下执行');
   }
@@ -600,7 +600,9 @@ export async function verifyFileShareTabAndRevokeThroughUi(
   await expect(revokeBtn).toBeEnabled();
   await revokeBtn.click();
 
-  await expect(page.getByText('撤销外链分享确认')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('撤销外链分享确认').filter({ visible: true }).first()).toBeVisible({
+    timeout: 10_000,
+  });
   const revokeRespPromise = page.waitForResponse(
     (resp) =>
       resp.url().includes(`/admin/ext/file/shares/${options.shareId}/revoke`) &&

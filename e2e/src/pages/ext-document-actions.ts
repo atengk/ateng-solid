@@ -84,7 +84,7 @@ export async function loginForDocumentThroughUi(
       sessionStorage.clear();
     });
   }
-  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'));
+  const loginConfig = await waitForLoginConfigResponse(page, () => page.goto('/login'), false);
   if (loginConfig.captchaEnabled) {
     throw new Error('ext-document E2E 用例需在 SOLID_AUTH_CAPTCHA_ENABLED=false 下执行');
   }

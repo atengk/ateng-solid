@@ -1128,16 +1128,35 @@ export async function verifyDocumentExtOffEndpointsRejected(
 }
 
 /**
+ * 以整页深链方式访问停用扩展路由，断言回落至 404 兜底页且禁用组件未挂载，
+ * 并等待首屏并发 ESM 模块请求收敛（防止 Vite 开发态连续整页重载触发浏览器 `ERR_INSUFFICIENT_RESOURCES`）。
+ *
+ * @param page               Playwright 页面实例
+ * @param routePath          待探测的扩展路由路径
+ * @param forbiddenSelectors 预期数量必须为 0 的组件选择器列表
+ */
+export async function gotoExtOffNotFoundPage(
+  page: Page,
+  routePath: string,
+  forbiddenSelectors: readonly string[] = [],
+): Promise<void> {
+  await page.goto(routePath);
+  await expect(page.getByText('404 · 页面不存在')).toBeVisible();
+  for (const selector of forbiddenSelectors) {
+    await expect(page.locator(selector)).toHaveCount(0);
+  }
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+}
+
+/**
  * 校验 `ext=off` 纯内核模式下直访 `/ext/document` 落入 404 兜底页且零文档中心组件挂载。
  *
  * @param page Playwright 页面实例
  */
 export async function verifyDocumentExtOffPagesNotFound(page: Page): Promise<void> {
-  await page.goto('/ext/document');
-  await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-  await expect(
-    page.locator('[data-testid="ext-document-page"], [data-testid^="doc-"]'),
-  ).toHaveCount(0);
+  await gotoExtOffNotFoundPage(page, '/ext/document', [
+    '[data-testid="ext-document-page"], [data-testid^="doc-"]',
+  ]);
 }
 
 /**
@@ -1232,11 +1251,9 @@ export async function verifyI18nExtOffEndpointsRejected(
  * @param page Playwright 页面实例
  */
 export async function verifyI18nExtOffPagesNotFound(page: Page): Promise<void> {
-  await page.goto('/ext/i18n');
-  await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-  await expect(page.locator('[data-testid="ext-i18n-page"], [data-testid^="i18n-"]')).toHaveCount(
-    0,
-  );
+  await gotoExtOffNotFoundPage(page, '/ext/i18n', [
+    '[data-testid="ext-i18n-page"], [data-testid^="i18n-"]',
+  ]);
 }
 
 /**
@@ -1332,11 +1349,7 @@ export async function verifyAiExtOffPagesNotFound(page: Page): Promise<void> {
     '/ext/ai/model',
     '/ext/ai/quota',
   ]) {
-    await page.goto(routePath);
-    await expect(page.getByText('404 · 页面不存在')).toBeVisible();
-    await expect(
-      page.locator('[data-testid^="ext-ai-"], [data-testid^="ai-"]'),
-    ).toHaveCount(0);
+    await gotoExtOffNotFoundPage(page, routePath, ['[data-testid^="ext-ai-"], [data-testid^="ai-"]']);
   }
 }
 

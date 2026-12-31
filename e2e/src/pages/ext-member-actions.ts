@@ -173,6 +173,7 @@ export async function verifyMemberExtOffPagesNotFound(page: Page): Promise<void>
     await expect(
       page.locator('[data-testid^="ext-member-"], [data-testid^="member-"]'),
     ).toHaveCount(0);
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
   }
 }
 
@@ -275,6 +276,7 @@ export async function verifyMallExtOffPagesNotFound(page: Page): Promise<void> {
     await page.goto(routePath);
     await expect(page.getByText('404 · 页面不存在')).toBeVisible();
     await expect(page.locator('[data-testid^="ext-mall-"], [data-testid^="mall-"]')).toHaveCount(0);
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
   }
 }
 

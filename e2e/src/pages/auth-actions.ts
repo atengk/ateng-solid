@@ -487,7 +487,12 @@ export async function verifyOnlineSessionDeviceFilterThroughUi(
       if (await deviceIdItem.isVisible().catch(() => false)) {
         const checkbox = deviceIdItem.locator('input[type="checkbox"]').first();
         if (!(await checkbox.isChecked().catch(() => true))) {
-          await checkbox.click();
+          const checkboxLabel = deviceIdItem.locator('label.el-checkbox, .el-checkbox').first();
+          if (await checkboxLabel.isVisible().catch(() => false)) {
+            await checkboxLabel.click();
+          } else {
+            await checkbox.click({ force: true });
+          }
         }
         await expect(tableRegion.getByText(options.expectedDeviceId).first()).toBeVisible({
           timeout: 10_000,
