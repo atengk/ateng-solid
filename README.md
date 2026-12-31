@@ -30,7 +30,7 @@ flowchart TB
         MP["ateng-solid-mp (:28002)<br/>UniApp Vue 3 + Wot UI v2"]
         APP["ateng-solid-app (Android / iOS 原生)<br/>Flutter + Riverpod + GoRouter + Dio"]
         DESKTOP["ateng-solid-desktop (:28003)<br/>Tauri v2 + React 19 + @base-ui/react"]
-        FUT["远期扩展端（独立前缀 & loginType）<br/>portal-web"]
+        FUT["ateng-solid-portal-web (:28004 · 规划定稿)<br/>React 19 + React Router v8 SSR (/portal/** 纯公开匿名)"]
     end
 
     subgraph Server["ateng-solid-server（同源双装配 · 对称 /admin/** 契约）"]
@@ -85,7 +85,7 @@ flowchart TB
 | [`ateng-solid-mp`](./ateng-solid-mp) | [atengk/ateng-solid-mp](https://github.com/atengk/ateng-solid-mp) | 移动端小程序与 H5 消费端（默认端口 `28002`，独占 `/app/**` + `satoken-app`） | Node 22+ / pnpm 11+ / UniApp Vue 3 / TS Strict / `@wot-ui/ui` v2 + UnoCSS（精确版本见 [package.json](./ateng-solid-mp/package.json)） | 正式就绪（`Spec 11C` / `Spec 11D` 已完成交付收口；微信开发者工具真机验证见人工签收清单） |
 | [`ateng-solid-app`](./ateng-solid-app) | [atengk/ateng-solid-app](https://github.com/atengk/ateng-solid-app) | 跨平台原生 App 消费端（Android + iOS 双原生，复用 `/app/**` + `satoken-app` + `X-Client-App-Id`，不占 `28003`） | Flutter / Dart 3 / Riverpod / GoRouter / Dio（精确版本见 [pubspec.yaml](./ateng-solid-app/pubspec.yaml)） | 正式就绪（`Spec 12A ~ 12D` 工程交付收口；真机与双商店上架签收见 [`docs/deployment.md`](./ateng-solid-app/docs/deployment.md)） |
 | [`ateng-solid-desktop`](./ateng-solid-desktop) | [atengk/ateng-solid-desktop](https://github.com/atengk/ateng-solid-desktop) | B 端跨平台企业员工桌面效率工作台（默认开发端口 `28003`，URL Scheme `solid-desktop://`，复用 `/admin/**` + `satoken-admin` + `X-Client-Device=DESKTOP`） | Tauri v2 (Rust) / React 19 / `@base-ui/react` / Tailwind v4（精确版本见 [package.json](./ateng-solid-desktop/package.json) 与 [Cargo.toml](./ateng-solid-desktop/src-tauri/Cargo.toml)） | 正式就绪（`Spec 13A ~ 13E` 工程交付与 1:1 文档收口；三平台打包签名与真机签收见 [`docs/deployment.md`](./ateng-solid-desktop/docs/deployment.md)） |
-| `ateng-solid-portal-web` | - | 门户与官网 Web 前端工程 | 规划中 | 待初始化 |
+| `ateng-solid-portal-web` | 规划中（`Spec 14B` 建仓） | 对外企业官网与多租户 CMS 内容门户（默认端口 `28004`，纯公开匿名 `/portal/**`，零登录态，配套后端 `ext-portal`） | Node 22+ / pnpm 11+ / React 19 / React Router v8 SSR / `@base-ui/react` / Tailwind v4（规划详见 [`第六阶段架构蓝图`](./docs/specs/phase6-portal-blueprint.md)） | 架构蓝图、交互原型与 `ADR-0016` 已定稿（待 `Spec 14A ~ 14D` 落地） |
 
 ### 1.2 双前端与双后端选型速览
 
@@ -297,7 +297,8 @@ docker run --rm -v "$PWD:/work" -w /work node:22-alpine \
    - 第三阶段全栈收口规格：[`Spec 11D`](./docs/specs/phase3-spec11d-e2e-and-customize.md)（含微信开发者工具真机人工签收清单）
    - 第四阶段全栈收口规格：[`Spec 12D`](./docs/specs/phase4-spec12d-e2e-and-customize.md) · [`ateng-solid-app` 部署与上架签收手册](./ateng-solid-app/docs/deployment.md)
    - 第五阶段全栈收口规格：[`Spec 13E`](./docs/specs/phase5-spec13e-workspace-e2e-and-customize.md) · [`ateng-solid-desktop` 部署与真机签收手册](./ateng-solid-desktop/docs/deployment.md)（上游底座 `B90~B98`/`C26~C27` 正式发版与 `main` 锁版独立交接）
-   - 架构决策记录：[`docs/adr/README.md`](./docs/adr/README.md)（含 [`ADR-0008` 白标定制](./docs/adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0010` 双轨 VBen](./docs/adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0011` 双驱动 E2E](./docs/adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012` 容器交付与双仓发版](./docs/adr/0012-container-delivery-and-dual-registry-release.md) · [`ADR-0013` 移动端小程序与 C 端扩展](./docs/adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0014` 跨平台原生 App 架构](./docs/adr/0014-cross-platform-native-app-architecture.md) · [`ADR-0015` 跨平台桌面工作台架构](./docs/adr/0015-cross-platform-desktop-and-companion-architecture.md)）
+   - 第六阶段门户端架构总蓝图与交互原型：[`phase6-portal-blueprint.md`](./docs/specs/phase6-portal-blueprint.md) · [第六阶段离线交互原型](./docs/prototypes/phase6-portal/README.md)（规划定稿，待按 `Spec 14A ~ 14D` 推进落地）
+   - 架构决策记录：[`docs/adr/README.md`](./docs/adr/README.md)（含 [`ADR-0008` 白标定制](./docs/adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0010` 双轨 VBen](./docs/adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0011` 双驱动 E2E](./docs/adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012` 容器交付与双仓发版](./docs/adr/0012-container-delivery-and-dual-registry-release.md) · [`ADR-0013` 移动端小程序与 C 端扩展](./docs/adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0014` 跨平台原生 App 架构](./docs/adr/0014-cross-platform-native-app-architecture.md) · [`ADR-0015` 跨平台桌面工作台架构](./docs/adr/0015-cross-platform-desktop-and-companion-architecture.md) · [`ADR-0016` 企业官网与内容门户架构](./docs/adr/0016-enterprise-portal-react-ssr-and-cms-architecture.md)）
 
 ---
 

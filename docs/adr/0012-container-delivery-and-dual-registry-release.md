@@ -1,7 +1,7 @@
 # ADR-0012: 跨三仓极简容器交付与双仓镜像发版规范
 
-- **状态**：`Accepted`
-- **日期**：`2026-12-01`
+- **状态**：`Accepted`（`2026-12-31` 第六阶段规划演进注记：见 [`ADR-0016`](./0016-enterprise-portal-react-ssr-and-cms-architecture.md)，随 `Spec 14B`/`14D` 纳管第 4 个容器化业务子仓 `ateng-solid-portal-web`——单进程非 root Node 22 SSR 容器、参数化官方 `node:22-alpine`、`8080 -> 28004`、Node 原生 `fetch` `/healthz`、GHCR + ACR 双架构 `crane` 同步及根仓 Compose `profiles: ["portal"]` 按需启用）
+- **日期**：`2026-12-01`（演进注记：`2026-12-31`）
 - **作者**：`Ateng`
 - **关联模块**：[`ateng-solid-server`](../../ateng-solid-server/README.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/README.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/README.md)（[`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0009`](./0009-unified-low-conflict-port-scheme.md) · [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md)）
 
@@ -67,6 +67,11 @@
   - [`compose.cloud.yaml`](../../deploy/compose/compose.cloud.yaml)：提供 Cloud 微服务三壳（`system` -> `auth` -> `gateway`）+ 双前端的备用编排，双前端指向 `http://gateway:28100`，与单体编排按 `DEPLOY_MODE`（`monolith | cloud`）二选一运行。
   - [`deploy.sh`](../../deploy/compose/deploy.sh)：容器全生命周期管理脚本，统一提供 `start` / `stop` / `restart` / `down` / `update` / `switch` / `status` / `logs` / `pull` / `prune` 子命令；更新单个前端容器时使用 `--no-deps` 不影响后端进程，切换或更新后端时自动停止对端残留容器释放 `28100` 端口并自动移除无网卡残缺容器以便干净重建，同时支持不修改 `.env` 的临时 `switch` 验证。
 - **发版联动 SSH 自动更新**：在三仓 `.github/workflows/release.yml` 的 `mirror-acr-images` 显式输出 `outputs.synced`，并在其后新增非阻断 `deploy-server` 作业：仅当正式发版（`is_prerelease != 'true'`）且 `mirror-acr-images.outputs.synced == 'true'` 时，读取仓库 Secrets（`SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`）与可选 Variable（`DEPLOY_DIR`，默认 `/data/ateng-solid`），通过系统原生 `ssh` 在远端优先执行 `${DEPLOY_DIR}/deploy.sh update <backend|admin-web|admin-web-vben>`（并向后兼容旧版 `${DEPLOY_DIR}/update.sh <target>`）。
+
+### 2.7 第六阶段企业门户端非 root Node 22 SSR 容器演进（`2026-12-31` 注记 · [`ADR-0016`](./0016-enterprise-portal-react-ssr-and-cms-architecture.md)）
+
+- **单进程非 root Node 22 SSR 形态**：规划建设的 `ateng-solid-portal-web` 需在运行期实时渲染多租户动态 CMS 首屏 HTML，不能复用纯静态 `nginx-unprivileged`，沿用 `deploy/{docker,compose}/` 根目录零部署文件布局与容器内端口 **`8080`**（宿主机映射 `${PORTAL_WEB_PORT:-28004}:8080`）；运行阶段直接参数化官方 **`${BASE_IMAGE_REGISTRY}/library/node:22-alpine`**（Dockerfile 内建非 root `uid 1001`、`pnpm deploy --prod`、`NODE_OPTIONS=--max-old-space-size=256`、`init: true`、Node 原生 `fetch` 探活 `/healthz` 零 `curl`/`wget`，零新增外部基础运行镜像仓维护面）。
+- **双仓双架构与根仓 Compose `profiles: ["portal"]` 按需启停**：GHCR（`ghcr.io/<owner>/ateng-solid-portal-web`）与阿里云 ACR（`registry.cn-chengdu.aliyuncs.com/<ns>/ateng-solid-portal-web`）100% 沿用 `provenance: false` / `sbom: false` 与 `crane v0.22.1` 同步规范；根仓 `deploy/compose/{compose.yaml,compose.cloud.yaml}` 中将 `portal-web` 置于 **`profiles: ["portal"]`** 按需启用（对齐 `ADR-0005` `ext-portal.enabled=false` 默认关闭与 4G 云主机预算，`deploy.sh update portal-web` 在未启用该 Profile 时静默跳过），并明确双跳反代真实 IP 限流基线（Cloud `SOLID_GATEWAY_TRUSTED_PROXY_COUNT=2`、单体将反代与网桥 CIDR 纳入 `SOLID_TRUSTED_PROXIES`）。
 
 ---
 

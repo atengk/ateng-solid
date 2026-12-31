@@ -1,7 +1,7 @@
 # ADR-0004: “独立通用底座 + 零补丁上层框架”双生演进模型与双阶门禁
 
-- **状态**：`Accepted`（`2026-11-26` 修订：废除“未发版禁编码/禁提交 `dev`”，确立“`dev` 本地协同放行 + `main`/发版锁版硬门禁”；`2026-11-29` 演进注记：见 [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) 对纯 VBen 平行管理端 `ateng-solid-admin-web-vben` 的 `ateng-ui` 门禁豁免边界；`2026-12-24` 演进注记：见 [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) 对 `ateng-solid-mp` 小程序端的前端 `ateng-ui` 门禁豁免与后端 `ateng-boot-wechat-mp` 下沉边界；`2026-12-26` 演进注记：见 [`ADR-0014`](./0014-cross-platform-native-app-architecture.md) 对 `ateng-solid-app` Flutter 双原生端的前端 `ateng-ui` 门禁豁免与后端 `ateng-boot` `B92`/`B93` 下沉边界；`2026-12-29` 演进注记：见 [`ADR-0015`](./0015-cross-platform-desktop-and-companion-architecture.md) 对 `ateng-solid-desktop` Tauri v2 + React 19 桌面端的前端 `ateng-ui` 门禁豁免与后端 `B97`/`B98`/`C27` 下沉边界）
-- **日期**：2026-11-20（修订：`2026-11-26`；演进注记：`2026-11-29`、`2026-12-24`、`2026-12-26`、`2026-12-29`）
+- **状态**：`Accepted`（`2026-11-26` 修订：废除“未发版禁编码/禁提交 `dev`”，确立“`dev` 本地协同放行 + `main`/发版锁版硬门禁”；`2026-11-29` 演进注记：见 [`ADR-0010`](./0010-dual-admin-web-vben-architecture.md) 对纯 VBen 平行管理端 `ateng-solid-admin-web-vben` 的 `ateng-ui` 门禁豁免边界；`2026-12-24` 演进注记：见 [`ADR-0013`](./0013-mobile-mini-program-and-c-end-extension-architecture.md) 对 `ateng-solid-mp` 小程序端的前端 `ateng-ui` 门禁豁免与后端 `ateng-boot-wechat-mp` 下沉边界；`2026-12-26` 演进注记：见 [`ADR-0014`](./0014-cross-platform-native-app-architecture.md) 对 `ateng-solid-app` Flutter 双原生端的前端 `ateng-ui` 门禁豁免与后端 `ateng-boot` `B92`/`B93` 下沉边界；`2026-12-29` 演进注记：见 [`ADR-0015`](./0015-cross-platform-desktop-and-companion-architecture.md) 对 `ateng-solid-desktop` Tauri v2 + React 19 桌面端的前端 `ateng-ui` 门禁豁免与后端 `B97`/`B98`/`C27` 下沉边界；`2026-12-31` 演进注记：见 [`ADR-0016`](./0016-enterprise-portal-react-ssr-and-cms-architecture.md) 对第六阶段规划的 `ateng-solid-portal-web` React 19 SSR 门户端的前端 `ateng-ui` 门禁豁免与后端 `v1.3.0` 零底座改造确认）
+- **日期**：2026-11-20（修订：`2026-11-26`；演进注记：`2026-11-29`、`2026-12-24`、`2026-12-26`、`2026-12-29`、`2026-12-31`）
 - **作者**：Ateng
 - **影响范围**：`ateng-solid` 全工作区、子工程定位及与 `ateng-boot` / `ateng-cloud` / `ateng-ui` 的协同研发流程
 
@@ -23,7 +23,9 @@
 >
 > **2026-12-26 原生 App 端豁免注记（[`ADR-0014`](./0014-cross-platform-native-app-architecture.md)）**：已落地的跨平台原生 App 仓 `ateng-solid-app` 基于 Flutter（Dart 3，Android + iOS 双原生端），彻底脱离 Web/DOM 与 `@atengk/*`，**显式豁免前端 `ateng-ui` 试金石与 `yalc` 门禁**（仍严格受跨端契约、编码注释与 1:1 文档规范约束）；其后端支付与三方认证协议继续严守本 ADR 零补丁红线，通用能力下沉至 `ateng-boot`（`B92` / `B93`）并在 `main`/Release 阶段执行正式版锁版验收。
 >
-> **2026-12-29 跨平台桌面端豁免注记（[`ADR-0015`](./0015-cross-platform-desktop-and-companion-architecture.md)）**：规划建设的跨平台桌面端仓 `ateng-solid-desktop` 基于 Tauri v2（Rust 原生壳）+ React 19 + `shadcn/ui` v4（`@base-ui/react`），定位现代桌面原生效率工作台并永久不引入 `@atengk/*`，**显式豁免前端 `ateng-ui` 试金石与 `yalc` 门禁**（仍严格遵循跨端契约、编码注释与 1:1 文档保真规范）；其后端多设备会话与跨源 Scheme 通用能力继续严守本 ADR 零补丁红线，通用增强下沉至 `ateng-boot`（`B97` / `B98`）与 `ateng-cloud`（`C27`），合入 `main` 与发版前统一锁回正式版本。
+> **2026-12-29 跨平台桌面端豁免注记（[`ADR-0015`](./0015-cross-platform-desktop-and-companion-architecture.md)）**：已落地的跨平台桌面端仓 `ateng-solid-desktop` 基于 Tauri v2（Rust 原生壳）+ React 19 + `shadcn/ui` v4（`@base-ui/react`），定位现代桌面原生效率工作台并永久不引入 `@atengk/*`，**显式豁免前端 `ateng-ui` 试金石与 `yalc` 门禁**（仍严格遵循跨端契约、编码注释与 1:1 文档保真规范）；其后端多设备会话与跨源 Scheme 通用能力继续严守本 ADR 零补丁红线，通用增强下沉至 `ateng-boot`（`B97` / `B98`）与 `ateng-cloud`（`C27`）并已随 `v1.3.0` 正式锁版。
+>
+> **2026-12-31 企业门户端豁免与零底座改造注记（[`ADR-0016`](./0016-enterprise-portal-react-ssr-and-cms-architecture.md)）**：第六阶段规划的企业官网与内容门户仓 `ateng-solid-portal-web` 基于 React 19 + React Router v8.5 Framework Mode（Vite 8 SSR）+ `@base-ui/react`，永久不引入 Vue 生态 `@atengk/*`，**显式豁免前端 `ateng-ui` 试金石与 `yalc` 门禁**（仍严守跨端契约、编码注释、零跨端私有共享包与 1:1 文档规范）；其后端新增 `ateng-solid-ext-portal` 采用同源 SSR BFF 标准拓扑，经实证核验由已锁版 `ateng-boot 1.3.0` / `ateng-cloud 1.3.0` 原生满足，**零底座改造**。
 
 ---
 
