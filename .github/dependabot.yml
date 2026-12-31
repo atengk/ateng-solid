@@ -1,11 +1,16 @@
 # ==============================================================================
 # Dependabot 依赖自动化更新配置
+#
+# 机制说明：
+# 1. 统一面向活跃开发分支 dev（main 为只读发布分支）；
+# 2. 全局阻断 Major 破坏性大版本升级，避免工作流兼容性突发中断。
 # ==============================================================================
 
 version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5
@@ -14,6 +19,9 @@ updates:
       include: "scope"
     labels:
       - "dependencies"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       actions:
         patterns:
