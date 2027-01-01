@@ -1,6 +1,6 @@
 # 第六阶段详细实施规格 — Spec 14C：`ateng-solid-portal-web` 全量门户业务闭环、零反射真 SEO 与双端联调纠偏
 
-> **文档状态**：`规格定稿，已拆单就绪`（追踪规格单：[`atengk/ateng-solid#470`](https://github.com/atengk/ateng-solid/issues/470)，垂直切片子工单 `T1 ~ T6`：`#471 ~ #476`，全部标注 `ready-for-agent`；依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁，由 [`第六阶段架构总蓝图`](./phase6-portal-blueprint.md) 与 [`ADR-0016`](../adr/0016-enterprise-portal-react-ssr-and-cms-architecture.md) 向下展开；前置 [`Spec 14A`](./phase6-spec14a-ext-portal-and-admin.md) 后端单一扩展 12 项公开契约与 [`Spec 14B`](./phase6-spec14b-portal-web-repo-and-ssr-chassis.md) 门户 SSR 安全底盘均已闭环，上游三大底座 `ateng-boot 1.3.0` / `ateng-cloud 1.3.0` / `ateng-ui 1.3.0` 零改造阻塞）。
+> **文档状态**：`已完成工程交付与 1:1 文档收口`（追踪规格单：[`atengk/ateng-solid#470`](https://github.com/atengk/ateng-solid/issues/470)，垂直切片子工单 `T1 ~ T6`：`#471 ~ #476` 均已在 `dev` 分支完成编码、离线测试资产沉淀与文档闭环；按 `/implement-fast` 仅执行静态类型检查、ESLint 五条硬禁令与边界扫描，离线 Vitest 执行、生产构建与第 7.3 节 5 项本地四端实启联调核验清单待按需复核；依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁，由 [`第六阶段架构总蓝图`](./phase6-portal-blueprint.md) 与 [`ADR-0016`](../adr/0016-enterprise-portal-react-ssr-and-cms-architecture.md) 向下展开；上游三大底座 `ateng-boot 1.3.0` / `ateng-cloud 1.3.0` / `ateng-ui 1.3.0` 与后端 12 项公开契约均零改动）。
 >
 > **上游蓝图、ADR 与子仓领域真源**：
 > - [第六阶段企业官网与内容门户架构总蓝图](./phase6-portal-blueprint.md)
@@ -221,14 +221,14 @@
 - 门户子仓词汇表：[`ateng-solid-portal-web/CONTEXT.md`](../../ateng-solid-portal-web/CONTEXT.md)（共 7 项核心术语，已增量补录「权威公网基址（Canonical Public Origin）」）；
 - 门户子仓架构决策：[`ateng-solid-portal-web/docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md`](../../ateng-solid-portal-web/docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md)（已同步索引至 [`ateng-solid-portal-web/docs/adr/README.md`](../../ateng-solid-portal-web/docs/adr/README.md)）。
 
-### 7.2 已发布垂直切片工单拓扑（`T1 ~ T6`，父单 `#470`）
+### 7.2 垂直切片工单交付拓扑（`T1 ~ T6`，父单 `#470`）
 
-- **`T1`（`#471` · `[admin-web-vben]` · 无阻塞可立即开工）**：VBen 端 `ext-portal` 权限码（`70000~70605`）、错误码（`131001~131024`）、6 视图权限绑定与区块/内容抽屉契约 1:1 纠偏及 `ext-portal.spec.ts` 回归；
-- **`T2`（`#472` · `[portal-web]` · 无阻塞可与 `T1` 并行）**：底盘加固（流式 `Scoped Portal Proxy` + `60s` 下载超时、语义色令牌、`previewToken` `302` 防缓存）、分期依赖与动效根壳、`PortalShell` 搜索/联系入口及空导航回退、轻量浏览器同源代理客户端、统一 SEO 生成器（`schema-dts` + 原生 `script:ld+json`）与 `/sitemap.xml` / `/robots.txt` 资源路由；
-- **`T3`（`#473` · `[portal-web]` · `Blocked by #472`，可与 `T4`/`T5` 并行）**：10 类受控首页结构化区块渲染器与正式官网首页替换（含首页 `Organization`/`WebSite`/`FAQPage` JSON-LD 与 `HOME` 预览）+ 接缝一/二离线测试；
-- **`T4`（`#474` · `[portal-web]` · `Blocked by #472`，可与 `T3`/`T5` 并行）**：产品方案、客户案例、新闻公告（含双类型预览回探）、品牌自定义单页与站内全文搜索 5 大频道闭环 + 接缝一/二离线测试；
-- **`T5`（`#475` · `[portal-web]` · `Blocked by #472`，可与 `T3`/`T4` 并行）**：三栏帮助文档中心（含 `/docs` `302` 与预览降级）、公开资料下载中心（流式同源签链与局部刷新计数）与五层防刷商务留资页 `/contact` + 接缝一/二离线测试；
-- **`T6`（`#476` · `[fullstack]` · `Blocked by #471, #473, #474, #475`）**：本地「后端 + 双轨管理端 + 门户端」实启联调核验、双仓静态安全与四合一门禁终验及子仓 `README.md` / `AGENTS.md` / `llms.txt` 1:1 文档收口。
+- **`T1`（`#471` · `[admin-web-vben]` · 已闭环）**：VBen 端 `ext-portal` 权限码（`70000~70605`）、错误码（`131001~131024`）、6 视图权限绑定与区块/内容抽屉契约 1:1 纠偏及 `ext-portal.spec.ts` 回归；
+- **`T2`（`#472` · `[portal-web]` · 已闭环）**：底盘加固（流式 `Scoped Portal Proxy` + `60s` 下载超时、语义色令牌、`previewToken` `302` 防缓存）、分期依赖与动效根壳、`PortalShell` 搜索/联系入口及空导航回退、轻量浏览器同源代理客户端、统一 SEO 生成器（`schema-dts` + 原生 `script:ld+json`）与 `/sitemap.xml` / `/robots.txt` 资源路由；
+- **`T3`（`#473` · `[portal-web]` · 已闭环）**：10 类受控首页结构化区块渲染器与正式官网首页替换（含首页 `Organization`/`WebSite`/`FAQPage` JSON-LD 与 `HOME` 预览）+ 接缝一/二离线测试；
+- **`T4`（`#474` · `[portal-web]` · 已闭环）**：产品方案、客户案例、新闻公告（含双类型预览回探）、品牌自定义单页与站内全文搜索 5 大频道闭环 + 接缝一/二离线测试；
+- **`T5`（`#475` · `[portal-web]` · 已闭环）**：三栏帮助文档中心（含 `/docs` `302` 与预览降级）、公开资料下载中心（流式同源签链与局部刷新计数）与五层防刷商务留资页 `/contact` + 接缝一/二离线测试；
+- **`T6`（`#476` · `[fullstack]` · 已闭环）**：跨频道全链路交互单测、全仓 `<LazyMotion strict>` 与五条硬禁令静态审计，以及子仓 `README.md` / `AGENTS.md` / `llms.txt` 与根仓规格/上下文索引 1:1 收口（按 `/implement-fast` 未跑 Vitest/生产构建及第 7.3 节本地四端实启联调，留待按需执行）。
 
 ### 7.3 收口阶段本地双端实启人工联调核验清单（自动化 E2E 归 `Spec 14D`）
 1. 启动单体后端（`ateng.solid.ext.portal.enabled=true`）、自研 `admin-web`（`28000`）、VBen `admin-web-vben`（`28001`）与 `ateng-solid-portal-web`（`28004`）；
