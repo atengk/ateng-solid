@@ -21,7 +21,7 @@
 
 ```bash
 bash scripts/workspace.sh <sync | init | status | sync-rules | check-rules | sync-tools | check-tools | checkout dev>
-bash scripts/solid.sh <start | stop | restart | status | logs | build | check | test> [all|server|admin-web|admin-web-vben|mp|app|desktop]
+bash scripts/solid.sh <start | stop | restart | status | logs | build | check | test> [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web]
 ```
 
 ---

@@ -1,6 +1,6 @@
 # 第六阶段：企业官网与内容门户 (`ateng-solid-portal-web` · React 19 SSR) 架构总蓝图 (Phase 6 Blueprint)
 
-> **阶段定位**：`Blueprint ➔ Spec ➔ Ticket`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。本文档为 `ateng-solid` 第六阶段对外企业官网与 CMS 内容发布门户 **`ateng-solid-portal-web`**（React 19 + React Router v8.5 Framework Mode 真 SSR、开发与容器宿主机默认端口 **`28004`**）、后端单一官方可插拔扩展 **`ateng-solid-ext-portal`** 及双轨管理端 1:1 运营治理面的架构总蓝图唯一真源（当前状态：**架构蓝图、[`ADR-0016`](../adr/0016-enterprise-portal-react-ssr-and-cms-architecture.md) 与离线高保真交互原型套件已完成编制，待用户最终审定定稿后进入 `Spec 14A ~ 14D` 实施阶段**；经实证核验，在同源 SSR BFF 接入拓扑下，既有已锁版 **`ateng-boot 1.3.0` / `ateng-cloud 1.3.0` / `ateng-ui 1.3.0` 零底座改造**）。
+> **阶段定位**：`Blueprint ➔ Spec ➔ Ticket`（依据 [`AGENTS.md`](../../AGENTS.md) 重型任务门禁）。本文档为 `ateng-solid` 第六阶段对外企业官网与 CMS 内容发布门户 **`ateng-solid-portal-web`**（React 19 + React Router v8.5 Framework Mode 真 SSR、开发与容器宿主机默认端口 **`28004`**）、后端单一官方可插拔扩展 **`ateng-solid-ext-portal`** 及双轨管理端 1:1 运营治理面的架构总蓝图唯一真源（当前状态：**已完成全期工程交付与全仓 1:1 文档收口**，[`Spec 14A`](./phase6-spec14a-ext-portal-and-admin.md) ~ [`Spec 14D`](./phase6-spec14d-workspace-e2e-and-customize.md) 全量闭环，配套 [`ateng-solid-portal-web/docs/deployment.md`](../../ateng-solid-portal-web/docs/deployment.md) 生产部署与公网签收手册；公网 HTTPS 双跳反代、多域名 DNS/TLS 与搜索引擎抓取验真见人工签收清单；经实证核验，既有已锁版 **`ateng-boot 1.3.0` / `ateng-cloud 1.3.0` / `ateng-ui 1.3.0` 零底座改造**）。
 >
 > **一手调研证据、交互原型与架构决策真源**：[`ADR-0016`](../adr/0016-enterprise-portal-react-ssr-and-cms-architecture.md) · [`ADR-0004`](../adr/0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](../adr/0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](../adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](../adr/0009-unified-low-conflict-port-scheme.md) · [`ADR-0011`](../adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](../adr/0012-container-delivery-and-dual-registry-release.md) · [`contracts.md`](../agents/contracts.md) · [`foundation-enhancements-checklist.md`](./foundation-enhancements-checklist.md) · [`React 19 SSR 与 UI/安全生态调研`](./_research/phase6-portal-react-ssr-and-ui-stack.md) · [`后端公开门户与可扩展领域接缝调研`](./_research/phase6-portal-backend-and-foundation-seams.md) · [`工作区脚本、容器、E2E 与脱壳 v1.6 调研`](./_research/phase6-portal-workspace-and-customize-seams.md) · [`第六阶段高保真可交互 HTML 原型`](../prototypes/phase6-portal/index.html)
 
@@ -81,14 +81,14 @@ flowchart LR
 
 ### 2.1 核心领域术语（分仓沉淀至 `CONTEXT.md`）
 
-**前端领域术语（未来 `ateng-solid-portal-web/CONTEXT.md`）**：
+**前端领域术语（[`ateng-solid-portal-web/CONTEXT.md`](../../ateng-solid-portal-web/CONTEXT.md)）**：
 - **站点主机标识（`Site Host Key`）**：经 SSR 入口规范化校验的外网域名（`X-Portal-Host`）或本地兜底站点码（`/s/:siteCode`），作为后端站点解析与 SSR 三维缓存隔离的唯一键（严禁使用公网裸 `X-Tenant-Id`）。
 - **结构化区块（`Portal Section Block`）**：10 类受控白名单声明式页面区块，支持排序、显隐与多语种配置，未知 `blockType` 静默忽略。
 - **安全内容管线（`Safe Content Pipeline`）**：服务端独占的 Markdown 前置清洗（`rehype-sanitize`）与 `shiki` 代码高亮编译链，确保全仓零 `dangerouslySetInnerHTML`。
 - **受控同源代理（`Scoped Portal Proxy`）**：薄 Node Server 内置的白名单转发层，仅放行 `/portal/**`、`/public/ext/i18n/**` 与 `/storage/local/download`，转发前剥离伪造 `X-Portal-Host` 并注入服务端规范值。
 - **静态兜底品牌（`Static Fallback Brand`） vs 运行态站点品牌（`Runtime Site Brand`）**：前者定义于 `app/config/brand.ts` 与 `tokens.css` 围栏，供白标脱壳与后端不可用 `503` 兜底；后者由后端站点配置在 SSR 渲染期动态注入（含多租户主色、Logo、名称与备案）。
 
-**后端领域术语（未来 `ateng-solid-ext-portal/CONTEXT.md`）**：
+**后端领域术语（[`ateng-solid-ext-portal/CONTEXT.md`](../../ateng-solid-server/ateng-solid-ext-portal/CONTEXT.md)）**：
 - **门户站点（`Portal Site`）**：与租户 1:1 绑定的独立对外官网配置聚合（`ext_portal_site`），持有唯一 `site_code` 与乐观缓存版本号 `site_version`。
 - **权威主域名（`Primary Domain`）**：站点表登记的规范主访问域名，对外 Canonical 与 Sitemap 绝对 URL 的唯一真源（严禁反射入站 Host）。
 - **门户内容条目（`Portal Entry`）**：统一承载品牌单页（`PAGE`）、产品方案（`PRODUCT`）、客户案例（`CASE`）、新闻资讯（`NEWS`）、企业公告（`NOTICE`）与帮助文档（`DOC`）六类公开内容的领域聚合（主表管生命周期 + 翻译子表管多语正文与 SEO）。
@@ -225,7 +225,7 @@ flowchart LR
 
 - **生产容器形态**：单进程非 root Node 22 SSR 容器（`pnpm deploy --prod` + `@react-router/express`），运行阶段参数化官方 **`${BASE_IMAGE_REGISTRY}/library/node:22-alpine`**（Dockerfile 内建非 root `uid 1001`，零新增外部基础运行镜像仓），监听 `8080` 映射 `28004`、`NODE_OPTIONS=--max-old-space-size=256`、`init: true`、Node 原生 `fetch` 探活 `/healthz`（零 `curl`/`wget`）。
 - **双仓双架构坐标**：权威源 `ghcr.io/<owner>/ateng-solid-portal-web` + 阿里云 ACR `registry.cn-chengdu.aliyuncs.com/<ns>/ateng-solid-portal-web`（`linux/amd64,linux/arm64`，`provenance: false`、`sbom: false`、`crane v0.22.1` 按 Digest 同步）。
-- **根仓 `deploy/compose/` 按需启停**：在 `compose.yaml` 与 `compose.cloud.yaml` 为 `portal-web` 声明 **`profiles: ["portal"]`**（与 `ADR-0005` `ext-portal.enabled=false` 默认关闭及 4G 云主机预算对齐），按需在 `.env` 配 `ATENG_SOLID_EXT_PORTAL_ENABLED=true` 与 `COMPOSE_PROFILES=portal` 激活；`deploy.sh update portal-web` 感知 Profile 在未激活时静默跳过防发版 SSH 误拉起；`.env.example` 明确双跳代理 IP 限流配置（Cloud `SOLID_GATEWAY_TRUSTED_PROXY_COUNT=2`、单体 `SOLID_TRUSTED_PROXIES`）。
+- **根仓 `deploy/compose/` 按需启停**：在 `compose.yaml` 与 `compose.cloud.yaml` 为 `portal-web` 声明 **`profiles: ["portal"]`**（与 `ADR-0005` `ext-portal.enabled=false` 默认关闭及 4G 云主机预算对齐），按需在 `.env` 配 `SOLID_EXT_PORTAL_ENABLED=true` 与 `COMPOSE_PROFILES=portal` 激活；`deploy.sh update portal-web` 感知 Profile 在未激活时静默跳过防发版 SSH 误拉起；`.env.example` 明确双跳代理 IP 限流配置（Cloud `SOLID_GATEWAY_TRUSTED_PROXY_COUNT=2`、单体 `SOLID_TRUSTED_PROXIES`）。
 
 ### 6.3 根仓 `e2e/` 升至 32 档真 SSR + 离线多租户验收（`ADR-0011`）
 
@@ -248,11 +248,11 @@ flowchart LR
 
 ## 7. 下游分阶段实施路线图 (`Spec 14A ~ 14D`)
 
-遵循「**后端单扩展与双轨管理端 ➔ 门户独立建仓与 SSR 安全底盘 ➔ 全量门户业务与真 SEO 闭环 ➔ 工作区 7 仓脚本、容器、32 档 E2E 与脱壳 `v1.6` 收口**」四波顺位一次性闭环交付（因上游三大底座 `v1.3.0` 零改造，无需前置等待底座发版）：
+遵循「**后端单扩展与双轨管理端 ➔ 门户独立建仓与 SSR 安全底盘 ➔ 全量门户业务与真 SEO 闭环 ➔ 工作区 7 仓脚本、容器、32 档 E2E 与脱壳 `v1.6` 收口**」四波顺位，第六阶段全部四期工程与文档均已完成交付闭环（因上游三大底座 `v1.3.0` 零改造，全程无底座发版阻塞）：
 
-| 实施阶段 | 下游详规 | 前置准入门禁 | 核心交付物与里程碑验收标准 |
+| 实施阶段 | 下游详规与交付态 | 前置准入门禁 | 核心交付物与里程碑验收标准 |
 | :---: | :--- | :--- | :--- |
-| **Phase 6-A** | **`Spec 14A`**：后端单一扩展 `ateng-solid-ext-portal`（12 表双库、安全解析、防刷留资、媒体存储、网关三源）与双轨管理端 1:1 六视图治理面 | 本蓝图审定定稿（零底座阻塞） | 交付 `ateng-solid-ext-portal`（`bootstrap` + `cloud-system`、`70000~70999`/`131000~131999`/Flyway `300` 12 表双库对称、`X-Portal-Host` 可信提取 + 纯 L2 租户拦截、`ptk_` 草稿预览、强 `ETag`/Pub/Sub 缓存、定时发布、五层留资防刷与 `Notice`/`Message`/`AuditDiff` 弱联动、禁裸 SVG 媒体隔离、Cloud 网关三源路由与 `anonymous-only-paths`、4 条新 ArchUnit 守卫）+ `admin-web`（`@atengk/editor-vue@^1.3.0` Markdown）& `admin-web-vben`（内置 `markdown-it` 双栏）1:1 六视图治理面 + 后端/双端全量离线单测通过 |
-| **Phase 6-B** | **`Spec 14B`**：`ateng-solid-portal-web` 独立建仓、React Router v8 SSR 底盘与容器/CI 基线 | `Spec 14A` 后端契约冻结（可与 14A 尾段并行） | 创建 `atengk/ateng-solid-portal-web`（`main`+`dev`、Apache 2.0、Node `>=22.22.0`、`28004`、`workspace.sh` 最小挂接、`.githooks`、零副作用 `release.sh`、双工作流 CI/Release + 单进程非 root Node 22 `deploy/docker/Dockerfile` + 子仓 `deploy/compose/`）；交付 `@react-router/express` 薄 Server（`/healthz` + 白名单 `Scoped Portal Proxy` + 安全响应头）、`X-Portal-Host` + `/s/:siteCode/**` 中间件、三维 30~60s Single-Flight 缓存、`Safe Content Pipeline`（`rehype-sanitize` + 服务端 `shiki`）、`--solid-portal-*` 双态主题、双语路由、404/503 优雅降级骨架、4 条 ESLint 硬禁令与底盘 Vitest 离线单测 |
-| **Phase 6-C** | **`Spec 14C`**：`ateng-solid-portal-web` 全量门户业务闭环、真 SEO 与双端联调 | `Spec 14A` + `Spec 14B` 闭环 | 1:1 对齐已签收原型交付 10 类受控首页区块与双备案页脚、产品/方案列表与详情、客户案例列表与详情、新闻公告与跨实体 `/search`、三栏帮助文档与公开资料下载中心、五层防刷商务留资页（含 `scene="pl_*"` 验证码与回执）、品牌自定义单页、`ptk_` 草稿预览横幅、动态 `sitemap.xml`/`robots.txt`/转义 JSON-LD/动态 Canonical 与全量离线 Vitest 路由/安全/表单单测 + 仓内 `CONTEXT.md` 与 `ADR-0001` 沉淀 |
-| **Phase 6-D** | **`Spec 14D`**：7 仓工作区脚本、Compose `profiles: ["portal"]`、32 档双驱动 E2E、脱壳 `v1.6` 与全仓 1:1 文档收口 | `Spec 14A ~ 14C` 全量闭环 | `workspace.sh` 7 仓分发与 `solid.sh` `portal-web` 目标及 `/healthz` 探活；根仓 `deploy/compose/` `profiles: ["portal"]` 与双跳代理配置；根仓 `e2e/` 升至 32 档（默认 `preview` 实启 `28004`、`--suite ext-portal` + 双切片 `--suite portal` + `ext=off` 守卫）；脱壳引擎升级 `SCHEMA_VERSION = '1.6'`（`adapters/portal-web.mjs`、Compose 留存放宽、`single-portal-web` 前置正交指纹、双重旧版兼容收敛、第 23 项 `OFFICIAL_EXTENSIONS` `portal` 声明与 `REAL-EXT-51 ~ 54` 真实副本回归）；产出 `ateng-solid-portal-web/docs/deployment.md`（反代/SSL/多域名/SEO 签收手册）并拉平全仓 1:1 文档 |
+| **Phase 6-A** | **[`Spec 14A`](./phase6-spec14a-ext-portal-and-admin.md)**（已交付闭环）：后端单一扩展 `ateng-solid-ext-portal` 与双轨管理端 1:1 六视图治理面 | 本蓝图审定定稿（零底座阻塞） | 交付 `ateng-solid-ext-portal`（`bootstrap` + `cloud-system`、`70000~70999`/`131000~131999`/Flyway `300` 12 表双库对称、`X-Portal-Host` 可信提取 + 纯 L2 租户拦截、`ptk_` 草稿预览、强 `ETag`/Pub/Sub 缓存、定时发布、五层留资防刷与 `Notice`/`Message`/`AuditDiff` 弱联动、禁裸 SVG 媒体隔离、Cloud 网关三源路由与 `anonymous-only-paths`、4 条新 ArchUnit 守卫）+ `admin-web`（`@atengk/editor-vue@^1.3.0` Markdown）& `admin-web-vben`（内置 `markdown-it` 双栏）1:1 六视图治理面 |
+| **Phase 6-B** | **[`Spec 14B`](./phase6-spec14b-portal-web-repo-and-ssr-chassis.md)**（已交付闭环）：`ateng-solid-portal-web` 独立建仓、React Router v8 SSR 底盘与容器/CI 基线 | `Spec 14A` 后端契约冻结 | 创建 `atengk/ateng-solid-portal-web`（`main`+`dev`、Apache 2.0、Node `>=22.22.0`、`28004`、`workspace.sh` 最小挂接、`.githooks`、零副作用 `release.sh`、双工作流 CI/Release + 单进程非 root Node 22 `deploy/docker/Dockerfile` + 子仓 `deploy/compose/`）；交付 `@react-router/express` 薄 Server（`/healthz` + 白名单 `Scoped Portal Proxy` + 安全响应头）、`X-Portal-Host` + `/s/:siteCode/**` 中间件、三维 30~60s Single-Flight 缓存、`Safe Content Pipeline`（`rehype-sanitize` + 服务端 `shiki`）、`--solid-portal-*` 双态主题、双语路由、404/503 优雅降级骨架与 4 条 ESLint 硬禁令 |
+| **Phase 6-C** | **[`Spec 14C`](./phase6-spec14c-portal-web-features-and-seo.md)**（已交付闭环）：`ateng-solid-portal-web` 全量门户业务闭环、真 SEO 与双端联调纠偏 | `Spec 14A` + `Spec 14B` 闭环 | 1:1 对齐已签收原型交付 10 类受控首页区块与双备案页脚、产品/方案列表与详情、客户案例列表与详情、新闻公告与跨实体 `/search`、三栏帮助文档与公开资料下载中心、五层防刷商务留资页（含 `scene="pl_*"` 验证码与回执）、品牌自定义单页、`ptk_` 草稿预览横幅、流式 `Scoped Portal Proxy`、基于 `Canonical Public Origin` 的动态 `sitemap.xml`/`robots.txt`/转义 JSON-LD/动态 Canonical、VBen 门户契约纠偏及子仓 `CONTEXT.md` 与 `ADR-0001`/`ADR-0002` 沉淀 |
+| **Phase 6-D** | **[`Spec 14D`](./phase6-spec14d-workspace-e2e-and-customize.md)**（已交付闭环）：7 仓工作区脚本、Compose `profiles: ["portal"]`、32 档双驱动 E2E、脱壳 `v1.6` 与全仓 1:1 文档收口 | `Spec 14A ~ 14C` 全量闭环 | `workspace.sh` 7 仓分发与 `solid.sh` `portal-web` 目标及 `/healthz` 探活；根仓 `deploy/compose/` `profiles: ["portal"]`、`deploy.sh` Profile 守卫与双跳代理配置；根仓 `e2e/` 升至 32 档（默认 `preview + PORTAL_CACHE_TTL_MS=0` 实启 `28004`、`--suite ext-portal` + 双切片 `--suite portal` + `ext=off` 守卫）；脱壳引擎升级 `SCHEMA_VERSION = '1.6'`（`adapters/portal-web.mjs`、Compose 留存放宽与纯后端+门户自动去 Profile、`single-portal-web` 第 6 位前置正交指纹、双重旧版兼容收敛、第 23 项 `OFFICIAL_EXTENSIONS` `portal` 与第 5 项 VBen 共享资产 `vben-markdown-sanitize` 声明及 `REAL-EXT-51 ~ 54` 真实副本回归）；产出 [`ateng-solid-portal-web/docs/deployment.md`](../../ateng-solid-portal-web/docs/deployment.md) 并拉平全仓 1:1 文档与 4 份既有 ADR 交付态 |

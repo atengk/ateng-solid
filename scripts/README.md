@@ -8,9 +8,9 @@
 
 | 脚本 / 目录 | 核心职责 | 主要子命令 / 运行模式 | 运行前置依赖 | 适用场景 | 详规 / 扩展文档 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [`workspace.sh`](./workspace.sh) | 多仓聚合工作区治理、公共规约与定制工具单源同步 | `status` / `init` / `sync` / `sync-rules` / `check-rules` / `sync-tools` / `check-tools` / `customize` / `checkout` | Git、Bash（可选 Java / Maven / Node / pnpm / Flutter / Dart / Rust 巡检） | 首次拉取工作区、切齐分支、Hooks 激活、规约/工具一致性校验（纳管 6 个子仓） | [`../AGENTS.md`](../AGENTS.md) |
-| [`solid.sh`](./solid.sh) | 全栈本地开发启停、构建、巡检、日志聚合与 E2E 结合测试 | `start` / `stop` / `restart` / `status` / `logs` / `build` / `check` / `test` / `help` | Bash、JDK 21、Maven 3.9+、Node 22+、pnpm 11+（`app` 可选 Flutter/Dart，`desktop` 原生可选 Rust/Cargo） | 单体或 Cloud 微服务与双轨前端/`mp`/`app`/`desktop` 联调、日志追踪、30 档双驱动验收 | [`../e2e/README.md`](../e2e/README.md) |
-| [`customize.sh`](./customize.sh) | 脚手架白标定制与架构形态/扩展模块裁剪入口（Bash 薄壳） | `--config` / `--init-config` / `-i` / `--dry-run` / `--json` / `--mode` / `--mp` / `--app` / `--desktop` / `--extensions` | Node.js `>= 22`（无 Node 时可用 `node:22-alpine` 容器兜底） | 二开项目白标脱壳、单体/Cloud、双管理端、`mp`/`app`/`desktop` 与 22 项 `ext-xxx` 选配（Schema `1.5`） | [`./customize/README.md`](./customize/README.md) |
+| [`workspace.sh`](./workspace.sh) | 多仓聚合工作区治理、公共规约与定制工具单源同步 | `status` / `init` / `sync` / `sync-rules` / `check-rules` / `sync-tools` / `check-tools` / `customize` / `checkout` | Git、Bash（可选 Java / Maven / Node / pnpm / Flutter / Dart / Rust 巡检） | 首次拉取工作区、切齐分支、Hooks 激活、规约/工具一致性校验（纳管 7 个子仓） | [`../AGENTS.md`](../AGENTS.md) |
+| [`solid.sh`](./solid.sh) | 全栈本地开发启停、构建、巡检、日志聚合与 E2E 结合测试 | `start` / `stop` / `restart` / `status` / `logs` / `build` / `check` / `test` / `help` | Bash、JDK 21、Maven 3.9+、Node 22+、pnpm 11+（`app` 可选 Flutter/Dart，`desktop` 原生可选 Rust/Cargo） | 单体或 Cloud 微服务与双轨前端/`mp`/`app`/`desktop`/`portal-web` 联调、日志追踪、32 档双驱动验收 | [`../e2e/README.md`](../e2e/README.md) |
+| [`customize.sh`](./customize.sh) | 脚手架白标定制与架构形态/扩展模块裁剪入口（Bash 薄壳） | `--config` / `--init-config` / `-i` / `--dry-run` / `--json` / `--mode` / `--mp` / `--app` / `--desktop` / `--portal-web` / `--extensions` | Node.js `>= 22`（无 Node 时可用 `node:22-alpine` 容器兜底） | 二开项目白标脱壳、单体/Cloud、双管理端、`mp`/`app`/`desktop`/`portal-web` 与 23 项 `ext-xxx` 选配（Schema `1.6`） | [`./customize/README.md`](./customize/README.md) |
 | [`customize/`](./customize/README.md) | 零依赖 Node 22+ ESM 白标定制引擎内核、适配器与单元测试 | `index.mjs`、`schema.mjs`、`derive.mjs`、`extensions-manifest.mjs`、`guards.mjs`、`fs-ops.mjs` | Node.js `>= 22` | 确定性标识派生、扩展声明裁剪、上游底座保护与双红线自检 | [`./customize/README.md`](./customize/README.md) |
 | [`commit.sh`](./commit.sh) | Conventional Commits 交互式/AI 非交互规范化提交助手 | `-t` / `-s` / `-m` / `-l` / `-d` / `-c` / `-i` / `-b` / `-n` / `-a` / `-p` / `-r` / `-y` | Git（`.githooks` 自动自愈激活） | 生成合规 Commit Header/Body/Issue Trailers 并受控变基推送 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) |
 | [`release.sh`](./release.sh) | SemVer 语义化发版防呆自检、版本钩子与原子打标推送 | `[版本号]`、`-y` / `--yes`、`-n` / `--dry-run`、`-h` / `--help` | Git（须处于 `main` 或 `master` 且工作区绝对干净） | 创建并原子推送 `vX.Y.Z` 发版标签，触发 GitHub Actions 发版 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) |
@@ -29,11 +29,12 @@
 
 ```mermaid
 flowchart LR
-    WS["workspace.sh<br/>多仓同步 · 规约/工具分发 · 分支切齐"] --> SUB["6 个子仓库 Git 维护<br/>server / admin-web / admin-web-vben / mp / app / desktop"]
-    WS -->|"customize 透传"| CUST["customize.sh -> customize/index.mjs<br/>Schema 1.5 白标脱壳与形态/扩展裁剪"]
-    SOLID["solid.sh<br/>全栈编排与 30 档 test 矩阵调度"] -->|"monolith"| SRV["ateng-solid-server/scripts/server.sh"]
+    WS["workspace.sh<br/>多仓同步 · 规约/工具分发 · 分支切齐"] --> SUB["7 个子仓库 Git 维护<br/>server / admin-web / admin-web-vben / mp / app / desktop / portal-web"]
+    WS -->|"customize 透传"| CUST["customize.sh -> customize/index.mjs<br/>Schema 1.6 白标脱壳与形态/扩展裁剪"]
+    SOLID["solid.sh<br/>全栈编排与 32 档 test 矩阵调度"] -->|"monolith"| SRV["ateng-solid-server/scripts/server.sh"]
     SOLID -->|"cloud (system -> auth -> gateway)"| CLD["ateng-solid-server/scripts/cloud.sh"]
     SOLID -->|"dev / preview / build"| WEB["admin-web (28000) / admin-web-vben (28001) / mp (28002)"]
+    SOLID -->|"SSR dev / preview (/healthz)"| PORTAL["ateng-solid-portal-web (28004)"]
     SOLID -->|"check / build [--apk] / status"| APP["ateng-solid-app (非 Web 原生端)"]
     SOLID -->|"Vite 28003 / --native / 8 步门禁"| DESK["ateng-solid-desktop (Tauri v2 混合桌面端)"]
     SOLID -->|"test (orchestration.ts + Playwright)"| E2E["e2e/ 跨端黑盒验收套件"]
@@ -51,7 +52,7 @@ flowchart LR
 
 ### 2.1 纳管子仓与单源分发清单
 
-- **纳管业务子仓（`REPOS`，共 6 仓）**：`ateng-solid-server`、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`ateng-solid-mp`、`ateng-solid-app`、`ateng-solid-desktop`。
+- **纳管业务子仓（`REPOS`，共 7 仓）**：`ateng-solid-server`、`ateng-solid-admin-web`、`ateng-solid-admin-web-vben`、`ateng-solid-mp`、`ateng-solid-app`、`ateng-solid-desktop`、`ateng-solid-portal-web`。
 - **公共规约单源（`SHARED_RULES`）**：
   - [`../docs/agents/contracts.md`](../docs/agents/contracts.md)
   - [`../docs/agents/foundation-first-gate.md`](../docs/agents/foundation-first-gate.md)
@@ -68,7 +69,7 @@ flowchart LR
 | `sync` | 克隆缺失子仓并同步规约/工具 | 传 `--pull` 时对工作区干净的已克隆子仓执行 `git pull --ff-only`（存在未提交改动时自动跳过） |
 | `sync-rules` | 同步公共规约副本至全部已克隆子仓 | 根仓真源有修改后必须执行；兼容旧别名 `sync-contracts` |
 | `check-rules` | 校验子仓公共规约是否与根仓一致 | 存在漂移或缺失以非零退出；CI 环境可传 `--allow-missing` 跳过未检出子仓；兼容旧别名 `check-contracts` |
-| `sync-tools` | 同步单仓白标定制工具到各子仓 | 将 `customize.sh`、公共引擎模块与对应端适配器（`server.mjs` / `admin-web.mjs` / `admin-web-vben.mjs` / `mp.mjs` / `app.mjs` / `desktop.mjs`）同步至全部 6 个子仓 |
+| `sync-tools` | 同步单仓白标定制工具到各子仓 | 将 `customize.sh`、公共引擎模块与对应端适配器（`server.mjs` / `admin-web.mjs` / `admin-web-vben.mjs` / `mp.mjs` / `app.mjs` / `desktop.mjs` / `portal-web.mjs`）同步至全部 7 个子仓 |
 | `check-tools` | 校验子仓定制工具同步一致性 | CI 门禁必检项；传 `--allow-missing` 跳过未检出子仓 |
 | `customize` | 脚手架白标定制透传入口 | 将后续参数原样 `exec` 透传给 [`./customize.sh`](./customize.sh) |
 | `checkout` | 全工作区统一切换分支 | 例如 `checkout dev` 或 `checkout main`；任一已检出仓库存在未提交改动即报错中止 |
@@ -99,20 +100,20 @@ bash scripts/workspace.sh checkout dev
 
 ## 3. `solid.sh`：全栈运行时编排与双驱动结合测试
 
-[`solid.sh`](./solid.sh) 统一管理本地后端（单体 `monolith` 与微服务三壳 `cloud`）、双轨管理端（`admin-web`、`admin-web-vben`）与移动端小程序 H5（`mp`）的生命周期，纳管非 Web 原生端 `app`（`ateng-solid-app`，仅开放 `check` / `build [--apk]` / `status`，不启动 Web 端口或伪造后台 PID）与跨平台桌面混合端 `desktop`（`ateng-solid-desktop`，默认托管 Vite `28003` 前端预览，支持 `--native`/`--tauri` 前台拉起 Tauri v2 原生窗口与 8 步离线门禁），并负责按需切换前后端状态执行 [`../e2e/`](../e2e/README.md) **30 档**黑盒测试。**无子命令调用时默认输出 `--help` 帮助文本**。
+[`solid.sh`](./solid.sh) 统一管理本地后端（单体 `monolith` 与微服务三壳 `cloud`）、双轨管理端（`admin-web`、`admin-web-vben`）、移动端小程序 H5（`mp`）与对外企业官网门户 SSR（`portal-web`，默认 `28004`，纯环境变量启动 + TCP 与 HTTP `/healthz` `200` 二次探活）的生命周期，纳管非 Web 原生端 `app`（`ateng-solid-app`，仅开放 `check` / `build [--apk]` / `status`）与跨平台桌面混合端 `desktop`（`ateng-solid-desktop`，默认托管 Vite `28003` 前端预览，支持 `--native`/`--tauri` 前台拉起 Tauri v2 原生窗口与 8 步离线门禁），并负责按需切换前后端状态执行 [`../e2e/`](../e2e/README.md) **32 档**黑盒测试。**无子命令调用时默认输出 `--help` 帮助文本**。
 
 ### 3.1 子命令与目标规范
 
 | 子命令 | 核心行为 | 支持目标 |
 | :--- | :--- | :--- |
-| `start` | 先启后端再启前端（默认 `all` 仅拉起 `server + admin-web`；支持 `--build` 先打包、`--preview` 预览 `dist`；`desktop` 默认后台启动 Vite `28003` 预览，加 `--native`/`--tauri` 改以前台 `pnpm tauri dev` 启动原生桌面窗口；对 `app` 输出中文原生调试引导） | `all`（默认）、`server`、`admin-web`、`admin-web-vben`、`mp`、`desktop` |
-| `stop` | 优雅停止脚本纳管进程（先停前端再停后端；加 `--force` 清理外部端口占用；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`desktop` |
-| `restart` | 先执行 `stop` 再执行 `start`（组合 `--build` 可构建重启；`desktop --native` 自动停止托管预览进程再前台启动原生窗口；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`desktop` |
-| `status` | 展示后端、双管理端与 `mp` 运行态，以及 `app`（`[NATIVE]`）与 `desktop`（`28003` 预览态 + `[DESKTOP]` Rust/依赖/Windows MSVC 链接器状态） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`app`、`desktop` |
-| `logs` | 输出末尾日志或持续追踪（`all` 下以彩色标签聚合运行中端日志；`desktop` 查看 `logs/desktop.log`；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`desktop` |
-| `build` | 后端构建 Fat JAR，Web/`mp` 执行 `pnpm build`（传 `--with-tests` 同步跑单测/四合一门禁）；`app` 串跑离线门禁与 `check-mall-prune.sh`（加 `--apk` 构建 Debug APK）；`desktop` 默认执行 8 步离线门禁（5 步前端 + 3 步 Rust，传 `--frontend-only` 仅跑前端 5 步，传 `--bundle` 门禁通过后追加 `pnpm tauri build`） | `all`（不含 `app`/`desktop`）、`server`、`admin-web`、`admin-web-vben`、`mp`、`app`、`desktop` |
-| `check` | 巡检工具链、本地配置、依赖与端口占用；`check all` 下缺失 Flutter/Dart 或 Rust/Cargo 仅 `WARN` 放行，单独 `check app` / `check desktop` 缺失对应工具链或 Windows MSVC `link.exe` 时非零拦截并给出诊断指引 | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`app`、`desktop` |
-| `test` | 驱动 `e2e` 执行静态检查、可选离线单测与 Playwright **30 档**分层/矩阵验收，测后自动还原服务现场（对 `app`/`desktop`/`server` 目标拒绝执行，桌面协调用 `--suite ext-desktop|ext-workspace|desktop`） | `all`（默认双端）、`admin-web`、`admin-web-vben` |
+| `start` | 先启后端再启前端（默认 `all` 仅拉起 `server + admin-web`，严守低内存基线不默认拉起 `portal-web`；支持 `--build` 先打包、`--preview` 验证生产构建；`portal-web` 通过 `HOST`/`PORT`/`API_UPSTREAM` 环境变量启动并执行 `/healthz` `200` 二次探活；`desktop` 默认后台启动 Vite `28003` 预览，加 `--native`/`--tauri` 改以前台 `pnpm tauri dev` 启动原生窗口；对 `app` 输出中文原生调试引导） | `all`（默认）、`server`、`admin-web`、`admin-web-vben`、`mp`、`desktop`、`portal-web` |
+| `stop` | 优雅停止脚本纳管进程（先停前端再停后端，`stop all` 自动补停运行中的 `portal-web`；加 `--force` 清理外部端口占用；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`desktop`、`portal-web` |
+| `restart` | 先执行 `stop` 再执行 `start`（组合 `--build` 可构建重启；`desktop --native` 自动停止托管预览进程再前台启动原生窗口；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`desktop`、`portal-web` |
+| `status` | 展示后端、双管理端、`mp` 与 `portal-web`（`28004`）运行态，以及 `app`（`[NATIVE]`）与 `desktop`（`28003` 预览态 + `[DESKTOP]` Rust/依赖/Windows MSVC 链接器状态） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`app`、`desktop`、`portal-web` |
+| `logs` | 输出末尾日志或持续追踪（`all` 下以彩色标签聚合运行中端日志，含运行中 `portal-web.log`；对 `app` 输出中文引导） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`desktop`、`portal-web` |
+| `build` | 后端构建 Fat JAR，Web/`mp`/`portal-web` 执行 `pnpm build`（传 `--with-tests` 同步跑单测/四合一门禁；`portal-web` 校验产出 `build/server-entry.mjs`）；`app` 串跑离线门禁与 `check-mall-prune.sh`（加 `--apk` 构建 Debug APK）；`desktop` 默认执行 8 步离线门禁（传 `--frontend-only` / `--bundle`） | `all`（不含 `app`/`desktop`/`portal-web`）、`server`、`admin-web`、`admin-web-vben`、`mp`、`app`、`desktop`、`portal-web` |
+| `check` | 巡检工具链、本地配置、依赖与端口占用（`check all` 含 `portal-web` 依赖与配置巡检；缺失 Flutter/Dart 或 Rust/Cargo 仅 `WARN` 放行，单独 `check app`/`desktop` 缺失工具链时非零拦截） | `all`、`server`、`admin-web`、`admin-web-vben`、`mp`、`app`、`desktop`、`portal-web` |
+| `test` | 驱动 `e2e` 执行静态检查、可选离线单测与 Playwright **32 档**分层/矩阵验收，测后自动还原服务现场（对 `app`/`desktop`/`portal-web`/`server` 目标拒绝执行，门户验收使用 `--suite ext-portal \| portal`） | `all`（默认双端）、`admin-web`、`admin-web-vben` |
 | `help` | 打印完整帮助信息（也可用 `-h` / `--help`） | — |
 
 - **目标别名自动归一化**：
@@ -122,6 +123,7 @@ bash scripts/workspace.sh checkout dev
   - `mp`：兼容别名 `mini-program`（H5 默认端口 `28002`）
   - `app`：兼容别名 `flutter`（无本地 Web 端口，直连后端 `28100`）
   - `desktop`：兼容别名 `tauri`（默认 Vite 预览端口 `28003`，`--native` 前台启动 Tauri 原生窗口）
+  - `portal-web`：兼容别名 `portal`（默认 SSR 端口 `28004`，容器内端口 `8080`）
 
 ### 3.2 全量命令行选项（均支持 `--opt val` 与 `--opt=val`）
 
@@ -155,7 +157,7 @@ bash scripts/workspace.sh checkout dev
 | `-n`, `--lines` | `logs` | `100` | 显示末尾日志行数 |
 | `--error` | `logs` | `false` | 仅查看后端 `prod` 错误日志（`*-error.log`） |
 | `--smoke` | `test` | `false` | 等价 `--suite smoke`，仅运行 `@smoke` 冒烟分层 |
-| `--suite` | `test` | `all` | 指定测试分层（全量 **30 档**）：`all`、`smoke`、`tenant`、`auth`、`cloud`、`ext-file`、`ext-notice`、`ext-openapi`、`ext-auth-otp`、`ext-job-local`、`ext-auth-social`、`ext-auth-mfa`、`ext-open-platform`、`ext-screen`、`ext-message`、`ext-task-center`、`ext-audit-diff`、`ext-sso-server`、`ext-workflow`、`ext-pay`、`ext-document`、`ext-i18n`、`ext-ai`、`ext-member`、`ext-mall`、`mp`、`app`、`ext-desktop`、`ext-workspace`、`desktop` |
+| `--suite` | `test` | `all` | 指定测试分层（全量 **32 档**）：`all`、`smoke`、`tenant`、`auth`、`cloud`、`ext-file`、`ext-notice`、`ext-openapi`、`ext-auth-otp`、`ext-job-local`、`ext-auth-social`、`ext-auth-mfa`、`ext-open-platform`、`ext-screen`、`ext-message`、`ext-task-center`、`ext-audit-diff`、`ext-sso-server`、`ext-workflow`、`ext-pay`、`ext-document`、`ext-i18n`、`ext-ai`、`ext-member`、`ext-mall`、`mp`、`app`、`ext-desktop`、`ext-workspace`、`desktop`、`ext-portal`、`portal` |
 | `--with-unit` | `test` | `false` | 运行 Playwright 前同步执行 `pnpm --dir e2e run test:unit` |
 | `--browser` | `test` | Windows 默认 `chrome` / 其它 `chromium` | 指定 Playwright 浏览器通道：`chrome`、`msedge`、`chromium` |
 | `--captcha` | `test` | 复用当前探测或 `matrix` 切换 | 控制图形验证码开关：`true`、`false`、`matrix`（依次实跑双态，测后自动还原） |
@@ -179,7 +181,8 @@ bash scripts/workspace.sh checkout dev
 | `APP_JAR` / `JAVA_OPTS` | 空 | 后端运行 | 自定义可执行 JAR 与 JVM 启动选项 |
 | `SOLID_APP_ARGS` / `SOLID_WEB_ARGS` | 空 | 启停编排 | 后端应用参数与前端 Vite CLI 参数环境变量兜底 |
 | `E2E_WECHAT_MP_MOCK_URL` / `E2E_NATIVE_APP_SOCIAL_MOCK_URL` | 自动分配动态端口 | E2E 离线替身 | 分别由 `--suite ext-member`/`mp` 与 `--suite app` 托管启停并注入 |
-| `SOLID_EXT_*_ENABLED`（全部 22 项官方扩展运行时开关） | `false`（对应 `--suite` 时默认开为 `true`） | E2E 服务编排 | 通过 `KEY=VALUE` 参数化注入并测后还原后端扩展与自定义 Scheme/CORS 运行时开关（含 `SOLID_EXT_DESKTOP_ENABLED`、`SOLID_EXT_WORKSPACE_ENABLED`、`SOLID_EXT_SSO_SERVER_ALLOWED_CUSTOM_SCHEMES`、`SOLID_CORS_ALLOWED_CUSTOM_SCHEMES`；完整矩阵见 [`../e2e/README.md`](../e2e/README.md)） |
+| `E2E_PORTAL_WEB_URL` / `E2E_PORTAL_RUN_MODE` | `http://127.0.0.1:28004` / `preview` | 门户 E2E 编排 | `--suite portal` 自动拉起 `portal-web`（默认 `preview` 跑预编译 `build/server-entry.mjs` 并注入 `PORTAL_CACHE_TTL_MS=0`，支持切换 `dev`），测后自动停机还原 |
+| `SOLID_EXT_*_ENABLED`（全部 23 项官方扩展运行时开关） | `false`（对应 `--suite` 时默认开为 `true`） | E2E 服务编排 | 通过 `KEY=VALUE` 参数化注入并测后还原后端扩展与调度覆写开关（含 `SOLID_EXT_PORTAL_ENABLED`、`SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK`、`SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS` 及 `PT2S` 定时发布/异步计数覆写；完整矩阵见 [`../e2e/README.md`](../e2e/README.md)） |
 
 2. **四层参数优先级与冲突拦截**：
    - **后端应用参数**：`SOLID_APP_ARGS` 兜底 ➔ `--server-args "..."` 覆盖 ➔ 单端 `server` 末尾 `-- <args...>` 追加在最后；
@@ -207,6 +210,8 @@ bash scripts/solid.sh start desktop --native    # 前台拉起 Tauri v2 原生�
 bash scripts/solid.sh build desktop             # 8 步离线门禁（--frontend-only 仅跑前端 5 步，--bundle 追加原生打包）
 bash scripts/solid.sh status desktop
 bash scripts/solid.sh start mp                  # 可选启动小程序 H5 预览（28002）
+bash scripts/solid.sh start portal-web          # 可选启动企业官网门户 SSR（28004，自动 /healthz 探活）
+bash scripts/solid.sh build portal-web --with-tests
 bash scripts/solid.sh start admin-web --preview
 
 # 4. 单端前台调试与参数透传（--server-args / --web-args / 末尾 --）
@@ -233,6 +238,9 @@ bash scripts/solid.sh test all --suite ext-desktop
 bash scripts/solid.sh test all --suite ext-workspace
 bash scripts/solid.sh test all --suite desktop
 bash scripts/solid.sh test all --mode cloud --suite desktop
+bash scripts/solid.sh test all --suite ext-portal
+bash scripts/solid.sh test all --suite portal
+bash scripts/solid.sh test all --mode cloud --suite portal
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 ```
 
@@ -257,21 +265,21 @@ bash scripts/customize.sh --help
 bash scripts/customize.sh --interactive
 bash scripts/customize.sh --init-config customize.json
 
-# 3. 演练（零磁盘写入）与正式全量脱壳（Schema 1.5：单体 + 自研前端 + 保留桌面端 + desktop,workspace）
+# 3. 演练（零磁盘写入）与正式全量脱壳（Schema 1.6：单体 + 自研前端 + 保留企业官网门户 + portal）
 bash scripts/customize.sh --config customize.json --dry-run --json
 bash scripts/customize.sh \
   --mode full --topology polyrepo \
-  --server-mode monolith --admin-web admin-web --mp none --app none --desktop desktop \
-  --extensions desktop,workspace \
+  --server-mode monolith --admin-web admin-web --mp none --app none --desktop none --portal-web portal \
+  --extensions portal \
   --slug acme-erp --package com.acme.erp \
-  --brand "Acme ERP" --title "星辰 ERP 管理后台" --verify
+  --brand "Acme ERP" --title "星辰 ERP 管理后台" --portal-title "星辰企业官网" --verify
 
 # 4. 无 Node 22+ 主机兜底执行
 docker run --rm -v "$PWD:/work" -w /work node:22-alpine \
   node scripts/customize/index.mjs --config customize.json --dry-run --json
 ```
 
-> 完整输入契约 Schema `v1.5`（含 `mpVariant`/`appVariant`/`desktopVariant`/`single-desktop`/四域桌面标识覆写）、**22 项官方扩展**与 **4 项共享底座引用计数**、派生标识映射表及双红线自检机制，详见 [`./customize/README.md`](./customize/README.md)。
+> 完整输入契约 Schema `v1.6`（含 `mpVariant`/`appVariant`/`desktopVariant`/`portalWebVariant`/`single-portal-web`/3 项门户覆写与零反射 `PORTAL_PUBLIC_ORIGIN` 默认留空）、**23 项官方扩展**与 **5 项共享底座引用计数**、派生标识映射表及双红线自检机制，详见 [`./customize/README.md`](./customize/README.md)。
 
 ---
 

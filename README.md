@@ -30,7 +30,7 @@ flowchart TB
         MP["ateng-solid-mp (:28002)<br/>UniApp Vue 3 + Wot UI v2"]
         APP["ateng-solid-app (Android / iOS 原生)<br/>Flutter + Riverpod + GoRouter + Dio"]
         DESKTOP["ateng-solid-desktop (:28003)<br/>Tauri v2 + React 19 + @base-ui/react"]
-        FUT["ateng-solid-portal-web (:28004 · 规划定稿)<br/>React 19 + React Router v8 SSR (/portal/** 纯公开匿名)"]
+        PORTAL["ateng-solid-portal-web (:28004)<br/>React 19 + React Router v8 SSR (/portal/** 纯公开匿名)"]
     end
 
     subgraph Server["ateng-solid-server（同源双装配 · 对称 /admin/** 契约）"]
@@ -61,6 +61,8 @@ flowchart TB
     APP -->|"/app/** (satoken-app + X-Client-App-Id)"| CLOUD
     DESKTOP -->|"/admin/** (satoken-admin + X-Client-Device=DESKTOP)"| MONO
     DESKTOP -->|"/admin/** (satoken-admin + X-Client-Device=DESKTOP)"| CLOUD
+    PORTAL -->|"/portal/** (纯公开匿名 · X-Portal-Host)"| MONO
+    PORTAL -->|"/portal/** (纯公开匿名 · X-Portal-Host)"| CLOUD
     CORE --> BOOT
     CLOUD --> BCLOUD
     WEB1 --> UI
@@ -78,14 +80,14 @@ flowchart TB
 
 | 子工程目录 | 仓库链接 | 职责描述 | 技术基线 | 状态 |
 | :--- | :--- | :--- | :--- | :--- |
-| [`ateng-solid-server`](./ateng-solid-server) | [atengk/ateng-solid-server](https://github.com/atengk/ateng-solid-server) | 后端统一核心服务（5 模块共享业务与安全核 + `bootstrap` 单体壳 + `ateng-solid-cloud/{gateway,auth,system}` 微服务三壳，共 9 个源码模块；含双端口可观测防线与 17+3 项 ArchUnit 守卫） | Java 21 / Spring Boot 3.3 / `ateng-boot` + `ateng-cloud` / Maven（精确版本见 [pom.xml](./ateng-solid-server/pom.xml)） | 正式就绪（单体 + Cloud 双态） |
+| [`ateng-solid-server`](./ateng-solid-server) | [atengk/ateng-solid-server](https://github.com/atengk/ateng-solid-server) | 后端统一核心服务（5 模块共享业务与安全核 + `bootstrap` 单体壳 + `ateng-solid-cloud/{gateway,auth,system}` 微服务三壳 + 23 项官方可插拔扩展，共 42 个源码模块 / 44 个 Maven Reactor 单元；含双端口可观测防线与全量 ArchUnit 守卫） | Java 21 / Spring Boot 3.3 / `ateng-boot` + `ateng-cloud` / Maven（精确版本见 [pom.xml](./ateng-solid-server/pom.xml)） | 正式就绪（单体 + Cloud 双态） |
 | [`ateng-solid-admin-web`](./ateng-solid-admin-web) | [atengk/ateng-solid-admin-web](https://github.com/atengk/ateng-solid-admin-web) | 管理后台 Web 前端（自研极简版，默认端口 `28000`） | Node 22+ / pnpm 11+ / Vue 3.5 / Vite / TS Strict / `ateng-ui` + TailwindCSS v4（精确版本见 [package.json](./ateng-solid-admin-web/package.json)） | 正式就绪 |
 | [`ateng-solid-admin-web-vben`](./ateng-solid-admin-web-vben) | [atengk/ateng-solid-admin-web-vben](https://github.com/atengk/ateng-solid-admin-web-vben) | 管理后台 Web 前端（VBen 生态版，默认端口 `28001`） | Node 22+ / pnpm 11+ / Vue 3.5 / VBen v5 / `antdv-next` + VxeTable（精确版本见 [package.json](./ateng-solid-admin-web-vben/package.json)） | 正式就绪 |
 | [`e2e`](./e2e/README.md) | 根工作区内置 | 全栈双驱动闭环黑盒验收工程（浏览器 + `/admin/**` + 只读 DB/Redis 探针） | Node.js / pnpm / Playwright TS / Vitest（精确版本见 [package.json](./e2e/package.json)） | 正式就绪 |
 | [`ateng-solid-mp`](./ateng-solid-mp) | [atengk/ateng-solid-mp](https://github.com/atengk/ateng-solid-mp) | 移动端小程序与 H5 消费端（默认端口 `28002`，独占 `/app/**` + `satoken-app`） | Node 22+ / pnpm 11+ / UniApp Vue 3 / TS Strict / `@wot-ui/ui` v2 + UnoCSS（精确版本见 [package.json](./ateng-solid-mp/package.json)） | 正式就绪（`Spec 11C` / `Spec 11D` 已完成交付收口；微信开发者工具真机验证见人工签收清单） |
 | [`ateng-solid-app`](./ateng-solid-app) | [atengk/ateng-solid-app](https://github.com/atengk/ateng-solid-app) | 跨平台原生 App 消费端（Android + iOS 双原生，复用 `/app/**` + `satoken-app` + `X-Client-App-Id`，不占 `28003`） | Flutter / Dart 3 / Riverpod / GoRouter / Dio（精确版本见 [pubspec.yaml](./ateng-solid-app/pubspec.yaml)） | 正式就绪（`Spec 12A ~ 12D` 工程交付收口；真机与双商店上架签收见 [`docs/deployment.md`](./ateng-solid-app/docs/deployment.md)） |
 | [`ateng-solid-desktop`](./ateng-solid-desktop) | [atengk/ateng-solid-desktop](https://github.com/atengk/ateng-solid-desktop) | B 端跨平台企业员工桌面效率工作台（默认开发端口 `28003`，URL Scheme `solid-desktop://`，复用 `/admin/**` + `satoken-admin` + `X-Client-Device=DESKTOP`） | Tauri v2 (Rust) / React 19 / `@base-ui/react` / Tailwind v4（精确版本见 [package.json](./ateng-solid-desktop/package.json) 与 [Cargo.toml](./ateng-solid-desktop/src-tauri/Cargo.toml)） | 正式就绪（`Spec 13A ~ 13E` 工程交付与 1:1 文档收口；三平台打包签名与真机签收见 [`docs/deployment.md`](./ateng-solid-desktop/docs/deployment.md)） |
-| `ateng-solid-portal-web` | 规划中（`Spec 14B` 建仓） | 对外企业官网与多租户 CMS 内容门户（默认端口 `28004`，纯公开匿名 `/portal/**`，零登录态，配套后端 `ext-portal`） | Node 22+ / pnpm 11+ / React 19 / React Router v8 SSR / `@base-ui/react` / Tailwind v4（规划详见 [`第六阶段架构蓝图`](./docs/specs/phase6-portal-blueprint.md)） | 架构蓝图、交互原型与 `ADR-0016` 已定稿（待 `Spec 14A ~ 14D` 落地） |
+| [`ateng-solid-portal-web`](./ateng-solid-portal-web) | [atengk/ateng-solid-portal-web](https://github.com/atengk/ateng-solid-portal-web) | 对外企业官网与多租户 CMS 内容门户（默认端口 `28004` / 容器 `8080`，纯公开匿名 `/portal/**`，零登录态，配套后端 `ext-portal`） | Node 22+ / pnpm 11+ / React 19 / React Router v8 SSR / Express 5 / `@base-ui/react` / Tailwind v4（精确版本见 [package.json](./ateng-solid-portal-web/package.json)） | 正式就绪（`Spec 14A ~ 14D` 工程交付与 1:1 文档收口；生产双跳反代与公网 SEO 签收见 [`docs/deployment.md`](./ateng-solid-portal-web/docs/deployment.md)） |
 
 ### 1.2 双前端与双后端选型速览
 
@@ -107,10 +109,10 @@ flowchart TB
 
 根工作区在 [`deploy/compose/`](./deploy/compose/compose.yaml) 提供面向服务器单目录（推荐 `/data/ateng-solid/`）的全栈聚合部署包，遵循单应用交付边界（**不捆绑数据库、Redis、Nacos 或 S3 中间件容器**）：
 
-- [`deploy/compose/compose.yaml`](./deploy/compose/compose.yaml)：默认单体 `server` + 双前端（`admin-web` `28000`、`admin-web-vben` `28001`），前端通过容器内网 `http://server:28100` 反向代理后端，默认拉取阿里云 ACR 成都镜像源（`registry.cn-chengdu.aliyuncs.com/atengk/...`），也可将 `.env` 中 `IMAGE_REGISTRY` 切换为 `ghcr.io`。
-- [`deploy/compose/compose.cloud.yaml`](./deploy/compose/compose.cloud.yaml)：Cloud 微服务三壳（`system` -> `auth` -> `gateway`）+ 双前端备用编排（前端反向代理 `http://gateway:28100`）。
-- [`deploy/compose/.env.example`](./deploy/compose/.env.example)：全栈环境变量模板（`DEPLOY_MODE=monolith|cloud`、镜像坐标、JVM 堆限额与中间件连接串）。
-- [`deploy/compose/deploy.sh`](./deploy/compose/deploy.sh)：容器全生命周期管理脚本（支持 `start` / `stop` / `restart` / `down` / `update` / `switch` / `status` / `logs` / `pull` / `prune`，跨模式切换自动清理对端占用并自愈残缺容器）。
+- [`deploy/compose/compose.yaml`](./deploy/compose/compose.yaml)：默认单体 `server` + 双前端（`admin-web` `28000`、`admin-web-vben` `28001`）+ 按需门户（`portal-web` `28004`，声明 `profiles: ["portal"]`），各前端通过容器内网 `http://server:28100` 反向代理后端，默认拉取阿里云 ACR 成都镜像源（`registry.cn-chengdu.aliyuncs.com/atengk/...`），也可将 `.env` 中 `IMAGE_REGISTRY` 切换为 `ghcr.io`。
+- [`deploy/compose/compose.cloud.yaml`](./deploy/compose/compose.cloud.yaml)：Cloud 微服务三壳（`system` -> `auth` -> `gateway`）+ 双前端 + 按需门户（`profiles: ["portal"]`）备用编排（各前端反向代理 `http://gateway:28100`）。
+- [`deploy/compose/.env.example`](./deploy/compose/.env.example)：全栈环境变量模板（`DEPLOY_MODE=monolith|cloud`、可选 `COMPOSE_PROFILES=portal` 与 `SOLID_EXT_PORTAL_ENABLED=true`、双跳反代可信代理配置、镜像坐标、JVM 堆限额与中间件连接串）。
+- [`deploy/compose/deploy.sh`](./deploy/compose/deploy.sh)：容器全生命周期管理脚本（支持 `start` / `stop` / `restart` / `down` / `update` / `switch` / `status` / `logs` / `pull` / `prune`，跨模式切换自动清理对端占用并自愈残缺容器；感知 `COMPOSE_PROFILES`，未启用 `portal` Profile 时 `update portal-web` 静默跳过退出 `0`）。
 
 ```bash
 # 1. 服务器首次初始化（以 /data/ateng-solid 为例）
@@ -128,6 +130,7 @@ cd /data/ateng-solid && cp .env.example .env  # 按实际中间件地址、加�
 ./deploy.sh update backend
 ./deploy.sh update admin-web
 ./deploy.sh update admin-web-vben
+./deploy.sh update portal-web    # 仅在 .env 启用 COMPOSE_PROFILES=portal 时更新，否则静默跳过退出 0
 
 # 4. 临时或持久化切换部署模式（默认不改 .env；追加 --persist 可持久化写回 DEPLOY_MODE）
 ./deploy.sh switch cloud
@@ -135,7 +138,7 @@ cd /data/ateng-solid && cp .env.example .env  # 按实际中间件地址、加�
 ```
 
 - **首次启动管理员初始化**：若 `.env` 留空 `SOLID_INIT_SUPER_ADMIN_PASSWORD`，服务端首次初始化时自动生成 16 位强随机口令并打印于启动日志（可通过 `./deploy.sh logs server` 查看），默认账号、租户与验证码行为详见下方「[首次登录：默认账号、密码与租户](#首次登录默认账号密码与租户)」。
-- **发版自动更新闭环**：三个业务子仓（`server` / `admin-web` / `admin-web-vben`）的 `.github/workflows/release.yml` 在正式标签发布并确认镜像已同步阿里云 ACR 后，将通过非阻断 `deploy-server` 作业读取仓库 `SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`（Secrets）与可选 `DEPLOY_DIR`（Variable，默认 `/data/ateng-solid`），自动远程执行 `${DEPLOY_DIR}/deploy.sh update <backend|admin-web|admin-web-vben>`（并向后兼容旧版 `update.sh`）完成单端热更新。
+- **发版自动更新闭环**：四个容器化业务子仓（`server` / `admin-web` / `admin-web-vben` / `portal-web`）的 `.github/workflows/release.yml` 在正式标签发布并确认镜像已同步阿里云 ACR 后，将通过非阻断 `deploy-server` 作业读取仓库 `SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY`（Secrets）与可选 `DEPLOY_DIR`（Variable，默认 `/data/ateng-solid`），自动远程执行 `${DEPLOY_DIR}/deploy.sh update <backend|admin-web|admin-web-vben|portal-web>`（并向后兼容旧版 `update.sh`）完成单端热更新；其中 `portal-web` 受 `COMPOSE_PROFILES=portal` 守卫保护，未启门户的服务器自动静默跳过。
 
 ### 方式二：本地源码初始化与全栈联调（二次开发）
 
@@ -183,6 +186,7 @@ bash scripts/solid.sh start admin-web --preview
 bash scripts/solid.sh start admin-web-vben
 bash scripts/solid.sh start mp                  # 可选启动 H5 开发预览（28002），默认 all 仅启动 server + admin-web
 bash scripts/solid.sh start desktop             # 可选后台启动桌面端 Vite 预览（28003）；加 --native 前台拉起 Tauri 原生窗口
+bash scripts/solid.sh start portal-web          # 可选后台启动企业门户 SSR 服务（28004，支持 --preview 跑构建态，自动做 /healthz 探活）
 bash scripts/solid.sh --mode cloud start --web vben
 
 # 3. 四层运行参数透传（脚本选项支持 --opt=val；单端可用 -- 尾随透传，全栈用 --server-args / --web-args；支持 --fg 前台阻塞运行）
@@ -198,6 +202,9 @@ bash scripts/solid.sh status app                 # 查看原生 App 工具链与
 bash scripts/solid.sh check desktop              # 巡检桌面端 Node/pnpm/Rust/Cargo 与 Windows MSVC 链接器状态
 bash scripts/solid.sh build desktop              # 运行桌面端 8 步离线门禁（--frontend-only 仅跑前端 5 步，--bundle 追加原生打包）
 bash scripts/solid.sh status desktop             # 查看桌面预览运行态与 Rust/依赖就绪状态
+bash scripts/solid.sh check portal-web           # 巡检企业门户 Node/pnpm、依赖与构建产物状态
+bash scripts/solid.sh build portal-web --with-tests  # 运行企业门户离线四合一（typecheck + lint + test + build）
+bash scripts/solid.sh status portal-web          # 查看企业门户 28004 运行态与 /healthz 状态
 bash scripts/solid.sh status
 bash scripts/solid.sh logs -f --error
 bash scripts/solid.sh logs server -n 200
@@ -206,7 +213,7 @@ bash scripts/solid.sh logs server -n 200
 bash scripts/solid.sh restart server --build
 bash scripts/solid.sh stop
 
-# 6. 全栈双驱动结合测试（支持冒烟、认证双态、多租户双态、Cloud 双态等效、移动端/原生 App/桌面端协同与 30 档全矩阵回归）
+# 6. 全栈双驱动结合测试（支持冒烟、认证双态、多租户双态、Cloud 双态等效、移动端/原生 App/桌面端/企业门户协同与 32 档全矩阵回归）
 bash scripts/solid.sh test all --smoke
 bash scripts/solid.sh test all --mode cloud --suite cloud --captcha false --tenant matrix
 bash scripts/solid.sh test all --suite mp
@@ -215,6 +222,9 @@ bash scripts/solid.sh test all --suite app
 bash scripts/solid.sh test all --mode cloud --suite app
 bash scripts/solid.sh test all --suite desktop
 bash scripts/solid.sh test all --mode cloud --suite desktop
+bash scripts/solid.sh test all --suite ext-portal
+bash scripts/solid.sh test all --suite portal
+bash scripts/solid.sh test all --mode cloud --suite portal
 bash scripts/solid.sh test all --mode monolith --suite all --captcha matrix --tenant matrix --with-unit
 ```
 
@@ -275,9 +285,9 @@ docker run --rm -v "$PWD:/work" -w /work node:22-alpine \
 ```
 
 > **白标边界、安全门禁与自清理说明**：
-> - **架构形态与声明式扩展裁剪（Schema `1.5`）**：引擎内置 **22 项官方可插拔扩展**与 **4 项共享底座引用计数**清单，支持 `--server-mode <monolith|cloud|both|none>`、`--admin-web <admin-web|admin-web-vben|both|none>`、`--mp <mp|none>`、`--app <app|none>`、`--desktop <desktop|none>`、`--extensions <all|none|csv>` 以及单仓 `single-mp` / `single-app` / `single-desktop`（`desktop` 独立于 `member`/`mall`，支持 `--extensions none` 纯内核与 7 项扩展双向围栏裁剪）；`--mp-appid` 仅写入 `.gitignore` 忽略的 `ateng-solid-mp/.env.local`；原生 App 支持三域 ID 交集派生与双端独立覆写；桌面端支持四域标识覆写（`--desktop-id`/`--desktop-rust-lib`/`--desktop-scheme`/`--desktop-updater-pubkey`，无 `javaPackage` 必填 `--desktop-id`），配套 `adapters/desktop.mjs` 与 `DESKTOP_ANCHORS`。
-> - **底座零改写保护**：引擎对 `ateng-boot`、`ateng-cloud`、`@atengk/*`、`Ateng*` 组件、`ATENG_PRO_LAYOUT_KEY`、`@wot-ui/ui`、`@dcloudio/uni-app`、Flutter 核心栈、Tauri v2 / Base UI 桌面核（`@tauri-apps/api`/`@base-ui/react`/`tauri =`/`tauri-build`）及 `LICENSE`/`NOTICE` 实施只读哨兵隔离，并默认保留物理表前缀 `sys_*`、CSS 变量 `--solid-*`/`--solid-mp-*`/`--solid-desktop-*`/`.solid-*`、桌面进程内事件 `solid://*`、`@author Ateng`（除非传 `--replace-author`）及本机未跟踪的 `application-local.yml`/`.env.local`/`dart_defines.local.json`/`key.properties`/`local.properties`/`src-tauri/tauri.local.conf.json`。
-> - **前置双门禁**：默认拦截未提交脏工作区（传 `--force` 跳过）以及仍含 `-SNAPSHOT`/`file:.yalc`/`pubspec.yaml path: ../`/`Cargo.toml path = "../"` 的未锁版分支（建议基于已锁版 `main` 脱壳，测试阶段可显式传 `--allow-prerelease` 放行；上游底座 `B90~B98`/`C26~C27` 正式发版与 `main` 锁版保持独立交接）。
+> - **架构形态与声明式扩展裁剪（Schema `1.6`）**：引擎内置 **23 项官方可插拔扩展**与 **5 项共享底座引用计数**清单（含 VBen `vben-markdown-sanitize`），支持 `--server-mode <monolith|cloud|both|none>`、`--admin-web <admin-web|admin-web-vben|both|none>`、`--mp <mp|none>`、`--app <app|none>`、`--desktop <desktop|none>`、`--portal-web <portal|none>`（六端禁全 `none`）、`--extensions <all|none|csv>` 以及 7 仓单仓分发（含 `single-mp` / `single-app` / `single-desktop` / `single-portal-web`）；根仓 `deploy/compose/` 放宽留存至“后端 + 任意可容器化 Web 端（`admin-web` / `admin-web-vben` / `portal-web`）”，纯后端 + 门户自动去除 `profiles: ["portal"]` 开箱直起；`--mp-appid` 仅写入 `.gitignore` 忽略的 `ateng-solid-mp/.env.local`；原生 App 支持三域 ID 交集派生与双端独立覆写；桌面端支持四域标识覆写；企业门户支持三项覆写（`--portal-repo`/`--portal-title`/`--portal-origin`，未传 `--portal-origin` 默认留空守住零反射 SEO 基线），配套 `adapters/portal-web.mjs` 与 `PORTAL_WEB_ANCHORS`。
+> - **底座零改写保护**：引擎对 `ateng-boot`、`ateng-cloud`、`@atengk/*`、`Ateng*` 组件、`ATENG_PRO_LAYOUT_KEY`、`@wot-ui/ui`、`@dcloudio/uni-app`、Flutter 核心栈、Tauri v2 / Base UI 桌面核（`@tauri-apps/api`/`@base-ui/react`/`tauri =`/`tauri-build`）、React Router v8 SSR 门户核（`react`/`react-dom`/`react-router`/`@react-router/{node,express}`/`@base-ui/react`）及 `LICENSE`/`NOTICE` 实施只读哨兵隔离，并默认保留物理表前缀 `sys_*`、CSS 变量 `--solid-*`/`--solid-mp-*`/`--solid-desktop-*`/`--solid-portal-*`/`.solid-*`、桌面进程内事件 `solid://*`、`@author Ateng`（除非传 `--replace-author`）及本机未跟踪的 `application-local.yml`/`.env.local`/`.env.{development,production}.local`/`dart_defines.local.json`/`key.properties`/`local.properties`/`src-tauri/tauri.local.conf.json`。
+> - **前置双门禁**：默认拦截未提交脏工作区（传 `--force` 跳过）以及仍含 `-SNAPSHOT`/`file:.yalc`/`pubspec.yaml path: ../`/`Cargo.toml path = "../"` 的未锁版分支（建议基于已锁版 `main` 脱壳，测试阶段可显式传 `--allow-prerelease` 放行；上游三大底座已锁版 `v1.3.0`，第六阶段零底座改造）。
 > - **历史重置与工具自清理**：未传 `--reset-git`（且非 `monorepo`）时仅更新/清理上游 `origin`，保留原提交历史；`full` 模式经双红线自检后默认自动清理 `scripts/customize*` 与一次性引导 Skill（传入 `--keep-customizer` 可保留）。详细机制参见 [`docs/specs/scaffold-customization-spec.md`](./docs/specs/scaffold-customization-spec.md) 与 [`scripts/customize/README.md`](./scripts/customize/README.md)。
 
 ---
@@ -297,7 +307,7 @@ docker run --rm -v "$PWD:/work" -w /work node:22-alpine \
    - 第三阶段全栈收口规格：[`Spec 11D`](./docs/specs/phase3-spec11d-e2e-and-customize.md)（含微信开发者工具真机人工签收清单）
    - 第四阶段全栈收口规格：[`Spec 12D`](./docs/specs/phase4-spec12d-e2e-and-customize.md) · [`ateng-solid-app` 部署与上架签收手册](./ateng-solid-app/docs/deployment.md)
    - 第五阶段全栈收口规格：[`Spec 13E`](./docs/specs/phase5-spec13e-workspace-e2e-and-customize.md) · [`ateng-solid-desktop` 部署与真机签收手册](./ateng-solid-desktop/docs/deployment.md)（上游底座 `B90~B98`/`C26~C27` 正式发版与 `main` 锁版独立交接）
-   - 第六阶段门户端架构总蓝图与交互原型：[`phase6-portal-blueprint.md`](./docs/specs/phase6-portal-blueprint.md) · [第六阶段离线交互原型](./docs/prototypes/phase6-portal/README.md)（规划定稿，待按 `Spec 14A ~ 14D` 推进落地）
+   - 第六阶段全栈收口规格：[`Spec 14D`](./docs/specs/phase6-spec14d-workspace-e2e-and-customize.md) · [`phase6-portal-blueprint.md`](./docs/specs/phase6-portal-blueprint.md) · [第六阶段离线交互原型](./docs/prototypes/phase6-portal/README.md) · [`ateng-solid-portal-web` 生产部署与公网签收手册](./ateng-solid-portal-web/docs/deployment.md)（`Spec 14A ~ 14D` 全量工程交付与 1:1 文档收口，三大底座 `v1.3.0` 零改造）
    - 架构决策记录：[`docs/adr/README.md`](./docs/adr/README.md)（含 [`ADR-0008` 白标定制](./docs/adr/0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0010` 双轨 VBen](./docs/adr/0010-dual-admin-web-vben-architecture.md) · [`ADR-0011` 双驱动 E2E](./docs/adr/0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012` 容器交付与双仓发版](./docs/adr/0012-container-delivery-and-dual-registry-release.md) · [`ADR-0013` 移动端小程序与 C 端扩展](./docs/adr/0013-mobile-mini-program-and-c-end-extension-architecture.md) · [`ADR-0014` 跨平台原生 App 架构](./docs/adr/0014-cross-platform-native-app-architecture.md) · [`ADR-0015` 跨平台桌面工作台架构](./docs/adr/0015-cross-platform-desktop-and-companion-architecture.md) · [`ADR-0016` 企业官网与内容门户架构](./docs/adr/0016-enterprise-portal-react-ssr-and-cms-architecture.md)）
 
 ---

@@ -1,9 +1,9 @@
 # ADR-0016: 企业官网与内容门户架构 (`ateng-solid-portal-web`)、React Router v8 SSR 选型、废止 `satoken-portal` 与单一扩展协同决策
 
-- **状态**：`Accepted`（第六阶段架构总蓝图与离线高保真交互原型套件已完成编制，待用户最终审定后进入 `Spec 14A ~ 14D` 工程实施；上游三大底座 `v1.3.0` 零改造）
-- **日期**：`2026-12-31`
+- **状态**：`Accepted`（`2027-01-01` 第六阶段 `Spec 14A ~ 14D` 全部完成工程交付与全仓 1:1 文档收口，配套 [`ateng-solid-portal-web/docs/deployment.md`](../../ateng-solid-portal-web/docs/deployment.md) 生产部署与公网签收手册；上游三大底座 `v1.3.0` 零改造；公网双跳反代、多域名与搜索引擎抓取验真归口非阻塞人工签收清单）
+- **日期**：`2026-12-31`（交付收口修订：`2027-01-01`）
 - **作者**：`Ateng`
-- **关联模块**：`ateng-solid` 根工作区、规划中 `ateng-solid-portal-web`、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/README.md)、[`e2e`](../../e2e/README.md)、[`deploy/compose/`](../../deploy/compose/compose.yaml)、[`scripts/customize/`](../../scripts/customize/README.md)（[`第六阶段架构总蓝图`](../specs/phase6-portal-blueprint.md) · [`高保真门户原型`](../prototypes/phase6-portal/README.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](./0009-unified-low-conflict-port-scheme.md) · [`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ADR-0015`](./0015-cross-platform-desktop-and-companion-architecture.md)）
+- **关联模块**：`ateng-solid` 根工作区、[`ateng-solid-portal-web`](../../ateng-solid-portal-web/README.md)（[`CONTEXT.md`](../../ateng-solid-portal-web/CONTEXT.md) · [`deployment.md`](../../ateng-solid-portal-web/docs/deployment.md) · [`ADR-0001`](../../ateng-solid-portal-web/docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md) · [`ADR-0002`](../../ateng-solid-portal-web/docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md)）、[`ateng-solid-server`](../../ateng-solid-server/CONTEXT-MAP.md)（[`ateng-solid-ext-portal/CONTEXT.md`](../../ateng-solid-server/ateng-solid-ext-portal/CONTEXT.md)）、[`ateng-solid-admin-web`](../../ateng-solid-admin-web/CONTEXT.md)、[`ateng-solid-admin-web-vben`](../../ateng-solid-admin-web-vben/README.md)、[`e2e`](../../e2e/README.md)、[`deploy/compose/`](../../deploy/compose/compose.yaml)、[`scripts/customize/`](../../scripts/customize/README.md)（[`第六阶段架构总蓝图`](../specs/phase6-portal-blueprint.md) · [`Spec 14A`](../specs/phase6-spec14a-ext-portal-and-admin.md) · [`Spec 14B`](../specs/phase6-spec14b-portal-web-repo-and-ssr-chassis.md) · [`Spec 14C`](../specs/phase6-spec14c-portal-web-features-and-seo.md) · [`Spec 14D`](../specs/phase6-spec14d-workspace-e2e-and-customize.md) · [`高保真门户原型`](../prototypes/phase6-portal/README.md) · [`ADR-0001`](./0001-polyrepo-workspace-and-contract-sync.md) · [`ADR-0004`](./0004-foundation-driven-framework-coevolution.md) · [`ADR-0005`](./0005-kernel-plus-pluggable-extensions.md) · [`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md) · [`ADR-0009`](./0009-unified-low-conflict-port-scheme.md) · [`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md) · [`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md) · [`ADR-0015`](./0015-cross-platform-desktop-and-companion-architecture.md)）
 
 ---
 
@@ -80,9 +80,19 @@
 ## 4. 对上下游与既有 ADR 的影响
 
 - **[`ADR-0004`](./0004-foundation-driven-framework-coevolution.md)**：追加 `2026-12-31` 门户端演进注记，明确 `ateng-solid-portal-web` 显式豁免前端 `ateng-ui` / `yalc` 门禁，后端 `v1.3.0` 零底座改造。
-- **[`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md)**：追加第六阶段脱壳 `SCHEMA_VERSION = '1.6'` 规划演进说明（随 `Spec 14D` 落地）。
+- **[`ADR-0008`](./0008-scaffold-customization-and-agent-handoff.md)**：已于 `2027-01-01` 随 `Spec 14D` 落地脱壳 `SCHEMA_VERSION = '1.6'`、第 23 项 `portal` 扩展、第 5 项共享资产 `vben-markdown-sanitize`、7 仓单仓分发与 `REAL-EXT-51 ~ 54`。
 - **[`ADR-0009`](./0009-unified-low-conflict-port-scheme.md)**：正式划拨 **`28004`** 予 `ateng-solid-portal-web`，剩余前端预留号段收口为 `28005 ~ 28099`。
-- **[`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md)**：追加第六阶段 32 档真 SSR + 离线多租户 E2E 规划演进说明（随 `Spec 14D` 落地）。
-- **[`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md)**：追加 `ateng-solid-portal-web` 非 root Node 22 SSR 容器、Compose `profiles: ["portal"]` 与双跳代理配置说明（随 `Spec 14B`/`14D` 落地）。
+- **[`ADR-0011`](./0011-workspace-dual-driven-e2e-testing.md)**：已于 `2027-01-01` 随 `Spec 14D` 落地 32 档真 SSR + 离线多租户 E2E（`--suite ext-portal` 与双切片 `--suite portal` + `ext=off` 守卫）。
+- **[`ADR-0012`](./0012-container-delivery-and-dual-registry-release.md)**：已于 `2027-01-01` 随 `Spec 14B`/`14D` 落地 `ateng-solid-portal-web` 非 root Node 22 SSR 容器、Compose `profiles: ["portal"]`、`deploy.sh` Profile 守卫、双跳代理配置契约与 `docs/deployment.md`。
 - **[`docs/agents/contracts.md`](../agents/contracts.md)**：增补 `/portal/**` 纯匿名契约与废止 `satoken-portal` 声明、`X-Portal-Host` 透传头、菜单种子 `70000~70999` 与错码 `131000~131999` 配额及 `28004` 端口速查，经 `workspace.sh sync-rules` 同步全仓。
-- **[`CONTEXT-MAP.md`](../../CONTEXT-MAP.md)**、[`docs/specs/README.md`](../specs/README.md)、[`docs/adr/README.md`](./README.md)、[`llms.txt`](../../llms.txt) 与 [`README.md`](../../README.md)：刷新第六阶段门户端定位、蓝图、原型、零底座改造台账与 `Spec 14A ~ 14D` 入口。
+- **[`CONTEXT-MAP.md`](../../CONTEXT-MAP.md)**、[`docs/specs/README.md`](../specs/README.md)、[`docs/adr/README.md`](./README.md)、[`llms.txt`](../../llms.txt) 与 [`README.md`](../../README.md)：已完成第六阶段 `Spec 14A ~ 14D` 全量交付态 1:1 文档拉平。
+
+### 4.1 交付闭环与 `Spec 14D` 实证校准注记（`2027-01-01`）
+
+在 `Spec 14A ~ 14D` 工程落地与全仓源码实证过程中，固化以下 5 项增量校准结论（均已同步回写对应代码、脱壳清单与运维文档，零突破本 ADR 既定架构红线）：
+
+1. **真实环境变量主开关校准**：后端 `ext-portal` 开关环境变量真源为 **`SOLID_EXT_PORTAL_ENABLED`**（同步修正第六阶段蓝图早期多余 `ATENG_` 前缀笔误），与全仓 `SOLID_EXT_*_ENABLED` 命名体系严格一致。
+2. **VBen 侧 Markdown 渲染依赖共享引用计数化**：实证发现 `admin-web-vben` 中 `ext-ai` 与 `ext-portal` 共同依赖 `markdown-it` 与 `dompurify`（含 `cspell` 词条），在脱壳引擎 `v1.6` 升格为第 5 项 `SHARED_FOUNDATION_ASSETS`（`vben-markdown-sanitize`，`owners: ['ai', 'portal']`），仅两者同时裁除时才清理依赖，根治单裁 `ai` 保留 `portal` 击穿 VBen 构建的风险。
+3. **门户静态兜底图标与 503 自定义 Logo 槽位闭环**：补齐 `ateng-solid-portal-web/public/favicon.svg` 与 `BRAND_CONFIG.faviconSrc`（`app/root.tsx` 回退），并修正 `BrandMark.tsx` 在 503 静态兜底态下同样响应自定义 Logo，使白标脱壳 `--logo` / `--favicon` 在后端离线与正常渲染双态保持一致。
+4. **纯后端 + 门户单前端交付自动去 Profile 规则**：在根仓 `deploy/compose/` 留存条件放宽为 `keepServer && (keepAdminWeb || keepAdminWebVben || keepPortalWeb)` 的基础上，当下游仅保留 `server + portal-web`（`adminWebVariant = 'none'`）时，脱壳引擎自动去除 `portal-web` 服务的 `profiles: ["portal"]` 约束并将门户作为默认常驻服务，确保 `./deploy.sh start` 一步拉起全栈；同时保留任一 PC 管理端时继续保留 `profiles: ["portal"]` 与 `deploy.sh` Profile 守卫。
+5. **真实副本脱壳回归编号收口**：在持续护航既有 `REAL-EXT-1 ~ 50` 零击穿的前提下，第六阶段门户扩展交叉裁剪、多态矩阵、`single-portal-web` 四合一实跑及负例守卫统一收敛登记为 **`REAL-EXT-51 ~ 54`**。
