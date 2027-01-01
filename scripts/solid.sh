@@ -19,7 +19,7 @@
 #   logs    [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [-f|--follow] [-n|--lines 100] [--error]
 #   build   [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [--clean] [--with-tests] [--apk] [--frontend-only] [--bundle]
 #   check   [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal|ext-job>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -174,7 +174,7 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal|ext-job)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
       --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
@@ -421,9 +421,9 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal) ;;
+      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal|ext-job) ;;
       *)
-        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center、ext-audit-diff、ext-sso-server、ext-workflow、ext-pay、ext-document、ext-i18n、ext-ai、ext-member、ext-mall、mp、app、ext-desktop、ext-workspace、desktop、ext-portal 或 portal（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center、ext-audit-diff、ext-sso-server、ext-workflow、ext-pay、ext-document、ext-i18n、ext-ai、ext-member、ext-mall、mp、app、ext-desktop、ext-workspace、desktop、ext-portal、portal 或 ext-job（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -445,7 +445,7 @@ validate_runtime_args() {
     OPT_MODE="cloud"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" ) ]]; then
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" || "$OPT_TEST_SUITE" == "ext-job" ) ]]; then
     log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
     exit 1
   fi
@@ -2311,6 +2311,13 @@ TEST_NATIVE_APP_SOCIAL_MOCK_WINPID=""
 TEST_NATIVE_APP_SOCIAL_MOCK_READY_FILE=""
 TEST_NATIVE_APP_SOCIAL_MOCK_STARTED=false
 TEST_NATIVE_APP_SOCIAL_MOCK_URL=""
+TEST_ATENG_JOB_MOCK_PID=""
+TEST_ATENG_JOB_MOCK_WINPID=""
+TEST_ATENG_JOB_MOCK_READY_FILE=""
+TEST_ATENG_JOB_MOCK_STARTED=false
+TEST_ATENG_JOB_MOCK_URL=""
+TEST_ATENG_JOB_MOCK_PROXY_SECRET=""
+TEST_ATENG_JOB_MOCK_HMAC_SECRET=""
 TEST_ACTIVE_SLICE_SUITE=""
 
 stop_webhook_mock_receiver() {
@@ -2602,6 +2609,110 @@ start_gotenberg_mock_server() {
 
   export E2E_GOTENBERG_MOCK_URL="$TEST_GOTENBERG_MOCK_URL"
   log_ok "本地可控 Mock Gotenberg 服务已就绪: $TEST_GOTENBERG_MOCK_URL"
+}
+
+stop_ateng_job_mock_server() {
+  local msys_pid="$TEST_ATENG_JOB_MOCK_PID"
+  local winpid="$TEST_ATENG_JOB_MOCK_WINPID"
+  local ready_file="$TEST_ATENG_JOB_MOCK_READY_FILE"
+  local started="$TEST_ATENG_JOB_MOCK_STARTED"
+
+  TEST_ATENG_JOB_MOCK_PID=""
+  TEST_ATENG_JOB_MOCK_WINPID=""
+  TEST_ATENG_JOB_MOCK_READY_FILE=""
+  TEST_ATENG_JOB_MOCK_STARTED=false
+  TEST_ATENG_JOB_MOCK_URL=""
+  TEST_ATENG_JOB_MOCK_PROXY_SECRET=""
+  TEST_ATENG_JOB_MOCK_HMAC_SECRET=""
+
+  [[ -n "$ready_file" ]] && rm -f "$ready_file" "${ready_file}.tmp"
+  if [[ "$started" != "true" ]]; then
+    return 0
+  fi
+  unset E2E_ATENG_JOB_MOCK_URL || true
+  if [[ -n "$msys_pid" ]] || [[ -n "$winpid" ]]; then
+    if is_pid_alive "$msys_pid" "$winpid"; then
+      log_info "正在停止本地 Mock ateng-job-server 进程..."
+      stop_process_tree "$msys_pid" "$winpid" "" 5
+    fi
+  fi
+}
+
+start_ateng_job_mock_server() {
+  local e2e_dir="$1"
+
+  if [[ -n "${E2E_ATENG_JOB_MOCK_URL:-}" ]]; then
+    TEST_ATENG_JOB_MOCK_URL="${E2E_ATENG_JOB_MOCK_URL%/}"
+    TEST_ATENG_JOB_MOCK_PROXY_SECRET="${SOLID_EXT_JOB_CONSOLE_PROXY_SECRET:-e2e-ateng-job-proxy-secret-32chars!}"
+    TEST_ATENG_JOB_MOCK_HMAC_SECRET="${SOLID_EXT_JOB_WORKER_HMAC_SECRET:-e2e-ateng-job-worker-hmac-secret-32!}"
+    TEST_ATENG_JOB_MOCK_STARTED=false
+    export E2E_ATENG_JOB_MOCK_URL="$TEST_ATENG_JOB_MOCK_URL"
+    log_ok "复用外部预置 Mock ateng-job-server: $TEST_ATENG_JOB_MOCK_URL"
+    return 0
+  fi
+
+  local mock_script="$e2e_dir/src/mocks/mock-ateng-job-server.ts"
+  if [[ ! -f "$mock_script" ]]; then
+    log_err "未找到本地 Mock ateng-job-server 脚本: $mock_script"
+    exit 1
+  fi
+
+  mkdir -p "$LOG_DIR" "$PID_DIR"
+  local ready_file="$PID_DIR/.mock-ateng-job-server.ready.json"
+  local mock_log="$LOG_DIR/mock-ateng-job-server.log"
+  local node_script="$mock_script"
+  local node_ready="$ready_file"
+  if is_windows && command -v cygpath >/dev/null 2>&1; then
+    node_script="$(cygpath -m "$mock_script")"
+    node_ready="$(cygpath -m "$ready_file")"
+  fi
+  rm -f "$ready_file" "${ready_file}.tmp"
+
+  register_test_cleanup_trap
+  nohup node "$node_script" \
+    --host=127.0.0.1 \
+    --port=0 \
+    --ready-file="$node_ready" \
+    > "$mock_log" 2>&1 < /dev/null &
+  TEST_ATENG_JOB_MOCK_PID="$!"
+  TEST_ATENG_JOB_MOCK_READY_FILE="$ready_file"
+  TEST_ATENG_JOB_MOCK_STARTED=true
+  if is_windows; then
+    TEST_ATENG_JOB_MOCK_WINPID="$(get_winpid_for_msys_pid "$TEST_ATENG_JOB_MOCK_PID" || true)"
+  fi
+
+  local wait_i=0
+  while [[ "$wait_i" -lt 15 ]]; do
+    if [[ -s "$ready_file" ]]; then
+      break
+    fi
+    if ! is_pid_alive "$TEST_ATENG_JOB_MOCK_PID" "$TEST_ATENG_JOB_MOCK_WINPID"; then
+      log_err "本地 Mock ateng-job-server 启动失败，末尾日志 ($mock_log)："
+      [[ -f "$mock_log" ]] && tail -n 20 "$mock_log" >&2 || true
+      stop_ateng_job_mock_server
+      exit 1
+    fi
+    sleep 1
+    wait_i=$((wait_i + 1))
+  done
+
+  if [[ ! -s "$ready_file" ]]; then
+    log_err "等待本地 Mock ateng-job-server 就绪超时 (${mock_log})"
+    stop_ateng_job_mock_server
+    exit 1
+  fi
+
+  TEST_ATENG_JOB_MOCK_URL="$(node -e 'const fs=require("node:fs");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));process.stdout.write((d.baseUrl||"").replace(/\/+$/,""));' "$node_ready")"
+  TEST_ATENG_JOB_MOCK_PROXY_SECRET="$(node -e 'const fs=require("node:fs");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));process.stdout.write(d.proxySharedSecret||"");' "$node_ready")"
+  TEST_ATENG_JOB_MOCK_HMAC_SECRET="$(node -e 'const fs=require("node:fs");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));process.stdout.write(d.workerHmacSecret||"");' "$node_ready")"
+  if [[ -z "$TEST_ATENG_JOB_MOCK_URL" ]]; then
+    log_err "解析本地 Mock ateng-job-server 就绪文件 baseUrl 失败: $ready_file"
+    stop_ateng_job_mock_server
+    exit 1
+  fi
+
+  export E2E_ATENG_JOB_MOCK_URL="$TEST_ATENG_JOB_MOCK_URL"
+  log_ok "本地可控 Mock ateng-job-server 已就绪: $TEST_ATENG_JOB_MOCK_URL"
 }
 
 stop_openai_mock_server() {
@@ -3084,6 +3195,8 @@ invoke_server_for_mode_with_flags() {
   local ext_desktop_arg="" ext_workspace_arg=""
   local ext_portal_arg="" ext_portal_site_code_fallback_arg="" ext_portal_local_test_domains_arg=""
   local ext_portal_schedule_interval_arg="" ext_portal_counter_flush_interval_arg=""
+  local ext_job_arg="" ext_job_server_urls_arg="" ext_job_worker_enabled_arg=""
+  local ext_job_worker_hmac_secret_arg="" ext_job_proxy_secret_arg=""
 
   # 2. 解析并严格校验命名 KEY=VALUE 覆盖参数（未识别键立即 Fail-Fast 报错）
   local kv key val
@@ -3165,6 +3278,11 @@ invoke_server_for_mode_with_flags() {
       ext_portal_local_test_domains) ext_portal_local_test_domains_arg="$val" ;;
       ext_portal_schedule_interval) ext_portal_schedule_interval_arg="$val" ;;
       ext_portal_counter_flush_interval) ext_portal_counter_flush_interval_arg="$val" ;;
+      ext_job) ext_job_arg="$val" ;;
+      ext_job_server_urls) ext_job_server_urls_arg="$val" ;;
+      ext_job_worker_enabled) ext_job_worker_enabled_arg="$val" ;;
+      ext_job_worker_hmac_secret) ext_job_worker_hmac_secret_arg="$val" ;;
+      ext_job_proxy_secret) ext_job_proxy_secret_arg="$val" ;;
       *)
         log_err "invoke_server_for_mode_with_flags 检测到未定义的开关键名: $key"
         return 1
@@ -3419,6 +3537,14 @@ invoke_server_for_mode_with_flags() {
     [[ -z "$ext_portal_schedule_interval_arg" ]] && ext_portal_schedule_interval_val="PT2S"
     [[ -z "$ext_portal_counter_flush_interval_arg" ]] && ext_portal_counter_flush_interval_val="PT2S"
   fi
+  local ext_job_val="${ext_job_arg:-${SOLID_EXT_JOB_ENABLED:-false}}"
+  local ext_job_server_urls_val="${ext_job_server_urls_arg:-${SOLID_EXT_JOB_SERVER_URLS:-${TEST_ATENG_JOB_MOCK_URL:-}}}"
+  local ext_job_worker_enabled_val="${ext_job_worker_enabled_arg:-${SOLID_EXT_JOB_WORKER_ENABLED:-true}}"
+  local ext_job_worker_hmac_secret_val="${ext_job_worker_hmac_secret_arg:-${SOLID_EXT_JOB_WORKER_HMAC_SECRET:-${TEST_ATENG_JOB_MOCK_HMAC_SECRET:-}}}"
+  local ext_job_proxy_secret_val="${ext_job_proxy_secret_arg:-${SOLID_EXT_JOB_CONSOLE_PROXY_SECRET:-${TEST_ATENG_JOB_MOCK_PROXY_SECRET:-}}}"
+  if [[ "$active_suite" == "ext-job" ]]; then
+    [[ -z "$ext_job_arg" && -z "${SOLID_EXT_JOB_ENABLED:-}" ]] && ext_job_val="true"
+  fi
   local shared_boot_rt_val="false"
   if [[ "$ext_notice_rt_val" == "true" || "$ext_screen_rt_val" == "true" ]]; then
     shared_boot_rt_val="true"
@@ -3648,6 +3774,26 @@ invoke_server_for_mode_with_flags() {
   fi
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.portal.enabled="* ]]; then
     flag_args="${flag_args} --ateng.solid.ext.portal.enabled=${ext_portal_val}"
+  fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.job.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.solid.ext.job.enabled=${ext_job_val}"
+  fi
+  if [[ "$ext_job_val" == "true" ]]; then
+    if [[ -n "$ext_job_server_urls_val" && "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.job.mode="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.job.mode=remote"
+    fi
+    if [[ -n "$ext_job_server_urls_val" && "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.job.server-urls="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.job.server-urls=${ext_job_server_urls_val}"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.job.worker-enabled="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.job.worker-enabled=${ext_job_worker_enabled_val}"
+    fi
+    if [[ -n "$ext_job_worker_hmac_secret_val" && "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.job.worker-hmac-secret="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.job.worker-hmac-secret=${ext_job_worker_hmac_secret_val}"
+    fi
+    if [[ -n "$ext_job_proxy_secret_val" && "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.job.console.proxy-shared-secret="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.job.console.proxy-shared-secret=${ext_job_proxy_secret_val}"
+    fi
   fi
   if [[ "$ext_portal_val" == "true" ]]; then
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.portal.allow-site-code-fallback="* ]]; then
@@ -3945,6 +4091,11 @@ build_default_restore_kv_flags() {
     "ext_portal_local_test_domains=${SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-false}"
     "ext_portal_schedule_interval=PT60S"
     "ext_portal_counter_flush_interval=PT60S"
+    "ext_job=${SOLID_EXT_JOB_ENABLED:-false}"
+    "ext_job_server_urls=${SOLID_EXT_JOB_SERVER_URLS:-}"
+    "ext_job_worker_enabled=${SOLID_EXT_JOB_WORKER_ENABLED:-true}"
+    "ext_job_worker_hmac_secret=${SOLID_EXT_JOB_WORKER_HMAC_SECRET:-}"
+    "ext_job_proxy_secret=${SOLID_EXT_JOB_CONSOLE_PROXY_SECRET:-}"
   )
 }
 
@@ -4021,6 +4172,7 @@ cleanup_test_server_state() {
   stop_webhook_mock_receiver
   stop_message_webhook_mock_receiver
   stop_gotenberg_mock_server
+  stop_ateng_job_mock_server
   stop_openai_mock_server
   stop_wechat_mp_mock_server
   stop_native_app_social_mock_server
@@ -4077,7 +4229,7 @@ prepare_test_server_flags() {
   local action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
   IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
 
-  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$active_suite" == "ext-auth-social" || "$active_suite" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$active_suite" == "ext-open-platform" || "$active_suite" == "ext-screen" || "$active_suite" == "ext-message" || "$active_suite" == "ext-task-center" || "$active_suite" == "ext-audit-diff" || "$active_suite" == "ext-sso-server" || "$active_suite" == "ext-workflow" || "$active_suite" == "ext-pay" || "$active_suite" == "ext-document" || "$active_suite" == "ext-i18n" || "$active_suite" == "ext-ai" || "$active_suite" == "ext-member" || "$active_suite" == "ext-mall" || "$active_suite" == "app-member" || "$active_suite" == "app-mall" || "$active_suite" == "ext-desktop" || "$active_suite" == "ext-workspace" || "$active_suite" == "desktop-core" || "$active_suite" == "desktop-collab" || "$active_suite" == "ext-portal" || "$active_suite" == "portal-core" || "$active_suite" == "portal-collab" ) ]]; then
+  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$active_suite" == "ext-auth-social" || "$active_suite" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$active_suite" == "ext-open-platform" || "$active_suite" == "ext-screen" || "$active_suite" == "ext-message" || "$active_suite" == "ext-task-center" || "$active_suite" == "ext-audit-diff" || "$active_suite" == "ext-sso-server" || "$active_suite" == "ext-workflow" || "$active_suite" == "ext-pay" || "$active_suite" == "ext-document" || "$active_suite" == "ext-i18n" || "$active_suite" == "ext-ai" || "$active_suite" == "ext-member" || "$active_suite" == "ext-mall" || "$active_suite" == "app-member" || "$active_suite" == "app-mall" || "$active_suite" == "ext-desktop" || "$active_suite" == "ext-workspace" || "$active_suite" == "desktop-core" || "$active_suite" == "desktop-collab" || "$active_suite" == "ext-portal" || "$active_suite" == "portal-core" || "$active_suite" == "portal-collab" || "$active_suite" == "ext-job" ) ]]; then
     action="restart"
     restore_mode="restart"
     target_captcha="${desired_captcha:-${cur_captcha:-false}}"
@@ -4313,6 +4465,14 @@ prepare_test_server_flags() {
           "ext_i18n=${SOLID_EXT_I18N_ENABLED:-true}"
           "ext_i18n_default_locale=${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}"
         )
+      elif [[ "$active_suite" == "ext-job" ]]; then
+        suite_kv_flags+=(
+          "ext_job=${SOLID_EXT_JOB_ENABLED:-true}"
+          "ext_job_server_urls=${SOLID_EXT_JOB_SERVER_URLS:-${TEST_ATENG_JOB_MOCK_URL:-}}"
+          "ext_job_worker_enabled=${SOLID_EXT_JOB_WORKER_ENABLED:-true}"
+          "ext_job_worker_hmac_secret=${SOLID_EXT_JOB_WORKER_HMAC_SECRET:-${TEST_ATENG_JOB_MOCK_HMAC_SECRET:-}}"
+          "ext_job_proxy_secret=${SOLID_EXT_JOB_CONSOLE_PROXY_SECRET:-${TEST_ATENG_JOB_MOCK_PROXY_SECRET:-}}"
+        )
       fi
       log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
       if [[ "${#suite_kv_flags[@]}" -gt 0 ]]; then
@@ -4529,12 +4689,12 @@ cmd_test() {
   local initial_desired_tenant="" initial_desired_captcha=""
   if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
     initial_desired_tenant="$OPT_TEST_TENANT"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" || "$OPT_TEST_SUITE" == "ext-job" ]]; then
     initial_desired_tenant="true"
   fi
   if [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]]; then
     initial_desired_captcha="$OPT_TEST_CAPTCHA"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" || "$OPT_TEST_SUITE" == "ext-job" ]]; then
     initial_desired_captcha="false"
   elif [[ "$OPT_TEST_SUITE" == "ext-auth-otp" ]]; then
     initial_desired_captcha="true"
@@ -4551,6 +4711,9 @@ cmd_test() {
   fi
   if [[ "$OPT_TEST_SUITE" == "ext-document" ]]; then
     start_gotenberg_mock_server "$e2e_dir"
+  fi
+  if [[ "$OPT_TEST_SUITE" == "ext-job" ]]; then
+    start_ateng_job_mock_server "$e2e_dir"
   fi
   if [[ "$OPT_TEST_SUITE" == "ext-ai" ]]; then
     start_openai_mock_server "$e2e_dir"

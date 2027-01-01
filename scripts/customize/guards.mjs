@@ -269,8 +269,15 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
           reason: '检测到 <ateng-cloud.version> 仍为 -SNAPSHOT 联调版本',
         });
       }
-      const subMatch = content.match(/<artifactId>ateng-(boot|cloud)-[a-z0-9-]+<\/artifactId>\s*<version>[^<]*-SNAPSHOT<\/version>/);
-      if (subMatch && (subMatch[1] === 'boot' || keepCloud)) {
+      const keepExtJob = !prunedServerModules.includes('ateng-solid-ext-job');
+      if (keepExtJob && /<ateng-job\.version>[^<]*-SNAPSHOT<\/ateng-job\.version>/.test(content)) {
+        hits.push({
+          file: toPosix(pom),
+          reason: '检测到 <ateng-job.version> 仍为 -SNAPSHOT 联调版本',
+        });
+      }
+      const subMatch = content.match(/<artifactId>ateng-(boot|cloud|job)-[a-z0-9-]+<\/artifactId>\s*<version>[^<]*-SNAPSHOT<\/version>/);
+      if (subMatch && (subMatch[1] === 'boot' || (subMatch[1] === 'cloud' && keepCloud) || (subMatch[1] === 'job' && keepExtJob))) {
         hits.push({
           file: toPosix(pom),
           reason: '检测到底座子模块直接依赖 -SNAPSHOT 版本',

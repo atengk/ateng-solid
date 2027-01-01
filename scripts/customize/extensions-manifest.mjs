@@ -3100,6 +3100,159 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       },
     },
   },
+  {
+    id: 'job',
+    label: '分布式任务调度中心',
+    description:
+      'ateng-job 分布式任务调度中心双装配模块（原生支持 embedded 默认内嵌单进程与 remote 外接独立服务端双模式切换、同源受权控制面与零缓冲 SSE 及双 PC 管理端免登嵌入）',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['JOB_DEP', 'JOB_CFG', 'JOB_COMPOSE', 'JOB_PROXY', 'JOB_CHUNK'],
+    anchorsExclusionPatterns: [
+      /ateng-job\.version/g,
+      /ateng-job-bom/g,
+      /ateng-job-spring-boot-starter/g,
+      /ateng-job-ui/g,
+      /ateng-job-worker-spring-boot-starter/g,
+      /@atengk\/job-embed/g,
+    ],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.job.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_JOB_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-job'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-job',
+          markerId: 'JOB_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-job',
+          markerId: 'JOB_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtJobContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtJobRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtJobProperties', 'JobDemoEchoHandler', 'JobDemoShardingHandler', 'JobDemoShowcaseHandlers'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'JOB_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'JOB_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+          markerId: 'JOB_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'JOB_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'JOB_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'JOB_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'JOB_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'JOB_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'JOB_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'JOB_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'JOB_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'JOB_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-job-stream', 'solid-ext-job'],
+      gatewayExcludePaths: [
+        '/admin/ext/job/console/ateng-job',
+        '/admin/ext/job/console/ateng-job/',
+        '/admin/ext/job/console/ateng-job/index.html',
+        '/admin/ext/job/console/ateng-job/assets/**',
+        '/admin/ext/job/console/ateng-job/favicon.svg',
+        '/admin/ext/job/console/ateng-job/embed-sdk.js',
+      ],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-job'],
+      extraPaths: ['tests/extensions/extJobViews.spec.ts'],
+      jsMarkerBlocks: [
+        { fileRelPath: 'vite.config.ts', markerId: 'JOB_PROXY' },
+        { fileRelPath: 'vite.config.ts', markerId: 'JOB_CHUNK' },
+        { fileRelPath: 'tests/extensions/extensionArchitecture.spec.ts', markerId: 'JOB_CFG' },
+      ],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'JOB_PROXY' }],
+      packageDependencies: ['@atengk/job-embed'],
+      packageScripts: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-job'],
+      extraPaths: [],
+      jsMarkerBlocks: [{ fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'JOB_PROXY' }],
+      nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'JOB_PROXY' }],
+      cspellWords: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/mocks/mock-ateng-job-server.ts',
+        'e2e/src/clients/ext-job-api-client.ts',
+        'e2e/src/core/ext-job-rules.ts',
+        'e2e/src/pages/ext-job-actions.ts',
+        'e2e/tests/e2e/ext-job.spec.ts',
+        'e2e/tests/unit/ext-job-rules.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['JOB_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_JOB_ENABLED',
+        'SOLID_EXT_JOB_MODE',
+        'SOLID_EXT_JOB_SCHEDULER_ENABLED',
+        'SOLID_EXT_JOB_SERVER_URLS',
+        'SOLID_EXT_JOB_WORKER_GROUP',
+        'SOLID_EXT_JOB_WORKER_ENABLED',
+        'SOLID_EXT_JOB_WORKER_AUTH_MODE',
+        'SOLID_EXT_JOB_WORKER_HMAC_SECRET',
+        'SOLID_EXT_JOB_WORKER_STATIC_TOKEN',
+        'SOLID_EXT_JOB_CONSOLE_UPSTREAM_URL',
+        'SOLID_EXT_JOB_CONSOLE_UPSTREAM_BASE_PATH',
+        'SOLID_EXT_JOB_CONSOLE_PROXY_SECRET',
+        'SOLID_EXT_JOB_DEMO_HANDLERS_ENABLED',
+      ],
+      envDefaults: {
+        SOLID_EXT_JOB_MODE: 'embedded',
+        SOLID_EXT_JOB_SCHEDULER_ENABLED: 'true',
+        SOLID_EXT_JOB_SERVER_URLS: '',
+        SOLID_EXT_JOB_WORKER_GROUP: 'solid-server',
+        SOLID_EXT_JOB_WORKER_ENABLED: 'true',
+        SOLID_EXT_JOB_WORKER_AUTH_MODE: 'HMAC_SHA256',
+        SOLID_EXT_JOB_WORKER_HMAC_SECRET: '',
+        SOLID_EXT_JOB_WORKER_STATIC_TOKEN: '',
+        SOLID_EXT_JOB_CONSOLE_UPSTREAM_URL: '',
+        SOLID_EXT_JOB_CONSOLE_UPSTREAM_BASE_PATH: '/ateng-job',
+        SOLID_EXT_JOB_CONSOLE_PROXY_SECRET: '',
+        SOLID_EXT_JOB_DEMO_HANDLERS_ENABLED: 'false',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;

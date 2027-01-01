@@ -53,7 +53,7 @@ description: >-
   7. `portalWebVariant`：对外企业官网与多租户 CMS 内容门户形态（必问，Schema `1.6`，默认推荐 `none`）：
      - `portal`（保留 `ateng-solid-portal-web` 并按 `projectSlug` 派生 `<slug>-portal-web`；开启后端时 `extensions` 必须包含 `portal`；若仅留后端+门户无管理端，根 Compose 自动去 `profiles: ["portal"]` 开箱直起）
      - `none`（物理移除 `ateng-solid-portal-web/`；支持反方向仅留后端 `portal` 扩展自研官网）
-  8. `extensions`：可插拔扩展选择（全量共 **23 项**官方扩展，清单见 `scripts/customize/README.md`；必问，交互/新开项目默认 `none` 极简内核；若启用 `mp`/`app` 且含后端须含 `member`，启用 `portal-web` 且含后端须含 `portal`）：
+  8. `extensions`：可插拔扩展选择（全量共 **24 项**官方扩展，清单见 `scripts/customize/README.md`；必问，交互/新开项目默认 `none` 极简内核；若启用 `mp`/`app` 且含后端须含 `member`，启用 `portal-web` 且含后端须含 `portal`）：
      - `full` 模式下将对未选扩展执行前后端/小程序/原生 App/桌面端/网关/POM/YAML/`cspell.json` 物理无残留裁剪（VBen `markdown-it`/`dompurify` 受第 5 项共享资产 `vben-markdown-sanitize` 引用计数保护）；
      - `brand` 模式下保留全部扩展源码，仅按选型更新非 `prod` 配置与 `.env.example` 的运行期默认开关
   9. `javaPackage`：Java 根包名（如 `com.acme.erp`；`brand` 模式或 `serverMode === 'none'` 可省略）

@@ -46,6 +46,7 @@ function buildActiveSuiteList(id) {
   if (id.keepDesktop) suites.push('desktop');
   if (hasExt('portal')) suites.push('ext-portal');
   if (id.keepPortalWeb && hasExt('portal')) suites.push('portal');
+  if (hasExt('job')) suites.push('ext-job');
   return suites;
 }
 
@@ -2978,6 +2979,37 @@ function renderComposeWorkspaceEnvLines(id) {
 }
 
 /**
+ * 按需生成透传至单体 `server` 与 Cloud `system` 容器的 `EXT:JOB_COMPOSE` 环境变量围栏行（full 模式下未选 `job` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposeJobEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepJob = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('job'));
+  if (!keepJob) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:JOB_COMPOSE:START ===
+      ${ep}_EXT_JOB_ENABLED: \${${ep}_EXT_JOB_ENABLED:-false}
+      ${ep}_EXT_JOB_MODE: \${${ep}_EXT_JOB_MODE:-embedded}
+      ${ep}_EXT_JOB_SCHEDULER_ENABLED: \${${ep}_EXT_JOB_SCHEDULER_ENABLED:-true}
+      ${ep}_EXT_JOB_SERVER_URLS: \${${ep}_EXT_JOB_SERVER_URLS:-}
+      ${ep}_EXT_JOB_WORKER_GROUP: \${${ep}_EXT_JOB_WORKER_GROUP:-solid-server}
+      ${ep}_EXT_JOB_WORKER_ENABLED: \${${ep}_EXT_JOB_WORKER_ENABLED:-true}
+      ${ep}_EXT_JOB_WORKER_AUTH_MODE: \${${ep}_EXT_JOB_WORKER_AUTH_MODE:-HMAC_SHA256}
+      ${ep}_EXT_JOB_WORKER_HMAC_SECRET: \${${ep}_EXT_JOB_WORKER_HMAC_SECRET:-}
+      ${ep}_EXT_JOB_WORKER_STATIC_TOKEN: \${${ep}_EXT_JOB_WORKER_STATIC_TOKEN:-}
+      ${ep}_EXT_JOB_CONSOLE_UPSTREAM_URL: \${${ep}_EXT_JOB_CONSOLE_UPSTREAM_URL:-}
+      ${ep}_EXT_JOB_CONSOLE_UPSTREAM_BASE_PATH: \${${ep}_EXT_JOB_CONSOLE_UPSTREAM_BASE_PATH:-/ateng-job}
+      ${ep}_EXT_JOB_CONSOLE_PROXY_SECRET: \${${ep}_EXT_JOB_CONSOLE_PROXY_SECRET:-}
+      ${ep}_EXT_JOB_DEMO_HANDLERS_ENABLED: \${${ep}_EXT_JOB_DEMO_HANDLERS_ENABLED:-false}
+      # === EXT:JOB_COMPOSE:END ===`;
+}
+
+/**
  * 生成按架构选型裁剪后的根 deploy/compose/compose.yaml（单体后端 + 已选前端）。
  *
  * @param {object} id 派生标识对象
@@ -3024,7 +3056,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${SERVER_JAVA_OPTS:--Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SERVER_PORT: "28100"
-      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}${renderComposePortalEnvLines(id)}
+      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}${renderComposePortalEnvLines(id)}${renderComposeJobEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -3089,7 +3121,7 @@ services:
       JAVA_TOOL_OPTIONS: \${CLOUD_SYSTEM_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SYSTEM_PORT: "28102"
       ${ep}_DUBBO_PORT: "30102"
-      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}${renderComposePortalEnvLines(id)}
+      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}${renderComposePortalEnvLines(id)}${renderComposeJobEnvLines(id)}
     logging:
       driver: "json-file"
       options:

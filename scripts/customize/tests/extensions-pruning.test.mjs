@@ -4467,7 +4467,13 @@ test('REAL-EXT-16: real workspace prunes open-platform cleanly (without harming 
       assert.equal(yamlText.includes('EXT:OPEN_PLATFORM_CFG'), false);
       assert.equal(yamlText.includes('open-platform:'), false);
       assert.equal(yamlText.includes('ateng.boot.webhook'), false);
-      assert.equal(yamlText.includes('anonymous-only-paths'), false);
+      if (yamlRel.includes('gateway')) {
+        // 本组合保留了 file 扩展（含 /public/ext/file/share/** 外链匿名只读白名单），anonymous-only-paths 块应保留文件外链并彻底清除 /open/**
+        assert.equal(yamlText.includes('anonymous-only-paths:'), true);
+        assert.equal(yamlText.includes('/public/ext/file/share/**'), true);
+      } else {
+        assert.equal(yamlText.includes('anonymous-only-paths'), false);
+      }
       assert.equal(yamlText.includes('/open/**'), false);
       assert.equal(yamlText.includes('/admin/ext/open-platform/'), false);
       assert.equal(yamlText.includes('X-App-Key'), false);
@@ -4487,7 +4493,6 @@ test('REAL-EXT-16: real workspace prunes open-platform cleanly (without harming 
     ]) {
       const javaText = fs.readFileSync(path.join(noOpenSrv, gwContractJavaRel), 'utf8');
       assert.equal(javaText.includes('EXT:OPEN_PLATFORM_CFG'), false);
-      assert.equal(javaText.includes('anonymous-only-paths'), false);
       assert.equal(javaText.includes('/open/**'), false);
       assert.equal(javaText.includes('X-App-Key'), false);
       assert.equal(javaText.includes('ateng.boot.webhook'), false);
@@ -13217,8 +13222,8 @@ test('REAL-EXT-45: enforces three-domain App ID validation, dual-platform overri
 });
 
 test('REAL-EXT-46: OFFICIAL_EXTENSIONS registers desktop and workspace (22 total, zero new shared assets) and renders EXT:DESKTOP_COMPOSE / EXT:WORKSPACE_COMPOSE fences symmetrically', () => {
-  // 1. 全量清册已含 23 项扩展（含第 23 项 portal）与 5 项共享底座资产
-  assert.equal(OFFICIAL_EXTENSIONS.length, 23);
+  // 1. 全量清册已含 24 项扩展（含第 23 项 portal、第 24 项 job）与 5 项共享底座资产
+  assert.equal(OFFICIAL_EXTENSIONS.length, 24);
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
     ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
@@ -14553,8 +14558,8 @@ test('REAL-EXT-50: enforces four-domain Desktop ID validation, Cargo.toml local 
 });
 
 test('REAL-EXT-51: registers 23rd extension portal and 5th shared asset vben-markdown-sanitize with 4-way ai × portal cross-pruning matrix on real workspace', async () => {
-  // 1. 声明完整性校验：23 项官方扩展 + 5 项共享底座资产
-  assert.equal(OFFICIAL_EXTENSIONS.length, 23);
+  // 1. 声明完整性校验：24 项官方扩展 + 5 项共享底座资产
+  assert.equal(OFFICIAL_EXTENSIONS.length, 24);
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
     ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],

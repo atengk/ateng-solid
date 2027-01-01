@@ -29,7 +29,11 @@ import {
   verifyFoundationIntegrity,
 } from '../guards.mjs';
 import { validateAndNormalizeInput } from '../schema.mjs';
-import { renderRootComposeCloudYaml, renderRootDeployEnvExample } from '../templates/runtime-and-deploy.mjs';
+import {
+  renderRootComposeCloudYaml,
+  renderRootComposeYaml,
+  renderRootDeployEnvExample,
+} from '../templates/runtime-and-deploy.mjs';
 
 test('blocks prerelease SNAPSHOT and yalc dependencies unless allowPrerelease is true', t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-guard-test-'));
@@ -417,7 +421,7 @@ test('declares 7 desktop extension domains, prunes JS/Rust/TOML fences & exclusi
 test('declares 23rd portal extension, 5th vben-markdown-sanitize shared asset 4-state reference counting, and 7-repo cleanup', t => {
   const specs = normalizeExtensionsManifest(OFFICIAL_EXTENSIONS);
   const sharedAssets = normalizeSharedFoundationAssets(SHARED_FOUNDATION_ASSETS);
-  assert.equal(specs.length, 23);
+  assert.equal(specs.length, 24);
   assert.equal(sharedAssets.length, 5);
 
   const aiSpec = specs.find(s => s.id === 'ai');
@@ -731,4 +735,160 @@ test('enforces v1.6 portal-web guards: anchors snapshot, prerelease local deps, 
   assert.ok(matches.includes('solid-portal'));
   assert.ok(matches.includes('solid_portal'));
   assert.ok(matches.includes('ateng-solid-portal-web'));
+});
+
+test('declares 24th job extension, dual-web proxy/chunk boundaries, compose rendering, and ateng-job.version prerelease guard', t => {
+  const specs = normalizeExtensionsManifest(OFFICIAL_EXTENSIONS);
+  assert.equal(specs.length, 24);
+
+  const jobSpec = specs.find(s => s.id === 'job');
+  assert.ok(jobSpec);
+  assert.deepEqual(jobSpec.requiresExtensions, []);
+  assert.equal(jobSpec.requiresServer, true);
+  assert.equal(jobSpec.skipProdFiles, false);
+  assert.deepEqual(jobSpec.anchorsExclusionMarkerIds, [
+    'JOB_DEP',
+    'JOB_CFG',
+    'JOB_COMPOSE',
+    'JOB_PROXY',
+    'JOB_CHUNK',
+  ]);
+  assert.deepEqual(jobSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.job.enabled']);
+  assert.deepEqual(jobSpec.runtimeToggleEnvVars, ['SOLID_EXT_JOB_ENABLED']);
+  assert.deepEqual(jobSpec.server.mavenModules, ['ateng-solid-ext-job']);
+  assert.equal(jobSpec.server.hostDependencies.length, 2);
+  assert.equal(jobSpec.server.extraPaths.length, 2);
+  assert.deepEqual(jobSpec.server.classSuffixes, [
+    'ExtJobProperties',
+    'JobDemoEchoHandler',
+    'JobDemoShardingHandler',
+    'JobDemoShowcaseHandlers',
+  ]);
+  assert.equal(jobSpec.server.yamlMarkerBlocks.length, 10);
+  assert.equal(jobSpec.server.javaMarkerBlocks.length, 2);
+  assert.deepEqual(jobSpec.server.gatewayRouteIds, ['solid-ext-job-stream', 'solid-ext-job']);
+  assert.equal(jobSpec.server.gatewayExcludePaths.length, 6);
+  assert.deepEqual(jobSpec.adminWeb.moduleDirs, ['src/modules/ext-job']);
+  assert.deepEqual(jobSpec.adminWeb.extraPaths, ['tests/extensions/extJobViews.spec.ts']);
+  assert.deepEqual(jobSpec.adminWeb.packageDependencies, ['@atengk/job-embed']);
+  assert.equal(jobSpec.adminWeb.jsMarkerBlocks.length, 3);
+  assert.deepEqual(jobSpec.adminWeb.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'JOB_PROXY' },
+  ]);
+  assert.deepEqual(jobSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-job']);
+  assert.deepEqual(jobSpec.adminWebVben.packageDependencies, []);
+  assert.deepEqual(jobSpec.adminWebVben.jsMarkerBlocks, [
+    { fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'JOB_PROXY' },
+  ]);
+  assert.deepEqual(jobSpec.adminWebVben.nginxMarkerBlocks, [
+    { fileRelPath: 'deploy/docker/default.conf.template', markerId: 'JOB_PROXY' },
+  ]);
+  assert.equal(jobSpec.e2e.extraPaths.length, 6);
+  assert.deepEqual(jobSpec.compose.markerIds, ['JOB_COMPOSE']);
+  assert.equal(jobSpec.compose.envVars.length, 13);
+  assert.ok(jobSpec.compose.envVars.includes('SOLID_EXT_JOB_MODE'));
+  assert.ok(jobSpec.compose.envVars.includes('SOLID_EXT_JOB_SCHEDULER_ENABLED'));
+  assert.equal(jobSpec.compose.envDefaults.SOLID_EXT_JOB_MODE, 'embedded');
+  assert.equal(jobSpec.compose.envDefaults.SOLID_EXT_JOB_SCHEDULER_ENABLED, 'true');
+
+  // 核验双模式双 Starter（ateng-job-spring-boot-starter / ateng-job-ui / ateng-job-worker-spring-boot-starter）已纳入裁剪排除模式与实仓模块声明
+  const patternSources = jobSpec.anchorsExclusionPatterns.map(p => (p instanceof RegExp ? p.source : String(p)));
+  assert.ok(patternSources.includes('ateng-job-spring-boot-starter'));
+  assert.ok(patternSources.includes('ateng-job-ui'));
+  assert.ok(patternSources.includes('ateng-job-worker-spring-boot-starter'));
+
+  // 核验实仓 job e2e.extraPaths 与 ext-job 模块双 Starter 依赖真实存在
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  for (const rel of jobSpec.e2e.extraPaths) {
+    assert.equal(fs.existsSync(path.join(realRoot, rel)), true, `job.e2e.extraPaths 路径不存在: ${rel}`);
+  }
+  const extJobPom = fs.readFileSync(
+    path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-job', 'pom.xml'),
+    'utf8',
+  );
+  assert.ok(extJobPom.includes('<artifactId>ateng-job-spring-boot-starter</artifactId>'));
+  assert.ok(extJobPom.includes('<artifactId>ateng-job-ui</artifactId>'));
+  assert.ok(extJobPom.includes('<artifactId>ateng-job-worker-spring-boot-starter</artifactId>'));
+
+  // 核验 Compose 模板渲染与无扩展裁剪对称性
+  const fullWithJobId = deriveIdentity(
+    validateAndNormalizeInput({
+      schemaVersion: '1.6',
+      mode: 'full',
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions: 'job',
+      projectSlug: 'acme-erp',
+      javaPackage: 'com.acme.erp',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    }).config,
+  );
+  const envWithJob = renderRootDeployEnvExample(fullWithJobId);
+  const composeWithJob = renderRootComposeYaml(fullWithJobId);
+  const cloudWithJob = renderRootComposeCloudYaml(fullWithJobId);
+  assert.match(envWithJob, /^ACME_ERP_EXT_JOB_ENABLED=true$/m);
+  assert.match(envWithJob, /^ACME_ERP_EXT_JOB_MODE=embedded$/m);
+  assert.match(envWithJob, /^ACME_ERP_EXT_JOB_SCHEDULER_ENABLED=true$/m);
+  assert.match(envWithJob, /^ACME_ERP_EXT_JOB_WORKER_GROUP=solid-server$/m);
+  assert.ok(composeWithJob.includes('EXT:JOB_COMPOSE:START'));
+  assert.ok(composeWithJob.includes('ACME_ERP_EXT_JOB_MODE'));
+  assert.ok(composeWithJob.includes('ACME_ERP_EXT_JOB_SCHEDULER_ENABLED'));
+  assert.ok(composeWithJob.includes('ACME_ERP_EXT_JOB_CONSOLE_PROXY_SECRET'));
+  assert.ok(cloudWithJob.includes('EXT:JOB_COMPOSE:START'));
+  assert.ok(cloudWithJob.includes('ACME_ERP_EXT_JOB_MODE'));
+  assert.ok(cloudWithJob.includes('ACME_ERP_EXT_JOB_SCHEDULER_ENABLED'));
+  assert.ok(cloudWithJob.includes('ACME_ERP_EXT_JOB_CONSOLE_UPSTREAM_URL'));
+
+  const fullNoneId = deriveIdentity(
+    validateAndNormalizeInput({
+      schemaVersion: '1.6',
+      mode: 'full',
+      topology: 'polyrepo',
+      serverMode: 'both',
+      adminWebVariant: 'both',
+      extensions: 'none',
+      projectSlug: 'acme-erp',
+      javaPackage: 'com.acme.erp',
+      brandShortName: 'Acme ERP',
+      appTitle: '星辰后台',
+    }).config,
+  );
+  assert.equal(renderRootComposeYaml(fullNoneId).includes('EXT:JOB_COMPOSE'), false);
+  assert.equal(renderRootComposeCloudYaml(fullNoneId).includes('EXT:JOB_COMPOSE'), false);
+  assert.equal(renderRootDeployEnvExample(fullNoneId).includes('ACME_ERP_EXT_JOB_ENABLED'), false);
+  assert.equal(renderRootDeployEnvExample(fullNoneId).includes('ACME_ERP_EXT_JOB_MODE'), false);
+  assert.equal(renderRootDeployEnvExample(fullNoneId).includes('ACME_ERP_EXT_JOB_SCHEDULER_ENABLED'), false);
+
+  // 核验 <ateng-job.version> -SNAPSHOT 前置未锁版拦截、裁剪跳过与 --allow-prerelease 放行
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-job-prerelease-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const srvDir = path.join(tmpDir, 'server');
+  fs.mkdirSync(srvDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(srvDir, 'pom.xml'),
+    '<properties><ateng-boot.version>1.3.0</ateng-boot.version><ateng-job.version>0.3.0-SNAPSHOT</ateng-job.version></properties>',
+  );
+
+  const blocked = checkPrereleaseFoundation({ serverDir: srvDir }, false, {
+    serverMode: 'monolith',
+    adminWebVariant: 'none',
+  });
+  assert.equal(blocked.blocked, true);
+  assert.equal(blocked.hits.length, 1);
+
+  const prunedSkipped = checkPrereleaseFoundation({ serverDir: srvDir }, false, {
+    serverMode: 'monolith',
+    adminWebVariant: 'none',
+    prunedServerModules: ['ateng-solid-ext-job'],
+  });
+  assert.equal(prunedSkipped.blocked, false);
+
+  const bypassed = checkPrereleaseFoundation({ serverDir: srvDir }, true, {
+    serverMode: 'monolith',
+    adminWebVariant: 'none',
+  });
+  assert.equal(bypassed.blocked, false);
+  assert.equal(bypassed.bypassed, true);
 });

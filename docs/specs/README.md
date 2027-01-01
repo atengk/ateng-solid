@@ -50,7 +50,7 @@
 | [第一阶段编码开工准入检查表](./phase1-coding-readiness-checklist.md) | 跨端 1:1 终审汇总、`V1.0.1` 种子核对表、`Spec 1 ~ Spec 4` 门禁、双模本地联调冒烟规程与编码工单总导航表 | 全端开发、代码评审、AI Agent |
 | [跨端通信协议与数据契约](../agents/contracts.md) | 统一响应信封、6 位分段错误码、雪花 `string` 主键、`tenant_id BIGINT`、`/admin/**` 路由与权限/Excel 协议唯一真源 | 全端开发、代码评审、AI Agent |
 | [编码规范、架构拆解与注释准则](../agents/coding-standards.md) | 公共提取阶梯、大类/大文件拆分线、设计模式选型、事务防 N+1 与文档/逻辑注释规范 | 全端开发、代码评审、AI Agent |
-| [脚手架脱壳定制与 AI Agent 二开交接设计规格](./scaffold-customization-spec.md) | 概念分层、集中品牌单源、零依赖内置脱壳引擎（`v1.2 ~ v1.6`：`full`/`brand` 双档、三拓扑、六端裁剪与声明式 23 项官方扩展裁剪、5 项共享底座引用计数（含 VBen `vben-markdown-sanitize`）、`mpVariant`/`appVariant`/`desktopVariant`/`portalWebVariant`、`single-mp`/`single-app`/`single-desktop`/`single-portal-web`、3 项门户覆写与 `PORTAL_PUBLIC_ORIGIN` 留空零反射默认、Compose 留存放宽与纯后端+门户自动去 Profile）、AI 上下文双态切换、防呆门禁与 `REAL-EXT-1 ~ 54` 真实副本回归矩阵 | 架构师、全端开发、二开用户、AI Agent |
+| [脚手架脱壳定制与 AI Agent 二开交接设计规格](./scaffold-customization-spec.md) | 概念分层、集中品牌单源、零依赖内置脱壳引擎（`v1.2 ~ v1.6`：`full`/`brand` 双档、三拓扑、六端裁剪与声明式 24 项官方扩展裁剪（含第 24 项 `ateng-job v1.0.0` 双模式（`embedded`/`remote`）分布式调度中心 `job`）、5 项共享底座引用计数（含 VBen `vben-markdown-sanitize`）、`mpVariant`/`appVariant`/`desktopVariant`/`portalWebVariant`、`single-mp`/`single-app`/`single-desktop`/`single-portal-web`、3 项门户覆写与 `PORTAL_PUBLIC_ORIGIN` 留空零反射默认、Compose 留存放宽与纯后端+门户自动去 Profile）、AI 上下文双态切换、防呆门禁与 `REAL-EXT-1 ~ 54` 真实副本回归矩阵 | 架构师、全端开发、二开用户、AI Agent |
 | [VBen 生态版管理后台架构蓝图 (`admin-web-vben`)](./admin-web-vben-blueprint.md) | 正式落地参考：双轨平行管理端边界、VBen v5 + `antdv-next` 精简裁剪矩阵、`/admin/**` 零侵入适配、`28001` 端口与 M0~M2 已落地/M3 待演进路线图 | 架构师、前端开发、AI Agent |
 | [VBen 生态版管理后台详细实施规格与工单拆解](./admin-web-vben-spec.md) | 正式落地基线：仓级治理矩阵、`LICENSE`+`NOTICE`、HTTP 4 段拦截链、7 步切租户时序、双向图标/字典适配与 M0~M2 闭环 / M3 脱壳适配演进项 | 架构师、前端开发、AI Agent |
 
