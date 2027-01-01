@@ -63,6 +63,7 @@ function createFullStackFixture(opts = {}) {
   const web = path.join(root, 'ateng-solid-admin-web');
   const vben = path.join(root, 'ateng-solid-admin-web-vben');
   const mp = path.join(root, 'ateng-solid-mp');
+  const portalWeb = path.join(root, 'ateng-solid-portal-web');
   const bootVer = opts.prerelease ? '1.2.1-SNAPSHOT' : '1.2.0';
   const cloudVer = opts.prerelease ? '1.0.1-SNAPSHOT' : '1.0.0';
   const uiDep = opts.prerelease ? 'file:.yalc/@atengk/core' : '^1.0.0';
@@ -74,6 +75,7 @@ function createFullStackFixture(opts = {}) {
     '/ateng-solid-admin-web/',
     '/ateng-solid-admin-web-vben/',
     '/ateng-solid-app/',
+    ...(opts.withPortalWeb ? ['/ateng-solid-portal-web/'] : []),
     '',
     '# E2E',
     'e2e/node_modules/',
@@ -86,6 +88,7 @@ function createFullStackFixture(opts = {}) {
     '  "ateng-solid-server|https://github.com/atengk/ateng-solid-server.git"',
     '  "ateng-solid-admin-web|https://github.com/atengk/ateng-solid-admin-web.git"',
     '  "ateng-solid-admin-web-vben|https://github.com/atengk/ateng-solid-admin-web-vben.git"',
+    ...(opts.withPortalWeb ? ['  "ateng-solid-portal-web|https://github.com/atengk/ateng-solid-portal-web.git"'] : []),
     ')',
     '# === CUSTOMIZE_TOOLS_START ===',
     'get_repo_adapter_file() {',
@@ -93,6 +96,9 @@ function createFullStackFixture(opts = {}) {
     '    ateng-solid-server) printf \'%s\\n\' "scripts/customize/adapters/server.mjs" ;;',
     '    ateng-solid-admin-web) printf \'%s\\n\' "scripts/customize/adapters/admin-web.mjs" ;;',
     '    ateng-solid-admin-web-vben) printf \'%s\\n\' "scripts/customize/adapters/admin-web-vben.mjs" ;;',
+    ...(opts.withPortalWeb
+      ? ['    ateng-solid-portal-web) printf \'%s\\n\' "scripts/customize/adapters/portal-web.mjs" ;;']
+      : []),
     '    *) printf \'%s\\n\' "" ;;',
     '  esac',
     '}',
@@ -340,7 +346,48 @@ function createFullStackFixture(opts = {}) {
     writeTextFile(path.join(mp, 'docs', 'agents', 'foundation-first-gate.md'), '# upstream\n');
   }
 
-  return { root, srv, web, vben, mp };
+  if (opts.withPortalWeb) {
+    writeTextFile(path.join(portalWeb, '.git', 'HEAD'), 'ref: refs/heads/dev\n');
+    writeTextFile(path.join(portalWeb, 'react-router.config.ts'), 'export default { ssr: true };\n');
+    writeTextFile(
+      path.join(portalWeb, 'package.json'),
+      JSON.stringify(
+        {
+          name: 'ateng-solid-portal-web',
+          description: 'ateng-solid portal web',
+          dependencies: {
+            '@base-ui/react': '^1.0.0',
+            '@react-router/express': '^7.0.0',
+            '@react-router/node': '^7.0.0',
+            react: '^19.0.0',
+            'react-dom': '^19.0.0',
+            'react-router': '^7.0.0',
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    writeTextFile(path.join(portalWeb, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+    writeTextFile(
+      path.join(portalWeb, 'app', 'config', 'brand.ts'),
+      "export const BRAND_CONFIG = {\n  shortName: 'Ateng Solid',\n  siteTitle: import.meta.env.VITE_APP_TITLE || 'Ateng Solid',\n  metaDescription: 'desc',\n  footerText: '© 2027 Ateng Solid',\n  storagePrefix: 'solid-portal',\n  markMode: 'default',\n  customLogoSrc: '',\n  faviconSrc: '/favicon.svg',\n  primaryColorLight: '#1D4ED8',\n  primaryColorDark: '#3B82F6',\n};\n",
+    );
+    writeTextFile(
+      path.join(portalWeb, 'app', 'styles', 'tokens.css'),
+      ':root {\n  /* === BRAND_PRIMARY_TOKENS_START === */\n  --solid-portal-primary-light: #1d4ed8;\n  --solid-portal-primary-dark: #3b82f6;\n  --solid-portal-primary-hover-light: #1e40af;\n  --solid-portal-primary-hover-dark: #2563eb;\n  --solid-portal-primary-soft-light: #eff6ff;\n  --solid-portal-primary-soft-dark: rgba(59, 130, 246, 0.16);\n  --solid-portal-primary-border-light: rgba(29, 78, 216, 0.24);\n  --solid-portal-primary-border-dark: rgba(59, 130, 246, 0.36);\n  /* === BRAND_PRIMARY_TOKENS_END === */\n}\n',
+    );
+    writeTextFile(path.join(portalWeb, 'public', 'favicon.svg'), '<svg/>\n');
+    writeTextFile(path.join(portalWeb, '.env.example'), '# ateng-solid-portal-web\n# PORTAL_PUBLIC_ORIGIN=\nVITE_APP_TITLE=Ateng Solid\n');
+    writeTextFile(path.join(portalWeb, '.github', 'workflows', 'ci.yml'), 'name: Portal CI\n');
+    writeTextFile(path.join(portalWeb, 'docs', 'deployment.md'), '# ateng-solid-portal-web deploy\n');
+    writeTextFile(path.join(portalWeb, 'docs', 'agents', 'foundation-first-gate.md'), '# gate\n');
+    writeTextFile(path.join(root, 'e2e', 'tests', 'e2e', 'ext-portal.spec.ts'), "export const EXT_PORTAL = 'ok';\n");
+    writeTextFile(path.join(root, 'e2e', 'tests', 'e2e', 'portal-core.spec.ts'), "export const PORTAL_CORE = 'ok';\n");
+    writeTextFile(path.join(root, 'e2e', 'tests', 'e2e', 'portal-collab.spec.ts'), "export const PORTAL_COLLAB = 'ok';\n");
+  }
+
+  return { root, srv, web, vben, mp, portalWeb };
 }
 
 test('schema rejects none+none and allows serverMode=none without javaPackage', () => {
@@ -352,12 +399,13 @@ test('schema rejects none+none and allows serverMode=none without javaPackage', 
     mpVariant: 'none',
     appVariant: 'none',
     desktopVariant: 'none',
+    portalWebVariant: 'none',
     projectSlug: 'only-err',
     brandShortName: 'Err',
     appTitle: 'Err Console',
   });
   assert.equal(bothNone.valid, false);
-  assert.ok(bothNone.errors.some(e => e.includes('五端不能同时为 none')));
+  assert.ok(bothNone.errors.some(e => e.includes('六端不能同时为 none')));
 
   const frontendOnly = validateAndNormalizeInput({
     mode: 'full',
@@ -702,5 +750,208 @@ test('single-mp prunes mall cleanly and writes mpAppId only to .env.local', asyn
     assert.ok(!fs.readFileSync(path.join(fMp.mp, 'src', 'pages', 'home', 'index.vue'), 'utf8').includes('EXT:MALL'));
   } finally {
     fs.rmSync(fMp.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('portal-web workspace compose retention matrix (server+portal no profile, full-stack with profile, brand single-prune)', async () => {
+  // 1. 纯后端 + 门户（无管理端）：保留根 deploy/compose，portal-web 去 Profile，deploy.sh 无守卫
+  const fSrvPortal = createFullStackFixture({ withPortalWeb: true });
+  try {
+    const res = await runCli([
+      '--cwd', fSrvPortal.root,
+      '--mode', 'full',
+      '--topology', 'polyrepo',
+      '--server-mode', 'monolith',
+      '--admin-web', 'none',
+      '--portal-web', 'portal',
+      '--extensions', 'portal',
+      '--slug', 'acme-portal',
+      '--package', 'com.acme.portal',
+      '--brand', 'Acme Portal',
+      '--title', '星辰集团平台',
+      '--portal-title', '星辰集团官网',
+      '--force',
+      '--json',
+    ]);
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.report.ok, true);
+    assert.equal(res.report.schemaVersion, '1.6');
+    assert.equal(res.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(res.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(fSrvPortal.root, 'acme-portal-portal-web', 'AGENTS.md')), true);
+    assert.equal(fs.existsSync(path.join(fSrvPortal.root, 'ateng-solid-admin-web')), false);
+    assert.equal(fs.existsSync(path.join(fSrvPortal.root, 'ateng-solid-admin-web-vben')), false);
+
+    const composeYaml = fs.readFileSync(path.join(fSrvPortal.root, 'deploy', 'compose', 'compose.yaml'), 'utf8');
+    assert.ok(composeYaml.includes('  portal-web:'));
+    assert.equal(composeYaml.includes('profiles: ["portal"]'), false);
+    assert.equal(composeYaml.includes('profiles:'), false);
+    const deployShPath = path.join(fSrvPortal.root, 'deploy', 'compose', 'deploy.sh');
+    const deploySh = fs.readFileSync(deployShPath, 'utf8');
+    assert.ok(deploySh.includes('portal-web'));
+    assert.equal(deploySh.includes('enforce_portal_profile_guard'), false);
+    assertBashSyntaxOk(deployShPath);
+
+    const runtimeShPath = path.join(fSrvPortal.root, 'scripts', 'acme-portal.sh');
+    const runtimeSh = fs.readFileSync(runtimeShPath, 'utf8');
+    assert.ok(runtimeSh.includes('PORTAL_WEB_DIR='));
+    assert.ok(runtimeSh.includes('is_http_healthz_ok'));
+    assertBashSyntaxOk(runtimeShPath);
+
+    const gi = fs.readFileSync(path.join(fSrvPortal.root, '.gitignore'), 'utf8');
+    assert.ok(gi.includes('/acme-portal-portal-web/'));
+  } finally {
+    fs.rmSync(fSrvPortal.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+
+  // 2. 全栈（双后端 + 双管理端 + 门户）：Compose 保留 portal Profile，deploy.sh 含 Profile 守卫
+  const fFullPortal = createFullStackFixture({ withPortalWeb: true });
+  try {
+    const res = await runCli([
+      '--cwd', fFullPortal.root,
+      '--mode', 'full',
+      '--topology', 'polyrepo',
+      '--server-mode', 'both',
+      '--admin-web', 'both',
+      '--portal-web', 'portal',
+      '--extensions', 'all',
+      '--slug', 'omni-site',
+      '--package', 'com.omni.site',
+      '--brand', 'Omni Site',
+      '--title', 'Omni 控制台',
+      '--portal-title', 'Omni 官网',
+      '--force',
+      '--json',
+    ]);
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.report.ok, true);
+    assert.equal(res.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(res.report.guardReport.residualHits, []);
+
+    const monoCompose = fs.readFileSync(path.join(fFullPortal.root, 'deploy', 'compose', 'compose.yaml'), 'utf8');
+    const cloudCompose = fs.readFileSync(path.join(fFullPortal.root, 'deploy', 'compose', 'compose.cloud.yaml'), 'utf8');
+    assert.ok(monoCompose.includes('  portal-web:'));
+    assert.ok(monoCompose.includes('profiles: ["portal"]'));
+    assert.ok(cloudCompose.includes('  portal-web:'));
+    assert.ok(cloudCompose.includes('profiles: ["portal"]'));
+
+    const deployEnv = fs.readFileSync(path.join(fFullPortal.root, 'deploy', 'compose', '.env.example'), 'utf8');
+    assert.ok(deployEnv.includes('# COMPOSE_PROFILES=portal'));
+    assert.ok(deployEnv.includes('PORTAL_WEB_PORT=28004'));
+
+    const deployShPath = path.join(fFullPortal.root, 'deploy', 'compose', 'deploy.sh');
+    const deploySh = fs.readFileSync(deployShPath, 'utf8');
+    assert.ok(deploySh.includes('enforce_portal_profile_guard'));
+    assertBashSyntaxOk(deployShPath);
+    assertBashSyntaxOk(path.join(fFullPortal.root, 'scripts', 'omni-site.sh'));
+  } finally {
+    fs.rmSync(fFullPortal.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+
+  // 3. brand 模式仅单裁门户（server=both + admin-web=both + portal-web=none）：触发 Compose 重写并净除 portal-web
+  const fBrandPrunePortal = createFullStackFixture({ withPortalWeb: true });
+  try {
+    const res = await runCli([
+      '--cwd', fBrandPrunePortal.root,
+      '--mode', 'brand',
+      '--topology', 'polyrepo',
+      '--server-mode', 'both',
+      '--admin-web', 'both',
+      '--portal-web', 'none',
+      '--slug', 'brand-core',
+      '--brand', 'Brand Core',
+      '--title', 'Brand Core 控制台',
+      '--force',
+      '--json',
+    ]);
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.report.ok, true);
+    assert.equal(fs.existsSync(path.join(fBrandPrunePortal.root, 'ateng-solid-portal-web')), false);
+
+    const monoCompose = fs.readFileSync(path.join(fBrandPrunePortal.root, 'deploy', 'compose', 'compose.yaml'), 'utf8');
+    const cloudCompose = fs.readFileSync(path.join(fBrandPrunePortal.root, 'deploy', 'compose', 'compose.cloud.yaml'), 'utf8');
+    assert.equal(monoCompose.includes('portal-web'), false);
+    assert.equal(cloudCompose.includes('portal-web'), false);
+
+    const deployShPath = path.join(fBrandPrunePortal.root, 'deploy', 'compose', 'deploy.sh');
+    const deploySh = fs.readFileSync(deployShPath, 'utf8');
+    assert.equal(deploySh.includes('portal-web'), false);
+    assert.equal(deploySh.includes('enforce_portal_profile_guard'), false);
+    assertBashSyntaxOk(deployShPath);
+  } finally {
+    fs.rmSync(fBrandPrunePortal.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('monorepo portal-web CI/gitignore linkage and --keep-e2e selective portal spec pruning', async () => {
+  // 1. Monorepo 保留门户：生成 portal-web-ci、.gitignore 追加 .react-router/ 与 build/、清理嵌套 .git/.github
+  const fMono = createFullStackFixture({ withPortalWeb: true });
+  try {
+    const res = await runCli([
+      '--cwd', fMono.root,
+      '--mode', 'full',
+      '--topology', 'monorepo',
+      '--server-mode', 'monolith',
+      '--admin-web', 'admin-web',
+      '--portal-web', 'portal',
+      '--extensions', 'portal',
+      '--slug', 'mono-portal',
+      '--package', 'com.mono.portal',
+      '--brand', 'Mono Portal',
+      '--title', 'Mono 控制台',
+      '--portal-title', 'Mono 官网',
+      '--force',
+      '--json',
+    ]);
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.report.ok, true);
+    assert.equal(res.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(res.report.guardReport.residualHits, []);
+
+    assert.equal(fs.existsSync(path.join(fMono.root, 'mono-portal-portal-web', 'AGENTS.md')), true);
+    assert.equal(fs.existsSync(path.join(fMono.root, 'mono-portal-portal-web', '.git')), false);
+    assert.equal(fs.existsSync(path.join(fMono.root, 'mono-portal-portal-web', '.github')), false);
+
+    const monoCi = fs.readFileSync(path.join(fMono.root, '.github', 'workflows', 'ci.yml'), 'utf8');
+    assert.ok(monoCi.includes('portal_web_changed:'));
+    assert.ok(monoCi.includes('portal-web-ci:'));
+    assert.ok(monoCi.includes('node --check build/server-entry.mjs'));
+
+    const monoGi = fs.readFileSync(path.join(fMono.root, '.gitignore'), 'utf8');
+    assert.ok(monoGi.includes('.react-router/'));
+    assert.ok(monoGi.includes('build/'));
+    assertBashSyntaxOk(path.join(fMono.root, 'scripts', 'workspace.sh'));
+  } finally {
+    fs.rmSync(fMono.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+
+  // 2. --keep-e2e 且保留 portal 扩展但裁剪 portal-web：保留 ext-portal.spec.ts，精准删 portal-core/collab
+  const fE2e = createFullStackFixture({ withPortalWeb: true });
+  try {
+    const res = await runCli([
+      '--cwd', fE2e.root,
+      '--mode', 'full',
+      '--topology', 'polyrepo',
+      '--server-mode', 'monolith',
+      '--admin-web', 'admin-web',
+      '--portal-web', 'none',
+      '--extensions', 'portal',
+      '--keep-e2e',
+      '--slug', 'cms-only',
+      '--package', 'com.cms.only',
+      '--brand', 'Cms Only',
+      '--title', 'CMS 控制台',
+      '--force',
+      '--json',
+    ]);
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.report.ok, true);
+    assert.equal(fs.existsSync(path.join(fE2e.root, 'ateng-solid-portal-web')), false);
+    assert.equal(fs.existsSync(path.join(fE2e.root, 'e2e', 'tests', 'e2e', 'ext-portal.spec.ts')), true);
+    assert.equal(fs.existsSync(path.join(fE2e.root, 'e2e', 'tests', 'e2e', 'portal-core.spec.ts')), false);
+    assert.equal(fs.existsSync(path.join(fE2e.root, 'e2e', 'tests', 'e2e', 'portal-collab.spec.ts')), false);
+    assertBashSyntaxOk(path.join(fE2e.root, 'scripts', 'cms-only.sh'));
+  } finally {
+    fs.rmSync(fE2e.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

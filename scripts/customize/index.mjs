@@ -39,6 +39,7 @@ function detectWorkspaceContext(cwd) {
   const mpSub = path.join(abs, 'ateng-solid-mp');
   const appSub = path.join(abs, 'ateng-solid-app');
   const desktopSub = path.join(abs, 'ateng-solid-desktop');
+  const portalWebSub = path.join(abs, 'ateng-solid-portal-web');
   if (
     fs.existsSync(path.join(abs, 'scripts', 'workspace.sh')) ||
     fs.existsSync(srvSub) ||
@@ -46,13 +47,15 @@ function detectWorkspaceContext(cwd) {
     fs.existsSync(vbenSub) ||
     fs.existsSync(mpSub) ||
     fs.existsSync(appSub) ||
-    fs.existsSync(desktopSub)
+    fs.existsSync(desktopSub) ||
+    fs.existsSync(portalWebSub)
   ) {
     const hasWeb = fs.existsSync(webSub);
     const hasVben = fs.existsSync(vbenSub);
     const hasMp = fs.existsSync(mpSub);
     const hasApp = fs.existsSync(appSub);
     const hasDesktop = fs.existsSync(desktopSub);
+    const hasPortalWeb = fs.existsSync(portalWebSub);
     return {
       mode: 'workspace',
       rootDir: abs,
@@ -62,11 +65,13 @@ function detectWorkspaceContext(cwd) {
       mpDir: hasMp ? mpSub : '',
       appDir: hasApp ? appSub : '',
       desktopDir: hasDesktop ? desktopSub : '',
+      portalWebDir: hasPortalWeb ? portalWebSub : '',
       hasServer: fs.existsSync(srvSub),
       hasAdminWeb: hasWeb || hasVben,
       hasMp,
       hasApp,
       hasDesktop,
+      hasPortalWeb,
     };
   }
 
@@ -86,11 +91,13 @@ function detectWorkspaceContext(cwd) {
       mpDir: '',
       appDir: '',
       desktopDir: '',
+      portalWebDir: '',
       hasServer: true,
       hasAdminWeb: false,
       hasMp: false,
       hasApp: false,
       hasDesktop: false,
+      hasPortalWeb: false,
     };
   }
 
@@ -113,11 +120,13 @@ function detectWorkspaceContext(cwd) {
         mpDir: '',
         appDir: abs,
         desktopDir: '',
+        portalWebDir: '',
         hasServer: false,
         hasAdminWeb: false,
         hasMp: false,
         hasApp: true,
         hasDesktop: false,
+        hasPortalWeb: false,
       };
     }
   }
@@ -138,11 +147,13 @@ function detectWorkspaceContext(cwd) {
       mpDir: '',
       appDir: '',
       desktopDir: abs,
+      portalWebDir: '',
       hasServer: false,
       hasAdminWeb: false,
       hasMp: false,
       hasApp: false,
       hasDesktop: true,
+      hasPortalWeb: false,
     };
   }
 
@@ -169,16 +180,55 @@ function detectWorkspaceContext(cwd) {
         mpDir: abs,
         appDir: '',
         desktopDir: '',
+        portalWebDir: '',
         hasServer: false,
         hasAdminWeb: false,
         hasMp: true,
         hasApp: false,
         hasDesktop: false,
+        hasPortalWeb: false,
       };
     }
   }
 
-  // 6. 单仓独立自研版前端
+  // 6. 单仓独立对外企业官网与多租户 CMS 内容门户（必须先于 single-admin-web 探测，正交判定 react-router 特征且不含 @atengk/vue）
+  if (fs.existsSync(pkgPath)) {
+    let hasReactRouterNode = false;
+    let hasAtengVue = false;
+    try {
+      const pkgText = fs.readFileSync(pkgPath, 'utf8');
+      hasReactRouterNode = pkgText.includes('@react-router/node');
+      hasAtengVue = pkgText.includes('@atengk/vue');
+    } catch {
+      hasReactRouterNode = false;
+      hasAtengVue = false;
+    }
+    const hasReactRouterConfig =
+      fs.existsSync(path.join(abs, 'react-router.config.ts')) ||
+      fs.existsSync(path.join(abs, 'react-router.config.mjs')) ||
+      fs.existsSync(path.join(abs, 'react-router.config.js'));
+    if ((hasReactRouterConfig || hasReactRouterNode) && !hasAtengVue) {
+      return {
+        mode: 'single-portal-web',
+        rootDir: abs,
+        serverDir: '',
+        adminWebDir: '',
+        adminWebVbenDir: '',
+        mpDir: '',
+        appDir: '',
+        desktopDir: '',
+        portalWebDir: abs,
+        hasServer: false,
+        hasAdminWeb: false,
+        hasMp: false,
+        hasApp: false,
+        hasDesktop: false,
+        hasPortalWeb: true,
+      };
+    }
+  }
+
+  // 7. 单仓独立自研版前端
   if (fs.existsSync(pkgPath) && fs.existsSync(path.join(abs, 'src', 'config', 'brand.ts'))) {
     return {
       mode: 'single-admin-web',
@@ -189,15 +239,17 @@ function detectWorkspaceContext(cwd) {
       mpDir: '',
       appDir: '',
       desktopDir: '',
+      portalWebDir: '',
       hasServer: false,
       hasAdminWeb: true,
       hasMp: false,
       hasApp: false,
       hasDesktop: false,
+      hasPortalWeb: false,
     };
   }
 
-  // 7. 单仓独立 VBen 生态版前端
+  // 8. 单仓独立 VBen 生态版前端
   if (
     fs.existsSync(pkgPath) &&
     fs.existsSync(path.join(abs, 'apps', 'web-solid', 'src', 'preferences.ts'))
@@ -211,11 +263,13 @@ function detectWorkspaceContext(cwd) {
       mpDir: '',
       appDir: '',
       desktopDir: '',
+      portalWebDir: '',
       hasServer: false,
       hasAdminWeb: true,
       hasMp: false,
       hasApp: false,
       hasDesktop: false,
+      hasPortalWeb: false,
     };
   }
 
@@ -228,11 +282,13 @@ function detectWorkspaceContext(cwd) {
     mpDir: '',
     appDir: '',
     desktopDir: '',
+    portalWebDir: '',
     hasServer: false,
     hasAdminWeb: false,
     hasMp: false,
     hasApp: false,
     hasDesktop: false,
+    hasPortalWeb: false,
   };
 }
 
@@ -257,6 +313,8 @@ function parseCliArgs(argv) {
     '--app-variant': 'appVariant',
     '--desktop': 'desktopVariant',
     '--desktop-variant': 'desktopVariant',
+    '--portal-web': 'portalWebVariant',
+    '--portal-web-variant': 'portalWebVariant',
     '--extensions': 'extensions',
     '--slug': 'projectSlug',
     '--package': 'javaPackage',
@@ -289,6 +347,9 @@ function parseCliArgs(argv) {
     '--desktop-rust-lib': 'desktopRustLib',
     '--desktop-scheme': 'desktopUrlScheme',
     '--desktop-updater-pubkey': 'desktopUpdaterPubkey',
+    '--portal-web-repo-name': 'portalWebRepoName',
+    '--portal-title': 'portalSiteTitle',
+    '--portal-origin': 'portalPublicOrigin',
     '--git-base-url': 'gitBaseUrl',
     '--author': 'authorName',
     '--primary-color': 'primaryColor',
@@ -400,6 +461,7 @@ function showHelp() {
   --mp <variant>                      移动端小程序形态: mp | none（交互/--init-config 默认 none；开启且保留后端时需含 member 扩展）
   --app <variant>                     跨平台原生 App 形态: app | none（交互/--init-config 默认 none；开启且保留后端时需含 member 扩展）
   --desktop <variant>                 跨平台桌面工作台形态: desktop | none（交互/--init-config 默认 none；与 member/mall 无关）
+  --portal-web <variant>              对外企业官网与门户形态: portal | none（交互/--init-config 默认 none；开启且保留后端时需含 portal 扩展）
   --extensions <all|none|csv>         可插拔扩展选择（非交互默认 all 兼容全留，--init-config/交互/Skill 推荐 none 极简核）
   --keep-e2e                          full 模式下保留并改造根 e2e 测试套件（默认裁剪）
 
@@ -435,6 +497,9 @@ function showHelp() {
   --desktop-rust-lib <snake_case>     显式覆写桌面端 Rust Library 名称（默认 <desktop_repo>_lib）
   --desktop-scheme <scheme>           显式覆写桌面端自定义深链协议（允许单连字符，默认 <slug>-desktop）
   --desktop-updater-pubkey <pubkey>   可选覆写 Tauri Updater Ed25519 公钥（严禁传私钥；full 留空清洗为 ""）
+  --portal-web-repo-name <name>       显式覆写门户仓库名（默认 <slug>-portal-web）
+  --portal-title <title>              显式覆写门户站点默认标题（默认 <brand> 官网）
+  --portal-origin <origin>            可选覆写门户静态公网基址（http(s):// 根地址；full 留空守住零反射 SEO）
   --reset-git                         重置为干净初始仓库（高危：会清空原 Git 提交历史）
   --replace-author                    覆盖存量源码中的 @author Ateng
   --keep-upstream-docs                将原厂 docs/{adr,specs,prototypes} 移入 docs/upstream-reference/ 保留
@@ -477,6 +542,7 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
     let mpVariant = seedData.mpVariant;
     let appVariant = seedData.appVariant;
     let desktopVariant = seedData.desktopVariant;
+    let portalWebVariant = seedData.portalWebVariant;
     let mpAppTitle = seedData.mpAppTitle || seedData.overrides?.mpAppTitle || '';
     let mpAppId = seedData.mpAppId || seedData.overrides?.mpAppId || '';
     let appDisplayName = seedData.appDisplayName || seedData.overrides?.appDisplayName || '';
@@ -485,6 +551,8 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
     let desktopProductName = seedData.desktopProductName || seedData.overrides?.desktopProductName || '';
     let desktopIdentifier = seedData.desktopIdentifier || seedData.overrides?.desktopIdentifier || '';
     let desktopUrlScheme = seedData.desktopUrlScheme || seedData.overrides?.desktopUrlScheme || '';
+    let portalSiteTitle = seedData.portalSiteTitle || seedData.overrides?.portalSiteTitle || '';
+    let portalPublicOrigin = seedData.portalPublicOrigin || seedData.overrides?.portalPublicOrigin || '';
     if (context.mode === 'workspace') {
       serverMode = await ask(
         '3. 后端架构形态 (monolith/cloud/both/none)',
@@ -506,42 +574,59 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
         '5c. 跨平台桌面工作台形态 (desktop/none)',
         seedData.desktopVariant || 'none',
       );
+      portalWebVariant = await ask(
+        '5d. 对外企业官网与门户形态 (portal/none)',
+        seedData.portalWebVariant || 'none',
+      );
     } else if (context.mode === 'single-server') {
       serverMode = await ask('3. 后端架构形态 (monolith/cloud/both)', seedData.serverMode || 'monolith');
       adminWebVariant = 'none';
       mpVariant = 'none';
       appVariant = 'none';
       desktopVariant = 'none';
+      portalWebVariant = 'none';
     } else if (context.mode === 'single-admin-web') {
       serverMode = 'none';
       adminWebVariant = 'admin-web';
       mpVariant = 'none';
       appVariant = 'none';
       desktopVariant = 'none';
+      portalWebVariant = 'none';
     } else if (context.mode === 'single-admin-web-vben') {
       serverMode = 'none';
       adminWebVariant = 'admin-web-vben';
       mpVariant = 'none';
       appVariant = 'none';
       desktopVariant = 'none';
+      portalWebVariant = 'none';
     } else if (context.mode === 'single-mp') {
       serverMode = 'none';
       adminWebVariant = 'none';
       mpVariant = 'mp';
       appVariant = 'none';
       desktopVariant = 'none';
+      portalWebVariant = 'none';
     } else if (context.mode === 'single-app') {
       serverMode = 'none';
       adminWebVariant = 'none';
       mpVariant = 'none';
       appVariant = 'app';
       desktopVariant = 'none';
+      portalWebVariant = 'none';
     } else if (context.mode === 'single-desktop') {
       serverMode = 'none';
       adminWebVariant = 'none';
       mpVariant = 'none';
       appVariant = 'none';
       desktopVariant = 'desktop';
+      portalWebVariant = 'none';
+    } else if (context.mode === 'single-portal-web') {
+      serverMode = 'none';
+      adminWebVariant = 'none';
+      mpVariant = 'none';
+      appVariant = 'none';
+      desktopVariant = 'none';
+      portalWebVariant = 'portal';
     }
 
     const defaultExtSeed =
@@ -550,15 +635,15 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
         : seedData.extensions != null && String(seedData.extensions).trim() !== ''
           ? String(seedData.extensions).trim()
           : '';
-    const defaultExt =
-      defaultExtSeed ||
-      (mpVariant === 'mp' || appVariant === 'app'
-        ? availableIds.includes('member') && availableIds.includes('mall')
-          ? 'member,mall'
-          : availableIds.includes('member')
-            ? 'member'
-            : 'none'
-        : 'none');
+    const autoDefaultExts = [];
+    if (mpVariant === 'mp' || appVariant === 'app') {
+      if (availableIds.includes('member')) autoDefaultExts.push('member');
+      if (availableIds.includes('mall')) autoDefaultExts.push('mall');
+    }
+    if (portalWebVariant === 'portal' && serverMode !== 'none' && availableIds.includes('portal')) {
+      autoDefaultExts.push('portal');
+    }
+    const defaultExt = defaultExtSeed || (autoDefaultExts.length > 0 ? autoDefaultExts.join(',') : 'none');
     const extHint =
       availableIds.length > 0
         ? `可选: ${availableIds.join('/')} / all / none，逗号分隔`
@@ -579,7 +664,9 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
           ? `${brandShortName} 商城`
           : context.mode === 'single-desktop'
             ? `${brandShortName} 桌面端`
-            : `${brandShortName} 管理后台`),
+            : context.mode === 'single-portal-web'
+              ? `${brandShortName} 官网`
+              : `${brandShortName} 管理后台`),
     );
     if (mpVariant === 'mp') {
       mpAppTitle = await ask('10b. 小程序标题 mpAppTitle (留空按扩展自动派生)', mpAppTitle);
@@ -601,6 +688,13 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
       );
       desktopUrlScheme = await ask('10i. 桌面端深链协议 desktopUrlScheme (留空默认 <slug>-desktop)', desktopUrlScheme);
     }
+    if (portalWebVariant === 'portal') {
+      portalSiteTitle = await ask('10j. 门户站点默认标题 portalSiteTitle (留空默认 "<品牌短名> 官网")', portalSiteTitle);
+      portalPublicOrigin = await ask(
+        '10k. 门户静态公网基址 portalPublicOrigin (可选 http(s):// 根地址，留空守住零反射 SEO)',
+        portalPublicOrigin,
+      );
+    }
     const primaryColor = await ask('11. 品牌主色 primaryColor (留空保持 #1d4ed8)', seedData.primaryColor || '');
     const initPassword = await ask('12. 系统初始密码 initPassword', seedData.initPassword || 'ChangeMe@2026');
     const gitBaseUrl = await ask('13. Git 仓库前缀 URL (可选)', seedData.gitBaseUrl || '');
@@ -614,6 +708,7 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
       mpVariant,
       appVariant,
       desktopVariant,
+      portalWebVariant,
       extensions,
       projectSlug,
       javaPackage,
@@ -629,6 +724,8 @@ export async function promptInteractive(seedData, context, ioOptions = {}) {
         ...(desktopProductName ? { desktopProductName } : {}),
         ...(desktopIdentifier ? { desktopIdentifier } : {}),
         ...(desktopUrlScheme ? { desktopUrlScheme } : {}),
+        ...(portalSiteTitle ? { portalSiteTitle } : {}),
+        ...(portalPublicOrigin ? { portalPublicOrigin } : {}),
       },
       primaryColor,
       initPassword,
@@ -654,6 +751,7 @@ function resolveFinalDirs(context, id) {
       finalMpDir: id.keepMp ? context.mpDir : '',
       finalAppDir: id.keepApp ? context.appDir : '',
       finalDesktopDir: id.keepDesktop ? context.desktopDir : '',
+      finalPortalWebDir: id.keepPortalWeb ? context.portalWebDir : '',
     };
   }
   return {
@@ -681,6 +779,10 @@ function resolveFinalDirs(context, id) {
       id.keepDesktop && context.desktopDir
         ? path.join(context.rootDir, isFull ? id.desktopRepoName : 'ateng-solid-desktop')
         : '',
+    finalPortalWebDir:
+      id.keepPortalWeb && context.portalWebDir
+        ? path.join(context.rootDir, isFull ? id.portalWebRepoName : 'ateng-solid-portal-web')
+        : '',
   };
 }
 
@@ -694,6 +796,7 @@ function runVerification(context, id, ops, warnings = []) {
     appPassed: null,
     desktopPassed: null,
     desktopRustPassed: null,
+    portalWebPassed: null,
     errors: [],
   };
   const {
@@ -703,6 +806,7 @@ function runVerification(context, id, ops, warnings = []) {
     finalMpDir,
     finalAppDir,
     finalDesktopDir,
+    finalPortalWebDir,
   } = resolveFinalDirs(context, id);
 
   if (finalServerDir && fs.existsSync(finalServerDir)) {
@@ -723,6 +827,7 @@ function runVerification(context, id, ops, warnings = []) {
     ['自研前端', finalAdminWebDir, 'adminWebPassed'],
     ['VBen 前端', finalAdminWebVbenDir, 'adminWebVbenPassed'],
     ['移动端小程序', finalMpDir, 'mpPassed'],
+    ['企业官网与门户', finalPortalWebDir, 'portalWebPassed'],
   ]) {
     if (!dir || !fs.existsSync(dir)) continue;
     try {
@@ -901,9 +1006,12 @@ function collectPruningSummary(context, id) {
   if (!id.keepDesktop && context.hasDesktop) {
     pruned.push('跨平台桌面工作台 (ateng-solid-desktop)');
   }
+  if (!id.keepPortalWeb && context.hasPortalWeb) {
+    pruned.push('对外企业官网与多租户 CMS 门户 (ateng-solid-portal-web)');
+  }
 
   if (context.mode === 'workspace') {
-    if (!id.keepServer || (!id.keepAdminWeb && !id.keepAdminWebVben)) {
+    if (!id.keepServer || (!id.keepAdminWeb && !id.keepAdminWebVben && !id.keepPortalWeb)) {
       pruned.push('全栈根 Compose 编排 (deploy/compose)');
     }
     if (id.mode === 'full' && !id.keepE2e) {
@@ -986,6 +1094,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     'mpVariant',
     'appVariant',
     'desktopVariant',
+    'portalWebVariant',
     'extensions',
     'projectSlug',
     'javaPackage',
@@ -1022,6 +1131,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     hasMp: context.hasMp,
     hasApp: context.hasApp,
     hasDesktop: context.hasDesktop,
+    hasPortalWeb: context.hasPortalWeb,
     baseDir: manifestDir,
     extensionsManifest,
   });
@@ -1055,7 +1165,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   const prunedItems = collectPruningSummary(context, id);
   if (prunedItems.length > 0) {
     warnings.push(
-      `STACK_PRUNING_DELETIONS: 将按选型 [${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant}] 物理删除 -> ${prunedItems.join('；')}`,
+      `STACK_PRUNING_DELETIONS: 将按选型 [${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant} + ${id.portalWebVariant}] 物理删除 -> ${prunedItems.join('；')}`,
     );
   }
   if (id.mpAutoPrunedWithoutMember) {
@@ -1071,6 +1181,16 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   if (id.desktopAutoPrunedForLegacySchema) {
     warnings.push(
       'DESKTOP_PRUNED_FOR_LEGACY_SCHEMA: 检测到旧版清单 (schemaVersion <= 1.4) 且未显式指定 desktopVariant，已自动将 desktopVariant 收敛为 none 并移除 ateng-solid-desktop',
+    );
+  }
+  if (id.portalWebAutoPrunedForLegacySchema) {
+    warnings.push(
+      'PORTAL_WEB_PRUNED_FOR_LEGACY_SCHEMA: 检测到旧版清单 (schemaVersion <= 1.5) 且未显式指定 portalWebVariant，已自动将 portalWebVariant 收敛为 none 并移除 ateng-solid-portal-web',
+    );
+  }
+  if (id.portalWebAutoPrunedWithoutPortal) {
+    warnings.push(
+      'PORTAL_WEB_AUTO_PRUNED_WITHOUT_PORTAL: 未显式指定 --portal-web 且所选扩展不含 portal，已自动将 portalWebVariant 收敛为 none 并移除 ateng-solid-portal-web',
     );
   }
   if (id.mode === 'full' && id.prunedExtensionSpecs.length > 0) {
@@ -1100,6 +1220,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     context.mpDir,
     context.appDir,
     context.desktopDir,
+    context.portalWebDir,
   ].filter(Boolean);
   const gitCheck = checkGitClean(repoDirs, id.options.force);
   if (!gitCheck.clean) {
@@ -1130,6 +1251,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       mpDir: context.mpDir,
       appDir: context.appDir,
       desktopDir: context.desktopDir,
+      portalWebDir: context.portalWebDir,
     },
     id.options.allowPrerelease,
     {
@@ -1138,6 +1260,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       mpVariant: id.mpVariant,
       appVariant: id.appVariant,
       desktopVariant: id.desktopVariant,
+      portalWebVariant: id.portalWebVariant,
       prunedServerModules:
         id.mode === 'full' ? id.prunedExtensionSpecs.flatMap(spec => spec.server?.mavenModules || []) : [],
     },
@@ -1179,6 +1302,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     mpDir: context.mpDir,
     appDir: context.appDir,
     desktopDir: context.desktopDir,
+    portalWebDir: context.portalWebDir,
     keepServer: id.keepServer && Boolean(context.serverDir),
     keepCloud: id.keepCloud,
     keepAdminWeb: id.keepAdminWeb && Boolean(context.adminWebDir),
@@ -1186,6 +1310,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     keepMp: id.keepMp && Boolean(context.mpDir),
     keepApp: id.keepApp && Boolean(context.appDir),
     keepDesktop: id.keepDesktop && Boolean(context.desktopDir),
+    keepPortalWeb: id.keepPortalWeb && Boolean(context.portalWebDir),
     prunedExtensionSpecs: id.mode === 'full' ? id.prunedExtensionSpecs : [],
     prunedSharedAssets: id.mode === 'full' ? id.prunedSharedAssets : [],
   });
@@ -1193,7 +1318,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   const ops = new OpRecorder(context.rootDir, flags.dryRun);
 
   logInfo(
-    `开始${flags.dryRun ? '演练 (dry-run)' : '执行'} [${id.mode} / ${id.topology} / ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant}] -> ${id.projectSlug}`,
+    `开始${flags.dryRun ? '演练 (dry-run)' : '执行'} [${id.mode} / ${id.topology} / ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant} + ${id.portalWebVariant}] -> ${id.projectSlug}`,
     flags.json,
   );
   if (context.serverDir && id.keepServer) {
@@ -1221,6 +1346,10 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     const { customizeDesktop } = await import('./adapters/desktop.mjs');
     desktopResult = customizeDesktop(context.desktopDir, id, ops, warnings) || desktopResult;
   }
+  if (context.portalWebDir && id.keepPortalWeb) {
+    const { customizePortalWeb } = await import('./adapters/portal-web.mjs');
+    customizePortalWeb(context.portalWebDir, id, ops, warnings);
+  }
   if (context.mode === 'workspace') {
     const { customizeRootAndTopology } = await import('./adapters/root.mjs');
     customizeRootAndTopology(context, id, ops, warnings);
@@ -1237,6 +1366,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       finalMpDir,
       finalAppDir,
       finalDesktopDir,
+      finalPortalWebDir,
     } = resolveFinalDirs(context, id);
     const finalScanDirs = [context.rootDir];
 
@@ -1247,6 +1377,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       mpDir: finalMpDir,
       appDir: finalAppDir,
       desktopDir: finalDesktopDir,
+      portalWebDir: finalPortalWebDir,
       keepServer: id.keepServer && Boolean(finalServerDir),
       keepCloud: id.keepCloud,
       keepAdminWeb: id.keepAdminWeb && Boolean(finalAdminWebDir),
@@ -1254,6 +1385,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       keepMp: id.keepMp && Boolean(finalMpDir),
       keepApp: id.keepApp && Boolean(finalAppDir),
       keepDesktop: id.keepDesktop && Boolean(finalDesktopDir),
+      keepPortalWeb: id.keepPortalWeb && Boolean(finalPortalWebDir),
     });
     foundationCheck = verifyFoundationIntegrity(beforeSnapshot, afterSnapshot);
     residualHits = scanResiduals(finalScanDirs, id, { keepCustomizer: id.options.keepCustomizer });
@@ -1274,6 +1406,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
             finalMpDir: id.keepMp ? context.mpDir : '',
             finalAppDir: id.keepApp ? context.appDir : '',
             finalDesktopDir: id.keepDesktop ? context.desktopDir : '',
+            finalPortalWebDir: id.keepPortalWeb ? context.portalWebDir : '',
           }
         : resolveFinalDirs(context, id);
 
@@ -1299,6 +1432,9 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
         if (resolved.finalDesktopDir) {
           applyGitAction(resolved.finalDesktopDir, id.desktopRepoName, id, ops, warnings);
         }
+        if (resolved.finalPortalWebDir) {
+          applyGitAction(resolved.finalPortalWebDir, id.portalWebRepoName, id, ops, warnings);
+        }
       }
     } else if (context.mode === 'single-server' && id.mode === 'full') {
       applyGitAction(context.serverDir, id.serverRepoName, id, ops, warnings);
@@ -1312,6 +1448,8 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       applyGitAction(context.appDir, id.appRepoName, id, ops, warnings);
     } else if (context.mode === 'single-desktop' && id.mode === 'full') {
       applyGitAction(context.desktopDir, id.desktopRepoName, id, ops, warnings);
+    } else if (context.mode === 'single-portal-web' && id.mode === 'full') {
+      applyGitAction(context.portalWebDir, id.portalWebRepoName, id, ops, warnings);
     }
   }
 
@@ -1324,6 +1462,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
     appPassed: null,
     desktopPassed: null,
     desktopRustPassed: null,
+    portalWebPassed: null,
     errors: [],
   };
   if (!flags.dryRun && id.options.verify && foundationCheck.ok && residualHits.length === 0) {
@@ -1364,6 +1503,12 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
         `运行桌面端八步离线门禁: cd ${desktopTargetDir} && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune && cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml`,
       );
     }
+    if (id.keepPortalWeb && context.portalWebDir) {
+      const portalTargetDir = context.mode === 'workspace' ? id.portalWebRepoName : '.';
+      nextSteps.push(
+        `运行企业官网门户四合一校验: cd ${portalTargetDir} && pnpm typecheck && pnpm lint && pnpm test && pnpm build`,
+      );
+    }
   }
   if (id.keepDesktop && context.desktopDir && !flags.dryRun) {
     const desktopTargetDir = context.mode === 'workspace' ? id.desktopRepoName : '.';
@@ -1394,7 +1539,8 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       verifyReport.mpPassed !== false &&
       verifyReport.appPassed !== false &&
       verifyReport.desktopPassed !== false &&
-      verifyReport.desktopRustPassed !== false);
+      verifyReport.desktopRustPassed !== false &&
+      verifyReport.portalWebPassed !== false);
   const ok = guardPassed && verifyPassed;
 
   const report = {
@@ -1409,6 +1555,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       mpVariant: id.mpVariant,
       appVariant: id.appVariant,
       desktopVariant: id.desktopVariant,
+      portalWebVariant: id.portalWebVariant,
       keepE2e: id.keepE2e,
       extensionsSpec: id.extensionsSpec,
       selectedExtensions: id.selectedExtensions,
@@ -1437,6 +1584,10 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
       desktopRustLib: id.desktopRustLib,
       desktopUrlScheme: id.desktopUrlScheme,
       desktopStoragePrefix: id.desktopStoragePrefix,
+      portalWebRepoName: id.portalWebRepoName,
+      portalSiteTitle: id.portalSiteTitle,
+      portalPublicOrigin: id.portalPublicOrigin,
+      portalStoragePrefix: id.portalStoragePrefix,
       vbenAppDir: id.vbenAppDir,
       vbenNamespace: id.vbenNamespace,
       moduleNames: id.moduleNames,
@@ -1467,7 +1618,7 @@ export async function runCli(argv = process.argv.slice(2), runtimeOptions = {}) 
   } else {
     process.stdout.write(`\n=== 脚手架定制${flags.dryRun ? '演练' : '执行'}报告 ===\n`);
     process.stdout.write(
-      `项目代号: ${id.projectSlug} | 模式: ${id.mode} | 拓扑: ${id.topology} | 架构选型: ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant}\n`,
+      `项目代号: ${id.projectSlug} | 模式: ${id.mode} | 拓扑: ${id.topology} | 架构选型: ${id.serverMode} + ${id.adminWebVariant} + ${id.mpVariant} + ${id.appVariant} + ${id.desktopVariant} + ${id.portalWebVariant}\n`,
     );
     process.stdout.write(
       `变更文件数: ${report.plannedOps.fileUpdatesCount} | 重命名目录: ${report.plannedOps.dirRenames.length} | 删除目录: ${report.plannedOps.dirDeletes.length} | 删除文件: ${report.plannedOps.fileDeletes.length}\n`,

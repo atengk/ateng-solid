@@ -523,3 +523,246 @@ test('monorepo workspace handles desktop retention (desktop-ci + gitignore) and 
   assert.equal(prunedSh.includes('desktop_start'), false);
   assert.equal(prunedSh.includes('DESKTOP_DIR'), false);
 });
+
+function buildMinimalPortalWebFixture(portalDir) {
+  fs.mkdirSync(path.join(portalDir, 'app', 'config'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'app', 'styles'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'src', 'config'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'public'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'server'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'test'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'scripts'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'deploy', 'docker'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'deploy', 'compose'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, '.github', 'workflows'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'docs', 'adr'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'docs', 'agents'), { recursive: true });
+
+  // 故意放置 src/config/brand.ts，校验 detectWorkspaceContext 将 single-portal-web 严格排在 single-admin-web 之前
+  fs.writeFileSync(path.join(portalDir, 'src', 'config', 'brand.ts'), 'export const LEGACY_PROBE_GUARD = true;\n');
+  fs.writeFileSync(path.join(portalDir, 'react-router.config.ts'), 'export default { ssr: true };\n');
+  fs.writeFileSync(
+    path.join(portalDir, 'package.json'),
+    JSON.stringify(
+      {
+        name: 'ateng-solid-portal-web',
+        version: '0.1.0',
+        description: 'ateng-solid portal web',
+        repository: { type: 'git', url: 'https://github.com/atengk/ateng-solid-portal-web.git' },
+        dependencies: {
+          '@base-ui/react': '^1.0.0',
+          '@react-router/express': '^7.0.0',
+          '@react-router/node': '^7.0.0',
+          react: '^19.0.0',
+          'react-dom': '^19.0.0',
+          'react-router': '^7.0.0',
+        },
+      },
+      null,
+      2,
+    ),
+  );
+  fs.writeFileSync(path.join(portalDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+  fs.writeFileSync(
+    path.join(portalDir, 'app', 'config', 'brand.ts'),
+    `export const BRAND_CONFIG = {
+  shortName: 'Ateng Solid',
+  siteTitle: import.meta.env.VITE_APP_TITLE || 'Ateng Solid',
+  metaDescription: '原厂门户简介',
+  footerText: '© 2027 Ateng Solid. All rights reserved.',
+  storagePrefix: 'solid-portal',
+  markMode: 'default',
+  customLogoSrc: '',
+  faviconSrc: '/favicon.svg',
+  primaryColorLight: '#1D4ED8',
+  primaryColorDark: '#3B82F6',
+};
+`,
+  );
+  fs.writeFileSync(
+    path.join(portalDir, 'app', 'styles', 'tokens.css'),
+    `:root {
+  /* === BRAND_PRIMARY_TOKENS_START === */
+  --solid-portal-primary-light: #1d4ed8;
+  --solid-portal-primary-dark: #3b82f6;
+  --solid-portal-primary-hover-light: #1e40af;
+  --solid-portal-primary-hover-dark: #2563eb;
+  --solid-portal-primary-soft-light: #eff6ff;
+  --solid-portal-primary-soft-dark: rgba(59, 130, 246, 0.16);
+  --solid-portal-primary-border-light: rgba(29, 78, 216, 0.24);
+  --solid-portal-primary-border-dark: rgba(59, 130, 246, 0.36);
+  /* === BRAND_PRIMARY_TOKENS_END === */
+}
+`,
+  );
+  fs.writeFileSync(path.join(portalDir, 'public', 'favicon.svg'), '<svg><rect width="32" height="32"/></svg>\n');
+  fs.writeFileSync(
+    path.join(portalDir, '.env.example'),
+    '# ateng-solid-portal-web\n# PORTAL_PUBLIC_ORIGIN=https://www.example.com\nVITE_APP_TITLE=Ateng Solid\n',
+  );
+  fs.writeFileSync(
+    path.join(portalDir, '.env.development'),
+    'API_UPSTREAM=http://127.0.0.1:28100\nPORTAL_PUBLIC_ORIGIN=https://dev.example.com\nVITE_APP_TITLE=Ateng Solid\n',
+  );
+  fs.writeFileSync(
+    path.join(portalDir, '.env.production'),
+    'PORTAL_PUBLIC_ORIGIN=https://prod.example.com\nVITE_APP_TITLE=Ateng Solid\n',
+  );
+  fs.writeFileSync(path.join(portalDir, '.env.local'), 'API_UPSTREAM=http://127.0.0.1:29100\n');
+  fs.writeFileSync(path.join(portalDir, '.env.production.local'), 'PORTAL_PUBLIC_ORIGIN=https://local-override.internal\n');
+  fs.writeFileSync(
+    path.join(portalDir, 'deploy', 'docker', 'Dockerfile'),
+    'ARG BASE_IMAGE_REGISTRY=docker.io\nARG NODE_IMAGE_TAG=22-alpine\nFROM ${BASE_IMAGE_REGISTRY}/library/node:${NODE_IMAGE_TAG}\nLABEL org.opencontainers.image.description="ateng-solid-portal-web"\n',
+  );
+  fs.writeFileSync(
+    path.join(portalDir, 'deploy', 'compose', 'compose.yaml'),
+    'services:\n  portal-web:\n    image: ghcr.io/atengk/ateng-solid-portal-web:latest\n    container_name: ateng-solid-portal-web\n',
+  );
+  fs.writeFileSync(
+    path.join(portalDir, 'deploy', 'compose', '.env.example'),
+    '# ateng-solid-portal-web\n# PORTAL_PUBLIC_ORIGIN=https://www.example.com\n',
+  );
+  fs.writeFileSync(
+    path.join(portalDir, '.github', 'workflows', 'ci.yml'),
+    'name: CI\n# ateng-solid-portal-web\n',
+  );
+  fs.writeFileSync(
+    path.join(portalDir, '.github', 'workflows', 'release.yml'),
+    'name: Release\nenv:\n  IMAGE: ghcr.io/atengk/ateng-solid-portal-web\n',
+  );
+  fs.writeFileSync(path.join(portalDir, 'eslint.config.mjs'), '// ateng-solid-portal-web eslint\nexport default [];\n');
+  fs.writeFileSync(path.join(portalDir, '.cliff.toml'), 'owner = "atengk"\nrepo = "ateng-solid-portal-web"\n');
+  fs.writeFileSync(path.join(portalDir, 'SECURITY.md'), 'https://github.com/atengk/ateng-solid-portal-web\n');
+  fs.writeFileSync(path.join(portalDir, 'CONTRIBUTING.md'), 'ateng-solid-portal-web\n');
+  fs.writeFileSync(path.join(portalDir, 'CONTEXT.md'), '# ateng-solid-portal-web\n');
+  fs.writeFileSync(path.join(portalDir, 'docs', 'adr', '0001-portal.md'), '# ADR\n');
+  fs.writeFileSync(path.join(portalDir, 'docs', 'deployment.md'), '# ateng-solid-portal-web 部署手册\n');
+  fs.writeFileSync(path.join(portalDir, 'docs', 'agents', 'foundation-first-gate.md'), '# gate\n');
+  fs.writeFileSync(path.join(portalDir, 'docs', 'agents', 'contracts.md'), 'see foundation-first-gate.md and ateng-solid-portal-web\n');
+}
+
+test('single-portal-web orthogonal detection, dry-run, full execution and brand mode pass all guards', async t => {
+  // 1. dry-run 与 full 模式
+  const fullDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-single-portal-full-'));
+  const logoFile = path.join(os.tmpdir(), `solid-portal-logo-${Date.now()}.png`);
+  const favFile = path.join(os.tmpdir(), `solid-portal-fav-${Date.now()}.png`);
+  t.after(() => {
+    fs.rmSync(fullDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(logoFile, { force: true });
+    fs.rmSync(favFile, { force: true });
+  });
+  buildMinimalPortalWebFixture(fullDir);
+  fs.writeFileSync(logoFile, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]));
+  fs.writeFileSync(favFile, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]));
+
+  const dryRes = await runCli([
+    '--cwd',
+    fullDir,
+    '--slug',
+    'acme-site',
+    '--brand',
+    'Acme Portal',
+    '--portal-title',
+    '星辰集团官网',
+    '--dry-run',
+    '--json',
+  ]);
+  assert.equal(dryRes.exitCode, 0);
+  assert.equal(dryRes.report.ok, true);
+  assert.equal(dryRes.report.dryRun, true);
+  assert.equal(dryRes.report.schemaVersion, '1.6');
+  assert.equal(dryRes.report.stackProfile.portalWebVariant, 'portal');
+  assert.equal(dryRes.report.stackProfile.adminWebVariant, 'none');
+  assert.equal(dryRes.report.derivedIdentity.portalWebRepoName, 'acme-site-portal-web');
+  assert.equal(dryRes.report.derivedIdentity.portalPublicOrigin, '');
+  // 演练零落盘
+  assert.equal(fs.existsSync(path.join(fullDir, 'docs', 'adr', '0001-portal.md')), true);
+
+  const execRes = await runCli([
+    '--cwd',
+    fullDir,
+    '--slug',
+    'acme-site',
+    '--brand',
+    'Acme Portal',
+    '--portal-title',
+    '星辰集团官网',
+    '--primary-color',
+    '#0f766e',
+    '--logo',
+    logoFile,
+    '--favicon',
+    favFile,
+    '--json',
+  ]);
+  assert.equal(execRes.exitCode, 0);
+  assert.equal(execRes.report.ok, true);
+  assert.equal(execRes.report.guardReport.foundationIntegrityOk, true);
+  assert.deepEqual(execRes.report.guardReport.residualHits, []);
+
+  // 锁文件、本地私有配置、部署文档保留；非 .svg Favicon 清理旧 .svg
+  assert.equal(fs.existsSync(path.join(fullDir, 'pnpm-lock.yaml')), true);
+  assert.equal(fs.readFileSync(path.join(fullDir, '.env.local'), 'utf8'), 'API_UPSTREAM=http://127.0.0.1:29100\n');
+  assert.equal(
+    fs.readFileSync(path.join(fullDir, '.env.production.local'), 'utf8'),
+    'PORTAL_PUBLIC_ORIGIN=https://local-override.internal\n',
+  );
+  assert.equal(fs.existsSync(path.join(fullDir, 'public', 'brand-logo.png')), true);
+  assert.equal(fs.existsSync(path.join(fullDir, 'public', 'favicon.png')), true);
+  assert.equal(fs.existsSync(path.join(fullDir, 'public', 'favicon.svg')), false);
+  assert.equal(fs.existsSync(path.join(fullDir, 'docs', 'adr')), false);
+  assert.ok(fs.readFileSync(path.join(fullDir, 'docs', 'deployment.md'), 'utf8').includes('acme-site-portal-web'));
+
+  // 品牌单源、--solid-portal-* 前缀保护与未传 --portal-origin 显式置空
+  const brandTs = fs.readFileSync(path.join(fullDir, 'app', 'config', 'brand.ts'), 'utf8');
+  assert.ok(brandTs.includes("shortName: 'Acme Portal'"));
+  assert.ok(brandTs.includes("storagePrefix: 'acme-site-portal'"));
+  assert.ok(brandTs.includes("markMode: 'custom'"));
+  assert.ok(brandTs.includes("customLogoSrc: '/brand-logo.png'"));
+  assert.ok(brandTs.includes("faviconSrc: '/favicon.png'"));
+  const tokensCss = fs.readFileSync(path.join(fullDir, 'app', 'styles', 'tokens.css'), 'utf8');
+  assert.ok(tokensCss.includes('--solid-portal-primary-light: #0f766e;'));
+  const envExample = fs.readFileSync(path.join(fullDir, '.env.example'), 'utf8');
+  assert.ok(envExample.includes('VITE_APP_TITLE=星辰集团官网'));
+  assert.ok(/^PORTAL_PUBLIC_ORIGIN=$/m.test(envExample));
+  const envProd = fs.readFileSync(path.join(fullDir, '.env.production'), 'utf8');
+  assert.ok(/^PORTAL_PUBLIC_ORIGIN=$/m.test(envProd));
+
+  // Dockerfile 保留参数化基础镜像变量
+  const dockerfile = fs.readFileSync(path.join(fullDir, 'deploy', 'docker', 'Dockerfile'), 'utf8');
+  assert.ok(dockerfile.includes('${BASE_IMAGE_REGISTRY}/library/node:${NODE_IMAGE_TAG}'));
+  assert.ok(dockerfile.includes('星辰集团官网'));
+
+  // 2. brand 模式：保留原厂仓名与 storagePrefix，写入显式 --portal-origin，重绘无 <rect> 透明暗黑 Favicon
+  const brandDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-single-portal-brand-'));
+  t.after(() => fs.rmSync(brandDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  buildMinimalPortalWebFixture(brandDir);
+
+  const brandRes = await runCli([
+    '--cwd',
+    brandDir,
+    '--mode',
+    'brand',
+    '--slug',
+    'nova-site',
+    '--brand',
+    'Nova Portal',
+    '--portal-title',
+    '星云对外门户',
+    '--portal-origin',
+    'https://brand.nova.com/',
+    '--json',
+  ]);
+  assert.equal(brandRes.exitCode, 0);
+  assert.equal(brandRes.report.ok, true);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(brandDir, 'package.json'), 'utf8')).name, 'ateng-solid-portal-web');
+  const brandTsAfter = fs.readFileSync(path.join(brandDir, 'app', 'config', 'brand.ts'), 'utf8');
+  assert.ok(brandTsAfter.includes("storagePrefix: 'solid-portal'"));
+  assert.ok(brandTsAfter.includes("markMode: 'monogram'"));
+  const brandEnv = fs.readFileSync(path.join(brandDir, '.env.example'), 'utf8');
+  assert.ok(brandEnv.includes('VITE_APP_TITLE=星云对外门户'));
+  assert.ok(brandEnv.includes('PORTAL_PUBLIC_ORIGIN=https://brand.nova.com'));
+  const brandFav = fs.readFileSync(path.join(brandDir, 'public', 'favicon.svg'), 'utf8');
+  assert.equal(brandFav.includes('<rect'), false);
+  assert.ok(brandFav.includes('prefers-color-scheme: dark'));
+});

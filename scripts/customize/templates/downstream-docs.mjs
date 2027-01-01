@@ -37,6 +37,9 @@ function buildActiveStackBullets(id) {
   if (id.keepDesktop) {
     lines.push(`- 跨平台桌面工作台（28003）：[\`${id.desktopRepoName}\`](./${id.desktopRepoName})（Tauri v2 Rust 原生壳 + React 19 / \`@base-ui/react\` / Tailwind v4，标识 \`${id.desktopIdentifier}\`）`);
   }
+  if (id.keepPortalWeb) {
+    lines.push(`- 对外企业官网与多租户 CMS 门户（28004）：[\`${id.portalWebRepoName}\`](./${id.portalWebRepoName})（React 19 + React Router v8 SSR + Express 5 + \`@base-ui/react\` + Tailwind v4）`);
+  }
   return lines;
 }
 
@@ -55,6 +58,7 @@ export function renderRootAgentsMd(id) {
   if (id.keepMp) activeRepos.push(`\`${id.mpRepoName}\``);
   if (id.keepApp) activeRepos.push(`\`${id.appRepoName}\``);
   if (id.keepDesktop) activeRepos.push(`\`${id.desktopRepoName}\``);
+  if (id.keepPortalWeb) activeRepos.push(`\`${id.portalWebRepoName}\``);
 
   const repoRule = isMono
     ? `- **单仓统一管理（Monorepo）**：留存子工程同处单一 Git 仓库（${activeRepos.join('、')}），统一使用 \`dev\`（日常开发）+ \`main\`（只读发布）与 Conventional Commits；未获明确指令前改动保留工作区，暂存显式指定路径（禁 \`git add .\`/\`-A\`）。`
@@ -72,6 +76,7 @@ export function renderRootAgentsMd(id) {
     id.keepMp ? 'UniApp + Wot UI v2' : '',
     id.keepApp ? 'Flutter' : '',
     id.keepDesktop ? 'Tauri v2 + React 19' : '',
+    id.keepPortalWeb ? 'React 19 + React Router v8 SSR' : '',
   ]
     .filter(Boolean)
     .join(' 与 ');
@@ -86,15 +91,19 @@ export function renderRootAgentsMd(id) {
     versionSources.push(`\`${id.desktopRepoName}/package.json\``);
     versionSources.push(`\`${id.desktopRepoName}/src-tauri/Cargo.toml\``);
   }
+  if (id.keepPortalWeb) {
+    versionSources.push(`\`${id.portalWebRepoName}/package.json\``);
+  }
 
   const targets = [
-    id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp) ? 'all' : '',
+    id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepPortalWeb) ? 'all' : '',
     id.keepServer ? 'server' : '',
     id.keepAdminWeb ? 'admin-web' : '',
     id.keepAdminWebVben ? 'admin-web-vben' : '',
     id.keepMp ? 'mp' : '',
     id.keepApp ? 'app' : '',
     id.keepDesktop ? 'desktop' : '',
+    id.keepPortalWeb ? 'portal-web' : '',
   ]
     .filter(Boolean)
     .join('|');
@@ -108,6 +117,7 @@ export function renderRootAgentsMd(id) {
     id.keepMp ? `[\`${id.mpRepoName}/AGENTS.md\`](./${id.mpRepoName}/AGENTS.md)` : '',
     id.keepApp ? `[\`${id.appRepoName}/AGENTS.md\`](./${id.appRepoName}/AGENTS.md)` : '',
     id.keepDesktop ? `[\`${id.desktopRepoName}/AGENTS.md\`](./${id.desktopRepoName}/AGENTS.md)` : '',
+    id.keepPortalWeb ? `[\`${id.portalWebRepoName}/AGENTS.md\`](./${id.portalWebRepoName}/AGENTS.md)` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -185,6 +195,9 @@ export function renderRootReadmeMd(id) {
   if (id.keepDesktop) {
     repoRows.push(`| [\`${id.desktopRepoName}\`](./${id.desktopRepoName}) | 跨平台企业员工桌面效率工作台 | Tauri v2 (Rust) / React 19 / \`@base-ui/react\` / Tailwind CSS v4 |`);
   }
+  if (id.keepPortalWeb) {
+    repoRows.push(`| [\`${id.portalWebRepoName}\`](./${id.portalWebRepoName}) | 对外企业官网与多租户 CMS 内容门户端 | Node 22+ / pnpm 11+ / React 19 / React Router v8 SSR / Express 5 / \`@base-ui/react\` |`);
+  }
   if (id.keepE2e) {
     repoRows.push(`| [\`e2e\`](./e2e) | 全栈双驱动 E2E 结合测试套件 | Node 22+ / Playwright / Vitest |`);
   }
@@ -217,6 +230,9 @@ export function renderRootReadmeMd(id) {
   if (id.keepDesktop) {
     copySteps.push(`cp ${id.desktopRepoName}/.env.example ${id.desktopRepoName}/.env.local`);
   }
+  if (id.keepPortalWeb) {
+    copySteps.push(`cp ${id.portalWebRepoName}/.env.example ${id.portalWebRepoName}/.env.local`);
+  }
 
   const testCmds = [];
   if (id.keepServer) {
@@ -236,6 +252,9 @@ export function renderRootReadmeMd(id) {
   }
   if (id.keepDesktop) {
     testCmds.push(`- 跨平台桌面工作台八步门禁：\`cd ${id.desktopRepoName} && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune && cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml\``);
+  }
+  if (id.keepPortalWeb) {
+    testCmds.push(`- 企业官网门户四合一门禁：\`cd ${id.portalWebRepoName} && pnpm typecheck && pnpm lint && pnpm test && pnpm build\``);
   }
 
   const securityTip = id.keepServer
@@ -306,6 +325,9 @@ export function renderRootContextMapMd(id) {
   if (id.keepDesktop) {
     contexts.push(`- **[Desktop 跨平台桌面工作台](./${id.desktopRepoName}/CONTEXT.md)**（\`${id.desktopRepoName}\`）：Tauri v2 Rust 原生壳 + React 19 B 端员工效率工作台（Identifier \`${id.desktopIdentifier}\` / Scheme \`${id.desktopUrlScheme}://\`），品牌真源收敛于 \`src/core/config/brand.ts\` 与 \`src-tauri/src/core/brand.rs\`。`);
   }
+  if (id.keepPortalWeb) {
+    contexts.push(`- **[Portal Web 企业官网与 CMS 门户](./${id.portalWebRepoName}/CONTEXT.md)**（\`${id.portalWebRepoName}\`）：React 19 + React Router v8 SSR + Express 5 对外企业官网与多租户 CMS 门户，静态兜底品牌收敛于 \`app/config/brand.ts\`。`);
+  }
   if (id.keepE2e) {
     contexts.push(`- **[E2E 全栈测试套件](./e2e/CONTEXT.md)**（\`e2e/\`）：跨端黑盒双驱动验收测试。`);
   }
@@ -343,6 +365,9 @@ export function renderRootLlmsTxt(id) {
     versionSources.push(`[${id.desktopRepoName}/package.json](./${id.desktopRepoName}/package.json)`);
     versionSources.push(`[${id.desktopRepoName}/src-tauri/Cargo.toml](./${id.desktopRepoName}/src-tauri/Cargo.toml)`);
   }
+  if (id.keepPortalWeb) {
+    versionSources.push(`[${id.portalWebRepoName}/package.json](./${id.portalWebRepoName}/package.json)`);
+  }
 
   const subLinks = [];
   if (id.keepServer) {
@@ -362,6 +387,9 @@ export function renderRootLlmsTxt(id) {
   }
   if (id.keepDesktop) {
     subLinks.push(`- [${id.desktopRepoName} AI 索引](./${id.desktopRepoName}/llms.txt) | [桌面工作台规范](./${id.desktopRepoName}/AGENTS.md)`);
+  }
+  if (id.keepPortalWeb) {
+    subLinks.push(`- [${id.portalWebRepoName} AI 索引](./${id.portalWebRepoName}/llms.txt) | [企业官网门户规范](./${id.portalWebRepoName}/AGENTS.md)`);
   }
 
   return `# ${id.projectSlug}
@@ -407,7 +435,7 @@ export function renderExtensionGuideMd(id) {
 
 | 层级 | 工程载体 | 职责边界 |
 | :--- | :--- | :--- |
-| **底层基础设施** | ${[id.keepServer ? '`ateng-boot`' : '', id.keepCloud ? '`ateng-cloud`' : '', id.keepAdminWeb ? '`@atengk/*`' : '', id.keepAdminWebVben ? '`@vben/*`' : '', id.keepMp ? '`@wot-ui/ui` / UniApp' : '', id.keepApp ? 'Flutter / Dart 3' : '', id.keepDesktop ? 'Tauri v2 / React 19 / `@base-ui/react`' : ''].filter(Boolean).join(' / ')} | 提供通用基础能力与 UI 套件；按配置与 SPI 消费，不篡改上游版本锁 |
+| **底层基础设施** | ${[id.keepServer ? '`ateng-boot`' : '', id.keepCloud ? '`ateng-cloud`' : '', id.keepAdminWeb ? '`@atengk/*`' : '', id.keepAdminWebVben ? '`@vben/*`' : '', id.keepMp ? '`@wot-ui/ui` / UniApp' : '', id.keepApp ? 'Flutter / Dart 3' : '', id.keepDesktop ? 'Tauri v2 / React 19 / `@base-ui/react`' : '', id.keepPortalWeb ? 'React 19 / React Router v8 SSR / `@base-ui/react`' : ''].filter(Boolean).join(' / ')} | 提供通用基础能力与 UI 套件；按配置与 SPI 消费，不篡改上游版本锁 |
 | **通用管理内核** | ${id.keepServer ? `\`${id.moduleNames.common}\` / \`${id.moduleNames.security}\` / \`${id.moduleNames.system}\` / \`${id.moduleNames.auth}\` 与` : ''}管理端基础页 | 承载认证、RBAC、组织架构、多租户、动态字典与审计日志；尽量保持内核稳定与最小修改 |
 | **项目二开业务域** | 后端 \`biz-*\` 模块与前端独立业务模块/视图 | 承载具体业务领域逻辑、业务表（\`biz_*\`）与业务页面 |`,
   ];
@@ -488,6 +516,24 @@ export function renderExtensionGuideMd(id) {
 3. **本地敏感文件隔离**：\`.env.local\`、\`src-tauri/tauri.local.conf.json\` 及 \`*.key\`/\`*.pem\`/\`*.p12\`/\`*.pfx\` 严禁提交版本库。`);
   }
 
+  if (id.keepPortalWeb) {
+    const idx =
+      (id.keepServer ? 1 : 0) +
+      (id.keepAdminWeb ? 1 : 0) +
+      (id.keepAdminWebVben ? 1 : 0) +
+      (id.keepMp ? 1 : 0) +
+      (id.keepApp ? 1 : 0) +
+      (id.keepDesktop ? 1 : 0) +
+      2;
+    sections.push(`---
+
+## ${idx}. 对外企业官网与多租户 CMS 门户（\`${id.portalWebRepoName}\`）扩展建议
+
+1. **生态与安全五禁令**：延续 React 19 + React Router v8 SSR + Express 5 + \`@base-ui/react\`，严禁引入 \`@atengk/*\`、\`radix-ui\`、\`dangerouslySetInnerHTML\`、客户端导入 \`*.server\`/\`server/**\` 与全量 \`motion.*\`。
+2. **静态兜底与运行态品牌边界**：静态兜底品牌集中维护在 \`app/config/brand.ts\`（存储前缀 \`${id.portalStoragePrefix}\`）与 \`app/styles/tokens.css\`（\`--solid-portal-*\`）；多租户运行态品牌由后端 \`/portal/bootstrap\` 动态覆写。
+3. **零反射 SEO 与私有配置隔离**：权威公网基址仅源自站点主域名或显式配置的 \`PORTAL_PUBLIC_ORIGIN\`，严禁反射入站 \`Host\`；本地覆写仅存 \`.env.local\` 与 \`.env.*.local\`。`);
+  }
+
   return `${sections.join('\n\n')}\n`;
 }
 
@@ -510,7 +556,11 @@ export function renderIssueTrackerMd(id) {
   if (id.keepMp) scopes.push(`   - \`[mp]\`：移动端小程序 \`${id.mpRepoName}\` 变更；`);
   if (id.keepApp) scopes.push(`   - \`[app]\`：跨平台原生 App \`${id.appRepoName}\` 变更；`);
   if (id.keepDesktop) scopes.push(`   - \`[desktop]\`：跨平台桌面工作台 \`${id.desktopRepoName}\` 变更；`);
-  if (id.keepServer && (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepApp || id.keepDesktop)) {
+  if (id.keepPortalWeb) scopes.push(`   - \`[portal-web]\`：对外企业官网与多租户 CMS 门户 \`${id.portalWebRepoName}\` 变更；`);
+  if (
+    id.keepServer &&
+    (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepApp || id.keepDesktop || id.keepPortalWeb)
+  ) {
     scopes.push(`   - \`[fullstack]\`：跨端联调与发布配置任务。`);
   }
 
@@ -781,6 +831,40 @@ ${extLine}
 }
 
 /**
+ * 构建对外企业官网与多租户 CMS 内容门户工程二开态 AGENTS.md。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} Markdown 正文
+ */
+export function renderPortalWebAgentsMd(id) {
+  return `# ${id.portalWebRepoName} 企业官网与门户工程规范 (AGENTS.md)
+
+\`${id.portalWebRepoName}\` 是 **${id.portalSiteTitle}** 基于 **React 19 + React Router v8 SSR + Express 5 + \`@base-ui/react\` + Tailwind CSS v4** 构建的对外企业官网与多租户 CMS 内容门户端（本地默认端口 \`28004\`，容器内端口 \`8080\`）。依赖版本真源见根目录 [\`package.json\`](./package.json)。
+
+---
+
+## 1. 生态隔离、安全管线与零反射 SEO 红线
+
+- **五条静态硬禁令（ESLint 10 + Git Hooks）**：严禁引入 Vue 生态 \`@atengk/*\`、严禁引入 \`radix-ui\`/\`@radix-ui/*\`（唯一无头原语锁定 \`@base-ui/react\`）、全仓零例外禁绝 \`dangerouslySetInnerHTML\`、严禁客户端导入 \`*.server\`/\`server/**\`、严禁引入全量 \`motion.*\` 或 \`framer-motion\`（必须经 \`LazyMotion(domAnimation, strict)\` + \`m.*\` 按需动效）。
+- **受控同源代理与零鉴权边界**：仅面向公开匿名 \`/portal/**\` 协议，服务端在转发前剥离伪造主机头与管理端/会员端鉴权凭据，严禁向下游发送匿名 \`X-Tenant-Id\`。
+- **零反射权威公网基址**：Canonical、\`hreflang\` 与 \`/sitemap.xml\` 仅采信站点主域名或显式配置的 \`PORTAL_PUBLIC_ORIGIN\`，缺失或经副域名访问时主动收敛，严禁反射入站 \`Host\`/\`X-Forwarded-Host\`。
+- **静态兜底品牌单源**：默认名称、标题、主色、Logo/Favicon 槽位与浏览器存储前缀（\`${id.portalStoragePrefix}\`）集中维护于 \`app/config/brand.ts\` 与 \`app/styles/tokens.css\`（\`--solid-portal-*\`）；运行态多租户品牌由 \`/portal/bootstrap\` 动态覆写。
+- **零明文凭据**：本机覆写与私有配置仅写入 \`.gitignore\` 忽略的 \`.env.local\` 与 \`.env.*.local\`。
+- **代码署名**：新建源码文件头部统一使用 \`@author ${id.authorName}\`。
+
+---
+
+## 2. 离线验证门禁与按需必读
+
+- **推送前四合一全量离线门禁**：
+  \`\`\`bash
+  pnpm typecheck && pnpm lint && pnpm test && pnpm build
+  \`\`\`
+- **规范索引**：[\`docs/agents/contracts.md\`](./docs/agents/contracts.md) · [\`docs/agents/coding-standards.md\`](./docs/agents/coding-standards.md) · [\`docs/agents/extension-guide.md\`](./docs/agents/extension-guide.md) · [\`docs/agents/issue-tracker.md\`](./docs/agents/issue-tracker.md) · [\`CONTEXT.md\`](./CONTEXT.md) · [\`llms.txt\`](./llms.txt)
+`;
+}
+
+/**
  * 构建 Monorepo 路径过滤聚合 CI 工作流（按保留端动态生成 Job）。
  *
  * @param {object} id 派生标识对象
@@ -1034,6 +1118,44 @@ export function renderMonorepoCiYaml(id) {
           cargo test --manifest-path src-tauri/Cargo.toml`);
   }
 
+  if (id.keepPortalWeb) {
+    outputs.push(`      portal_web_changed: \${{ steps.filter.outputs.portal_web_changed }}`);
+    filters.push(`            portal_web_changed:\n              - '${id.portalWebRepoName}/**'`);
+    jobs.push(`  portal-web-ci:
+    name: 企业官网门户四合一门禁 (${id.portalWebRepoName})
+    runs-on: ubuntu-latest
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.portal_web_changed == 'true'
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm 11
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: 配置 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: ${id.portalWebRepoName}/pnpm-lock.yaml
+
+      - name: 安装依赖并执行四合一质量门禁
+        working-directory: ${id.portalWebRepoName}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+          pnpm run lint
+          pnpm run test
+          pnpm run build
+          node --check build/server-entry.mjs`);
+  }
+
   outputs.push(`      scripts: \${{ steps.filter.outputs.scripts }}`);
   filters.push(`            scripts:\n              - 'scripts/**'\n              - '.githooks/**'\n              - '.github/workflows/**'`);
 
@@ -1044,6 +1166,7 @@ export function renderMonorepoCiYaml(id) {
   if (id.keepMp) allCheckNeeds.push('mp-ci');
   if (id.keepApp) allCheckNeeds.push('app-ci');
   if (id.keepDesktop) allCheckNeeds.push('desktop-ci');
+  if (id.keepPortalWeb) allCheckNeeds.push('portal-web-ci');
   const allCheckChecks = allCheckNeeds
     .map(name => `"\${{ needs.${name}.result }}"`)
     .join(' ');
@@ -1140,9 +1263,14 @@ export function renderMonorepoWorkspaceSh(id) {
   const chmodDesktopScripts = id.keepDesktop
     ? `  if [[ -d "$ROOT_DIR/${id.desktopRepoName}/scripts" ]]; then\n    chmod +x "$ROOT_DIR/${id.desktopRepoName}/scripts/"*.sh 2>/dev/null || true\n  fi\n`
     : '';
+  const chmodPortalWebScripts = id.keepPortalWeb
+    ? `  if [[ -d "$ROOT_DIR/${id.portalWebRepoName}/scripts" ]]; then\n    chmod +x "$ROOT_DIR/${id.portalWebRepoName}/scripts/"*.sh 2>/dev/null || true\n  fi\n`
+    : '';
   const tools = [];
   if (id.keepServer) tools.push('java', 'mvn');
-  if (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepDesktop) tools.push('node', 'pnpm');
+  if (id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepDesktop || id.keepPortalWeb) {
+    tools.push('node', 'pnpm');
+  }
   if (id.keepApp) tools.push('flutter', 'dart');
   if (id.keepDesktop) tools.push('rustc', 'cargo');
 
@@ -1169,7 +1297,7 @@ cmd_init() {
   if [[ -d "$ROOT_DIR/scripts" ]]; then
     chmod +x "$ROOT_DIR/scripts/"*.sh 2>/dev/null || true
   fi
-${chmodServerScripts}${chmodAppScripts}${chmodDesktopScripts}  for cmd in ${tools.join(' ')}; do
+${chmodServerScripts}${chmodAppScripts}${chmodDesktopScripts}${chmodPortalWebScripts}  for cmd in ${tools.join(' ')}; do
     if command -v "$cmd" >/dev/null 2>&1; then
       log_ok "工具就绪: $cmd"
     else

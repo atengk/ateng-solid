@@ -107,6 +107,11 @@ function updateRootWorkspaceScript(rootDir, id, ops, willSelfClean) {
       `  "${id.desktopRepoName}|${urlFor(id.desktopRepoName, 'https://github.com/atengk/ateng-solid-desktop.git')}"`,
     );
   }
+  if (id.keepPortalWeb) {
+    repoEntries.push(
+      `  "${id.portalWebRepoName}|${urlFor(id.portalWebRepoName, 'https://github.com/atengk/ateng-solid-portal-web.git')}"`,
+    );
+  }
   content = content.replace(/REPOS=\(\r?\n[\s\S]*?\r?\n\)/m, `REPOS=(\n${repoEntries.join('\n')}\n)`);
 
   if (!willSelfClean) {
@@ -128,6 +133,9 @@ function updateRootWorkspaceScript(rootDir, id, ops, willSelfClean) {
     }
     if (id.keepDesktop) {
       adapterCases.push(`    ${id.desktopRepoName}) printf '%s\\n' "scripts/customize/adapters/desktop.mjs" ;;`);
+    }
+    if (id.keepPortalWeb) {
+      adapterCases.push(`    ${id.portalWebRepoName}) printf '%s\\n' "scripts/customize/adapters/portal-web.mjs" ;;`);
     }
     adapterCases.push(`    *) printf '%s\\n' "" ;;`);
     content = content.replace(
@@ -158,6 +166,7 @@ function updateRootWorkspaceScript(rootDir, id, ops, willSelfClean) {
 
   if (isFull) {
     content = content
+      .replace(/ateng-solid-portal-web/g, id.portalWebRepoName)
       .replace(/ateng-solid-desktop/g, id.desktopRepoName)
       .replace(/ateng-solid-app/g, id.appRepoName)
       .replace(/foundation-first-gate\.md/g, 'extension-guide.md')
@@ -209,6 +218,9 @@ function updateRootGitignore(rootDir, id, ops) {
         'tauri.local.conf.json',
       );
     }
+    if (id.keepPortalWeb) {
+      monoExtras.push('.react-router/', 'build/');
+    }
     for (const extra of monoExtras) {
       if (extra && !gi.includes(extra)) {
         gi = `${gi.trimEnd()}\n${extra}\n`;
@@ -221,6 +233,7 @@ function updateRootGitignore(rootDir, id, ops) {
     if (!id.keepMp) gi = gi.replace(/^\/ateng-solid-mp\/\r?\n/gm, '');
     if (!id.keepApp) gi = gi.replace(/^\/ateng-solid-app\/\r?\n/gm, '');
     if (!id.keepDesktop) gi = gi.replace(/^\/ateng-solid-desktop\/\r?\n/gm, '');
+    if (!id.keepPortalWeb) gi = gi.replace(/^\/ateng-solid-portal-web\/\r?\n/gm, '');
     if (isFull) {
       gi = gi
         .replace(/^\/ateng-solid-server\/$/m, `/${id.serverRepoName}/`)
@@ -229,7 +242,7 @@ function updateRootGitignore(rootDir, id, ops) {
         .replace(/^\/ateng-solid-mp\/$/m, `/${id.mpRepoName}/`)
         .replace(/^\/ateng-solid-app\/$/m, `/${id.appRepoName}/`)
         .replace(/^\/ateng-solid-desktop\/$/m, `/${id.desktopRepoName}/`)
-        .replace(/^\/ateng-solid-portal-web\/\r?\n/gm, '');
+        .replace(/^\/ateng-solid-portal-web\/$/m, `/${id.portalWebRepoName}/`);
     }
   }
 
@@ -247,8 +260,8 @@ function updateRootDeployCompose(rootDir, id, ops) {
   const composeDir = path.join(deployDir, 'compose');
   if (!fs.existsSync(composeDir)) return;
 
-  const hasAnyWeb = id.keepAdminWeb || id.keepAdminWebVben;
-  if (!id.keepServer || !hasAnyWeb) {
+  const hasAnyDeployableWeb = id.keepAdminWeb || id.keepAdminWebVben || id.keepPortalWeb;
+  if (!id.keepServer || !hasAnyDeployableWeb) {
     ops.deleteDir(composeDir);
     if (fs.existsSync(deployDir)) {
       const rest = fs.readdirSync(deployDir).filter(name => name !== 'compose');
@@ -266,7 +279,7 @@ function updateRootDeployCompose(rootDir, id, ops) {
     ops.deleteFile(path.join(composeDir, 'compose.yaml'));
   }
 
-  const isPruned = id.serverMode !== 'both' || id.adminWebVariant !== 'both';
+  const isPruned = id.serverMode !== 'both' || id.adminWebVariant !== 'both' || id.portalWebVariant !== 'portal';
   if (id.mode === 'full' || isPruned) {
     if (id.keepMonolith) {
       ops.writeText(path.join(composeDir, 'compose.yaml'), renderRootComposeYaml(id));
@@ -286,6 +299,12 @@ function updateRootDeployCompose(rootDir, id, ops) {
           nextEnv,
           id.allExtensionSpecs,
           new Set(id.selectedExtensions || []),
+        );
+      }
+      if (id.portalPublicOrigin) {
+        nextEnv = nextEnv.replace(
+          /^#?[ \t]*PORTAL_PUBLIC_ORIGIN=.*$/m,
+          `PORTAL_PUBLIC_ORIGIN=${id.portalPublicOrigin}`,
         );
       }
       nextEnv = safeReplaceWithProtection(
@@ -362,6 +381,13 @@ function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
     }
   }
 
+  // 保留后端 portal 扩展但裁剪门户前端时，精准剔除依赖 28004 的前端门户套件（保留 ext-portal.spec.ts）
+  if (!id.keepPortalWeb) {
+    for (const portalFrontendSpec of ['tests/e2e/portal-core.spec.ts', 'tests/e2e/portal-collab.spec.ts']) {
+      ops.deleteFile(path.join(e2eDir, portalFrontendSpec));
+    }
+  }
+
   const snake = id.projectSlug.replaceAll('-', '_');
   const finalBootModule = id.keepMonolith ? id.moduleNames.bootstrap : id.moduleNames.coreTests;
   const configPrefixParts = id.configPrefix.split('.').filter(Boolean);
@@ -412,7 +438,7 @@ function adaptRootE2eSuite(rootDir, id, ops, rootReplacements) {
 function renderRootScriptsReadmeMd(id, willSelfClean) {
   const runtimeScript = `${id.artifactPrefix}.sh`;
   const isMono = id.topology === 'monorepo';
-  const hasAnyWeb = id.keepAdminWeb || id.keepAdminWebVben || id.keepMp;
+  const hasAnyWeb = id.keepAdminWeb || id.keepAdminWebVben || id.keepMp || id.keepPortalWeb;
   const targets = [
     id.keepServer && hasAnyWeb ? 'all' : '',
     id.keepServer ? 'server' : '',
@@ -421,6 +447,7 @@ function renderRootScriptsReadmeMd(id, willSelfClean) {
     id.keepMp ? 'mp' : '',
     id.keepApp ? 'app' : '',
     id.keepDesktop ? 'desktop' : '',
+    id.keepPortalWeb ? 'portal-web' : '',
   ]
     .filter(Boolean)
     .join(' / ');
@@ -499,7 +526,7 @@ bash scripts/release.sh v1.0.0 --dry-run
  * @param {string[]} warnings 警告输出数组
  */
 export function customizeRootAndTopology(context, id, ops, _warnings) {
-  const { rootDir, serverDir, adminWebDir, adminWebVbenDir, mpDir, appDir, desktopDir } = context;
+  const { rootDir, serverDir, adminWebDir, adminWebVbenDir, mpDir, appDir, desktopDir, portalWebDir } = context;
   const isFull = id.mode === 'full';
   const replaceAuthor = Boolean(id.options.replaceAuthor);
   const willSelfClean = isFull && !id.options.keepCustomizer;
@@ -508,7 +535,8 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
     id.adminWebVariant !== 'both' ||
     id.mpVariant !== 'mp' ||
     id.appVariant !== 'app' ||
-    id.desktopVariant !== 'desktop';
+    id.desktopVariant !== 'desktop' ||
+    id.portalWebVariant !== 'portal';
 
   if (context.mode !== 'workspace') {
     return;
@@ -536,6 +564,9 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
   if (!id.keepDesktop && desktopDir && fs.existsSync(desktopDir)) {
     ops.deleteDir(desktopDir);
   }
+  if (!id.keepPortalWeb && portalWebDir && fs.existsSync(portalWebDir)) {
+    ops.deleteDir(portalWebDir);
+  }
 
   // 2. 更新根 deploy/compose 与 scripts/solid.sh（brand 裁剪与 full 均生效）
   updateRootDeployCompose(rootDir, id, ops);
@@ -551,6 +582,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
         [/ateng-solid-mp/g, id.mpRepoName],
         [/ateng-solid-app/g, id.appRepoName],
         [/ateng-solid-desktop/g, id.desktopRepoName],
+        [/ateng-solid-portal-web/g, id.portalWebRepoName],
         [/ateng-solid-server/g, id.serverRepoName],
         [/@ateng-solid\/web-solid/g, id.vbenAppPkgName],
         [/apps\/web-solid/g, id.vbenAppDir],
@@ -558,6 +590,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
         [/ateng\.solid/g, id.configPrefix],
         [/solid\.sh/g, `${id.artifactPrefix}.sh`],
         [/(?<![-a-zA-Z0-9_])solid-desktop(?![a-zA-Z0-9_])/g, id.desktopUrlScheme],
+        [/(?<![-.a-zA-Z0-9_])solid[-_]portal(?![a-zA-Z0-9_])/g, id.portalStoragePrefix],
         [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
         [/\bateng-solid\b/g, id.projectSlug],
       ];
@@ -588,6 +621,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
     [/https:\/\/github\.com\/atengk\/ateng-solid-mp/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.mpRepoName}` : `https://example.com/${id.mpRepoName}`],
     [/https:\/\/github\.com\/atengk\/ateng-solid-app/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.appRepoName}` : `https://example.com/${id.appRepoName}`],
     [/https:\/\/github\.com\/atengk\/ateng-solid-desktop/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.desktopRepoName}` : `https://example.com/${id.desktopRepoName}`],
+    [/https:\/\/github\.com\/atengk\/ateng-solid-portal-web/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.portalWebRepoName}` : `https://example.com/${id.portalWebRepoName}`],
     [/https:\/\/github\.com\/atengk\/ateng-solid/g, id.gitBaseUrl ? `${id.gitBaseUrl}/${id.projectSlug}` : `https://example.com/${id.projectSlug}`],
     [/atengk\/ateng-solid-server/g, `${targetOwner}/${id.serverRepoName}`],
     [/atengk\/ateng-solid-admin-web-vben/g, `${targetOwner}/${id.adminWebVbenRepoName}`],
@@ -595,6 +629,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
     [/atengk\/ateng-solid-mp/g, `${targetOwner}/${id.mpRepoName}`],
     [/atengk\/ateng-solid-app/g, `${targetOwner}/${id.appRepoName}`],
     [/atengk\/ateng-solid-desktop/g, `${targetOwner}/${id.desktopRepoName}`],
+    [/atengk\/ateng-solid-portal-web/g, `${targetOwner}/${id.portalWebRepoName}`],
     [/atengk\/ateng-solid/g, `${targetOwner}/${id.projectSlug}`],
     [/ateng-solid-server/g, id.serverRepoName],
     [/ateng-solid-admin-web-vben/g, id.adminWebVbenRepoName],
@@ -602,6 +637,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
     [/ateng-solid-mp/g, id.mpRepoName],
     [/ateng-solid-app/g, id.appRepoName],
     [/ateng-solid-desktop/g, id.desktopRepoName],
+    [/ateng-solid-portal-web/g, id.portalWebRepoName],
     [/ateng_solid_app/g, id.appDartPackage],
     [/ateng_solid_desktop_lib\b/g, id.desktopRustLib],
     [/ateng_solid_desktop\b/g, id.desktopRustLib.replace(/_lib$/, '')],
@@ -609,6 +645,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
     [/\bAtengSolidDesktop\b/g, `${id.classPrefix}Desktop`],
     [/\bsolid_app\b/g, id.appStoragePrefix],
     [/(?<![-a-zA-Z0-9_])solid[-_]desktop(?![a-zA-Z0-9_])/g, id.desktopUrlScheme],
+    [/(?<![-.a-zA-Z0-9_])solid[-_]portal(?![a-zA-Z0-9_])/g, id.portalStoragePrefix],
     [/io\.github\.atengk\.solid/g, id.javaPackage],
     [/ateng\.solid/g, id.configPrefix],
     [/foundation-first-gate\.md/g, 'extension-guide.md'],
@@ -709,6 +746,7 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
       id.keepMp ? mpDir : null,
       id.keepApp ? appDir : null,
       id.keepDesktop ? desktopDir : null,
+      id.keepPortalWeb ? portalWebDir : null,
     ].filter(Boolean);
 
     for (const subDir of retainedSubDirs) {
@@ -748,5 +786,8 @@ export function customizeRootAndTopology(context, id, ops, _warnings) {
   }
   if (id.keepDesktop && desktopDir && fs.existsSync(desktopDir)) {
     ops.renameDir(desktopDir, path.join(rootDir, id.desktopRepoName));
+  }
+  if (id.keepPortalWeb && portalWebDir && fs.existsSync(portalWebDir)) {
+    ops.renameDir(portalWebDir, path.join(rootDir, id.portalWebRepoName));
   }
 }

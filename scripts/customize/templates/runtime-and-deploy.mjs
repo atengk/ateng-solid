@@ -44,6 +44,8 @@ function buildActiveSuiteList(id) {
   if (hasExt('desktop')) suites.push('ext-desktop');
   if (hasExt('workspace')) suites.push('ext-workspace');
   if (id.keepDesktop) suites.push('desktop');
+  if (hasExt('portal')) suites.push('ext-portal');
+  if (id.keepPortalWeb && hasExt('portal')) suites.push('portal');
   return suites;
 }
 
@@ -58,6 +60,7 @@ function renderHelpText(id, flags) {
   if (id.keepMp) targets.push('mp');
   if (id.keepApp) targets.push('app');
   if (id.keepDesktop) targets.push('desktop');
+  if (id.keepPortalWeb) targets.push('portal-web');
   const targetUsage = targets.join('|');
 
   const subcmds = [
@@ -95,6 +98,9 @@ function renderHelpText(id, flags) {
   if (id.keepDesktop) {
     aliases.push(`  desktop           ${id.desktopRepoName} 跨平台桌面工作台（别名: tauri，默认 Vite 端口 28003；--native 前台启动 Tauri 原生窗口）`);
   }
+  if (id.keepPortalWeb) {
+    aliases.push(`  portal-web        ${id.portalWebRepoName} 对外企业官网门户（别名: portal，默认 SSR 端口 28004）`);
+  }
 
   const opts = [];
   if (id.serverMode === 'both') {
@@ -115,6 +121,7 @@ function renderHelpText(id, flags) {
     if (id.keepAdminWebVben) portNotes.push('28001');
     if (id.keepMp) portNotes.push('28002');
     if (id.keepDesktop) portNotes.push('28003');
+    if (id.keepPortalWeb) portNotes.push('28004');
     const defaultPortNote = portNotes.join(' / ');
     opts.push(`      --web-port <port>       指定前端端口（默认读取对应前端 .env* 中 VITE_PORT 或 ${defaultPortNote}）`);
   }
@@ -483,6 +490,18 @@ stop_process_tree() {
   [[ -n "$msys_pid" ]] && kill -KILL "$msys_pid" 2>/dev/null || true
   [[ -n "$port_pid" && "$port_pid" != "$msys_pid" ]] && kill -KILL "$port_pid" 2>/dev/null || true
   sleep 1
+}
+
+is_http_healthz_ok() {
+  local port="$1"
+  local url="http://127.0.0.1:\${port}/healthz"
+  if command -v curl >/dev/null 2>&1; then
+    local http_code=""
+    http_code="$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' "$url" 2>/dev/null || true)"
+    [[ "$http_code" == "200" ]]
+    return $?
+  fi
+  node -e 'fetch(process.argv[1],{signal:AbortSignal.timeout(2000)}).then((r)=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1));' "$url" >/dev/null 2>&1
 }`;
 }
 
@@ -612,9 +631,15 @@ ${invokeArgsBlock}
 
 function renderWebRuntimeSection(id, flags) {
   const { vbenTarget, primaryWebTarget } = flags;
-  const fallbackTarget = primaryWebTarget || (id.keepDesktop ? 'desktop' : 'admin-web');
+  const fallbackTarget = primaryWebTarget || (id.keepDesktop ? 'desktop' : id.keepPortalWeb ? 'portal-web' : 'admin-web');
 
-  const caseMapping = (adminWebExpr, vbenExpr, mpExpr = '$MP_DIR', desktopExpr = '$DESKTOP_DIR') => {
+  const caseMapping = (
+    adminWebExpr,
+    vbenExpr,
+    mpExpr = '$MP_DIR',
+    desktopExpr = '$DESKTOP_DIR',
+    portalWebExpr = '$PORTAL_WEB_DIR',
+  ) => {
     const branches = [];
     if (id.keepAdminWeb) {
       branches.push(`    admin-web) printf '%s' "${adminWebExpr}" ;;`);
@@ -628,13 +653,18 @@ function renderWebRuntimeSection(id, flags) {
     if (id.keepDesktop) {
       branches.push(`    desktop) printf '%s' "${desktopExpr}" ;;`);
     }
+    if (id.keepPortalWeb) {
+      branches.push(`    portal-web) printf '%s' "${portalWebExpr}" ;;`);
+    }
     const defaultExpr = id.keepAdminWeb
       ? adminWebExpr
       : id.keepAdminWebVben
         ? vbenExpr
         : id.keepMp
           ? mpExpr
-          : desktopExpr;
+          : id.keepPortalWeb
+            ? portalWebExpr
+            : desktopExpr;
     if (branches.length === 1) {
       return `  printf '%s' "${defaultExpr}"`;
     }
@@ -687,49 +717,84 @@ function renderWebRuntimeSection(id, flags) {
       fi
       ;;`);
   }
+  if (id.keepPortalWeb) {
+    devArgsClauses.push(`    portal-web)
+      local portal_host="\${PORTAL_HOST:-}"
+      if [[ -z "$portal_host" ]]; then
+        portal_host="$(read_env_key_from_file "$PORTAL_WEB_DIR/.env.local" "HOST")"
+      fi
+      portal_host="\${portal_host:-127.0.0.1}"
+      local portal_upstream="\${API_UPSTREAM:-$(resolve_web_proxy_target "portal-web")}"
+      cmd_args=("env" "HOST=\${portal_host}" "PORT=\${web_port}" "API_UPSTREAM=\${portal_upstream}")
+      if [[ -n "\${PORTAL_CACHE_TTL_MS:-}" ]]; then
+        cmd_args+=("PORTAL_CACHE_TTL_MS=\${PORTAL_CACHE_TTL_MS}")
+      fi
+      if [[ "$run_mode" == "preview" ]]; then
+        cmd_args+=("pnpm" "run" "preview")
+      else
+        cmd_args+=("pnpm" "run" "dev")
+      fi
+      ;;`);
+  }
   const devArgsBlock = `  case "$variant" in\n${devArgsClauses.join('\n')}\n  esac`;
 
   const proxyFn =
-    id.keepServer || id.keepDesktop
+    id.keepServer || id.keepDesktop || id.keepPortalWeb
       ? `
 resolve_web_proxy_target() {
   local variant="\${1:-${fallbackTarget}}"
   local env_dir target=""
   env_dir="$(web_env_dir_for "$variant")"
-  target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
+  ${
+    id.keepPortalWeb
+      ? `if [[ "$variant" == "portal-web" ]]; then
+    target="$(read_env_key_from_file "$env_dir/.env.local" "API_UPSTREAM")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.local" "PORTAL_API_UPSTREAM")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.development" "API_UPSTREAM")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.development" "PORTAL_API_UPSTREAM")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PROXY_TARGET")"
+  else
+    target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
+    if [[ -z "$target" ]]; then
+      target="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PROXY_TARGET")"
+    fi
+  fi`
+      : `target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
   if [[ -z "$target" ]]; then
     target="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PROXY_TARGET")"
-  fi
+  fi`
+  }
   printf '%s' "\${target:-http://127.0.0.1:28100}"
 }`
       : '';
 
   return `web_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR', '$ADMIN_WEB_VBEN_DIR', '$MP_DIR', '$DESKTOP_DIR')}
+${caseMapping('$ADMIN_WEB_DIR', '$ADMIN_WEB_VBEN_DIR', '$MP_DIR', '$DESKTOP_DIR', '$PORTAL_WEB_DIR')}
 }
 
 web_repo_name_for() {
-${caseMapping(id.adminWebRepoName, id.adminWebVbenRepoName, id.mpRepoName, id.desktopRepoName)}
+${caseMapping(id.adminWebRepoName, id.adminWebVbenRepoName, id.mpRepoName, id.desktopRepoName, id.portalWebRepoName)}
 }
 
 web_env_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}`, '$MP_DIR', '$DESKTOP_DIR')}
+${caseMapping('$ADMIN_WEB_DIR', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}`, '$MP_DIR', '$DESKTOP_DIR', '$PORTAL_WEB_DIR')}
 }
 
 web_dist_dir_for() {
-${caseMapping('$ADMIN_WEB_DIR/dist', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}/dist`, '$MP_DIR/dist/build/h5', '$DESKTOP_DIR/dist')}
+${caseMapping('$ADMIN_WEB_DIR/dist', `$ADMIN_WEB_VBEN_DIR/${id.vbenAppDir}/dist`, '$MP_DIR/dist/build/h5', '$DESKTOP_DIR/dist', '$PORTAL_WEB_DIR/build')}
 }
 
 web_default_port_for() {
-${caseMapping('28000', '28001', '28002', '28003')}
+${caseMapping('28000', '28001', '28002', '28003', '28004')}
 }
 
 web_state_key_for() {
-${caseMapping('admin-web', vbenTarget, 'mp', 'desktop')}
+${caseMapping('admin-web', vbenTarget, 'mp', 'desktop', 'portal-web')}
 }
 
 resolve_web_port() {
-  local variant="\${1:-${flags.primaryWebTarget}}"
+  local variant="\${1:-${fallbackTarget}}"
   if [[ -n "$OPT_WEB_PORT" ]]; then
     printf '%s' "$OPT_WEB_PORT"
     return 0
@@ -741,10 +806,24 @@ resolve_web_port() {
   local env_dir default_port p=""
   env_dir="$(web_env_dir_for "$variant")"
   default_port="$(web_default_port_for "$variant")"
-  p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
+  ${
+    id.keepPortalWeb
+      ? `if [[ "$variant" == "portal-web" ]]; then
+    p="$(read_env_key_from_file "$env_dir/.env.local" "PORT")"
+    [[ -z "$p" ]] && p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
+    [[ -z "$p" ]] && p="$(read_env_key_from_file "$env_dir/.env.development" "PORT")"
+    [[ -z "$p" ]] && p="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PORT")"
+  else
+    p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
+    if [[ -z "$p" ]]; then
+      p="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PORT")"
+    fi
+  fi`
+      : `p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
   if [[ -z "$p" ]]; then
     p="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PORT")"
-  fi
+  fi`
+  }
   printf '%s' "\${p:-$default_port}"
 }
 ${proxyFn}
@@ -957,9 +1036,16 @@ web_start() {
 
   if [[ "$OPT_BUILD" == "true" ]]; then
     web_build "$variant"
-  elif [[ "$run_mode" == "preview" && ! -d "$dist_dir" ]]; then
-    log_info "preview 模式未检测到 dist 目录，自动执行前端构建..."
-    web_build "$variant"
+  elif [[ "$run_mode" == "preview" ]]; then
+    if [[ "$variant" == "portal-web" ]]; then
+      if [[ ! -d "$dist_dir" || ! -f "$dist_dir/server-entry.mjs" ]]; then
+        log_info "preview 模式未检测到 build/server-entry.mjs，自动执行门户端构建..."
+        web_build "$variant"
+      fi
+    elif [[ ! -d "$dist_dir" ]]; then
+      log_info "preview 模式未检测到 dist 目录，自动执行前端构建..."
+      web_build "$variant"
+    fi
   fi
 
   mkdir -p "$LOG_DIR" "$PID_DIR"
@@ -995,11 +1081,15 @@ ${devArgsBlock}
 
   write_web_state "$variant" "$spawned_pid" "$winpid" "" "$web_port" "$run_mode"
 
-  local timeout="\${OPT_START_TIMEOUT:-30}" elapsed=0 ready=false
+  local default_timeout=30
+  [[ "$variant" == "portal-web" ]] && default_timeout=45
+  local timeout="\${OPT_START_TIMEOUT:-$default_timeout}" elapsed=0 ready=false
   while [[ "$elapsed" -lt "$timeout" ]]; do
     if is_port_listening "$web_port"; then
-      ready=true
-      break
+      if [[ "$variant" != "portal-web" ]] || is_http_healthz_ok "$web_port"; then
+        ready=true
+        break
+      fi
     fi
     if ! is_pid_alive "$spawned_pid" "$winpid"; then
       log_err "前端进程启动过程中异常退出，最后 30 行日志 ($log_file)："
@@ -1309,9 +1399,45 @@ run_playwright_slice() {
   log_info "开始执行 e2e ($label | mode=$OPT_MODE | target=$E2E_WEB_TARGET | api=$E2E_API_BASE_URL)..."
   pnpm --dir "$e2e_dir" exec playwright test "\${pw_args[@]}"
 }
+${
+  id.keepPortalWeb
+    ? `
+print_portal_test_guidance() {
+  log_err "test 子命令不支持直接指定 portal-web，请按需执行门户离线门禁或全栈黑盒验收套件"
+  printf "  - 子仓离线四合一门禁: bash ${flags.scriptCmd} build portal-web --with-tests\\n" >&2
+  printf "  - 后端与双管理端门户治理验收: bash ${flags.scriptCmd} test all --suite ext-portal\\n" >&2
+  printf "  - 全栈真 SSR/SEO 与联动验收: bash ${flags.scriptCmd} test all --suite portal\\n" >&2
+  exit 1
+}
 
+ensure_test_portal_web_running() {
+  local portal_web_port="$1"
+  [[ "$OPT_TEST_ALLOW_REMOTE" == "true" ]] && return 0
+  if ! is_port_listening "$portal_web_port"; then
+    local run_mode="\${E2E_PORTAL_RUN_MODE:-preview}"
+    local prev_preview="$OPT_PREVIEW"
+    if [[ "$run_mode" == "dev" ]]; then
+      OPT_PREVIEW=false
+    elif [[ "$run_mode" == "preview" ]]; then
+      OPT_PREVIEW=true
+    else
+      log_err "不支持的 E2E_PORTAL_RUN_MODE 值: $run_mode（仅支持 preview 或 dev）"
+      exit 1
+    fi
+    export PORTAL_CACHE_TTL_MS="\${PORTAL_CACHE_TTL_MS:-0}"
+    export API_UPSTREAM="\${API_UPSTREAM:-\${E2E_API_BASE_URL:-http://127.0.0.1:28100}}"
+    register_test_cleanup_trap
+    TEST_STARTED_WEB_TARGETS+=("portal-web")
+    log_info "portal-web 端口 $portal_web_port 未运行，按需以 \${run_mode} 模式临时启动..."
+    web_start "portal-web"
+    OPT_PREVIEW="$prev_preview"
+  fi
+}
+`
+    : ''
+}
 cmd_test() {
-  ${id.keepApp ? 'if [[ "$TARGET" == "app" ]]; then app_reject_lifecycle "test"; fi\n  ' : ''}${id.keepDesktop ? 'if [[ "$TARGET" == "desktop" ]]; then print_desktop_test_guidance; fi\n  ' : ''}if [[ "$TARGET" == "server" ]]; then
+  ${id.keepApp ? 'if [[ "$TARGET" == "app" ]]; then app_reject_lifecycle "test"; fi\n  ' : ''}${id.keepDesktop ? 'if [[ "$TARGET" == "desktop" ]]; then print_desktop_test_guidance; fi\n  ' : ''}${id.keepPortalWeb ? 'if [[ "$TARGET" == "portal-web" ]]; then print_portal_test_guidance; fi\n  ' : ''}if [[ "$TARGET" == "server" ]]; then
     log_err "test 子命令需要面向前端结合测试"
     exit 1
   fi
@@ -1342,6 +1468,7 @@ cmd_test() {
   ${id.keepAdminWeb ? `export E2E_ADMIN_WEB_URL="\${E2E_ADMIN_WEB_URL:-http://localhost:$(resolve_web_port "admin-web")}"` : ''}
   ${id.keepAdminWebVben ? `export E2E_VBEN_WEB_URL="\${E2E_VBEN_WEB_URL:-http://localhost:$(resolve_web_port "${flags.vbenTarget}")}"` : ''}
   ${id.keepMp ? `export E2E_MP_WEB_URL="\${E2E_MP_WEB_URL:-http://localhost:$(resolve_web_port "mp")}"` : ''}
+  ${id.keepPortalWeb ? `export E2E_PORTAL_WEB_URL="\${E2E_PORTAL_WEB_URL:-http://127.0.0.1:$(resolve_web_port "portal-web")}"` : ''}
   export E2E_API_BASE_URL="\${E2E_API_BASE_URL:-http://127.0.0.1:\${srv_port}}"
   ${id.keepCloud ? `export E2E_CLOUD_AUTH_URL="\${E2E_CLOUD_AUTH_URL:-http://127.0.0.1:\${${ep}_AUTH_PORT:-28101}}"\n  export E2E_CLOUD_SYSTEM_URL="\${E2E_CLOUD_SYSTEM_URL:-http://127.0.0.1:\${${ep}_SYSTEM_PORT:-28102}}"` : ''}
   export E2E_ALLOW_REMOTE="$OPT_TEST_ALLOW_REMOTE"
@@ -1363,6 +1490,7 @@ cmd_test() {
         fi
       fi
     done
+    ${id.keepPortalWeb ? 'if [[ "$OPT_TEST_SUITE" == "portal" ]]; then ensure_test_portal_web_running "$(resolve_web_port "portal-web")"; fi' : ''}
   fi
 
   local initial_desired_tenant="" initial_desired_captcha=""
@@ -1667,10 +1795,18 @@ export function renderWorkspaceRuntimeSh(id) {
   const ep = id.envPrefix;
   const scriptCmd = isFull ? `scripts/${id.artifactPrefix}.sh` : 'scripts/solid.sh';
   const hasAnyAdminWeb = id.keepAdminWeb || id.keepAdminWebVben;
-  const hasAnyWeb = hasAnyAdminWeb || id.keepMp;
+  const hasAnyWeb = hasAnyAdminWeb || id.keepMp || id.keepPortalWeb;
   const hasAnyWebRuntime = hasAnyWeb || id.keepDesktop;
   const vbenTarget = isFull && !id.keepAdminWeb ? 'admin-web' : 'admin-web-vben';
-  const primaryWebTarget = id.keepAdminWeb ? 'admin-web' : id.keepAdminWebVben ? vbenTarget : id.keepMp ? 'mp' : '';
+  const primaryWebTarget = id.keepAdminWeb
+    ? 'admin-web'
+    : id.keepAdminWebVben
+      ? vbenTarget
+      : id.keepMp
+        ? 'mp'
+        : id.keepPortalWeb
+          ? 'portal-web'
+          : '';
   const hasE2e = Boolean(id.keepE2e && id.keepServer && hasAnyAdminWeb);
 
   const flags = {
@@ -1694,6 +1830,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepMp) pathVars.push(`MP_DIR="$ROOT_DIR/${id.mpRepoName}"`);
   if (id.keepApp) pathVars.push(`APP_DIR="$ROOT_DIR/${id.appRepoName}"`);
   if (id.keepDesktop) pathVars.push(`DESKTOP_DIR="$ROOT_DIR/${id.desktopRepoName}"`);
+  if (id.keepPortalWeb) pathVars.push(`PORTAL_WEB_DIR="$ROOT_DIR/${id.portalWebRepoName}"`);
 
   const optModeInit =
     id.serverMode === 'cloud'
@@ -1707,6 +1844,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepAdminWeb) webCaseList.push('admin-web');
   if (id.keepAdminWebVben) webCaseList.push(vbenTarget);
   if (id.keepMp) webCaseList.push('mp');
+  if (id.keepPortalWeb) webCaseList.push('portal-web');
   const webCasesPattern = webCaseList.join('|');
   const webArgCasesList = [...webCaseList, ...(id.keepDesktop ? ['desktop'] : [])];
   const webArgCasesExpr = webArgCasesList.map(t => `"$TARGET" == "${t}"`).join(' || ');
@@ -1728,6 +1866,9 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepDesktop) {
     normalizeBranches.push("    desktop|tauri) printf 'desktop' ;;");
   }
+  if (id.keepPortalWeb) {
+    normalizeBranches.push("    portal-web|portal) printf 'portal-web' ;;");
+  }
 
   const targetAcceptTokens = ['all'];
   if (id.keepServer) targetAcceptTokens.push('server', 'srv', 'backend');
@@ -1735,6 +1876,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepMp) targetAcceptTokens.push('mp', 'mini-program');
   if (id.keepApp) targetAcceptTokens.push('app', 'flutter', 'native-app');
   if (id.keepDesktop) targetAcceptTokens.push('desktop', 'tauri');
+  if (id.keepPortalWeb) targetAcceptTokens.push('portal-web', 'portal');
 
   const logEntriesBuilder = [];
   if (id.keepServer) {
@@ -1785,6 +1927,11 @@ export function renderWorkspaceRuntimeSh(id) {
     available_tags+=("desktop"); available_files+=("$LOG_DIR/desktop.log"); available_colors+=("\${C_GREEN}")
   fi`);
   }
+  if (id.keepPortalWeb) {
+    logEntriesBuilder.push(`  if [[ -f "$LOG_DIR/portal-web.log" ]]; then
+    available_tags+=("portal-web"); available_files+=("$LOG_DIR/portal-web.log"); available_colors+=("\${C_GREEN}")
+  fi`);
+  }
 
   const startAllBody = [];
   if (id.keepServer && hasAnyWeb) {
@@ -1814,6 +1961,9 @@ export function renderWorkspaceRuntimeSh(id) {
   }
   if (id.keepDesktop) {
     stopAllBody.push('      [[ -f "$PID_DIR/desktop.pid" ]] && desktop_stop || true');
+  }
+  if (id.keepPortalWeb) {
+    stopAllBody.push('      { [[ -d "$PORTAL_WEB_DIR" ]] || [[ -f "$PID_DIR/portal-web.pid" ]]; } && web_stop "portal-web" || true');
   }
   if (id.keepServer) stopAllBody.push('      [[ -f "$(active_server_script)" ]] && invoke_server stop || true');
 
@@ -1856,6 +2006,13 @@ export function renderWorkspaceRuntimeSh(id) {
         desktop_status
       fi`);
   }
+  if (id.keepPortalWeb) {
+    statusAllBody.push(`      if [[ -d "$PORTAL_WEB_DIR" ]]; then
+        web_status "portal-web"
+      else
+        log_warn "${id.portalWebRepoName} 尚未就绪"
+      fi`);
+  }
 
   const buildAllBody = [];
   if (id.keepServer) buildAllBody.push('      invoke_server build');
@@ -1869,6 +2026,7 @@ export function renderWorkspaceRuntimeSh(id) {
   if (id.keepMp) checkAllBody.push('      web_check "mp" || check_ok=false');
   if (id.keepApp) checkAllBody.push('      if [[ -d "$APP_DIR" ]]; then app_check "true" || true; fi');
   if (id.keepDesktop) checkAllBody.push('      if [[ -d "$DESKTOP_DIR" ]]; then desktop_check "true" || check_ok=false; fi');
+  if (id.keepPortalWeb) checkAllBody.push('      web_check "portal-web" || check_ok=false');
   checkAllBody.push('      [[ "$check_ok" == "true" ]] || exit 1');
 
   const proxyWarningHelper =
@@ -2536,6 +2694,98 @@ function renderComposeWebService(entry, dependsOnService, upstreamDefaultExpr) {
 }
 
 /**
+ * 生成根 Compose `portal-web` 服务定义：
+ * - 当同时保留任意管理端（`keepAdminWeb || keepAdminWebVben`）时绑定 `profiles: ["portal"]` 按需启停；
+ * - 当仅保留后端与门户（无管理端）时自动去掉 `profiles`，使 `./deploy.sh start` 一步拉起全栈。
+ *
+ * @param {object} id 派生标识对象
+ * @param {string} dependsOnService 依赖的后端服务名（`server` 或 `gateway`）
+ * @param {string} upstreamDefaultExpr 后端上游环境变量默认表达式
+ * @returns {string} Compose `portal-web` 服务块
+ */
+function renderComposePortalWebService(id, dependsOnService, upstreamDefaultExpr) {
+  const isFull = id.mode === 'full';
+  const imageNs = isFull ? id.acrNamespace : 'atengk';
+  const portalUsesProfile = Boolean(id.keepAdminWeb || id.keepAdminWebVben);
+  const profileLine = portalUsesProfile ? '    profiles: ["portal"]\n' : '';
+  return `  portal-web:
+    image: \${PORTAL_WEB_IMAGE:-\${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/\${IMAGE_NAMESPACE:-${imageNs}}/${id.portalWebRepoName}:\${PORTAL_WEB_TAG:-latest}}
+    container_name: ${id.portalWebRepoName}
+${profileLine}    init: true
+    ports:
+      - "\${BIND_HOST:-0.0.0.0}:\${PORTAL_WEB_PORT:-28004}:8080"
+    environment:
+      TZ: \${TZ:-Asia/Shanghai}
+      NODE_ENV: production
+      PORT: "8080"
+      HOST: "0.0.0.0"
+      HOSTNAME: "0.0.0.0"
+      NODE_OPTIONS: \${PORTAL_NODE_OPTS:---max-old-space-size=256}
+      API_UPSTREAM: ${upstreamDefaultExpr}
+      PORTAL_TRUST_PROXY: \${PORTAL_TRUST_PROXY:-loopback}
+      PORTAL_CACHE_TTL_MS: \${PORTAL_CACHE_TTL_MS:-30000}
+      PORTAL_CACHE_MAX_ENTRIES: \${PORTAL_CACHE_MAX_ENTRIES:-1000}
+      PORTAL_UPSTREAM_TIMEOUT_MS: \${PORTAL_UPSTREAM_TIMEOUT_MS:-5000}
+      PORTAL_I18N_TIMEOUT_MS: \${PORTAL_I18N_TIMEOUT_MS:-1500}
+      PORTAL_PUBLIC_ORIGIN: \${PORTAL_PUBLIC_ORIGIN:-}
+    depends_on:
+      ${dependsOnService}:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped`;
+}
+
+/**
+ * 按需生成透传至单体 `server` 与 Cloud `system` 容器的 `EXT:PORTAL_COMPOSE` 环境变量围栏行（full 模式下未选 `portal` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposePortalEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepPortal = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('portal'));
+  if (!keepPortal) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:PORTAL_COMPOSE:START ===
+      ${ep}_EXT_PORTAL_ENABLED: \${${ep}_EXT_PORTAL_ENABLED:-false}
+      ${ep}_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK: \${${ep}_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-false}
+      ${ep}_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS: \${${ep}_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-false}
+      ${ep}_EXT_PORTAL_PUBLIC_BASE_URL: \${${ep}_EXT_PORTAL_PUBLIC_BASE_URL:-}
+      ${ep}_EXT_PORTAL_LEAD_ENABLED: \${${ep}_EXT_PORTAL_LEAD_ENABLED:-true}
+      ${ep}_EXT_PORTAL_LEAD_CAPTCHA_ENABLED: \${${ep}_EXT_PORTAL_LEAD_CAPTCHA_ENABLED:-true}
+      # === EXT:PORTAL_COMPOSE:END ===`;
+}
+
+/**
+ * 按需生成透传至 Cloud `gateway` 容器的 `EXT:PORTAL_COMPOSE` 限流环境变量围栏行（full 模式下未选 `portal` 时返回空串）。
+ *
+ * @param {object} id 派生标识对象
+ * @returns {string} 前置换行的环境变量块
+ */
+function renderComposePortalGatewayEnvLines(id) {
+  const isFull = id.mode === 'full';
+  const keepPortal = !isFull || (Array.isArray(id.selectedExtensions) && id.selectedExtensions.includes('portal'));
+  if (!keepPortal) {
+    return '';
+  }
+  const ep = id.envPrefix;
+  return `
+      # === EXT:PORTAL_COMPOSE:START ===
+      ${ep}_EXT_PORTAL_PUBLIC_GW_REPLENISH: \${${ep}_EXT_PORTAL_PUBLIC_GW_REPLENISH:-60}
+      ${ep}_EXT_PORTAL_PUBLIC_GW_BURST: \${${ep}_EXT_PORTAL_PUBLIC_GW_BURST:-120}
+      ${ep}_EXT_PORTAL_LEAD_GW_REPLENISH: \${${ep}_EXT_PORTAL_LEAD_GW_REPLENISH:-5}
+      ${ep}_EXT_PORTAL_LEAD_GW_BURST: \${${ep}_EXT_PORTAL_LEAD_GW_BURST:-15}
+      # === EXT:PORTAL_COMPOSE:END ===`;
+}
+
+/**
  * 按需生成绑定 `document-convert` profile 且关闭 Chromium 路由的加固 Gotenberg 内网服务围栏块。
  *
  * @param {object} id 派生标识对象
@@ -2738,12 +2988,22 @@ export function renderRootComposeYaml(id) {
   const ep = id.envPrefix;
   const imageNs = isFull ? id.acrNamespace : 'atengk';
   const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
-  const webServices = getDeployFrontendEntries(id)
-    .map(entry => renderComposeWebService(entry, 'server', '${API_UPSTREAM:-http://server:28100}'))
-    .join('\n\n');
+  const webServiceBlocks = getDeployFrontendEntries(id).map(entry =>
+    renderComposeWebService(entry, 'server', '${API_UPSTREAM:-http://server:28100}'),
+  );
+  if (id.keepPortalWeb) {
+    webServiceBlocks.push(renderComposePortalWebService(id, 'server', '${API_UPSTREAM:-http://server:28100}'));
+  }
+  const webServices = webServiceBlocks.join('\n\n');
+  const webDesc =
+    id.keepAdminWeb || id.keepAdminWebVben
+      ? id.keepPortalWeb
+        ? '已选管理端 + 按需门户 portal-web'
+        : '已选管理端'
+      : '对外企业官网门户 portal-web';
 
   return `# ==============================================================================
-# ${slugTitle} 全栈聚合 Docker Compose 编排（单体后端 + 已选管理端）
+# ${slugTitle} 全栈聚合 Docker Compose 编排（单体后端 + ${webDesc}）
 # 启动命令：docker compose up -d 或 bash deploy.sh start / bash deploy.sh update
 # ==============================================================================
 services:
@@ -2764,7 +3024,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${SERVER_JAVA_OPTS:--Xms256m -Xmx512m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SERVER_PORT: "28100"
-      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}
+      ${ep}_MANAGEMENT_PORT: "29100"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}${renderComposePortalEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -2791,12 +3051,22 @@ export function renderRootComposeCloudYaml(id) {
   const imageNs = isFull ? id.acrNamespace : 'atengk';
   const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
   const updateCmd = id.serverMode === 'cloud' ? 'bash deploy.sh start' : 'bash deploy.sh switch cloud';
-  const webServices = getDeployFrontendEntries(id)
-    .map(entry => renderComposeWebService(entry, 'gateway', '${CLOUD_API_UPSTREAM:-http://gateway:28100}'))
-    .join('\n\n');
+  const webServiceBlocks = getDeployFrontendEntries(id).map(entry =>
+    renderComposeWebService(entry, 'gateway', '${CLOUD_API_UPSTREAM:-http://gateway:28100}'),
+  );
+  if (id.keepPortalWeb) {
+    webServiceBlocks.push(renderComposePortalWebService(id, 'gateway', '${CLOUD_API_UPSTREAM:-http://gateway:28100}'));
+  }
+  const webServices = webServiceBlocks.join('\n\n');
+  const webDesc =
+    id.keepAdminWeb || id.keepAdminWebVben
+      ? id.keepPortalWeb
+        ? '已选管理端 + 按需门户 portal-web'
+        : '已选管理端'
+      : '对外企业官网门户 portal-web';
 
   return `# ==============================================================================
-# ${slugTitle} 全栈聚合 Docker Compose 编排（Cloud 微服务三壳 + 已选管理端）
+# ${slugTitle} 全栈聚合 Docker Compose 编排（Cloud 微服务三壳 + ${webDesc}）
 # 启动命令：docker compose -f compose.cloud.yaml up -d 或 ${updateCmd}
 # ==============================================================================
 services:
@@ -2819,7 +3089,7 @@ services:
       JAVA_TOOL_OPTIONS: \${CLOUD_SYSTEM_JAVA_OPTS:--Xms192m -Xmx384m -XX:+ExitOnOutOfMemoryError}
       ${ep}_SYSTEM_PORT: "28102"
       ${ep}_DUBBO_PORT: "30102"
-      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}
+      ${ep}_SYSTEM_MANAGEMENT_PORT: "29102"${renderComposeI18nEnvLines(id)}${renderComposeAiEnvLines(id)}${renderComposeMemberEnvLines(id)}${renderComposeMallEnvLines(id)}${renderComposeDesktopEnvLines(id)}${renderComposeWorkspaceEnvLines(id)}${renderComposePortalEnvLines(id)}
     logging:
       driver: "json-file"
       options:
@@ -2872,7 +3142,7 @@ services:
       SPRING_PROFILES_ACTIVE: \${SPRING_PROFILES_ACTIVE:-prod}
       JAVA_TOOL_OPTIONS: \${CLOUD_GATEWAY_JAVA_OPTS:--Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError}
       ${ep}_GATEWAY_PORT: "28100"
-      ${ep}_GATEWAY_MANAGEMENT_PORT: "29100"${renderComposeFileGatewayEnvLines(id)}${renderComposeDesktopGatewayEnvLines(id)}
+      ${ep}_GATEWAY_MANAGEMENT_PORT: "29100"${renderComposeFileGatewayEnvLines(id)}${renderComposeDesktopGatewayEnvLines(id)}${renderComposePortalGatewayEnvLines(id)}
     depends_on:
       system:
         condition: service_healthy
@@ -2948,9 +3218,23 @@ export function renderRootDeployEnvExample(id) {
   const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
   const defaultDeployMode = id.serverMode === 'cloud' ? 'cloud' : 'monolith';
   const webEntries = getDeployFrontendEntries(id);
+  const hasAnyAdminWeb = id.keepAdminWeb || id.keepAdminWebVben;
+  const portalUsesProfile = Boolean(id.keepPortalWeb && hasAnyAdminWeb);
 
-  const webTags = webEntries.map(e => `${e.tagVar}=latest`).join('\n');
-  const webPorts = webEntries.map(e => `${e.portVar}=${e.defaultPort}`).join('\n');
+  const webTagLines = webEntries.map(e => `${e.tagVar}=latest`);
+  if (id.keepPortalWeb) webTagLines.push('PORTAL_WEB_TAG=latest');
+  const webTags = webTagLines.join('\n');
+
+  const webPortLines = webEntries.map(e => `${e.portVar}=${e.defaultPort}`);
+  if (id.keepPortalWeb) webPortLines.push('PORTAL_WEB_PORT=28004');
+  const webPorts = webPortLines.join('\n');
+
+  const portalProfileComment = portalUsesProfile
+    ? `\n# 按需启用对外企业官网门户服务（须与下方 ${ep}_EXT_PORTAL_ENABLED=true 配对开启，多 Profile 以逗号分隔）\n# COMPOSE_PROFILES=portal`
+    : '';
+  const portalRuntimeEnvBlock = id.keepPortalWeb
+    ? `\n\n# 门户 SSR 容器运行期参数${portalUsesProfile ? '（启用 COMPOSE_PROFILES=portal 时生效）' : ''}\nPORTAL_NODE_OPTS=--max-old-space-size=256\n# 门户入口反代信任策略（默认 loopback；前置外层 HTTPS Nginx 转发时设为外层反代跳数 1 或 CIDR 列表）\nPORTAL_TRUST_PROXY=loopback\nPORTAL_CACHE_TTL_MS=30000\nPORTAL_CACHE_MAX_ENTRIES=1000\nPORTAL_UPSTREAM_TIMEOUT_MS=5000\nPORTAL_I18N_TIMEOUT_MS=1500\n# 可选静态兜底公网基址（仅后端站点未绑定 primaryDomain 时作静态兜底，严禁反射 Host，默认留空）\nPORTAL_PUBLIC_ORIGIN=${id.portalPublicOrigin || ''}`
+    : '';
 
   const serverPorts = [];
   if (id.keepMonolith) serverPorts.push(`${ep}_SERVER_PORT=28100`);
@@ -2990,7 +3274,7 @@ ${ep}_GATEWAY_TRUSTED_PROXY_COUNT=1`
 # ------------------------------------------------------------------------------
 # 1. 部署模式与镜像源配置（默认拉取阿里云 ACR 成都镜像源）
 # ------------------------------------------------------------------------------
-DEPLOY_MODE=${defaultDeployMode}
+DEPLOY_MODE=${defaultDeployMode}${portalProfileComment}
 
 IMAGE_REGISTRY=registry.cn-chengdu.aliyuncs.com
 IMAGE_NAMESPACE=${imageNs}
@@ -3010,7 +3294,7 @@ ${serverPorts.join('\n')}
 # ------------------------------------------------------------------------------
 # 3. JVM 内存参数
 # ------------------------------------------------------------------------------
-${jvmLines.join('\n')}
+${jvmLines.join('\n')}${portalRuntimeEnvBlock}
 
 # ------------------------------------------------------------------------------
 # 4. 数据库与 Flyway 迁移
@@ -3080,8 +3364,10 @@ export function renderRootDeploySh(id) {
   const isFull = id.mode === 'full';
   const slugTitle = isFull ? id.projectSlug : 'ateng-solid';
   const webEntries = getDeployFrontendEntries(id);
-  const webServiceNames = webEntries.map(e => e.serviceName);
-  const webContainerNames = webEntries.map(e => e.repoName);
+  const hasAnyAdminWeb = id.keepAdminWeb || id.keepAdminWebVben;
+  const portalUsesProfile = Boolean(id.keepPortalWeb && hasAnyAdminWeb);
+  const webServiceNames = [...webEntries.map(e => e.serviceName), ...(id.keepPortalWeb ? ['portal-web'] : [])];
+  const webContainerNames = [...webEntries.map(e => e.repoName), ...(id.keepPortalWeb ? [id.portalWebRepoName] : [])];
   const supportsSwitch = id.serverMode === 'both';
   const defaultMode = id.serverMode === 'cloud' ? 'cloud' : 'monolith';
 
@@ -3093,7 +3379,12 @@ export function renderRootDeploySh(id) {
     modeCases.push("    cloud) printf 'compose.cloud.yaml' ;;");
   }
 
-  const targetHelp = ['  all                 当前模式全部服务（后端 + 已选管理端）'];
+  const allTargetDesc = hasAnyAdminWeb
+    ? portalUsesProfile
+      ? '当前模式全部已激活服务（后端 + 已选管理端；启用 COMPOSE_PROFILES=portal 时含门户）'
+      : '当前模式全部服务（后端 + 已选管理端）'
+    : '当前模式全部服务（后端 + 对外企业官网门户）';
+  const targetHelp = [`  all                 ${allTargetDesc}`];
   if (id.serverMode === 'both') {
     targetHelp.push('  backend | server    后端服务（monolith -> server；cloud -> system auth gateway）');
   } else if (id.serverMode === 'cloud') {
@@ -3107,8 +3398,78 @@ export function renderRootDeploySh(id) {
     targetHelp.push(`  gateway             仅 ${id.moduleNames.cloudGateway}（仅 cloud 模式）`);
   }
   for (const name of webServiceNames) {
-    targetHelp.push(`  ${name.padEnd(18)}  仅 ${name} 管理端容器`);
+    if (name === 'portal-web') {
+      targetHelp.push(
+        `  portal-web          仅对外企业官网门户容器${portalUsesProfile ? '（需在 .env 开启 COMPOSE_PROFILES=portal）' : ''}`,
+      );
+    } else {
+      targetHelp.push(`  ${name.padEnd(18)}  仅 ${name} 管理端容器`);
+    }
   }
+
+  const portalProfileGuardBlock = portalUsesProfile
+    ? `
+is_portal_profile_active() {
+  local raw_profiles=""
+  if [[ -n "\${COMPOSE_PROFILES:-}" ]]; then
+    raw_profiles="\${COMPOSE_PROFILES}"
+  fi
+  if [[ -f "\${SCRIPT_DIR}/.env" ]]; then
+    local env_profiles=""
+    env_profiles="$(read_env_value "COMPOSE_PROFILES" "\${SCRIPT_DIR}/.env")"
+    if [[ -n "\${env_profiles}" ]]; then
+      if [[ -n "\${raw_profiles}" ]]; then
+        raw_profiles="\${raw_profiles},\${env_profiles}"
+      else
+        raw_profiles="\${env_profiles}"
+      fi
+    fi
+  fi
+  [[ -n "\${raw_profiles}" ]] || return 1
+
+  local item trimmed
+  local -a profile_items=()
+  IFS=',' read -r -a profile_items <<< "\${raw_profiles}"
+  for item in "\${profile_items[@]}"; do
+    trimmed="$(printf '%s' "\${item}" | sed -E "s/^[[:space:]]+//; s/[[:space:]]+$//; s/^\\"(.*)\\"$/\\1/; s/^'(.*)'$/\\1/")"
+    if [[ "\${trimmed}" == "portal" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+is_portal_container_running() {
+  local cid="" status=""
+  cid="$(docker ps -aq --filter "name=^/${id.portalWebRepoName}$" 2>/dev/null | head -n 1 || true)"
+  [[ -n "\${cid}" ]] || return 1
+  status="$(docker inspect --format '{{.State.Status}}' "\${cid}" 2>/dev/null || true)"
+  [[ "\${status}" == "running" || "\${status}" == "restarting" ]]
+}
+
+enforce_portal_profile_guard() {
+  [[ "\${TARGET}" == "portal-web" ]] || return 0
+  if is_portal_profile_active; then
+    return 0
+  fi
+
+  case "\${ACTION}" in
+    update)
+      if ! is_portal_container_running; then
+        log_info "当前环境未启用 portal Profile (COMPOSE_PROFILES 不含 portal)，已静默跳过 portal-web 更新"
+        exit 0
+      fi
+      log_warn "检测到宿主机存在运行中的 ${id.portalWebRepoName} 容器，但 COMPOSE_PROFILES 未包含 portal；建议在 .env 补齐 COMPOSE_PROFILES=portal"
+      ;;
+    start|restart|pull)
+      log_err "当前环境未启用 portal Profile（COMPOSE_PROFILES 不含 portal），已拦截 \${ACTION} portal-web。"
+      log_err "如需启用门户容器，请在 \${SCRIPT_DIR}/.env 中配置：COMPOSE_PROFILES=portal 与 ${id.envPrefix}_EXT_PORTAL_ENABLED=true（多 Profile 用逗号分隔）。"
+      exit 1
+      ;;
+  esac
+}
+`
+    : '';
 
   const backendCase =
     id.serverMode === 'monolith'
@@ -3511,7 +3872,7 @@ ${cloudShellCase ? cloudShellCase + '\n' : ''}    ${webServiceNames.join('|')})
       ;;
   esac
 }
-
+${portalProfileGuardBlock}
 if [[ $# -eq 0 ]]; then
   show_help
   exit 0
@@ -3610,7 +3971,7 @@ if [[ "\${ACTION}" == "down" && "\${TARGET_SET}" == true ]]; then
 fi
 
 resolve_services
-
+${portalUsesProfile ? 'enforce_portal_profile_guard\n' : ''}
 case "\${ACTION}" in
   start)
     log_info "部署目录：\${SCRIPT_DIR} | 模式：\${MODE} (\${COMPOSE_FILE}) | 动作：start | 目标：\${TARGET}"

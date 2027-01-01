@@ -294,6 +294,7 @@ get_repo_adapter_file() {
     ateng-solid-mp) printf '%s\n' "scripts/customize/adapters/mp.mjs" ;;
     ateng-solid-app) printf '%s\n' "scripts/customize/adapters/app.mjs" ;;
     ateng-solid-desktop) printf '%s\n' "scripts/customize/adapters/desktop.mjs" ;;
+    ateng-solid-portal-web) printf '%s\n' "scripts/customize/adapters/portal-web.mjs" ;;
     *) printf '%s\n' "" ;;
   esac
 }
