@@ -447,3 +447,215 @@ export function formatServerLocalDateTime(epochMs: number, offsetMinutes = 480):
   const ss = pad2(shifted.getUTCSeconds());
   return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
 }
+
+// ==================== 6. 裸 HTTP SSR HTML / SEO / JSON-LD 纯函数解析与断言 ====================
+
+/** 提取后的单段 JSON-LD 脚本原始文本与反序列化对象 */
+export interface ParsedJsonLdBlock {
+  readonly raw: string;
+  readonly parsed: Record<string, unknown>;
+}
+
+/** 提取后的 HTML `<link>` 标签属性摘要 */
+export interface ParsedHtmlLinkTag {
+  readonly rel: string;
+  readonly href: string;
+  readonly hreflang?: string;
+}
+
+function parseHtmlTagAttributes(rawAttrs: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  const pattern = /([A-Za-z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+  let match: RegExpExecArray | null = pattern.exec(rawAttrs);
+  while (match !== null) {
+    const key = (match[1] ?? '').toLowerCase();
+    if (key) {
+      attrs[key] = match[2] ?? match[3] ?? '';
+    }
+    match = pattern.exec(rawAttrs);
+  }
+  return attrs;
+}
+
+/**
+ * 提取裸 HTTP SSR HTML 中所有 `<script type="application/ld+json">` 块并强制校验可无损 `JSON.parse` 且不含未转义 `</script`。
+ *
+ * @param html 原始 SSR HTML 字符串
+ * @return 解析后的 JSON-LD 块数组
+ * @throws {Error} 存在未转义闭合脚本片段或非法 JSON 对象时抛出
+ */
+export function extractJsonLdPayloads(html: string): ParsedJsonLdBlock[] {
+  const blocks: ParsedJsonLdBlock[] = [];
+  const pattern = /<script\b([^>]*type=["']application\/ld\+json["'][^>]*)>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null = pattern.exec(html);
+  while (match !== null) {
+    const raw = (match[2] ?? '').trim();
+    if (/<\/script/i.test(raw)) {
+      throw new Error(`JSON-LD 脚本块中存在未转义的 "</script" 注入风险片段: ${raw.slice(0, 160)}`);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      throw new Error(
+        `JSON-LD 无法通过 JSON.parse 解析 (${err instanceof Error ? err.message : String(err)}): ${raw.slice(0, 160)}`,
+      );
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(`JSON-LD 根节点必须为 JSON 对象，实际内容: ${raw.slice(0, 160)}`);
+    }
+    blocks.push({ raw, parsed: parsed as Record<string, unknown> });
+    match = pattern.exec(html);
+  }
+  return blocks;
+}
+
+/**
+ * 提取裸 HTTP SSR HTML 中所有匹配指定 `rel` 的 `<link>` 标签（如 `canonical`、`alternate`）。
+ *
+ * @param html 原始 SSR HTML 字符串
+ * @param rel  目标 `rel` 属性值（不区分大小写）
+ * @return 匹配的 `<link>` 标签摘要列表
+ */
+export function extractLinkTagHrefs(html: string, rel: string): ParsedHtmlLinkTag[] {
+  const targetRel = rel.trim().toLowerCase();
+  const result: ParsedHtmlLinkTag[] = [];
+  const pattern = /<link\b([^>]*)\/?\s*>/gi;
+  let match: RegExpExecArray | null = pattern.exec(html);
+  while (match !== null) {
+    const attrs = parseHtmlTagAttributes(match[1] ?? '');
+    if ((attrs.rel ?? '').toLowerCase() === targetRel && attrs.href) {
+      result.push({
+        rel: attrs.rel ?? targetRel,
+        href: attrs.href,
+        hreflang: attrs.hreflang,
+      });
+    }
+    match = pattern.exec(html);
+  }
+  return result;
+}
+
+/**
+ * 提取裸 HTTP SSR HTML 中的 `<meta property="..." content="...">` 或 `<meta name="..." content="...">` 内容值。
+ *
+ * @param html         原始 SSR HTML 字符串
+ * @param attrName     `property` 或 `name`
+ * @param expectedKey  目标键名（如 `og:title`、`robots`）
+ * @return 命中的 `content` 文本（未命中返回 `null`）
+ */
+export function extractMetaTagContent(
+  html: string,
+  attrName: 'property' | 'name',
+  expectedKey: string,
+): string | null {
+  const target = expectedKey.trim().toLowerCase();
+  const pattern = /<meta\b([^>]*)\/?\s*>/gi;
+  let match: RegExpExecArray | null = pattern.exec(html);
+  while (match !== null) {
+    const attrs = parseHtmlTagAttributes(match[1] ?? '');
+    if ((attrs[attrName] ?? '').toLowerCase() === target && attrs.content !== undefined) {
+      return attrs.content;
+    }
+    match = pattern.exec(html);
+  }
+  return null;
+}
+
+/**
+ * 综合断言裸 HTTP SSR 页面输出完整 `<title>`、`og:title`、权威 `canonical`、`hreflang` 与可解析的安全转义 `JSON-LD`。
+ *
+ * @param html     裸 HTTP 拉取的原始 HTML（不执行客户端 JS）
+ * @param expected 预期 SEO 与安全转义校验项
+ * @throws {Error} 任一 SEO 标签缺失、Canonical 漂移、JSON-LD 缺类型或未转义 `<` 时抛出
+ */
+export function assertPortalSsrMetaAndSeo(
+  html: string,
+  expected: {
+    label: string;
+    expectedCanonical?: string;
+    expectedTitleContains?: string;
+    expectedOgTitleContains?: string;
+    expectedHreflangs?: readonly string[];
+    expectedJsonLdTypes?: readonly string[];
+    requireEscapedAngleBracketInJsonLd?: boolean;
+  },
+): ParsedJsonLdBlock[] {
+  const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const titleText = titleMatch?.[1]?.trim() ?? '';
+  if (!titleText) {
+    throw new Error(`${expected.label} 缺少非空 <title> 标签`);
+  }
+  if (expected.expectedTitleContains && !titleText.includes(expected.expectedTitleContains)) {
+    throw new Error(
+      `${expected.label} <title> 未包含 "${expected.expectedTitleContains}"，实际="${titleText}"`,
+    );
+  }
+
+  if (expected.expectedOgTitleContains) {
+    const ogTitle = extractMetaTagContent(html, 'property', 'og:title') ?? '';
+    if (!ogTitle.includes(expected.expectedOgTitleContains)) {
+      throw new Error(
+        `${expected.label} og:title 未包含 "${expected.expectedOgTitleContains}"，实际="${ogTitle}"`,
+      );
+    }
+  }
+
+  if (expected.expectedCanonical) {
+    const canonicals = extractLinkTagHrefs(html, 'canonical');
+    if (canonicals.length !== 1 || canonicals[0]?.href !== expected.expectedCanonical) {
+      throw new Error(
+        `${expected.label} canonical 应精确等于 "${expected.expectedCanonical}"，实际=[${canonicals.map((c) => c.href).join(', ')}]`,
+      );
+    }
+  }
+
+  if (expected.expectedHreflangs && expected.expectedHreflangs.length > 0) {
+    const alternates = extractLinkTagHrefs(html, 'alternate');
+    const actualHreflangs = new Set(
+      alternates.map((item) => (item.hreflang ?? '').toLowerCase()).filter(Boolean),
+    );
+    for (const lang of expected.expectedHreflangs) {
+      if (!actualHreflangs.has(lang.toLowerCase())) {
+        throw new Error(
+          `${expected.label} 缺少 hreflang="${lang}"，实际=[${Array.from(actualHreflangs).join(', ')}]`,
+        );
+      }
+    }
+  }
+
+  const jsonLdBlocks = extractJsonLdPayloads(html);
+  if (expected.expectedJsonLdTypes && expected.expectedJsonLdTypes.length > 0) {
+    const actualTypes = new Set<string>();
+    for (const block of jsonLdBlocks) {
+      const rawType = block.parsed['@type'];
+      if (typeof rawType === 'string') {
+        actualTypes.add(rawType);
+      } else if (Array.isArray(rawType)) {
+        for (const t of rawType) {
+          if (typeof t === 'string') {
+            actualTypes.add(t);
+          }
+        }
+      }
+    }
+    for (const reqType of expected.expectedJsonLdTypes) {
+      if (!actualTypes.has(reqType)) {
+        throw new Error(
+          `${expected.label} 缺少 JSON-LD @type="${reqType}"，实际=[${Array.from(actualTypes).join(', ')}]`,
+        );
+      }
+    }
+  }
+
+  if (expected.requireEscapedAngleBracketInJsonLd) {
+    const hasEscaped = jsonLdBlocks.some((block) => /\\u003c/i.test(block.raw));
+    if (!hasEscaped) {
+      throw new Error(
+        `${expected.label} JSON-LD 预期包含已安全转义的 \\u003c 字符以防 </script> 逃逸`,
+      );
+    }
+  }
+
+  return jsonLdBlocks;
+}

@@ -18,6 +18,12 @@ export type CleanupTask = () => Promise<void>;
 /** 移动端小程序 H5 协同验证默认手机视口尺寸。 */
 export const MP_MOBILE_VIEWPORT = { width: 390, height: 844 } as const;
 
+/** 对外企业官网门户（`portal-web`）默认桌面视口尺寸。 */
+export const PORTAL_DESKTOP_VIEWPORT = { width: 1440, height: 900 } as const;
+
+/** 对外企业官网门户（`portal-web`）移动端响应式验证视口尺寸。 */
+export const PORTAL_MOBILE_VIEWPORT = { width: 390, height: 844 } as const;
+
 export interface CreateMpPageOptions {
   /** 可选初始相对路径或完整 URL（支持 `/#/pages/home/index` 等 Hash 路由）。 */
   path?: string;
@@ -35,6 +41,31 @@ export interface MpPageSession {
   readonly context: BrowserContext;
   readonly page: Page;
   readonly baseUrl: string;
+  close: () => Promise<void>;
+}
+
+export interface CreatePortalPageOptions {
+  /** 可选初始站内相对路径（如 `/`、`/contact`、`/downloads`、`/en-US/news/demo`）或完整 URL。 */
+  path?: string;
+  /** 可选追加查询参数（跳过 `undefined` 值，如 `{ previewToken: 'ptk_...' }`）。 */
+  query?: Record<string, string | number | boolean | undefined>;
+  /** 可选外网测试域名，通过 `X-Forwarded-Host` 注入并在回环地址离线模拟独立多租户域名。 */
+  hostHeader?: string;
+  /** 可选覆写视口尺寸，默认桌面 `1440×900`（移动端可传 `PORTAL_MOBILE_VIEWPORT`）。 */
+  viewport?: { width: number; height: number };
+  /** 是否模拟移动端设备特性（默认 `false`）。 */
+  isMobile?: boolean;
+  /** 可选在首帧脚本前注入 `window.localStorage` 的初始键值对。 */
+  initialStorage?: Record<string, string>;
+  /** 可选附加 HTTP 请求头。 */
+  extraHTTPHeaders?: Record<string, string>;
+}
+
+export interface PortalPageSession {
+  readonly context: BrowserContext;
+  readonly page: Page;
+  readonly baseUrl: string;
+  readonly hostHeader?: string;
   close: () => Promise<void>;
 }
 
@@ -92,6 +123,22 @@ export function buildMpPageUrl(
   return `${targetUrl}${sep}${queryString}`;
 }
 
+/**
+ * 规范化拼接企业官网门户（`portal-web`）目标地址与查询参数。
+ *
+ * @param baseUrl 门户 SSR 基地址（如 `http://127.0.0.1:28004`）
+ * @param rawPath 可选站内路径（默认 `'/'`）
+ * @param query   可选查询参数映射（跳过 `undefined` 键）
+ * @return 拼接后的完整 URL 字符串
+ */
+export function buildPortalPageUrl(
+  baseUrl: string,
+  rawPath = '/',
+  query?: Record<string, string | number | boolean | undefined>,
+): string {
+  return buildMpPageUrl(baseUrl, rawPath, query);
+}
+
 export interface E2eTestFixtures {
   e2eConfig: E2eRuntimeConfig;
   targetVariant: AdminWebVariant;
@@ -100,6 +147,7 @@ export interface E2eTestFixtures {
   redis: RedisProbe;
   api: SolidApiClient;
   createMpPage: (options?: CreateMpPageOptions) => Promise<MpPageSession>;
+  createPortalPage: (options?: CreatePortalPageOptions) => Promise<PortalPageSession>;
   registerCleanup: (task: CleanupTask) => void;
 }
 
@@ -197,6 +245,68 @@ export const test = base.extend<E2eTestFixtures>({
       }
 
       return { context, page, baseUrl, close };
+    });
+  },
+
+  createPortalPage: async ({ browser, e2eConfig, invariants, registerCleanup }, use) => {
+    await use(async (options: CreatePortalPageOptions = {}): Promise<PortalPageSession> => {
+      const baseUrl = e2eConfig.portalWebUrl;
+      const hostHeader = options.hostHeader?.trim() || undefined;
+      const mergedHeaders: Record<string, string> = {
+        ...(options.extraHTTPHeaders ?? {}),
+        ...(hostHeader ? { 'X-Forwarded-Host': hostHeader } : {}),
+      };
+      const isMobile = options.isMobile === true;
+
+      const context = await browser.newContext({
+        baseURL: baseUrl,
+        viewport:
+          options.viewport ??
+          (isMobile ? { ...PORTAL_MOBILE_VIEWPORT } : { ...PORTAL_DESKTOP_VIEWPORT }),
+        isMobile,
+        hasTouch: isMobile,
+        acceptDownloads: true,
+        extraHTTPHeaders: Object.keys(mergedHeaders).length > 0 ? mergedHeaders : undefined,
+      });
+
+      const storageEntries = options.initialStorage ? Object.entries(options.initialStorage) : [];
+      if (storageEntries.length > 0) {
+        await context.addInitScript((entries: Array<[string, string]>) => {
+          for (const [key, val] of entries) {
+            window.localStorage.setItem(key, val);
+          }
+        }, storageEntries);
+      }
+
+      const page = await context.newPage();
+      const detach = invariants.attachToPage(page);
+      let closed = false;
+      const close = async (): Promise<void> => {
+        if (closed) {
+          return;
+        }
+        closed = true;
+        detach();
+        await context.close();
+      };
+
+      registerCleanup(close);
+
+      const hasQuery =
+        options.query !== undefined &&
+        Object.values(options.query).some((val) => val !== undefined);
+      if (options.path !== undefined || hasQuery) {
+        try {
+          await page.goto(buildPortalPageUrl(baseUrl, options.path ?? '/', options.query), {
+            waitUntil: 'domcontentloaded',
+          });
+        } catch (err) {
+          await close();
+          throw err;
+        }
+      }
+
+      return { context, page, baseUrl, hostHeader, close };
     });
   },
 

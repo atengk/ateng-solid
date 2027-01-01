@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { AdminLoginResponse, SolidApiClient } from '../clients/api-client';
-import type { PortalLeadDetailVO } from '../clients/ext-portal-api-client';
+import type { PortalEntryAdminVO, PortalLeadDetailVO } from '../clients/ext-portal-api-client';
 import {
   EXT_PORTAL_EXT_OFF_CHECK_ROUTES,
   assertPortalExtOffRejected,
@@ -410,4 +410,104 @@ export async function verifyPortalLeadThroughUi(
   await expect(timeline).toContainText(input.followNote, { timeout: 10_000 });
   await closeActivePortalDrawer(page, drawer);
   return updatedDetail;
+}
+
+// ==================== 4. 内容管理双轨 UI 发布与下线联动 ====================
+
+async function ensurePortalEntriesRowVisible(
+  page: Page,
+  entryId: string,
+  tabName?: string,
+): Promise<Locator> {
+  await openExtPortalEntriesPage(page);
+  if (tabName) {
+    const tab = page
+      .getByTestId('ext-portal-entries-page')
+      .getByRole('tab', { name: new RegExp(tabName) })
+      .first();
+    if (await tab.isVisible().catch(() => false)) {
+      const waitTabResp = page.waitForResponse(
+        (resp) =>
+          resp.url().includes('/admin/ext/portal/entries/page') &&
+          resp.request().method() === 'GET',
+        { timeout: 15_000 },
+      );
+      await tab.click();
+      await waitTabResp.catch(() => {});
+    }
+  }
+  const editBtn = page.getByTestId(`portal-entry-edit-${entryId}`);
+  await expect(editBtn).toBeVisible({ timeout: 20_000 });
+  return page.locator('tr', { has: editBtn }).first();
+}
+
+/**
+ * 在双轨管理端 `70300` 内容管理页点击目标草稿条目的「发布」按钮并等待后端返回 `PUBLISHED`。
+ *
+ * @param page    Playwright 页面实例
+ * @param variant 目标管理端变体
+ * @param entryId 目标内容条目主键
+ * @param tabName 可选切换的内容类型 Tab 文本（默认打开即为 `PRODUCT`）
+ * @return 发布后的最新内容详情
+ */
+export async function publishPortalEntryThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  entryId: string,
+  tabName?: string,
+): Promise<PortalEntryAdminVO> {
+  const row = await ensurePortalEntriesRowVisible(page, entryId, tabName);
+  const directBtn = page.getByTestId(`portal-entry-publish-${entryId}`);
+  const publishBtn = (await directBtn.isVisible().catch(() => false))
+    ? directBtn
+    : row.getByRole('button', { name: '发布', exact: true }).first();
+  await expect(publishBtn).toBeVisible({ timeout: 15_000 });
+
+  const publishRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/portal/entries/${entryId}/publish`) &&
+      resp.request().method() === 'PUT',
+    { timeout: 20_000 },
+  );
+  await publishBtn.click();
+  const updated = await unwrapResultResponse<PortalEntryAdminVO>(
+    await publishRespPromise,
+    `${variant} UI 立即发布门户内容`,
+  );
+  expect(updated.status).toBe('PUBLISHED');
+  return updated;
+}
+
+/**
+ * 在双轨管理端 `70300` 内容管理页点击目标已发布条目的「下线」按钮并等待后端返回 `OFFLINE`。
+ *
+ * @param page    Playwright 页面实例
+ * @param variant 目标管理端变体
+ * @param entryId 目标内容条目主键
+ * @param tabName 可选切换的内容类型 Tab 文本（默认打开即为 `PRODUCT`）
+ * @return 下线后的最新内容详情
+ */
+export async function offlinePortalEntryThroughUi(
+  page: Page,
+  variant: AdminWebVariant,
+  entryId: string,
+  tabName?: string,
+): Promise<PortalEntryAdminVO> {
+  const row = await ensurePortalEntriesRowVisible(page, entryId, tabName);
+  const offlineBtn = row.getByRole('button', { name: '下线', exact: true }).first();
+  await expect(offlineBtn).toBeVisible({ timeout: 15_000 });
+
+  const offlineRespPromise = page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/admin/ext/portal/entries/${entryId}/offline`) &&
+      resp.request().method() === 'PUT',
+    { timeout: 20_000 },
+  );
+  await offlineBtn.click();
+  const updated = await unwrapResultResponse<PortalEntryAdminVO>(
+    await offlineRespPromise,
+    `${variant} UI 下线门户内容`,
+  );
+  expect(updated.status).toBe('OFFLINE');
+  return updated;
 }

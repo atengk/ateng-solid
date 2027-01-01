@@ -12,13 +12,17 @@ import {
   assertPortalLeadExportWorkbookMasked,
   assertPortalLeadListMasked,
   assertPortalSnowflakeStringIds,
+  assertPortalSsrMetaAndSeo,
   buildMaliciousSvgBytes,
   buildPortalLeadCaptchaScene,
   buildValidPdfBytes,
   buildValidPngBytes,
+  extractJsonLdPayloads,
+  extractLinkTagHrefs,
   formatServerLocalDateTime,
   unwrapRedisCaptchaCode,
 } from '../../src/core/ext-portal-rules';
+import { buildPortalPageUrl } from '../../src/fixtures/test-fixtures';
 import { buildXlsxBuffer, parseXlsxBuffer } from '../../src/core/xlsx-codec';
 
 /**
@@ -182,5 +186,46 @@ describe('ext-portal domain rules and guards', () => {
     // 2027-01-01T00:00:05Z 在东八区（GMT+8）应精确为 2027-01-01 08:00:05
     const epochMs = Date.UTC(2027, 0, 1, 0, 0, 5);
     expect(formatServerLocalDateTime(epochMs)).toBe('2027-01-01 08:00:05');
+  });
+
+  it('builds portal page URLs cleanly and validates SSR canonical, hreflang, and escaped JSON-LD', () => {
+    expect(
+      buildPortalPageUrl('http://127.0.0.1:28004/', '/news/hello', {
+        previewToken: 'ptk_demo',
+        ignored: undefined,
+      }),
+    ).toBe('http://127.0.0.1:28004/news/hello?previewToken=ptk_demo');
+    expect(buildPortalPageUrl('http://127.0.0.1:28004', '/')).toBe('http://127.0.0.1:28004/');
+
+    const safeHtml = [
+      '<!doctype html><html><head>',
+      '<title>安全新闻 &lt;/script&gt; - Acme Portal</title>',
+      '<meta property="og:title" content="安全新闻" />',
+      '<link rel="canonical" href="https://e2e-t1.portal.test/news/demo" />',
+      '<link rel="alternate" hreflang="zh-CN" href="https://e2e-t1.portal.test/news/demo" />',
+      '<link rel="alternate" hreflang="en-US" href="https://e2e-t1.portal.test/en-US/news/demo" />',
+      '<link rel="alternate" hreflang="x-default" href="https://e2e-t1.portal.test/news/demo" />',
+      '<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","headline":"\\u003c/script>\\u003cscript>alert(1)\\u003c/script>"}</script>',
+      '</head><body><main>正文内容</main></body></html>',
+    ].join('');
+
+    expect(extractLinkTagHrefs(safeHtml, 'canonical')).toEqual([
+      { rel: 'canonical', href: 'https://e2e-t1.portal.test/news/demo', hreflang: undefined },
+    ]);
+    const blocks = assertPortalSsrMetaAndSeo(safeHtml, {
+      label: 'safe news SSR',
+      expectedCanonical: 'https://e2e-t1.portal.test/news/demo',
+      expectedTitleContains: 'Acme Portal',
+      expectedOgTitleContains: '安全新闻',
+      expectedHreflangs: ['zh-CN', 'en-US', 'x-default'],
+      expectedJsonLdTypes: ['NewsArticle'],
+      requireEscapedAngleBracketInJsonLd: true,
+    });
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.parsed.headline).toBe('</script><script>alert(1)</script>');
+
+    const badJsonHtml =
+      '<script type="application/ld+json">{bad json}</script>';
+    expect(() => extractJsonLdPayloads(badJsonHtml)).toThrow(/JSON.parse/);
   });
 });
