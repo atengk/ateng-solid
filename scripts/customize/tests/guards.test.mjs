@@ -10,14 +10,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { customizeAdminWebVben } from '../adapters/admin-web-vben.mjs';
 import { deriveIdentity } from '../derive.mjs';
 import {
   OFFICIAL_EXTENSIONS,
+  SHARED_FOUNDATION_ASSETS,
   collectExtensionExclusionPaths,
   normalizeExtensionsManifest,
+  normalizeSharedFoundationAssets,
   pruneFrontendExtensionAssets,
+  resolvePrunedSharedAssets,
 } from '../extensions-manifest.mjs';
-import { OpRecorder } from '../fs-ops.mjs';
+import { OpRecorder, cleanupCustomizerTools } from '../fs-ops.mjs';
 import {
   captureFoundationSnapshot,
   checkPrereleaseFoundation,
@@ -408,4 +412,323 @@ test('declares 7 desktop extension domains, prunes JS/Rust/TOML fences & exclusi
       assert.equal(fs.existsSync(path.join(realRoot, rel)), true, `${extId}.e2e.extraPaths 路径不存在: ${rel}`);
     }
   }
+});
+
+test('declares 23rd portal extension, 5th vben-markdown-sanitize shared asset 4-state reference counting, and 7-repo cleanup', t => {
+  const specs = normalizeExtensionsManifest(OFFICIAL_EXTENSIONS);
+  const sharedAssets = normalizeSharedFoundationAssets(SHARED_FOUNDATION_ASSETS);
+  assert.equal(specs.length, 23);
+  assert.equal(sharedAssets.length, 5);
+
+  const aiSpec = specs.find(s => s.id === 'ai');
+  const portalSpec = specs.find(s => s.id === 'portal');
+  const vbenShared = sharedAssets.find(a => a.id === 'vben-markdown-sanitize');
+  assert.ok(aiSpec && portalSpec && vbenShared);
+
+  // 1. 核验共享资产迁出与 portal 扩展关键资产清单完整度
+  assert.deepEqual(vbenShared.owners, ['ai', 'portal']);
+  assert.deepEqual(vbenShared.adminWebVbenPackageDependencies, ['markdown-it', 'dompurify']);
+  assert.deepEqual(vbenShared.adminWebVbenCspellWords, ['dompurify']);
+  assert.deepEqual(aiSpec.adminWebVben.packageDependencies, []);
+  assert.equal(aiSpec.adminWebVben.cspellWords.includes('dompurify'), false);
+
+  assert.deepEqual(portalSpec.server.mavenModules, ['ateng-solid-ext-portal']);
+  assert.equal(portalSpec.server.hostDependencies.length, 2);
+  assert.equal(portalSpec.server.extraPaths.length, 7);
+  assert.deepEqual(portalSpec.server.classSuffixes, ['ExtPortalProperties']);
+  assert.equal(portalSpec.server.yamlMarkerBlocks.length, 12);
+  assert.equal(portalSpec.server.javaMarkerBlocks.length, 2);
+  assert.deepEqual(portalSpec.server.gatewayRouteIds, [
+    'solid-ext-portal-public-write',
+    'solid-ext-portal-public-read',
+    'solid-ext-portal-admin',
+  ]);
+  assert.deepEqual(portalSpec.server.gatewayExcludePaths, ['/portal/**']);
+  assert.deepEqual(portalSpec.adminWeb.moduleDirs, ['src/modules/ext-portal']);
+  assert.deepEqual(portalSpec.adminWeb.extraPaths, ['tests/extensions/extPortalViews.spec.ts']);
+  assert.deepEqual(portalSpec.adminWeb.jsMarkerBlocks, [
+    { fileRelPath: 'tests/extensions/extensionArchitecture.spec.ts', markerId: 'PORTAL_CFG' },
+  ]);
+  assert.deepEqual(portalSpec.adminWeb.packageDependencies, ['@atengk/editor-vue']);
+  assert.deepEqual(portalSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-portal']);
+  assert.deepEqual(portalSpec.adminWebVben.cspellWords, []);
+  assert.equal(portalSpec.compose.envVars.length, 10);
+  assert.equal(portalSpec.e2e.extraPaths.length, 7);
+
+  // 核验实仓 portal e2e.extraPaths 路径全部真实存在
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  for (const rel of portalSpec.e2e.extraPaths) {
+    assert.equal(fs.existsSync(path.join(realRoot, rel)), true, `portal.e2e.extraPaths 路径不存在: ${rel}`);
+  }
+
+  // 2. 四态引用计数（ai × portal）与 VBen package.json / pnpm-workspace.yaml / cspell.json 真实裁剪
+  const allIds = specs.map(s => s.id);
+  assert.equal(
+    resolvePrunedSharedAssets(['ai', 'portal'], sharedAssets, { allExtensionIds: allIds }).some(
+      a => a.id === 'vben-markdown-sanitize',
+    ),
+    false,
+  );
+  assert.equal(
+    resolvePrunedSharedAssets(['portal'], sharedAssets, { allExtensionIds: allIds }).some(
+      a => a.id === 'vben-markdown-sanitize',
+    ),
+    false,
+  );
+  assert.equal(
+    resolvePrunedSharedAssets(['ai'], sharedAssets, { allExtensionIds: allIds }).some(
+      a => a.id === 'vben-markdown-sanitize',
+    ),
+    false,
+  );
+  assert.equal(
+    resolvePrunedSharedAssets([], sharedAssets, { allExtensionIds: allIds }).some(
+      a => a.id === 'vben-markdown-sanitize',
+    ),
+    true,
+  );
+
+  const runVbenMatrixCase = selectedExts => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-vben-shared-'));
+    t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+    fs.mkdirSync(path.join(tmpDir, 'apps', 'web-solid', 'src', 'modules', 'ext-ai'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'apps', 'web-solid', 'src', 'modules', 'ext-portal'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ name: 'ateng-solid-admin-web-vben', private: true }, null, 2),
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'apps', 'web-solid', 'package.json'),
+      JSON.stringify(
+        {
+          name: '@ateng-solid/web-solid',
+          dependencies: {
+            dompurify: 'catalog:',
+            'markdown-it': 'catalog:',
+            vue: 'catalog:',
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'pnpm-workspace.yaml'),
+      'packages:\n  - apps/*\ncatalog:\n  dompurify: ^3.5.1\n  markdown-it: ^15.1.0\n  vue: ^3.5.0\n',
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'cspell.json'),
+      JSON.stringify({ words: ['dompurify', 'extai', 'milvus', 'vben'] }, null, 2),
+    );
+    fs.writeFileSync(path.join(tmpDir, 'apps', 'web-solid', 'src', 'modules', 'ext-ai', 'index.ts'), 'export {};\n');
+    fs.writeFileSync(
+      path.join(tmpDir, 'apps', 'web-solid', 'src', 'modules', 'ext-portal', 'index.ts'),
+      'export {};\n',
+    );
+
+    const { config } = validateAndNormalizeInput(
+      {
+        schemaVersion: '1.6',
+        mode: 'full',
+        topology: 'single',
+        extensions: selectedExts,
+        projectSlug: 'acme-erp',
+        brandShortName: 'Acme ERP',
+        appTitle: 'Acme 后台',
+      },
+      { contextMode: 'single-admin-web-vben', hasServer: false, hasAdminWeb: true },
+    );
+    const id = deriveIdentity(config);
+    const ops = new OpRecorder(tmpDir, false);
+    customizeAdminWebVben(tmpDir, id, ops, []);
+
+    const appPkg = JSON.parse(fs.readFileSync(path.join(tmpDir, 'apps', 'web-admin', 'package.json'), 'utf8'));
+    const wsYaml = fs.readFileSync(path.join(tmpDir, 'pnpm-workspace.yaml'), 'utf8');
+    const cspell = JSON.parse(fs.readFileSync(path.join(tmpDir, 'cspell.json'), 'utf8'));
+    return { appPkg, wsYaml, cspell, tmpDir };
+  };
+
+  // 单裁 ai、保留 portal：共享依赖与 dompurify 词条必须保留，ai 专属词条被清除
+  const onlyPortal = runVbenMatrixCase('portal');
+  assert.equal(onlyPortal.appPkg.dependencies['markdown-it'], 'catalog:');
+  assert.equal(onlyPortal.appPkg.dependencies.dompurify, 'catalog:');
+  assert.ok(onlyPortal.wsYaml.includes('markdown-it:'));
+  assert.ok(onlyPortal.wsYaml.includes('dompurify:'));
+  assert.equal(onlyPortal.cspell.words.includes('dompurify'), true);
+  assert.equal(onlyPortal.cspell.words.includes('extai'), false);
+  assert.equal(fs.existsSync(path.join(onlyPortal.tmpDir, 'apps', 'web-admin', 'src', 'modules', 'ext-ai')), false);
+  assert.equal(fs.existsSync(path.join(onlyPortal.tmpDir, 'apps', 'web-admin', 'src', 'modules', 'ext-portal')), true);
+
+  // 单裁 portal、保留 ai：共享依赖与 dompurify 词条必须保留
+  const onlyAi = runVbenMatrixCase('ai');
+  assert.equal(onlyAi.appPkg.dependencies['markdown-it'], 'catalog:');
+  assert.equal(onlyAi.appPkg.dependencies.dompurify, 'catalog:');
+  assert.equal(onlyAi.cspell.words.includes('dompurify'), true);
+  assert.equal(onlyAi.cspell.words.includes('extai'), true);
+  assert.equal(fs.existsSync(path.join(onlyAi.tmpDir, 'apps', 'web-admin', 'src', 'modules', 'ext-portal')), false);
+
+  // 双裁 ai 与 portal：引用归零，全量净除共享依赖、catalog 与 dompurify 词条
+  const neither = runVbenMatrixCase('none');
+  assert.equal(neither.appPkg.dependencies['markdown-it'], undefined);
+  assert.equal(neither.appPkg.dependencies.dompurify, undefined);
+  assert.equal(neither.appPkg.dependencies.vue, 'catalog:');
+  assert.equal(neither.wsYaml.includes('markdown-it:'), false);
+  assert.equal(neither.wsYaml.includes('dompurify:'), false);
+  assert.equal(neither.cspell.words.includes('dompurify'), false);
+  assert.equal(neither.cspell.words.includes('extai'), false);
+  assert.equal(neither.cspell.words.includes('vben'), true);
+
+  // 3. 验证 cleanupCustomizerTools 覆盖第 7 仓 portalWebFinalDir
+  const cleanRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-portal-cleanup-'));
+  t.after(() => fs.rmSync(cleanRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const portalFinal = path.join(cleanRoot, 'acme-erp-portal-web');
+  fs.mkdirSync(path.join(portalFinal, 'scripts', 'customize'), { recursive: true });
+  fs.writeFileSync(path.join(portalFinal, 'scripts', 'customize.sh'), '#!/usr/bin/env bash\n');
+  fs.writeFileSync(path.join(portalFinal, 'scripts', 'customize', 'index.mjs'), 'export {};\n');
+
+  const cleanupOps = new OpRecorder(cleanRoot, false);
+  const cleanupId = deriveIdentity(
+    validateAndNormalizeInput(
+      {
+        schemaVersion: '1.6',
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'none',
+        portalWebVariant: 'portal',
+        extensions: 'portal',
+        projectSlug: 'acme-erp',
+        javaPackage: 'com.acme.erp',
+        brandShortName: 'Acme ERP',
+        appTitle: 'Acme 官网',
+      },
+      { hasServer: true, hasAdminWeb: false, hasPortalWeb: true },
+    ).config,
+  );
+  cleanupCustomizerTools(
+    {
+      mode: 'workspace',
+      rootDir: cleanRoot,
+      portalWebDir: path.join(cleanRoot, 'ateng-solid-portal-web'),
+    },
+    cleanupId,
+    cleanupOps,
+  );
+  assert.equal(fs.existsSync(path.join(portalFinal, 'scripts', 'customize.sh')), false);
+  assert.equal(fs.existsSync(path.join(portalFinal, 'scripts', 'customize')), false);
+});
+
+test('enforces v1.6 portal-web guards: anchors snapshot, prerelease local deps, ignored dirs/envs, and solid-portal residual boundary', t => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'solid-portal-guard-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+  const portalDir = path.join(tmpDir, 'portal');
+  fs.mkdirSync(path.join(portalDir, 'app', 'styles'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'scripts'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, '.react-router', 'types'), { recursive: true });
+  fs.mkdirSync(path.join(portalDir, 'build', 'server'), { recursive: true });
+
+  fs.writeFileSync(
+    path.join(portalDir, 'package.json'),
+    JSON.stringify({
+      name: 'acme-erp-portal-web',
+      dependencies: {
+        react: '^19.3.1',
+        'react-dom': '^19.3.1',
+        'react-router': '^8.5.5',
+        '@react-router/node': '^8.5.5',
+        '@react-router/express': '^8.5.5',
+        '@base-ui/react': '^1.10.0',
+      },
+    }),
+  );
+  fs.writeFileSync(path.join(portalDir, 'scripts', 'build-server.mjs'), "import '@react-router/express';\n");
+  fs.writeFileSync(
+    path.join(portalDir, 'app', 'styles', 'tokens.css'),
+    ':root { --solid-portal-primary: #0f766e; }\n.solid-portal-card { border-color: var(--solid-portal-primary); }\n',
+  );
+  // 应被忽略的构建产物、路由缓存与本地分环境配置文件（不得触发残留误报）
+  fs.writeFileSync(path.join(portalDir, '.react-router', 'types', 'gen.ts'), 'const x = "solid-portal";\n');
+  fs.writeFileSync(path.join(portalDir, 'build', 'server', 'entry.mjs'), 'const y = "ateng-solid-portal-web";\n');
+  fs.writeFileSync(path.join(portalDir, '.env.local'), 'PORTAL_ORIGIN=https://ateng-solid-portal-web.local\n');
+  fs.writeFileSync(path.join(portalDir, '.env.development.local'), 'SOLID_PORTAL_DEBUG=1\n');
+  fs.writeFileSync(path.join(portalDir, '.env.production.local'), 'SOLID_PORTAL_SECRET=solid-portal\n');
+
+  // 1. PORTAL_WEB_ANCHORS 快照采集涵盖 6 项门户核心底座锚点（含 .mjs 文件）
+  const snap = captureFoundationSnapshot({ portalWebDir: portalDir, keepPortalWeb: true });
+  assert.ok(snap.react >= 1);
+  assert.ok(snap['react-dom'] >= 1);
+  assert.ok(snap['react-router'] >= 1);
+  assert.ok(snap['@react-router/node'] >= 1);
+  assert.ok(snap['@react-router/express'] >= 2);
+  assert.ok(snap['@base-ui/react'] >= 1);
+  assert.equal(verifyFoundationIntegrity(snap, snap).ok, true);
+
+  // 2. 前置未锁版检查拦截 portalWebDir/package.json 的本地联调依赖，并支持 allowPrerelease / portalWebVariant=none 放行
+  assert.equal(
+    checkPrereleaseFoundation({ portalWebDir: portalDir }, false, {
+      serverMode: 'none',
+      adminWebVariant: 'none',
+      portalWebVariant: 'portal',
+    }).blocked,
+    false,
+  );
+  fs.writeFileSync(
+    path.join(portalDir, 'package.json'),
+    JSON.stringify({
+      name: 'acme-erp-portal-web',
+      dependencies: {
+        react: '^19.3.1',
+        '@base-ui/react': 'file:.yalc/@base-ui/react',
+      },
+    }),
+  );
+  const blocked = checkPrereleaseFoundation({ portalWebDir: portalDir }, false, {
+    serverMode: 'none',
+    adminWebVariant: 'none',
+    portalWebVariant: 'portal',
+  });
+  assert.equal(blocked.blocked, true);
+  assert.equal(blocked.hits.length, 1);
+
+  const prunedSkipped = checkPrereleaseFoundation({ portalWebDir: portalDir }, false, {
+    serverMode: 'none',
+    adminWebVariant: 'none',
+    portalWebVariant: 'none',
+  });
+  assert.equal(prunedSkipped.blocked, false);
+
+  const bypassed = checkPrereleaseFoundation({ portalWebDir: portalDir }, true, {
+    serverMode: 'none',
+    adminWebVariant: 'none',
+    portalWebVariant: 'portal',
+  });
+  assert.equal(bypassed.blocked, false);
+  assert.equal(bypassed.bypassed, true);
+
+  // 3. 残留扫描放行 --solid-portal-* 与 .solid-portal-* 及忽略目录/本地环境文件，精准拦截 solid-portal / solid_portal / ateng-solid-portal-web
+  const { config } = validateAndNormalizeInput(
+    {
+      schemaVersion: '1.6',
+      mode: 'full',
+      topology: 'single',
+      extensions: 'none',
+      projectSlug: 'acme-erp',
+      brandShortName: 'Acme ERP',
+    },
+    { contextMode: 'single-portal-web', hasServer: false, hasAdminWeb: false, hasPortalWeb: true },
+  );
+  const id = deriveIdentity(config);
+  assert.deepEqual(scanResiduals([portalDir], id), []);
+
+  fs.writeFileSync(
+    path.join(portalDir, 'app', 'leak.mts'),
+    'export const a = "solid-portal";\nexport const b = "solid_portal";\nexport const c = "ateng-solid-portal-web";\n',
+  );
+  const leakHits = scanResiduals([portalDir], id);
+  const matches = leakHits.map(h => h.match);
+  assert.ok(matches.includes('solid-portal'));
+  assert.ok(matches.includes('solid_portal'));
+  assert.ok(matches.includes('ateng-solid-portal-web'));
 });

@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OFFICIAL_EXTENSIONS, parseExtensionSelection } from './extensions-manifest.mjs';
 
-export const SCHEMA_VERSION = '1.5';
-export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'];
+export const SCHEMA_VERSION = '1.6';
+export const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6'];
 export const VALID_MODES = ['full', 'brand'];
 export const VALID_TOPOLOGIES = ['polyrepo', 'monorepo', 'single'];
 export const VALID_SERVER_MODES = ['monolith', 'cloud', 'both', 'none'];
@@ -18,6 +18,7 @@ export const VALID_ADMIN_WEB_VARIANTS = ['admin-web', 'admin-web-vben', 'both', 
 export const VALID_MP_VARIANTS = ['mp', 'none'];
 export const VALID_APP_VARIANTS = ['app', 'none'];
 export const VALID_DESKTOP_VARIANTS = ['desktop', 'none'];
+export const VALID_PORTAL_WEB_VARIANTS = ['portal', 'none'];
 
 const SLUG_REGEX = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 const JAVA_SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/;
@@ -690,6 +691,53 @@ export function validateAppUrlScheme(scheme, mode) {
 }
 
 /**
+ * 校验并归一化对外企业官网门户公开根基址（可选，合法 `http(s)://` 根源，禁路径、查询串、片段与内嵌凭据）。
+ *
+ * @param {string} rawOrigin 待校验原始根基址
+ * @returns {{ errors: string[], normalized: string }} 校验错误与去尾斜杠后的归一化根基址
+ */
+export function validatePortalPublicOrigin(rawOrigin) {
+  const errors = [];
+  const trimmed = String(rawOrigin || '').trim();
+  if (!trimmed) {
+    return { errors, normalized: '' };
+  }
+  if (hasAsciiControlChar(trimmed) || /\s/.test(trimmed)) {
+    errors.push(`portalPublicOrigin 禁止包含空白或控制字符: ${trimmed}`);
+    return { errors, normalized: '' };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    errors.push(`portalPublicOrigin 必须为合法 http(s):// 根基址 URL（如 https://www.acme.com），当前: ${trimmed}`);
+    return { errors, normalized: '' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    errors.push(`portalPublicOrigin 仅支持 http:// 或 https:// 协议（当前: ${parsed.protocol}）`);
+  }
+  if (!parsed.hostname) {
+    errors.push(`portalPublicOrigin 缺少有效主机名: ${trimmed}`);
+  }
+  if (parsed.username || parsed.password) {
+    errors.push('portalPublicOrigin 严禁包含用户凭据（username/password）');
+  }
+  if (parsed.pathname && parsed.pathname !== '/') {
+    errors.push(`portalPublicOrigin 必须为站点根基址，严禁包含路径段 "${parsed.pathname}"`);
+  }
+  if (parsed.search || trimmed.includes('?')) {
+    errors.push('portalPublicOrigin 严禁包含查询参数（?）');
+  }
+  if (parsed.hash || trimmed.includes('#')) {
+    errors.push('portalPublicOrigin 严禁包含 URL 片段（#）');
+  }
+  return {
+    errors,
+    normalized: errors.length === 0 ? parsed.origin : '',
+  };
+}
+
+/**
  * 校验口令是否符合服务端 PasswordPolicyValidator 复杂度基线（8~20 位、禁空白控制符、>=3 类字符）。
  *
  * @param {string} password 待校验口令
@@ -780,6 +828,7 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   const hasMp = Boolean(context.hasMp);
   const hasApp = Boolean(context.hasApp);
   const hasDesktop = Boolean(context.hasDesktop);
+  const hasPortalWeb = Boolean(context.hasPortalWeb);
   const baseDir = context.baseDir || process.cwd();
   const overrides = rawInput.overrides && typeof rawInput.overrides === 'object' ? rawInput.overrides : {};
   const opts = rawInput.options && typeof rawInput.options === 'object' ? rawInput.options : {};
@@ -800,6 +849,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   }
   const isLegacySchemaBefore15 =
     rawSchemaVersion !== null && ['1.0', '1.1', '1.2', '1.3', '1.4'].includes(rawSchemaVersion);
+  const isLegacySchemaBefore16 =
+    rawSchemaVersion !== null && ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'].includes(rawSchemaVersion);
 
   const mode = String(pick('mode', 'full')).trim();
   if (!VALID_MODES.includes(mode)) {
@@ -829,6 +880,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     defaultServerMode = 'none';
     defaultAdminWebVariant = 'none';
   } else if (contextMode === 'single-desktop') {
+    defaultServerMode = 'none';
+    defaultAdminWebVariant = 'none';
+  } else if (contextMode === 'single-portal-web') {
     defaultServerMode = 'none';
     defaultAdminWebVariant = 'none';
   }
@@ -873,10 +927,27 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     errors.push(`desktopVariant 必须为 ${VALID_DESKTOP_VARIANTS.join(' / ')} 之一（当前: ${rawDesktopTrimmed}）`);
   }
 
+  const rawPortalWebCandidate = pick('portalWebVariant', undefined);
+  const rawPortalWebTrimmed =
+    rawPortalWebCandidate !== undefined &&
+    rawPortalWebCandidate !== null &&
+    String(rawPortalWebCandidate).trim() !== ''
+      ? String(rawPortalWebCandidate).trim().toLowerCase()
+      : null;
+  const portalWebVariantExplicit = rawPortalWebTrimmed !== null;
+  if (portalWebVariantExplicit && !VALID_PORTAL_WEB_VARIANTS.includes(rawPortalWebTrimmed)) {
+    errors.push(
+      `portalWebVariant 必须为 ${VALID_PORTAL_WEB_VARIANTS.join(' / ')} 之一（当前: ${rawPortalWebTrimmed}）`,
+    );
+  }
+
   const extensionsManifest = context.extensionsManifest ?? OFFICIAL_EXTENSIONS;
   const manifestHasMember =
     Array.isArray(extensionsManifest) &&
     extensionsManifest.some(spec => String(spec?.id || '').trim().toLowerCase() === 'member');
+  const manifestHasPortal =
+    Array.isArray(extensionsManifest) &&
+    extensionsManifest.some(spec => String(spec?.id || '').trim().toLowerCase() === 'portal');
   const rawExtensions = pick('extensions', undefined);
   const extSelection = parseExtensionSelection(rawExtensions, extensionsManifest, {
     defaultMode: context.defaultExtensionsMode || 'all',
@@ -894,7 +965,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     contextMode === 'single-admin-web' ||
     contextMode === 'single-admin-web-vben' ||
     contextMode === 'single-app' ||
-    contextMode === 'single-desktop'
+    contextMode === 'single-desktop' ||
+    contextMode === 'single-portal-web'
   ) {
     mpVariant = mpVariantExplicit ? rawMpTrimmed : 'none';
   } else if (mpVariantExplicit) {
@@ -923,7 +995,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     contextMode === 'single-admin-web' ||
     contextMode === 'single-admin-web-vben' ||
     contextMode === 'single-mp' ||
-    contextMode === 'single-desktop'
+    contextMode === 'single-desktop' ||
+    contextMode === 'single-portal-web'
   ) {
     appVariant = appVariantExplicit ? rawAppTrimmed : 'none';
   } else if (appVariantExplicit) {
@@ -952,7 +1025,8 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     contextMode === 'single-admin-web' ||
     contextMode === 'single-admin-web-vben' ||
     contextMode === 'single-mp' ||
-    contextMode === 'single-app'
+    contextMode === 'single-app' ||
+    contextMode === 'single-portal-web'
   ) {
     desktopVariant = desktopVariantExplicit ? rawDesktopTrimmed : 'none';
   } else if (desktopVariantExplicit) {
@@ -967,15 +1041,51 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     desktopVariant = 'desktop';
   }
 
+  let portalWebVariant = 'none';
+  let portalWebAutoPrunedForLegacySchema = false;
+  let portalWebAutoPrunedWithoutPortal = false;
+  if (contextMode === 'single-portal-web') {
+    portalWebVariant = portalWebVariantExplicit ? rawPortalWebTrimmed : 'portal';
+  } else if (
+    contextMode === 'single-server' ||
+    contextMode === 'single-admin-web' ||
+    contextMode === 'single-admin-web-vben' ||
+    contextMode === 'single-mp' ||
+    contextMode === 'single-app' ||
+    contextMode === 'single-desktop'
+  ) {
+    portalWebVariant = portalWebVariantExplicit ? rawPortalWebTrimmed : 'none';
+  } else if (portalWebVariantExplicit) {
+    portalWebVariant = rawPortalWebTrimmed;
+  } else if (!hasPortalWeb) {
+    portalWebVariant = 'none';
+  } else if (isLegacySchemaBefore16) {
+    // 兼容 1.0~1.5 旧清单：未显式传入 portalWebVariant 时自动收敛移除门户端，防击穿既有回归基线
+    portalWebVariant = 'none';
+    portalWebAutoPrunedForLegacySchema = true;
+  } else if (
+    serverMode !== 'none' &&
+    extSelection.valid &&
+    manifestHasPortal &&
+    !extSelection.selectedIds.includes('portal')
+  ) {
+    // 未声明旧 schemaVersion 且保留后端但排除 portal 扩展时，自动收敛移除门户端并记录告警
+    portalWebVariant = 'none';
+    portalWebAutoPrunedWithoutPortal = true;
+  } else {
+    portalWebVariant = 'portal';
+  }
+
   if (
     contextMode === 'workspace' &&
     serverMode === 'none' &&
     adminWebVariant === 'none' &&
     mpVariant === 'none' &&
     appVariant === 'none' &&
-    desktopVariant === 'none'
+    desktopVariant === 'none' &&
+    portalWebVariant === 'none'
   ) {
-    errors.push('后端、管理后台前端、移动端小程序、原生 App 与跨平台桌面端五端不能同时为 none（工作区至少需保留一端）');
+    errors.push('后端、管理后台前端、移动端小程序、原生 App、跨平台桌面端与企业官网门户六端不能同时为 none（工作区至少需保留一端）');
   }
   if (
     contextMode === 'workspace' &&
@@ -999,6 +1109,17 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   ) {
     errors.push('保留跨平台原生 App（appVariant=app）且开启后端时，extensions 必须包含 member');
   }
+  if (
+    contextMode === 'workspace' &&
+    portalWebVariantExplicit &&
+    portalWebVariant === 'portal' &&
+    serverMode !== 'none' &&
+    extSelection.valid &&
+    manifestHasPortal &&
+    !extSelection.selectedIds.includes('portal')
+  ) {
+    errors.push('保留对外企业官网门户（portalWebVariant=portal）且开启后端时，extensions 必须包含 portal');
+  }
   if (contextMode === 'single-server') {
     if (serverMode === 'none') {
       errors.push('后端单仓模式下 serverMode 不能为 none（须为 monolith / cloud / both）');
@@ -1014,6 +1135,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
     if (desktopVariant !== 'none') {
       errors.push('后端单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
+    }
+    if (portalWebVariant !== 'none') {
+      errors.push('后端单仓模式下不支持指定企业官网门户形态 portalWebVariant=portal');
     }
   } else if (contextMode === 'single-admin-web') {
     if (serverMode !== 'none') {
@@ -1031,6 +1155,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (desktopVariant !== 'none') {
       errors.push('自研前端单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
     }
+    if (portalWebVariant !== 'none') {
+      errors.push('自研前端单仓模式下不支持指定企业官网门户形态 portalWebVariant=portal');
+    }
   } else if (contextMode === 'single-admin-web-vben') {
     if (serverMode !== 'none') {
       errors.push('VBen 前端单仓模式下不支持指定后端形态 serverMode');
@@ -1047,6 +1174,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (desktopVariant !== 'none') {
       errors.push('VBen 前端单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
     }
+    if (portalWebVariant !== 'none') {
+      errors.push('VBen 前端单仓模式下不支持指定企业官网门户形态 portalWebVariant=portal');
+    }
   } else if (contextMode === 'single-mp') {
     if (serverMode !== 'none') {
       errors.push('小程序单仓模式下不支持指定后端形态 serverMode');
@@ -1062,6 +1192,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
     if (desktopVariant !== 'none') {
       errors.push('小程序单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
+    }
+    if (portalWebVariant !== 'none') {
+      errors.push('小程序单仓模式下不支持指定企业官网门户形态 portalWebVariant=portal');
     }
     if (extSelection.valid && manifestHasMember && !extSelection.selectedIds.includes('member')) {
       errors.push('小程序单仓模式必须保留 member 扩展（可传 --extensions member 单裁商城，禁止 --extensions none）');
@@ -1082,6 +1215,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     if (desktopVariant !== 'none') {
       errors.push('原生 App 单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
     }
+    if (portalWebVariant !== 'none') {
+      errors.push('原生 App 单仓模式下不支持指定企业官网门户形态 portalWebVariant=portal');
+    }
     if (extSelection.valid && manifestHasMember && !extSelection.selectedIds.includes('member')) {
       errors.push('原生 App 单仓模式必须保留 member 扩展（可传 --extensions member 单裁商城，禁止 --extensions none）');
     }
@@ -1100,6 +1236,28 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
     if (desktopVariant !== 'desktop') {
       errors.push('跨平台桌面端单仓模式下 desktopVariant 必须为 desktop');
+    }
+    if (portalWebVariant !== 'none') {
+      errors.push('跨平台桌面端单仓模式下不支持指定企业官网门户形态 portalWebVariant=portal');
+    }
+  } else if (contextMode === 'single-portal-web') {
+    if (serverMode !== 'none') {
+      errors.push('企业官网门户单仓模式下不支持指定后端形态 serverMode');
+    }
+    if (adminWebVariant !== 'none') {
+      errors.push('企业官网门户单仓模式下不支持指定管理后台前端变体 adminWebVariant');
+    }
+    if (mpVariant !== 'none') {
+      errors.push('企业官网门户单仓模式下不支持指定小程序形态 mpVariant=mp');
+    }
+    if (appVariant !== 'none') {
+      errors.push('企业官网门户单仓模式下不支持指定原生 App 形态 appVariant=app');
+    }
+    if (desktopVariant !== 'none') {
+      errors.push('企业官网门户单仓模式下不支持指定跨平台桌面端形态 desktopVariant=desktop');
+    }
+    if (portalWebVariant !== 'portal') {
+      errors.push('企业官网门户单仓模式下 portalWebVariant 必须为 portal');
     }
   }
 
@@ -1129,6 +1287,7 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
   const mpAppTitleOverride = String(pick('mpAppTitle', '')).trim();
   const appDisplayNameOverride = String(pick('appDisplayName', '')).trim();
   const desktopProductNameOverride = String(pick('desktopProductName', '')).trim();
+  const portalSiteTitleOverride = String(pick('portalSiteTitle', '')).trim();
   const rawAppTitle = String(pick('appTitle', '')).trim();
   const appTitle =
     rawAppTitle ||
@@ -1138,7 +1297,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
         ? appDisplayNameOverride || `${brandShortName} 商城`
         : contextMode === 'single-desktop' && brandShortName
           ? desktopProductNameOverride || `${brandShortName} 桌面端`
-          : '');
+          : contextMode === 'single-portal-web' && brandShortName
+            ? portalSiteTitleOverride || `${brandShortName} 官网`
+            : '');
   if (!appTitle || appTitle.length > 64) {
     errors.push('appTitle 必须为 1~64 字符的非空字符串');
   }
@@ -1286,6 +1447,32 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     }
   }
 
+  const portalWebRepoNameOverride = String(pick('portalWebRepoName', '')).trim();
+  if (portalWebRepoNameOverride) {
+    if (mode === 'full') {
+      validateSlugField(portalWebRepoNameOverride, 'portalWebRepoName', errors);
+    } else if (!SLUG_REGEX.test(portalWebRepoNameOverride) || portalWebRepoNameOverride.includes('--')) {
+      errors.push(
+        `portalWebRepoName 格式非法（须为 3~32 位小写字母数字及单连字符）: ${portalWebRepoNameOverride}`,
+      );
+    }
+  }
+
+  if (portalSiteTitleOverride) {
+    if (portalSiteTitleOverride.length > 64) {
+      errors.push('portalSiteTitle 长度不能超过 64 个字符');
+    } else if (hasAsciiControlChar(portalSiteTitleOverride)) {
+      errors.push('portalSiteTitle 禁止包含 ASCII 控制字符');
+    }
+  }
+
+  const rawPortalPublicOrigin = String(pick('portalPublicOrigin', '')).trim();
+  const portalOriginValidation = validatePortalPublicOrigin(rawPortalPublicOrigin);
+  if (portalOriginValidation.errors.length > 0) {
+    errors.push(...portalOriginValidation.errors);
+  }
+  const portalPublicOriginOverride = portalOriginValidation.normalized;
+
   if (mode === 'full' && adminWebVariant === 'both') {
     const resolvedWebName = adminWebRepoNameOverride || `${projectSlug}-admin-web`;
     const resolvedVbenName = adminWebVbenRepoNameOverride || `${projectSlug}-admin-web-vben`;
@@ -1367,6 +1554,10 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
     desktopVariant,
     desktopVariantExplicit,
     desktopAutoPrunedForLegacySchema,
+    portalWebVariant,
+    portalWebVariantExplicit,
+    portalWebAutoPrunedForLegacySchema,
+    portalWebAutoPrunedWithoutPortal,
     extensions: extSelection.selectedIds,
     extensionsSpec: extSelection.selectionMode,
     extensionsExplicit: extSelection.explicit,
@@ -1396,6 +1587,9 @@ export function validateAndNormalizeInput(rawInput, context = {}) {
       desktopRustLib: desktopRustLibOverride,
       desktopUrlScheme: desktopUrlSchemeOverride,
       desktopUpdaterPubkey: desktopUpdaterPubkeyOverride,
+      portalWebRepoName: portalWebRepoNameOverride,
+      portalSiteTitle: portalSiteTitleOverride,
+      portalPublicOrigin: portalPublicOriginOverride,
       classPrefix: classPrefixOverride,
       configPrefix: configPrefixOverride,
       envPrefix: envPrefixOverride,
@@ -1449,6 +1643,7 @@ export function generateExampleConfig() {
     mpVariant: 'none',
     appVariant: 'none',
     desktopVariant: 'none',
+    portalWebVariant: 'none',
     extensions: 'none',
     projectSlug: 'acme-erp',
     javaPackage: 'com.acme.erp',
@@ -1476,6 +1671,9 @@ export function generateExampleConfig() {
       desktopRustLib: '',
       desktopUrlScheme: '',
       desktopUpdaterPubkey: '',
+      portalWebRepoName: '',
+      portalSiteTitle: '',
+      portalPublicOrigin: '',
       classPrefix: '',
       configPrefix: '',
       envPrefix: '',

@@ -11,6 +11,7 @@ import {
   DESKTOP_FORBIDDEN_SCHEMES,
   SCHEMA_VERSION,
   SUPPORTED_SCHEMA_VERSIONS,
+  VALID_PORTAL_WEB_VARIANTS,
   generateExampleConfig,
   isValidPasswordPolicy,
   validateAndNormalizeInput,
@@ -20,6 +21,7 @@ import {
   validateDesktopUpdaterPubkey,
   validateDesktopUrlScheme,
   validateJavaPackage,
+  validatePortalPublicOrigin,
 } from '../schema.mjs';
 
 test('validates standard full manifest and normalizes optional fields', () => {
@@ -71,18 +73,23 @@ const SAMPLE_EXT_MANIFEST = [
   { id: 'notice', label: '站内信', requiresExtensions: ['file'] },
 ];
 
-test('validates schemaVersion 1.5, defaults example to none, and keeps 1.1 compatibility default all', () => {
-  assert.equal(SCHEMA_VERSION, '1.5');
-  assert.deepEqual(SUPPORTED_SCHEMA_VERSIONS, ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5']);
+test('validates schemaVersion 1.6, defaults example to none, and keeps 1.1 compatibility default all', () => {
+  assert.equal(SCHEMA_VERSION, '1.6');
+  assert.deepEqual(SUPPORTED_SCHEMA_VERSIONS, ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6']);
+  assert.deepEqual(VALID_PORTAL_WEB_VARIANTS, ['portal', 'none']);
 
   const example = generateExampleConfig();
-  assert.equal(example.schemaVersion, '1.5');
+  assert.equal(example.schemaVersion, '1.6');
   assert.equal(example.mpVariant, 'none');
   assert.equal(example.appVariant, 'none');
   assert.equal(example.desktopVariant, 'none');
+  assert.equal(example.portalWebVariant, 'none');
   assert.equal(example.extensions, 'none');
   assert.equal(Object.hasOwn(example.overrides, 'desktopUpdaterEndpoint'), false);
   assert.equal(example.overrides.desktopUpdaterPubkey, '');
+  assert.equal(example.overrides.portalWebRepoName, '');
+  assert.equal(example.overrides.portalSiteTitle, '');
+  assert.equal(example.overrides.portalPublicOrigin, '');
 
   const exampleRes = validateAndNormalizeInput(example, {
     hasServer: true,
@@ -291,21 +298,22 @@ test('validates v1.5 desktopVariant rules, legacy <=1.4 implicit pruning, single
   assert.equal(omittedVerKeep.valid, true);
   assert.equal(omittedVerKeep.config.desktopVariant, 'desktop');
 
-  // 3. 五端不可全为 none
+  // 3. 六端不可全为 none
   const allNone = validateAndNormalizeInput(
     {
       ...baseWorkspace,
-      schemaVersion: '1.5',
+      schemaVersion: '1.6',
       serverMode: 'none',
       adminWebVariant: 'none',
       mpVariant: 'none',
       appVariant: 'none',
       desktopVariant: 'none',
+      portalWebVariant: 'none',
     },
-    { hasServer: true, hasAdminWeb: true, hasDesktop: true },
+    { hasServer: true, hasAdminWeb: true, hasDesktop: true, hasPortalWeb: true },
   );
   assert.equal(allNone.valid, false);
-  assert.ok(allNone.errors.some(e => e.includes('五端不能同时为 none')));
+  assert.ok(allNone.errors.some(e => e.includes('六端不能同时为 none')));
 
   // 4. single-desktop 允许 --extensions none 纯内核态且缺 --desktop-id 必硬拦截
   const singleDesktopMissingId = validateAndNormalizeInput(
@@ -374,4 +382,193 @@ test('validates v1.5 desktopVariant rules, legacy <=1.4 implicit pruning, single
   assert.ok(validateDesktopUpdaterPubkey(b64Secret).some(e => e.includes('私钥')));
   const b64Pub = Buffer.from('untrusted comment: minisign public key: AABBCCDD\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvW\n').toString('base64');
   assert.equal(validateDesktopUpdaterPubkey(b64Pub).length, 0);
+});
+
+const SAMPLE_PORTAL_MANIFEST = [
+  { id: 'ai', label: 'AI 助手', requiresServer: true },
+  { id: 'portal', label: '企业官网与多租户 CMS 内容门户', requiresServer: true },
+];
+
+test('validates v1.6 portalWebVariant, dual implicit convergence, 7 single-repo locks, and portal override guards', () => {
+  const baseWorkspace = {
+    mode: 'full',
+    topology: 'polyrepo',
+    serverMode: 'monolith',
+    adminWebVariant: 'admin-web',
+    projectSlug: 'acme-erp',
+    javaPackage: 'com.acme.erp',
+    brandShortName: 'Acme ERP',
+    appTitle: '星辰 ERP 后台',
+  };
+
+  // 1. 消费显式 <= 1.5 旧清单且未显式传入 portalWebVariant 时自动收敛为 none（记录旧版收敛标记）
+  for (const legacyVer of ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5']) {
+    const legacyRes = validateAndNormalizeInput(
+      { ...baseWorkspace, schemaVersion: legacyVer, extensions: 'all' },
+      { hasServer: true, hasAdminWeb: true, hasPortalWeb: true, extensionsManifest: SAMPLE_PORTAL_MANIFEST },
+    );
+    assert.equal(legacyRes.valid, true, `schemaVersion=${legacyVer} 应兼容通过: ${legacyRes.errors.join('; ')}`);
+    assert.equal(legacyRes.config.portalWebVariant, 'none');
+    assert.equal(legacyRes.config.portalWebAutoPrunedForLegacySchema, true);
+    assert.equal(legacyRes.config.portalWebAutoPrunedWithoutPortal, false);
+  }
+
+  // 2. 未声明旧版本（或 1.6）且开启后端但排除 portal 扩展时，未显式传入 portalWebVariant 自动收敛为 none
+  for (const extra of [{}, { schemaVersion: '1.6' }]) {
+    const autoPruneNoExt = validateAndNormalizeInput(
+      { ...baseWorkspace, ...extra, extensions: 'none' },
+      { hasServer: true, hasAdminWeb: true, hasPortalWeb: true, extensionsManifest: SAMPLE_PORTAL_MANIFEST },
+    );
+    assert.equal(autoPruneNoExt.valid, true, autoPruneNoExt.errors.join('; '));
+    assert.equal(autoPruneNoExt.config.portalWebVariant, 'none');
+    assert.equal(autoPruneNoExt.config.portalWebAutoPrunedForLegacySchema, false);
+    assert.equal(autoPruneNoExt.config.portalWebAutoPrunedWithoutPortal, true);
+  }
+
+  // 3. 1.6（或未声明版本）存在门户仓且满足 portal 扩展或纯前端模式时默认保留 portal（防非交互误删）
+  const keepPortalDefault = validateAndNormalizeInput(
+    { ...baseWorkspace, schemaVersion: '1.6', extensions: 'portal' },
+    { hasServer: true, hasAdminWeb: true, hasPortalWeb: true, extensionsManifest: SAMPLE_PORTAL_MANIFEST },
+  );
+  assert.equal(keepPortalDefault.valid, true);
+  assert.equal(keepPortalDefault.config.portalWebVariant, 'portal');
+  assert.equal(keepPortalDefault.config.portalWebAutoPrunedForLegacySchema, false);
+  assert.equal(keepPortalDefault.config.portalWebAutoPrunedWithoutPortal, false);
+
+  const keepPortalFrontendOnly = validateAndNormalizeInput(
+    {
+      ...baseWorkspace,
+      schemaVersion: '1.6',
+      serverMode: 'none',
+      adminWebVariant: 'none',
+      extensions: 'none',
+    },
+    { hasServer: false, hasAdminWeb: false, hasPortalWeb: true, extensionsManifest: SAMPLE_PORTAL_MANIFEST },
+  );
+  assert.equal(keepPortalFrontendOnly.valid, true, keepPortalFrontendOnly.errors.join('; '));
+  assert.equal(keepPortalFrontendOnly.config.portalWebVariant, 'portal');
+
+  // 4. 显式传入 portalWebVariant=portal 且开启后端缺 portal 扩展必硬拦截；反向保留后端扩展裁门户前端允许通过
+  const explicitMissingExt = validateAndNormalizeInput(
+    { ...baseWorkspace, schemaVersion: '1.6', portalWebVariant: 'portal', extensions: 'none' },
+    { hasServer: true, hasAdminWeb: true, hasPortalWeb: true, extensionsManifest: SAMPLE_PORTAL_MANIFEST },
+  );
+  assert.equal(explicitMissingExt.valid, false);
+  assert.ok(explicitMissingExt.errors.some(e => e.includes('portal')));
+
+  const reverseAllowed = validateAndNormalizeInput(
+    { ...baseWorkspace, schemaVersion: '1.6', portalWebVariant: 'none', extensions: 'portal' },
+    { hasServer: true, hasAdminWeb: true, hasPortalWeb: true, extensionsManifest: SAMPLE_PORTAL_MANIFEST },
+  );
+  assert.equal(reverseAllowed.valid, true, reverseAllowed.errors.join('; '));
+  assert.equal(reverseAllowed.config.portalWebVariant, 'none');
+
+  // 5. 既有 6 类单仓硬拦截 portalWebVariant=portal
+  const singleContexts = [
+    { contextMode: 'single-server', extra: { javaPackage: 'com.acme.erp', appTitle: 'Acme 后台' } },
+    { contextMode: 'single-admin-web', extra: { appTitle: 'Acme 后台' } },
+    { contextMode: 'single-admin-web-vben', extra: { appTitle: 'Acme 后台' } },
+    { contextMode: 'single-mp', extra: { extensions: 'member' } },
+    { contextMode: 'single-app', extra: { extensions: 'member', overrides: { appId: 'com.acme.app' } } },
+    { contextMode: 'single-desktop', extra: { overrides: { desktopIdentifier: 'com.acme.desk' } } },
+  ];
+  for (const item of singleContexts) {
+    const res = validateAndNormalizeInput(
+      {
+        schemaVersion: '1.6',
+        mode: 'full',
+        topology: 'single',
+        portalWebVariant: 'portal',
+        projectSlug: 'acme-erp',
+        brandShortName: 'Acme ERP',
+        ...item.extra,
+      },
+      { contextMode: item.contextMode, hasPortalWeb: false },
+    );
+    assert.equal(res.valid, false, `${item.contextMode} 必须拦截 portalWebVariant=portal`);
+    assert.ok(res.errors.some(e => e.includes('portalWebVariant=portal')));
+  }
+
+  // 6. single-portal-web 强校其余五端为 none、不强制包含 portal 扩展、支持 appTitle 兜底
+  const singlePortalOk = validateAndNormalizeInput(
+    {
+      schemaVersion: '1.6',
+      mode: 'full',
+      topology: 'single',
+      extensions: 'none',
+      projectSlug: 'acme-erp',
+      brandShortName: 'Acme ERP',
+      overrides: {
+        portalWebRepoName: 'acme-portal',
+        portalSiteTitle: 'Acme 官方门户',
+        portalPublicOrigin: 'https://www.acme.com/',
+      },
+    },
+    { contextMode: 'single-portal-web', hasServer: false, hasAdminWeb: false, hasPortalWeb: true, extensionsManifest: SAMPLE_PORTAL_MANIFEST },
+  );
+  assert.equal(singlePortalOk.valid, true, singlePortalOk.errors.join('; '));
+  assert.equal(singlePortalOk.config.portalWebVariant, 'portal');
+  assert.equal(singlePortalOk.config.serverMode, 'none');
+  assert.equal(singlePortalOk.config.adminWebVariant, 'none');
+  assert.equal(singlePortalOk.config.appTitle, 'Acme 官方门户');
+  assert.equal(singlePortalOk.config.overrides.portalPublicOrigin, 'https://www.acme.com');
+
+  const singlePortalBad = validateAndNormalizeInput(
+    {
+      schemaVersion: '1.6',
+      mode: 'full',
+      topology: 'single',
+      serverMode: 'monolith',
+      adminWebVariant: 'admin-web',
+      mpVariant: 'mp',
+      appVariant: 'app',
+      desktopVariant: 'desktop',
+      portalWebVariant: 'none',
+      projectSlug: 'acme-erp',
+      javaPackage: 'com.acme.erp',
+      brandShortName: 'Acme ERP',
+      overrides: {
+        appId: 'com.acme.app',
+        desktopIdentifier: 'com.acme.desk',
+        portalWebRepoName: 'ateng-solid-portal-web',
+        portalSiteTitle: 'A'.repeat(65),
+        portalPublicOrigin: 'https://www.acme.com/docs',
+      },
+    },
+    { contextMode: 'single-portal-web', hasServer: false, hasAdminWeb: false, hasPortalWeb: true },
+  );
+  assert.equal(singlePortalBad.valid, false);
+  assert.ok(singlePortalBad.errors.some(e => e.includes('serverMode')));
+  assert.ok(singlePortalBad.errors.some(e => e.includes('adminWebVariant')));
+  assert.ok(singlePortalBad.errors.some(e => e.includes('mpVariant=mp')));
+  assert.ok(singlePortalBad.errors.some(e => e.includes('appVariant=app')));
+  assert.ok(singlePortalBad.errors.some(e => e.includes('desktopVariant=desktop')));
+  assert.ok(singlePortalBad.errors.some(e => e.includes('portalWebVariant 必须为 portal')));
+  assert.ok(singlePortalBad.errors.some(e => e.includes('portalWebRepoName')));
+  assert.ok(singlePortalBad.errors.some(e => e.includes('portalSiteTitle')));
+  assert.ok(singlePortalBad.errors.some(e => e.includes('portalPublicOrigin')));
+
+  // 7. validatePortalPublicOrigin 专项边界校验（协议、路径、查询、片段、凭据、去尾斜杠）
+  assert.deepEqual(validatePortalPublicOrigin(''), { errors: [], normalized: '' });
+  assert.deepEqual(validatePortalPublicOrigin('https://portal.acme.com/'), {
+    errors: [],
+    normalized: 'https://portal.acme.com',
+  });
+  assert.deepEqual(validatePortalPublicOrigin('http://portal.internal:8080/'), {
+    errors: [],
+    normalized: 'http://portal.internal:8080',
+  });
+  for (const badOrigin of [
+    'not-a-url',
+    'ftp://portal.acme.com',
+    'javascript:alert(1)',
+    'https://portal.acme.com/subpath',
+    'https://portal.acme.com/?a=1',
+    'https://portal.acme.com/#hero',
+    'https://user:pass@portal.acme.com',
+  ]) {
+    const r = validatePortalPublicOrigin(badOrigin);
+    assert.ok(r.errors.length > 0, `portalPublicOrigin 应拦截非法值: ${badOrigin}`);
+    assert.equal(r.normalized, '');
+  }
 });

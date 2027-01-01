@@ -26,15 +26,26 @@ const ADMIN_WEB_VBEN_ANCHORS = ['@vben/preferences', '@vben/layouts', '@vben/req
 const MP_ANCHORS = ['@wot-ui/ui', '@dcloudio/uni-app'];
 const APP_ANCHORS = ['sdk: flutter', 'flutter_riverpod', 'go_router', 'dio'];
 const DESKTOP_ANCHORS = ['react', '@base-ui/react', '@tauri-apps/api', 'tauri-build', 'tauri ='];
-const ALL_FOUNDATION_ANCHORS = [
-  ...SERVER_BOOT_ANCHORS,
-  ...SERVER_CLOUD_ANCHORS,
-  ...ADMIN_WEB_ANCHORS,
-  ...ADMIN_WEB_VBEN_ANCHORS,
-  ...MP_ANCHORS,
-  ...APP_ANCHORS,
-  ...DESKTOP_ANCHORS,
+const PORTAL_WEB_ANCHORS = [
+  'react',
+  'react-dom',
+  'react-router',
+  '@react-router/node',
+  '@react-router/express',
+  '@base-ui/react',
 ];
+const ALL_FOUNDATION_ANCHORS = Array.from(
+  new Set([
+    ...SERVER_BOOT_ANCHORS,
+    ...SERVER_CLOUD_ANCHORS,
+    ...ADMIN_WEB_ANCHORS,
+    ...ADMIN_WEB_VBEN_ANCHORS,
+    ...MP_ANCHORS,
+    ...APP_ANCHORS,
+    ...DESKTOP_ANCHORS,
+    ...PORTAL_WEB_ANCHORS,
+  ]),
+);
 const PROTECTED_BASE_IMAGE_REGEX =
   /(?:ghcr\.io|registry\.cn-chengdu\.aliyuncs\.com)\/atengk\/(?:openjdk21-jre|nginx-unprivileged)[^\s)"'`<>]*/g;
 
@@ -46,7 +57,10 @@ const CODE_AND_BUILD_EXTS = new Set([
   '.sql',
   '.ts',
   '.tsx',
+  '.mts',
   '.jsx',
+  '.mjs',
+  '.cjs',
   '.vue',
   '.css',
   '.scss',
@@ -67,19 +81,23 @@ const TEXT_SCAN_EXTS = new Set([
   '.sql',
   '.ts',
   '.tsx',
+  '.mts',
   '.js',
   '.jsx',
   '.mjs',
+  '.cjs',
   '.vue',
   '.css',
   '.scss',
   '.html',
   '.json',
   '.md',
+  '.mdx',
   '.txt',
   '.sh',
   '.rs',
   '.toml',
+  '.template',
   '.nsi',
   '.wxs',
   '.desktop',
@@ -202,9 +220,9 @@ export function checkGitClean(repoDirs, force = false) {
 /**
  * 探测上游底座未锁版联调依赖（-SNAPSHOT / file:.yalc / link: / .tgz / 本地 path 依赖）。
  *
- * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, mpDir?: string, appDir?: string, desktopDir?: string }} targets 端目录集合
+ * @param {{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, mpDir?: string, appDir?: string, desktopDir?: string, portalWebDir?: string }} targets 端目录集合
  * @param {boolean} [allowPrerelease] 是否放行未锁版底座
- * @param {{ serverMode?: string, adminWebVariant?: string, mpVariant?: string, appVariant?: string, desktopVariant?: string }} [profile] 拟保留架构形态
+ * @param {{ serverMode?: string, adminWebVariant?: string, mpVariant?: string, appVariant?: string, desktopVariant?: string, portalWebVariant?: string }} [profile] 拟保留架构形态
  * @returns {{ blocked: boolean, bypassed: boolean, hits: Array<{ file: string, reason: string }> }} 检查结果
  */
 export function checkPrereleaseFoundation(targets, allowPrerelease = false, profile = {}) {
@@ -219,6 +237,8 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
   const keepApp = profile.appVariant !== undefined ? profile.appVariant === 'app' : Boolean(targets.appDir);
   const keepDesktop =
     profile.desktopVariant !== undefined ? profile.desktopVariant === 'desktop' : Boolean(targets.desktopDir);
+  const keepPortalWeb =
+    profile.portalWebVariant !== undefined ? profile.portalWebVariant === 'portal' : Boolean(targets.portalWebDir);
   const prunedServerModules = Array.isArray(profile.prunedServerModules)
     ? profile.prunedServerModules.map(m => String(m || '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')).filter(Boolean)
     : [];
@@ -342,6 +362,19 @@ export function checkPrereleaseFoundation(targets, allowPrerelease = false, prof
     }
   }
 
+  if (keepPortalWeb && targets.portalWebDir && fs.existsSync(targets.portalWebDir)) {
+    const pkgPath = path.join(targets.portalWebDir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      const content = fs.readFileSync(pkgPath, 'utf8');
+      if (/file:\.yalc\/|file:\.\.\/|link:|yalc:|file:[^"]*\.tgz/.test(content)) {
+        hits.push({
+          file: toPosix(pkgPath),
+          reason: '检测到企业官网门户工程 package.json 包含本地联调依赖（file:.yalc / file:../ / link: / .tgz）',
+        });
+      }
+    }
+  }
+
   if (hits.length === 0) {
     return { blocked: false, bypassed: false, hits: [] };
   }
@@ -373,6 +406,7 @@ function stripExtensionAnchors(content, ext, stripMarkerIds, stripPatterns) {
       ext === '.java' ||
       ext === '.js' ||
       ext === '.mjs' ||
+      ext === '.cjs' ||
       ext === '.ts' ||
       ext === '.mts' ||
       ext === '.jsx' ||
@@ -416,6 +450,7 @@ function countAnchorsInDir(
     '.agents',
     '.dart_tool',
     'build',
+    '.react-router',
     'coverage',
     '.gradle',
     'Pods',
@@ -435,6 +470,8 @@ function countAnchorsInDir(
       base === 'application-local.yml' ||
       base === 'application-cloud-local.yml' ||
       base === '.env.local' ||
+      base === '.env.development.local' ||
+      base === '.env.production.local' ||
       APP_IGNORED_FILES.has(base) ||
       isDesktopGeneratedOrSensitivePath(absPosix, base) ||
       /^GeneratedPluginRegistrant\./.test(base) ||
@@ -468,7 +505,7 @@ function countAnchorsInDir(
  * 统计代码与构建文件中上游底座关键标识频次，用于改造前后完整性比对。
  * 支持传入路径数组（全量锚点）或分端目标对象（按拟保留形态精准采样，防止合法裁剪误报）。
  *
- * @param {string[]|{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, serverMode?: string, keepServer?: boolean, keepCloud?: boolean, keepAdminWeb?: boolean, keepAdminWebVben?: boolean, prunedExtensionSpecs?: Array<object>, prunedSharedAssets?: Array<object> }} scanSpec 待扫描目录列表或分端目标
+ * @param {string[]|{ serverDir?: string, adminWebDir?: string, adminWebVbenDir?: string, mpDir?: string, appDir?: string, desktopDir?: string, portalWebDir?: string, serverMode?: string, keepServer?: boolean, keepCloud?: boolean, keepAdminWeb?: boolean, keepAdminWebVben?: boolean, keepMp?: boolean, keepApp?: boolean, keepDesktop?: boolean, keepPortalWeb?: boolean, prunedExtensionSpecs?: Array<object>, prunedSharedAssets?: Array<object> }} scanSpec 待扫描目录列表或分端目标
  * @returns {Record<string, number>} 各底座锚点出现总次数
  */
 export function captureFoundationSnapshot(scanSpec) {
@@ -493,6 +530,7 @@ export function captureFoundationSnapshot(scanSpec) {
   const keepMp = Boolean(scanSpec.keepMp) && Boolean(scanSpec.mpDir);
   const keepApp = Boolean(scanSpec.keepApp) && Boolean(scanSpec.appDir);
   const keepDesktop = Boolean(scanSpec.keepDesktop) && Boolean(scanSpec.desktopDir);
+  const keepPortalWeb = Boolean(scanSpec.keepPortalWeb) && Boolean(scanSpec.portalWebDir);
   const prunedSpecs = Array.isArray(scanSpec.prunedExtensionSpecs) ? scanSpec.prunedExtensionSpecs : [];
   const prunedSharedAssets = Array.isArray(scanSpec.prunedSharedAssets) ? scanSpec.prunedSharedAssets : [];
   const stripMarkerIds = collectExtensionExclusionMarkerIds(prunedSpecs, prunedSharedAssets);
@@ -563,6 +601,14 @@ export function captureFoundationSnapshot(scanSpec) {
       stripPatterns: [...stripPatterns, ...desktopDepPatterns],
     });
   }
+  if (keepPortalWeb) {
+    initKeys(PORTAL_WEB_ANCHORS);
+    countAnchorsInDir(scanSpec.portalWebDir, PORTAL_WEB_ANCHORS, counts, {
+      skipSubDirs: [],
+      stripMarkerIds,
+      stripPatterns,
+    });
+  }
   return counts;
 }
 
@@ -600,6 +646,8 @@ function shouldScanTextFile(filePath, keepCustomizer, mode = 'full') {
     base === 'application-local.yml' ||
     base === 'application-cloud-local.yml' ||
     base === '.env.local' ||
+    base === '.env.development.local' ||
+    base === '.env.production.local' ||
     APP_IGNORED_FILES.has(base) ||
     isDesktopGeneratedOrSensitivePath(posix, base) ||
     /^GeneratedPluginRegistrant\./.test(base) ||
@@ -651,6 +699,7 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     'test-results',
     '.dart_tool',
     'build',
+    '.react-router',
     'coverage',
     '.gradle',
     'Pods',
@@ -663,6 +712,7 @@ export function scanResiduals(scanDirs, identity, options = {}) {
 
   const fullChecks = [
     /\bateng-solid\b/g,
+    /ateng-solid-portal-web\b/g,
     /\bateng_solid\b/g,
     /\bateng_solid_app\b/g,
     /ateng_solid_desktop(?:_lib)?\b/g,
@@ -677,6 +727,7 @@ export function scanResiduals(scanDirs, identity, options = {}) {
     /(?<![-a-zA-Z0-9_])solid-mp(?![a-zA-Z0-9_])/g,
     /(?<![-a-zA-Z0-9_])solid[-_]app(?![a-zA-Z0-9_])/g,
     /(?<![-a-zA-Z0-9_])solid[-_]desktop(?![a-zA-Z0-9_])/g,
+    /(?<![-.a-zA-Z0-9_])solid[-_]portal(?![a-zA-Z0-9_])/g,
     /\batengsolid\b/g,
     /\batengsoliddesktop\b/gi,
     /(?<![-.\w])solid-ext-[a-z0-9-]+(?![-.\w])/g,

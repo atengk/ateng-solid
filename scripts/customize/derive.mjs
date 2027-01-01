@@ -254,6 +254,10 @@ export function deriveIdentity(config, context = {}) {
     desktopVariant = 'none',
     desktopVariantExplicit = false,
     desktopAutoPrunedForLegacySchema = false,
+    portalWebVariant = 'none',
+    portalWebVariantExplicit = false,
+    portalWebAutoPrunedForLegacySchema = false,
+    portalWebAutoPrunedWithoutPortal = false,
     overrides,
     options,
   } = config;
@@ -287,8 +291,9 @@ export function deriveIdentity(config, context = {}) {
   const keepMp = mpVariant === 'mp';
   const keepApp = appVariant === 'app';
   const keepDesktop = desktopVariant === 'desktop';
+  const keepPortalWeb = portalWebVariant === 'portal';
   const hasAnyAdminWeb = keepAdminWeb || keepAdminWebVben;
-  const hasAnyFrontend = hasAnyAdminWeb || keepMp || keepApp || keepDesktop;
+  const hasAnyFrontend = hasAnyAdminWeb || keepMp || keepApp || keepDesktop || keepPortalWeb;
   const keepMallInMp = isFull ? selectedIdSet.has('mall') : true;
   const keepMallInApp = isFull ? selectedIdSet.has('mall') : true;
   const keepE2e = Boolean(options.keepE2e);
@@ -341,6 +346,12 @@ export function deriveIdentity(config, context = {}) {
     : 'solid-desktop';
   const desktopStoragePrefix = isFull ? `${storagePrefix}-desktop` : 'solid-desktop';
   const desktopUpdaterPubkey = overrides.desktopUpdaterPubkey || '';
+
+  const portalWebRepoName = isFull ? overrides.portalWebRepoName || `${artifactPrefix}-portal-web` : 'ateng-solid-portal-web';
+  const portalSiteTitle = overrides.portalSiteTitle || `${brandShortName} 官网`;
+  // full 未传时留空 "" 防假域名反射污染 SEO；brand 仅显式传入时更新
+  const portalPublicOrigin = overrides.portalPublicOrigin || '';
+  const portalStoragePrefix = isFull ? `${storagePrefix}-portal` : 'solid-portal';
 
   const vbenAppDir = isFull ? 'apps/web-admin' : 'apps/web-solid';
   const vbenAppPkgName = isFull ? `@${projectSlug}/web-admin` : '@ateng-solid/web-solid';
@@ -406,6 +417,10 @@ export function deriveIdentity(config, context = {}) {
     desktopVariant,
     desktopVariantExplicit: Boolean(desktopVariantExplicit),
     desktopAutoPrunedForLegacySchema: Boolean(desktopAutoPrunedForLegacySchema),
+    portalWebVariant,
+    portalWebVariantExplicit: Boolean(portalWebVariantExplicit),
+    portalWebAutoPrunedForLegacySchema: Boolean(portalWebAutoPrunedForLegacySchema),
+    portalWebAutoPrunedWithoutPortal: Boolean(portalWebAutoPrunedWithoutPortal),
     extensionsSpec: config.extensionsSpec || 'all',
     extensionsExplicit: Boolean(config.extensionsExplicit),
     selectedExtensions: selectedExtensionSpecs.map(spec => spec.id),
@@ -429,6 +444,7 @@ export function deriveIdentity(config, context = {}) {
     keepApp,
     keepMallInApp,
     keepDesktop,
+    keepPortalWeb,
     hasAnyAdminWeb,
     hasAnyFrontend,
     keepE2e,
@@ -460,6 +476,10 @@ export function deriveIdentity(config, context = {}) {
     desktopUrlScheme,
     desktopStoragePrefix,
     desktopUpdaterPubkey,
+    portalWebRepoName,
+    portalSiteTitle,
+    portalPublicOrigin,
+    portalStoragePrefix,
     vbenAppDir,
     vbenAppPkgName,
     vbenNamespace,

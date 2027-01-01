@@ -206,6 +206,7 @@ export function walkFiles(
     '.idea',
     '.dart_tool',
     'build',
+    '.react-router',
     'coverage',
     '.gradle',
     'Pods',
@@ -622,6 +623,12 @@ export function cleanupCustomizerTools(context, id, ops) {
         ? path.join(context.rootDir, id.desktopRepoName)
         : ''
       : context.desktopDir;
+  const portalWebFinalDir =
+    context.mode === 'workspace'
+      ? id.keepPortalWeb && context.portalWebDir
+        ? path.join(context.rootDir, id.portalWebRepoName)
+        : ''
+      : context.portalWebDir;
 
   const targets = [
     context.rootDir,
@@ -631,6 +638,7 @@ export function cleanupCustomizerTools(context, id, ops) {
     mpFinalDir,
     appFinalDir,
     desktopFinalDir,
+    portalWebFinalDir,
   ].filter(Boolean);
   for (const base of targets) {
     ops.deleteFile(path.join(base, 'scripts', 'customize.sh'));

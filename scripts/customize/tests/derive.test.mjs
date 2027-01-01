@@ -216,3 +216,97 @@ test('derives desktop four-domain identity fields in full and brand modes with 3
   assert.equal(brandDesk.desktopUrlScheme, 'solid-desktop');
   assert.equal(brandDesk.desktopStoragePrefix, 'solid-desktop');
 });
+
+test('derives v1.6 portal-web identity fields in full, override and brand modes with empty default origin', () => {
+  const fullPortalDefault = deriveIdentity(
+    validateAndNormalizeInput(
+      {
+        schemaVersion: '1.6',
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'none',
+        portalWebVariant: 'portal',
+        extensions: 'portal',
+        projectSlug: 'acme-erp',
+        javaPackage: 'com.acme.erp',
+        brandShortName: 'Acme ERP',
+        appTitle: 'Acme ERP 门户',
+      },
+      { hasServer: true, hasAdminWeb: false, hasPortalWeb: true },
+    ).config,
+  );
+  assert.equal(fullPortalDefault.keepPortalWeb, true);
+  assert.equal(fullPortalDefault.hasAnyAdminWeb, false);
+  assert.equal(fullPortalDefault.hasAnyFrontend, true);
+  assert.equal(fullPortalDefault.portalWebRepoName, 'acme-erp-portal-web');
+  assert.equal(fullPortalDefault.portalSiteTitle, 'Acme ERP 官网');
+  assert.equal(fullPortalDefault.portalPublicOrigin, '');
+  assert.equal(fullPortalDefault.portalStoragePrefix, 'acme-erp-portal');
+
+  const fullPortalOverride = deriveIdentity(
+    validateAndNormalizeInput(
+      {
+        schemaVersion: '1.6',
+        mode: 'full',
+        topology: 'single',
+        extensions: 'none',
+        projectSlug: 'acme-erp',
+        brandShortName: 'Acme ERP',
+        overrides: {
+          portalWebRepoName: 'acme-site',
+          portalSiteTitle: '星辰企业官网',
+          portalPublicOrigin: 'https://www.acme.com/',
+          storagePrefix: 'acme-portal-store',
+        },
+      },
+      { contextMode: 'single-portal-web', hasServer: false, hasAdminWeb: false, hasPortalWeb: true },
+    ).config,
+  );
+  assert.equal(fullPortalOverride.keepPortalWeb, true);
+  assert.equal(fullPortalOverride.portalWebRepoName, 'acme-site');
+  assert.equal(fullPortalOverride.portalSiteTitle, '星辰企业官网');
+  assert.equal(fullPortalOverride.portalPublicOrigin, 'https://www.acme.com');
+  assert.equal(fullPortalOverride.portalStoragePrefix, 'acme-portal-store-portal');
+
+  const brandPortal = deriveIdentity(
+    validateAndNormalizeInput(
+      {
+        schemaVersion: '1.6',
+        mode: 'brand',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'admin-web',
+        portalWebVariant: 'portal',
+        projectSlug: 'acme-erp',
+        brandShortName: 'Acme ERP',
+        appTitle: 'Acme ERP 后台',
+        overrides: {
+          portalSiteTitle: 'Acme 官方门户',
+        },
+      },
+      { hasServer: true, hasAdminWeb: true, hasPortalWeb: true },
+    ).config,
+  );
+  assert.equal(brandPortal.portalWebRepoName, 'ateng-solid-portal-web');
+  assert.equal(brandPortal.portalSiteTitle, 'Acme 官方门户');
+  assert.equal(brandPortal.portalPublicOrigin, '');
+  assert.equal(brandPortal.portalStoragePrefix, 'solid-portal');
+
+  const brandPortalWithOrigin = deriveIdentity(
+    validateAndNormalizeInput(
+      {
+        schemaVersion: '1.6',
+        mode: 'brand',
+        topology: 'single',
+        projectSlug: 'acme-erp',
+        brandShortName: 'Acme ERP',
+        overrides: {
+          portalPublicOrigin: 'https://brand.acme.com/',
+        },
+      },
+      { contextMode: 'single-portal-web', hasServer: false, hasAdminWeb: false, hasPortalWeb: true },
+    ).config,
+  );
+  assert.equal(brandPortalWithOrigin.portalPublicOrigin, 'https://brand.acme.com');
+});

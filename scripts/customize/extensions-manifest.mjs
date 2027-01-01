@@ -89,6 +89,7 @@ import path from 'node:path';
  * @property {Array<{ fileRelPath: string, markerId: string }>} [javaMarkerBlocks] 归零时需剥离的 Java 围栏块
  * @property {string[]} [adminWebPackageDependencies] 归零时需从自研前端 package.json 移除的共享 npm 依赖包名列表
  * @property {string[]} [adminWebVbenPackageDependencies] 归零时需从 VBen 前端 package.json 移除的共享 npm 依赖包名列表
+ * @property {string[]} [adminWebVbenCspellWords] 归零时需从 VBen 前端 cspell.json 移除的共享拼写词条列表
  */
 
 /**
@@ -254,6 +255,20 @@ export const SHARED_FOUNDATION_ASSETS = Object.freeze([
     javaMarkerBlocks: [],
     adminWebPackageDependencies: [],
     adminWebVbenPackageDependencies: [],
+  },
+  {
+    id: 'vben-markdown-sanitize',
+    label: '共享 VBen Markdown 渲染与安全清洗依赖 (markdown-it / dompurify)',
+    owners: ['ai', 'portal'],
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: [],
+    anchorsExclusionPatterns: [],
+    hostDependencies: [],
+    yamlMarkerBlocks: [],
+    javaMarkerBlocks: [],
+    adminWebPackageDependencies: [],
+    adminWebVbenPackageDependencies: ['markdown-it', 'dompurify'],
+    adminWebVbenCspellWords: ['dompurify'],
   },
 ]);
 
@@ -2344,8 +2359,8 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       extraPaths: [],
       jsMarkerBlocks: [{ fileRelPath: 'apps/web-solid/vite.config.ts', markerId: 'AI_PROXY' }],
       nginxMarkerBlocks: [{ fileRelPath: 'deploy/docker/default.conf.template', markerId: 'AI_PROXY' }],
-      cspellWords: ['dashscope', 'dompurify', 'extai', 'linkify', 'milvus', 'ollama', 'rerank', 'vllm'],
-      packageDependencies: ['markdown-it', 'dompurify'],
+      cspellWords: ['dashscope', 'extai', 'linkify', 'milvus', 'ollama', 'rerank', 'vllm'],
+      packageDependencies: [],
       packageScripts: [],
     },
     e2e: {
@@ -2948,6 +2963,143 @@ export const OFFICIAL_EXTENSIONS = Object.freeze([
       envDefaults: {},
     },
   },
+  {
+    id: 'portal',
+    label: '企业官网与多租户 CMS 内容门户',
+    description:
+      '多租户独立域名企业官网与 CMS 内容门户后端扩展（站群域名绑定、首页区块、文档目录树、资讯与白皮书下载、公开留资防刷及零反射 SSR 快照，复用共享 vben-markdown-sanitize 依赖）',
+    requiresExtensions: [],
+    requiresServer: true,
+    skipProdFiles: false,
+    anchorsExclusionPaths: [],
+    anchorsExclusionMarkerIds: ['PORTAL_DEP', 'PORTAL_CFG', 'PORTAL_COMPOSE'],
+    anchorsExclusionPatterns: [/@atengk\/editor-vue/g],
+    runtimeToggleConfigKeys: ['ateng.solid.ext.portal.enabled'],
+    runtimeToggleEnvVars: ['SOLID_EXT_PORTAL_ENABLED'],
+    server: {
+      mavenModules: ['ateng-solid-ext-portal'],
+      hostDependencies: [
+        {
+          pomRelPath: 'ateng-solid-bootstrap/pom.xml',
+          artifactId: 'ateng-solid-ext-portal',
+          markerId: 'PORTAL_DEP',
+        },
+        {
+          pomRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/pom.xml',
+          artifactId: 'ateng-solid-ext-portal',
+          markerId: 'PORTAL_DEP',
+        },
+      ],
+      extraPaths: [
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPortalLifecycleAndSiteSecurityIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPortalCmsPreviewAndSearchIntegrationTest.java',
+        'ateng-solid-bootstrap/src/test/java/io/github/atengk/solid/ExtPortalMediaDownloadAndLeadAntiSpamIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtPortalAssemblyIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-system/src/test/java/io/github/atengk/solid/cloud/system/CloudSystemExtPortalEnabledIntegrationTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtPortalContractTest.java',
+        'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudGatewayExtPortalRouteIntegrationTest.java',
+      ],
+      classSuffixes: ['ExtPortalProperties'],
+      yamlMarkerBlocks: [
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application.yml', markerId: 'PORTAL_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-dev.yml', markerId: 'PORTAL_CFG' },
+        { fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-test.yml', markerId: 'PORTAL_CFG' },
+        {
+          fileRelPath: 'ateng-solid-bootstrap/src/main/resources/application-local.example.yml',
+          markerId: 'PORTAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-auth/src/main/resources/application.yml',
+          markerId: 'PORTAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application.yml',
+          markerId: 'PORTAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-system/src/main/resources/application-local.example.yml',
+          markerId: 'PORTAL_CFG',
+        },
+        {
+          fileRelPath: 'ateng-solid-cloud/ateng-solid-cloud-gateway/src/main/resources/application.yml',
+          markerId: 'PORTAL_CFG',
+        },
+        { fileRelPath: 'ateng-solid-cloud/application-cloud-local.example.yml', markerId: 'PORTAL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-auth.yaml', markerId: 'PORTAL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-system.yaml', markerId: 'PORTAL_CFG' },
+        { fileRelPath: 'deploy/nacos/ateng-solid-cloud-gateway.yaml', markerId: 'PORTAL_CFG' },
+      ],
+      javaMarkerBlocks: [
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/GatewayYamlBaselineTest.java',
+          markerId: 'PORTAL_CFG',
+        },
+        {
+          fileRelPath:
+            'ateng-solid-cloud/ateng-solid-cloud-gateway/src/test/java/io/github/atengk/solid/cloud/gateway/CloudConfigTemplatesContractTest.java',
+          markerId: 'PORTAL_CFG',
+        },
+      ],
+      gatewayRouteIds: ['solid-ext-portal-public-write', 'solid-ext-portal-public-read', 'solid-ext-portal-admin'],
+      gatewayExcludePaths: ['/portal/**'],
+      securityExcludePaths: [],
+    },
+    adminWeb: {
+      moduleDirs: ['src/modules/ext-portal'],
+      extraPaths: ['tests/extensions/extPortalViews.spec.ts'],
+      jsMarkerBlocks: [{ fileRelPath: 'tests/extensions/extensionArchitecture.spec.ts', markerId: 'PORTAL_CFG' }],
+      nginxMarkerBlocks: [],
+      packageDependencies: ['@atengk/editor-vue'],
+      packageScripts: [],
+    },
+    adminWebVben: {
+      moduleDirs: ['apps/web-solid/src/modules/ext-portal'],
+      extraPaths: [],
+      jsMarkerBlocks: [],
+      nginxMarkerBlocks: [],
+      cspellWords: [],
+      packageDependencies: [],
+      packageScripts: [],
+    },
+    e2e: {
+      extraPaths: [
+        'e2e/src/clients/ext-portal-api-client.ts',
+        'e2e/src/core/ext-portal-rules.ts',
+        'e2e/src/pages/ext-portal-actions.ts',
+        'e2e/tests/unit/ext-portal-rules.spec.ts',
+        'e2e/tests/e2e/ext-portal.spec.ts',
+        'e2e/tests/e2e/portal-core.spec.ts',
+        'e2e/tests/e2e/portal-collab.spec.ts',
+      ],
+    },
+    compose: {
+      markerIds: ['PORTAL_COMPOSE'],
+      envVars: [
+        'SOLID_EXT_PORTAL_ENABLED',
+        'SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK',
+        'SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS',
+        'SOLID_EXT_PORTAL_PUBLIC_BASE_URL',
+        'SOLID_EXT_PORTAL_LEAD_ENABLED',
+        'SOLID_EXT_PORTAL_LEAD_CAPTCHA_ENABLED',
+        'SOLID_EXT_PORTAL_PUBLIC_GW_REPLENISH',
+        'SOLID_EXT_PORTAL_PUBLIC_GW_BURST',
+        'SOLID_EXT_PORTAL_LEAD_GW_REPLENISH',
+        'SOLID_EXT_PORTAL_LEAD_GW_BURST',
+      ],
+      envDefaults: {
+        SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK: 'false',
+        SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS: 'false',
+        SOLID_EXT_PORTAL_PUBLIC_BASE_URL: '',
+        SOLID_EXT_PORTAL_LEAD_ENABLED: 'true',
+        SOLID_EXT_PORTAL_LEAD_CAPTCHA_ENABLED: 'true',
+        SOLID_EXT_PORTAL_PUBLIC_GW_REPLENISH: '60',
+        SOLID_EXT_PORTAL_PUBLIC_GW_BURST: '120',
+        SOLID_EXT_PORTAL_LEAD_GW_REPLENISH: '5',
+        SOLID_EXT_PORTAL_LEAD_GW_BURST: '15',
+      },
+    },
+  },
 ]);
 
 const EXTENSION_ID_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -3378,6 +3530,7 @@ export function normalizeSharedFoundationAssets(assets = SHARED_FOUNDATION_ASSET
       javaMarkerBlocks,
       adminWebPackageDependencies: toStringArray(raw.adminWebPackageDependencies),
       adminWebVbenPackageDependencies: toStringArray(raw.adminWebVbenPackageDependencies),
+      adminWebVbenCspellWords: toStringArray(raw.adminWebVbenCspellWords),
     });
   }
   return normalized;

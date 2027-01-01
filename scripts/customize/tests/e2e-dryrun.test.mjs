@@ -335,7 +335,7 @@ test('single-desktop detection precedes single-admin-web, executes full/brand ad
     '--json',
   ]);
   assert.equal(dryRes.exitCode, 0);
-  assert.equal(dryRes.report.schemaVersion, '1.5');
+  assert.equal(dryRes.report.schemaVersion, '1.6');
   assert.equal(dryRes.report.stackProfile.desktopVariant, 'desktop');
   assert.equal(dryRes.report.derivedIdentity.desktopIdentifier, 'com.acme.desk');
   assert.equal(dryRes.report.derivedIdentity.desktopRustLib, 'acme_desk_desktop_lib');
