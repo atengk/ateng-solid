@@ -9,16 +9,17 @@
 #   - mp             统筹管理 ateng-solid-mp（UniApp 微信小程序 / H5 预览与构建）
 #   - app            统筹管理 ateng-solid-app（Flutter Android/iOS 原生端静态巡检与离线构建）
 #   - desktop        统筹管理 ateng-solid-desktop（Tauri v2 + React 19 双态混合：默认 Vite 28003 预览 / --native 原生窗口 / 8 步离线门禁）
+#   - portal-web     统筹管理 ateng-solid-portal-web（React 19 + React Router v8 SSR 企业官网门户，默认端口 28004）
 #
 # 支持子命令：
-#   start   [all|server|admin-web|admin-web-vben|mp|app|desktop] [选项] [-- <单端运行参数...>]
-#   stop    [all|server|admin-web|admin-web-vben|mp|app|desktop] [--force]
-#   restart [all|server|admin-web|admin-web-vben|mp|app|desktop] [选项] [-- <单端运行参数...>]
-#   status  [all|server|admin-web|admin-web-vben|mp|app|desktop]
-#   logs    [all|server|admin-web|admin-web-vben|mp|app|desktop] [-f|--follow] [-n|--lines 100] [--error]
-#   build   [all|server|admin-web|admin-web-vben|mp|app|desktop] [--clean] [--with-tests] [--apk] [--frontend-only] [--bundle]
-#   check   [all|server|admin-web|admin-web-vben|mp|app|desktop] [选项]
-#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
+#   start   [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [选项] [-- <单端运行参数...>]
+#   stop    [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [--force]
+#   restart [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [选项] [-- <单端运行参数...>]
+#   status  [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web]
+#   logs    [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [-f|--follow] [-n|--lines 100] [--error]
+#   build   [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [--clean] [--with-tests] [--apk] [--frontend-only] [--bundle]
+#   check   [all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [选项]
+#   test    [all|admin-web|admin-web-vben] [--smoke] [--suite <all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal>] [--captcha <true|false|matrix>] [--tenant <true|false|matrix>] [--with-unit]
 #   help    显示帮助说明（无子命令时默认执行）
 #
 # @author Ateng
@@ -38,6 +39,7 @@ ADMIN_WEB_VBEN_DIR="$ROOT_DIR/ateng-solid-admin-web-vben"
 MP_DIR="$ROOT_DIR/ateng-solid-mp"
 APP_DIR="$ROOT_DIR/ateng-solid-app"
 DESKTOP_DIR="$ROOT_DIR/ateng-solid-desktop"
+PORTAL_WEB_DIR="$ROOT_DIR/ateng-solid-portal-web"
 
 LOG_DIR="${SOLID_LOG_DIR:-$ROOT_DIR/logs}"
 PID_DIR="${SOLID_PID_DIR:-$ROOT_DIR/tmp/run}"
@@ -118,7 +120,7 @@ log_err() { printf "%b[ERROR]%b %s\n" "${C_RED}" "${C_RESET}" "$1" >&2; }
 
 show_help() {
   cat <<'EOF'
-用法: bash scripts/solid.sh [子命令] [目标: all|server|admin-web|admin-web-vben|mp|app|desktop] [选项] [-- <单端运行参数...>]
+用法: bash scripts/solid.sh [子命令] [目标: all|server|admin-web|admin-web-vben|mp|app|desktop|portal-web] [选项] [-- <单端运行参数...>]
 
 无子命令时默认显示本帮助说明（查询状态请显式执行 status）。
 
@@ -141,13 +143,14 @@ show_help() {
   mp                ateng-solid-mp 移动端小程序/H5（兼容别名: mini-program，默认端口 28002）
   app               ateng-solid-app Flutter 原生端（兼容别名: flutter，仅支持 check/build/status，无本地 Web 端口）
   desktop           ateng-solid-desktop 跨平台桌面工作台（兼容别名: tauri，默认 Vite 端口 28003；--native 前台启动 Tauri 原生窗口）
+  portal-web        ateng-solid-portal-web 对外企业官网门户（兼容别名: portal，默认 SSR 端口 28004）
 
 常用选项（所有带值选项均同时支持 --opt val 与 --opt=val 写法）:
   -m, --mode <monolith|cloud> 后端运行模式（默认: monolith 单体；cloud 为微服务三壳，兼容 SOLID_SERVER_MODE）
       --web <admin-web|vben>  all 目标下的前端路线（默认: admin-web；传 vben 切换至 admin-web-vben）
   -p, --profile <dev|prod>    后端激活 Profile（默认: dev）
       --server-port <port>    指定单体后端端口（默认: 28100；cloud 模式请通过各壳环境变量规划）
-      --web-port <port>       指定前端端口（默认读取对应前端 .env* 中 VITE_PORT 或 28000 / 28001 / 28002 / 28003）
+      --web-port <port>       指定前端端口（默认读取对应前端 .env* 中 PORT / VITE_PORT 或 28000 / 28001 / 28002 / 28003 / 28004）
       --port <port>           单服务模式下直接指定端口（目标为 all 或 cloud 后端请改用对应配置）
       --env-file <path>       透传环境变量文件至后端脚本
       --jar <path>            透传可运行 Fat JAR 路径至单体后端脚本
@@ -171,7 +174,7 @@ show_help() {
   -n, --lines <num>           logs 子命令显示行数（默认: 100）
       --error                 查看后端 prod 错误日志 (*-error.log)
       --smoke                 test 子命令仅执行 @smoke 冒烟分层（等价 --suite smoke）
-      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop)
+      --suite <tier>          test 子命令指定测试分层 (all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal)
       --with-unit             test 子命令同步执行 e2e 离线守卫单测
       --browser <channel>     test 子命令指定浏览器通道 (chrome|msedge|chromium)
       --captcha <true|false|matrix>  test 子命令切换验证码开关态（matrix 依次实跑开启与关闭态，测后自动还原初始运行态）
@@ -179,11 +182,11 @@ show_help() {
       --allow-remote          test 子命令允许面向非本地回环地址执行（显式越界确认）
 
 运行时参数透传（start / restart / test 支持）:
-  -- <args...>                单端目标（server / admin-web / admin-web-vben / mp / desktop）时按原样透传给对应进程，追加在命名参数之后；
+  -- <args...>                单端目标（server / admin-web / admin-web-vben / mp / desktop / portal-web）时按原样透传给对应进程，追加在命名参数之后；
                               目标为 all 时请用 --server-args / --web-args 分别传入；
                               test 子命令支持将 -- 之后参数直接透传给 Playwright。
-                              注：端口与 Profile 冲突键（--server.port* / --spring.profiles.active* / Vite --port）
-                              请统一使用 --server-port / --web-port / --port / -p。
+                              注：端口与 Profile 冲突键（--server.port* / --spring.profiles.active* / 前端 --port|-p|--host）
+                              请统一使用 --server-port / --web-port / --port / -p 或 PORTAL_HOST。
 EOF
 }
 
@@ -338,7 +341,7 @@ validate_runtime_args() {
       exit 1
     fi
     if [[ "$ACTION" != "test" && "$TARGET" == "all" ]]; then
-      log_err "目标为 all 时不支持末尾 -- 透传（前后端参数不互通）；请显式指定单端目标（server / admin-web / admin-web-vben / mp / desktop），或改用 --server-args / --web-args 分别传入"
+      log_err "目标为 all 时不支持末尾 -- 透传（前后端参数不互通）；请显式指定单端目标（server / admin-web / admin-web-vben / mp / desktop / portal-web），或改用 --server-args / --web-args 分别传入"
       exit 1
     fi
   fi
@@ -418,9 +421,9 @@ validate_runtime_args() {
 
   if [[ "$OPT_TEST_SUITE_SET" == "true" ]]; then
     case "$OPT_TEST_SUITE" in
-      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop) ;;
+      all|smoke|tenant|auth|cloud|ext-file|ext-notice|ext-openapi|ext-auth-otp|ext-job-local|ext-auth-social|ext-auth-mfa|ext-open-platform|ext-screen|ext-message|ext-task-center|ext-audit-diff|ext-sso-server|ext-workflow|ext-pay|ext-document|ext-i18n|ext-ai|ext-member|ext-mall|mp|app|ext-desktop|ext-workspace|desktop|ext-portal|portal) ;;
       *)
-        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center、ext-audit-diff、ext-sso-server、ext-workflow、ext-pay、ext-document、ext-i18n、ext-ai、ext-member、ext-mall、mp、app、ext-desktop、ext-workspace 或 desktop（当前: $OPT_TEST_SUITE）"
+        log_err "--suite 仅支持 all、smoke、tenant、auth、cloud、ext-file、ext-notice、ext-openapi、ext-auth-otp、ext-job-local、ext-auth-social、ext-auth-mfa、ext-open-platform、ext-screen、ext-message、ext-task-center、ext-audit-diff、ext-sso-server、ext-workflow、ext-pay、ext-document、ext-i18n、ext-ai、ext-member、ext-mall、mp、app、ext-desktop、ext-workspace、desktop、ext-portal 或 portal（当前: $OPT_TEST_SUITE）"
         exit 1
         ;;
     esac
@@ -442,7 +445,7 @@ validate_runtime_args() {
     OPT_MODE="cloud"
   fi
 
-  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" ) ]]; then
+  if [[ "$OPT_TEST_CAPTCHA" == "true" && ( "$OPT_TEST_SUITE" == "smoke" || "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_SUITE" == "cloud" || "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" ) ]]; then
     log_err "当前分层 ($OPT_TEST_SUITE) 需要免图形验证码登录账号，不支持与 --captcha true 组合"
     exit 1
   fi
@@ -511,16 +514,16 @@ validate_runtime_args() {
     fi
   fi
 
-  # 2. 解析并校验前端 Vite 参数
+  # 2. 解析并校验前端 Vite / 门户 SSR 参数
   RESOLVED_WEB_ARGS_ARR=()
-  if [[ "$TARGET" == "all" || "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" || "$TARGET" == "mp" || ( "$TARGET" == "desktop" && "$OPT_NATIVE" != "true" ) ]]; then
+  if [[ "$TARGET" == "all" || "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" || "$TARGET" == "mp" || "$TARGET" == "portal-web" || ( "$TARGET" == "desktop" && "$OPT_NATIVE" != "true" ) ]]; then
     if [[ -n "$OPT_WEB_ARGS" ]]; then
       split_cli_args "$OPT_WEB_ARGS"
       if [[ "${#SPLIT_ARGS_RESULT[@]}" -gt 0 ]]; then
         RESOLVED_WEB_ARGS_ARR=("${SPLIT_ARGS_RESULT[@]}")
       fi
     fi
-    if [[ ( "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" || "$TARGET" == "mp" || ( "$TARGET" == "desktop" && "$OPT_NATIVE" != "true" ) ) && "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
+    if [[ ( "$TARGET" == "admin-web" || "$TARGET" == "admin-web-vben" || "$TARGET" == "mp" || "$TARGET" == "portal-web" || ( "$TARGET" == "desktop" && "$OPT_NATIVE" != "true" ) ) && "${#TRAILING_ARGS[@]}" -gt 0 ]]; then
       RESOLVED_WEB_ARGS_ARR+=("${TRAILING_ARGS[@]}")
     fi
     if [[ "${#RESOLVED_WEB_ARGS_ARR[@]}" -gt 0 ]]; then
@@ -529,6 +532,12 @@ validate_runtime_args() {
           --port|--port=*)
             log_err "检测到与脚本主参数冲突的前端端口参数 ($item)，请统一使用 --web-port 或 --port（单端模式）"
             exit 1
+            ;;
+          -p|-p=*|--host|--host=*)
+            if [[ "$TARGET" == "portal-web" ]]; then
+              log_err "检测到与脚本主参数冲突的门户端监听参数 ($item)，请统一使用 --web-port / --port（单端模式）或 PORTAL_HOST 环境变量"
+              exit 1
+            fi
             ;;
         esac
       done
@@ -640,6 +649,18 @@ is_port_listening() {
     fi
   fi
   return 1
+}
+
+is_http_healthz_ok() {
+  local port="$1"
+  local url="http://127.0.0.1:${port}/healthz"
+  if command -v curl >/dev/null 2>&1; then
+    local http_code=""
+    http_code="$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' "$url" 2>/dev/null || true)"
+    [[ "$http_code" == "200" ]]
+    return $?
+  fi
+  node -e 'fetch(process.argv[1],{signal:AbortSignal.timeout(2000)}).then((r)=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1));' "$url" >/dev/null 2>&1
 }
 
 get_winpid_for_msys_pid() {
@@ -760,6 +781,7 @@ web_dir_for() {
     admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR" ;;
     mp) printf '%s' "$MP_DIR" ;;
     desktop) printf '%s' "$DESKTOP_DIR" ;;
+    portal-web) printf '%s' "$PORTAL_WEB_DIR" ;;
     *) printf '%s' "$ADMIN_WEB_DIR" ;;
   esac
 }
@@ -769,6 +791,7 @@ web_repo_name_for() {
     admin-web-vben) printf '%s' "ateng-solid-admin-web-vben" ;;
     mp) printf '%s' "ateng-solid-mp" ;;
     desktop) printf '%s' "ateng-solid-desktop" ;;
+    portal-web) printf '%s' "ateng-solid-portal-web" ;;
     *) printf '%s' "ateng-solid-admin-web" ;;
   esac
 }
@@ -778,6 +801,7 @@ web_env_dir_for() {
     admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR/apps/web-solid" ;;
     mp) printf '%s' "$MP_DIR" ;;
     desktop) printf '%s' "$DESKTOP_DIR" ;;
+    portal-web) printf '%s' "$PORTAL_WEB_DIR" ;;
     *) printf '%s' "$ADMIN_WEB_DIR" ;;
   esac
 }
@@ -787,6 +811,7 @@ web_dist_dir_for() {
     admin-web-vben) printf '%s' "$ADMIN_WEB_VBEN_DIR/apps/web-solid/dist" ;;
     mp) printf '%s' "$MP_DIR/dist/build/h5" ;;
     desktop) printf '%s' "$DESKTOP_DIR/dist" ;;
+    portal-web) printf '%s' "$PORTAL_WEB_DIR/build" ;;
     *) printf '%s' "$ADMIN_WEB_DIR/dist" ;;
   esac
 }
@@ -796,6 +821,7 @@ web_default_port_for() {
     admin-web-vben) printf '28001' ;;
     mp) printf '28002' ;;
     desktop) printf '28003' ;;
+    portal-web) printf '28004' ;;
     *) printf '28000' ;;
   esac
 }
@@ -805,6 +831,7 @@ web_state_key_for() {
     admin-web-vben) printf 'admin-web-vben' ;;
     mp) printf 'mp' ;;
     desktop) printf 'desktop' ;;
+    portal-web) printf 'portal-web' ;;
     *) printf 'admin-web' ;;
   esac
 }
@@ -822,9 +849,16 @@ resolve_web_port() {
   local env_dir default_port p=""
   env_dir="$(web_env_dir_for "$variant")"
   default_port="$(web_default_port_for "$variant")"
-  p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
-  if [[ -z "$p" ]]; then
-    p="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PORT")"
+  if [[ "$variant" == "portal-web" ]]; then
+    p="$(read_env_key_from_file "$env_dir/.env.local" "PORT")"
+    [[ -z "$p" ]] && p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
+    [[ -z "$p" ]] && p="$(read_env_key_from_file "$env_dir/.env.development" "PORT")"
+    [[ -z "$p" ]] && p="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PORT")"
+  else
+    p="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PORT")"
+    if [[ -z "$p" ]]; then
+      p="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PORT")"
+    fi
   fi
   printf '%s' "${p:-$default_port}"
 }
@@ -833,9 +867,18 @@ resolve_web_proxy_target() {
   local variant="${1:-admin-web}"
   local env_dir target=""
   env_dir="$(web_env_dir_for "$variant")"
-  target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
-  if [[ -z "$target" ]]; then
-    target="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PROXY_TARGET")"
+  if [[ "$variant" == "portal-web" ]]; then
+    target="$(read_env_key_from_file "$env_dir/.env.local" "API_UPSTREAM")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.local" "PORTAL_API_UPSTREAM")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.development" "API_UPSTREAM")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.development" "PORTAL_API_UPSTREAM")"
+    [[ -z "$target" ]] && target="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PROXY_TARGET")"
+  else
+    target="$(read_env_key_from_file "$env_dir/.env.local" "VITE_PROXY_TARGET")"
+    if [[ -z "$target" ]]; then
+      target="$(read_env_key_from_file "$env_dir/.env.development" "VITE_PROXY_TARGET")"
+    fi
   fi
   printf '%s' "${target:-http://127.0.0.1:28100}"
 }
@@ -1077,7 +1120,11 @@ web_check() {
   local web_port proxy_target
   web_port="$(resolve_web_port "$variant")"
   proxy_target="$(resolve_web_proxy_target "$variant")"
-  log_info "生效端口: $web_port | 开发代理目标: $proxy_target"
+  if [[ "$variant" == "portal-web" ]]; then
+    log_info "生效端口: $web_port | 后端上游目标: $proxy_target"
+  else
+    log_info "生效端口: $web_port | 开发代理目标: $proxy_target"
+  fi
 
   read_web_state "$variant"
   local port_pids
@@ -1141,9 +1188,16 @@ web_start() {
   # 3. 构建控制
   if [[ "$OPT_BUILD" == "true" ]]; then
     web_build "$variant"
-  elif [[ "$run_mode" == "preview" && ! -d "$dist_dir" ]]; then
-    log_info "preview 模式未检测到 dist 目录，自动执行前端构建..."
-    web_build "$variant"
+  elif [[ "$run_mode" == "preview" ]]; then
+    if [[ "$variant" == "portal-web" ]]; then
+      if [[ ! -d "$dist_dir" || ! -f "$dist_dir/server-entry.mjs" ]]; then
+        log_info "preview 模式未检测到 build/server-entry.mjs，自动执行门户端构建..."
+        web_build "$variant"
+      fi
+    elif [[ ! -d "$dist_dir" ]]; then
+      log_info "preview 模式未检测到 dist 目录，自动执行前端构建..."
+      web_build "$variant"
+    fi
   fi
 
   mkdir -p "$LOG_DIR" "$PID_DIR"
@@ -1160,6 +1214,28 @@ web_start() {
       cmd_args=("pnpm" "run" "preview" "--host" "--port" "$web_port")
     else
       cmd_args=("env" "VITE_PORT=$web_port" "pnpm" "run" "dev")
+    fi
+  elif [[ "$variant" == "portal-web" ]]; then
+    # 门户 SSR 统一以环境变量显式注入 HOST/PORT/API_UPSTREAM，规避无值 --host 与宿主 HOSTNAME 劫持
+    local portal_host="${PORTAL_HOST:-}"
+    if [[ -z "$portal_host" ]]; then
+      portal_host="$(read_env_key_from_file "$PORTAL_WEB_DIR/.env.local" "HOST")"
+    fi
+    portal_host="${portal_host:-127.0.0.1}"
+    local portal_upstream="${API_UPSTREAM:-$(resolve_web_proxy_target "portal-web")}"
+    cmd_args=(
+      "env"
+      "HOST=${portal_host}"
+      "PORT=${web_port}"
+      "API_UPSTREAM=${portal_upstream}"
+    )
+    if [[ -n "${PORTAL_CACHE_TTL_MS:-}" ]]; then
+      cmd_args+=("PORTAL_CACHE_TTL_MS=${PORTAL_CACHE_TTL_MS}")
+    fi
+    if [[ "$run_mode" == "preview" ]]; then
+      cmd_args+=("pnpm" "run" "preview")
+    else
+      cmd_args+=("pnpm" "run" "dev")
     fi
   else
     if [[ "$run_mode" == "preview" ]]; then
@@ -1216,14 +1292,21 @@ web_start() {
 
   write_web_state "$variant" "$spawned_pid" "$winpid" "" "$web_port" "$run_mode"
 
-  local timeout="${OPT_START_TIMEOUT:-30}"
+  local default_timeout=30
+  if [[ "$variant" == "portal-web" ]]; then
+    default_timeout=45
+  fi
+  local timeout="${OPT_START_TIMEOUT:-$default_timeout}"
   local elapsed=0
   local ready=false
   while [[ "$elapsed" -lt "$timeout" ]]; do
-    # 注意：pnpm dev 启动期间如果父壳提前交接给子 node 进程，优先按端口监听与 PID 共同判定
+    # 注意：pnpm dev 启动期间如果父壳提前交接给子 node 进程，优先按端口监听与 PID 共同判定；
+    # portal-web 叠加 HTTP GET /healthz=200 二次探活，消除 SSR 首编译窗口瞬态 502/超时
     if is_port_listening "$web_port"; then
-      ready=true
-      break
+      if [[ "$variant" != "portal-web" ]] || is_http_healthz_ok "$web_port"; then
+        ready=true
+        break
+      fi
     fi
     if ! is_pid_alive "$spawned_pid" "$winpid"; then
       log_err "前端进程启动过程中异常退出，最后 30 行日志 ($log_file)："
@@ -1236,7 +1319,11 @@ web_start() {
   done
 
   if [[ "$ready" != "true" ]]; then
-    log_err "等待前端端口 $web_port 就绪超时 (${timeout}s)，正在清理并回显末尾日志："
+    if [[ "$variant" == "portal-web" ]]; then
+      log_err "等待门户端口 $web_port (/healthz 返回 200) 就绪超时 (${timeout}s)，正在清理并回显末尾日志："
+    else
+      log_err "等待前端端口 $web_port 就绪超时 (${timeout}s)，正在清理并回显末尾日志："
+    fi
     stop_process_tree "$spawned_pid" "$winpid" "" 5
     clear_web_state "$variant"
     [[ -f "$log_file" ]] && tail -n 30 "$log_file" >&2 || true
@@ -1874,6 +1961,13 @@ cmd_logs_all() {
     available_colors+=("${C_GREEN}")
   fi
 
+  local portal_log="$LOG_DIR/portal-web.log"
+  if [[ -f "$portal_log" ]]; then
+    available_tags+=("portal-web")
+    available_files+=("$portal_log")
+    available_colors+=("${C_GREEN}")
+  fi
+
   if [[ "${#available_files[@]}" -eq 0 ]]; then
     if [[ "$OPT_MODE" == "cloud" ]]; then
       log_warn "暂未找到任何微服务全栈日志文件（期望路径: $LOG_DIR/{cloud-{system,auth,gateway},admin-web}.log）"
@@ -1948,7 +2042,7 @@ warn_proxy_port_mismatch() {
 
 cmd_start() {
   if [[ "$OPT_FG" == "true" && "$TARGET" == "all" ]]; then
-    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web、admin-web-vben、mp 或 desktop"
+    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web、admin-web-vben、mp、desktop 或 portal-web"
     exit 1
   fi
 
@@ -1970,7 +2064,7 @@ cmd_start() {
     server)
       invoke_server start
       ;;
-    admin-web|admin-web-vben|mp)
+    admin-web|admin-web-vben|mp|portal-web)
       web_start "$TARGET"
       ;;
     app)
@@ -1997,6 +2091,9 @@ cmd_stop() {
       if [[ -f "$PID_DIR/desktop.pid" ]]; then
         desktop_stop
       fi
+      if [[ -f "$PID_DIR/portal-web.pid" ]]; then
+        web_stop "portal-web"
+      fi
       if [[ -f "$(active_server_script)" ]]; then
         invoke_server stop
       fi
@@ -2004,7 +2101,7 @@ cmd_stop() {
     server)
       invoke_server stop
       ;;
-    admin-web|admin-web-vben|mp)
+    admin-web|admin-web-vben|mp|portal-web)
       web_stop "$TARGET"
       ;;
     app)
@@ -2021,7 +2118,7 @@ cmd_restart() {
     print_app_native_guidance "restart"
   fi
   if [[ "$OPT_FG" == "true" && "$TARGET" == "all" ]]; then
-    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web、admin-web-vben、mp 或 desktop"
+    log_err "--fg 前台模式仅支持单服务调试，请明确指定 server、admin-web、admin-web-vben、mp、desktop 或 portal-web"
     exit 1
   fi
 
@@ -2054,11 +2151,14 @@ cmd_status() {
       if [[ -d "$DESKTOP_DIR" ]]; then
         desktop_status
       fi
+      if [[ -d "$PORTAL_WEB_DIR" ]]; then
+        web_status "portal-web"
+      fi
       ;;
     server)
       invoke_server status
       ;;
-    admin-web|admin-web-vben|mp)
+    admin-web|admin-web-vben|mp|portal-web)
       web_status "$TARGET"
       ;;
     app)
@@ -2078,7 +2178,7 @@ cmd_logs() {
     server)
       invoke_server logs
       ;;
-    admin-web|admin-web-vben|mp)
+    admin-web|admin-web-vben|mp|portal-web)
       web_logs "$TARGET"
       ;;
     app)
@@ -2099,7 +2199,7 @@ cmd_build() {
     server)
       invoke_server build
       ;;
-    admin-web|admin-web-vben|mp)
+    admin-web|admin-web-vben|mp|portal-web)
       web_build "$TARGET"
       ;;
     app)
@@ -2140,6 +2240,9 @@ cmd_check() {
         # check all 模式下缺 Rust / Windows MSVC 仅告警放行，Node/pnpm/依赖缺失仍拦截
         desktop_check "true" || web_ok=false
       fi
+      if [[ -d "$PORTAL_WEB_DIR" ]]; then
+        web_check "portal-web" || web_ok=false
+      fi
       if [[ "$srv_ok" != "true" || "$web_ok" != "true" ]]; then
         exit 1
       fi
@@ -2147,7 +2250,7 @@ cmd_check() {
     server)
       invoke_server check
       ;;
-    admin-web|admin-web-vben|mp)
+    admin-web|admin-web-vben|mp|portal-web)
       web_check "$TARGET"
       ;;
     app)
@@ -2979,6 +3082,8 @@ invoke_server_for_mode_with_flags() {
   local ext_mall_arg="" ext_mall_mock_pay_arg="" ext_mall_allow_mock_in_prod_arg=""
   local ext_mall_order_expire_seconds_override_arg="" ext_mall_scheduler_fixed_delay_ms_arg=""
   local ext_desktop_arg="" ext_workspace_arg=""
+  local ext_portal_arg="" ext_portal_site_code_fallback_arg="" ext_portal_local_test_domains_arg=""
+  local ext_portal_schedule_interval_arg="" ext_portal_counter_flush_interval_arg=""
 
   # 2. 解析并严格校验命名 KEY=VALUE 覆盖参数（未识别键立即 Fail-Fast 报错）
   local kv key val
@@ -3055,6 +3160,11 @@ invoke_server_for_mode_with_flags() {
       ext_mall_scheduler_fixed_delay_ms) ext_mall_scheduler_fixed_delay_ms_arg="$val" ;;
       ext_desktop) ext_desktop_arg="$val" ;;
       ext_workspace) ext_workspace_arg="$val" ;;
+      ext_portal) ext_portal_arg="$val" ;;
+      ext_portal_site_code_fallback) ext_portal_site_code_fallback_arg="$val" ;;
+      ext_portal_local_test_domains) ext_portal_local_test_domains_arg="$val" ;;
+      ext_portal_schedule_interval) ext_portal_schedule_interval_arg="$val" ;;
+      ext_portal_counter_flush_interval) ext_portal_counter_flush_interval_arg="$val" ;;
       *)
         log_err "invoke_server_for_mode_with_flags 检测到未定义的开关键名: $key"
         return 1
@@ -3088,7 +3198,7 @@ invoke_server_for_mode_with_flags() {
     if [[ -z "$ext_notice_rt_arg" && -z "${SOLID_EXT_NOTICE_REALTIME_ENABLED:-}" ]]; then
       ext_notice_rt_val="true"
     fi
-  elif [[ "$active_suite" == "ext-workflow" ]]; then
+  elif [[ "$active_suite" == "ext-workflow" || "$active_suite" == "portal-collab" ]]; then
     if [[ -z "$ext_notice_arg" && -z "${SOLID_EXT_NOTICE_ENABLED:-}" ]]; then
       ext_notice_val="true"
     fi
@@ -3149,7 +3259,7 @@ invoke_server_for_mode_with_flags() {
     fi
   fi
   local ext_message_val="${ext_message_arg:-${SOLID_EXT_MESSAGE_ENABLED:-false}}"
-  if [[ "$active_suite" == "ext-message" && -z "$ext_message_arg" && -z "${SOLID_EXT_MESSAGE_ENABLED:-}" ]]; then
+  if [[ ( "$active_suite" == "ext-message" || "$active_suite" == "portal-collab" ) && -z "$ext_message_arg" && -z "${SOLID_EXT_MESSAGE_ENABLED:-}" ]]; then
     ext_message_val="true"
   fi
   local ext_task_center_val="${ext_task_center_arg:-${SOLID_EXT_TASK_CENTER_ENABLED:-false}}"
@@ -3159,7 +3269,7 @@ invoke_server_for_mode_with_flags() {
   fi
   local ext_audit_diff_val="${ext_audit_diff_arg:-${SOLID_EXT_AUDIT_DIFF_ENABLED:-false}}"
   local ext_audit_diff_retention_days_val="${ext_audit_diff_retention_days_arg:-${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}}"
-  if [[ "$active_suite" == "ext-audit-diff" && -z "$ext_audit_diff_arg" && -z "${SOLID_EXT_AUDIT_DIFF_ENABLED:-}" ]]; then
+  if [[ ( "$active_suite" == "ext-audit-diff" || "$active_suite" == "portal-collab" ) && -z "$ext_audit_diff_arg" && -z "${SOLID_EXT_AUDIT_DIFF_ENABLED:-}" ]]; then
     ext_audit_diff_val="true"
   fi
   local ext_sso_server_val="${ext_sso_server_arg:-${SOLID_EXT_SSO_SERVER_ENABLED:-false}}"
@@ -3230,7 +3340,7 @@ invoke_server_for_mode_with_flags() {
   fi
   local ext_i18n_val="${ext_i18n_arg:-${SOLID_EXT_I18N_ENABLED:-false}}"
   local ext_i18n_default_locale_val="${ext_i18n_default_locale_arg:-${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}}"
-  if [[ "$active_suite" == "ext-i18n" ]]; then
+  if [[ "$active_suite" == "ext-i18n" || "$active_suite" == "portal-collab" ]]; then
     if [[ -z "$ext_i18n_arg" && -z "${SOLID_EXT_I18N_ENABLED:-}" ]]; then
       ext_i18n_val="true"
     fi
@@ -3296,6 +3406,18 @@ invoke_server_for_mode_with_flags() {
   local ext_workspace_val="${ext_workspace_arg:-${SOLID_EXT_WORKSPACE_ENABLED:-false}}"
   if [[ ( "$active_suite" == "ext-workspace" || "$active_suite" == "desktop-core" || "$active_suite" == "desktop-collab" ) && -z "$ext_workspace_arg" && -z "${SOLID_EXT_WORKSPACE_ENABLED:-}" ]]; then
     ext_workspace_val="true"
+  fi
+  local ext_portal_val="${ext_portal_arg:-${SOLID_EXT_PORTAL_ENABLED:-false}}"
+  local ext_portal_site_code_fallback_val="${ext_portal_site_code_fallback_arg:-${SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-false}}"
+  local ext_portal_local_test_domains_val="${ext_portal_local_test_domains_arg:-${SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-false}}"
+  local ext_portal_schedule_interval_val="${ext_portal_schedule_interval_arg:-60s}"
+  local ext_portal_counter_flush_interval_val="${ext_portal_counter_flush_interval_arg:-60s}"
+  if [[ "$active_suite" == "ext-portal" || "$active_suite" == "portal-core" || "$active_suite" == "portal-collab" ]]; then
+    [[ -z "$ext_portal_arg" && -z "${SOLID_EXT_PORTAL_ENABLED:-}" ]] && ext_portal_val="true"
+    [[ -z "$ext_portal_site_code_fallback_arg" && -z "${SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-}" ]] && ext_portal_site_code_fallback_val="true"
+    [[ -z "$ext_portal_local_test_domains_arg" && -z "${SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-}" ]] && ext_portal_local_test_domains_val="true"
+    [[ -z "$ext_portal_schedule_interval_arg" ]] && ext_portal_schedule_interval_val="PT2S"
+    [[ -z "$ext_portal_counter_flush_interval_arg" ]] && ext_portal_counter_flush_interval_val="PT2S"
   fi
   local shared_boot_rt_val="false"
   if [[ "$ext_notice_rt_val" == "true" || "$ext_screen_rt_val" == "true" ]]; then
@@ -3524,6 +3646,23 @@ invoke_server_for_mode_with_flags() {
   if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.workspace.enabled="* ]]; then
     flag_args="${flag_args} --ateng.solid.ext.workspace.enabled=${ext_workspace_val}"
   fi
+  if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.portal.enabled="* ]]; then
+    flag_args="${flag_args} --ateng.solid.ext.portal.enabled=${ext_portal_val}"
+  fi
+  if [[ "$ext_portal_val" == "true" ]]; then
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.portal.allow-site-code-fallback="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.portal.allow-site-code-fallback=${ext_portal_site_code_fallback_val}"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.portal.allow-local-test-domains="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.portal.allow-local-test-domains=${ext_portal_local_test_domains_val}"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.portal.schedule-publish-interval="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.portal.schedule-publish-interval=${ext_portal_schedule_interval_val}"
+    fi
+    if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.portal.counter-flush-interval="* ]]; then
+      flag_args="${flag_args} --ateng.solid.ext.portal.counter-flush-interval=${ext_portal_counter_flush_interval_val}"
+    fi
+  fi
   if [[ "$target_mode" == "cloud" ]]; then
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.cloud.gateway.cors.allowed-custom-schemes="* ]]; then
       flag_args="${flag_args} --ateng.cloud.gateway.cors.allowed-custom-schemes=${cors_allowed_custom_schemes_val}"
@@ -3701,6 +3840,9 @@ invoke_server_for_mode_with_flags() {
   SOLID_EXT_MALL_ALLOW_MOCK_IN_PROD="$ext_mall_allow_mock_in_prod_val" \
   SOLID_EXT_DESKTOP_ENABLED="$ext_desktop_val" \
   SOLID_EXT_WORKSPACE_ENABLED="$ext_workspace_val" \
+  SOLID_EXT_PORTAL_ENABLED="$ext_portal_val" \
+  SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK="$ext_portal_site_code_fallback_val" \
+  SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS="$ext_portal_local_test_domains_val" \
   SOLID_SOCIAL_ENABLED="$social_boot_enabled_env" \
   SOLID_SMS_ENABLED="$sms_enabled_env" \
   SOLID_SMS_DEFAULT_CHANNEL="$sms_default_channel_env" \
@@ -3794,6 +3936,11 @@ build_default_restore_kv_flags() {
     "ext_mall_scheduler_fixed_delay_ms=60000"
     "ext_desktop=${SOLID_EXT_DESKTOP_ENABLED:-false}"
     "ext_workspace=${SOLID_EXT_WORKSPACE_ENABLED:-false}"
+    "ext_portal=${SOLID_EXT_PORTAL_ENABLED:-false}"
+    "ext_portal_site_code_fallback=${SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-false}"
+    "ext_portal_local_test_domains=${SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-false}"
+    "ext_portal_schedule_interval=60s"
+    "ext_portal_counter_flush_interval=60s"
   )
 }
 
@@ -3926,7 +4073,7 @@ prepare_test_server_flags() {
   local action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason
   IFS='|' read -r action restore_mode stop_prev_mode restore_prev_mode target_captcha target_tenant restore_captcha restore_tenant reason <<< "$plan_raw"
 
-  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$active_suite" == "ext-auth-social" || "$active_suite" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$active_suite" == "ext-open-platform" || "$active_suite" == "ext-screen" || "$active_suite" == "ext-message" || "$active_suite" == "ext-task-center" || "$active_suite" == "ext-audit-diff" || "$active_suite" == "ext-sso-server" || "$active_suite" == "ext-workflow" || "$active_suite" == "ext-pay" || "$active_suite" == "ext-document" || "$active_suite" == "ext-i18n" || "$active_suite" == "ext-ai" || "$active_suite" == "ext-member" || "$active_suite" == "ext-mall" || "$active_suite" == "app-member" || "$active_suite" == "app-mall" || "$active_suite" == "ext-desktop" || "$active_suite" == "ext-workspace" || "$active_suite" == "desktop-core" || "$active_suite" == "desktop-collab" ) ]]; then
+  if [[ "$action" == "reuse" && "$OPT_TEST_ALLOW_REMOTE" != "true" && ( ( ( "$active_suite" == "ext-auth-social" || "$active_suite" == "ext-auth-mfa" ) && "$TEST_MOCK_IDP_STARTED" == "true" ) || "$active_suite" == "ext-open-platform" || "$active_suite" == "ext-screen" || "$active_suite" == "ext-message" || "$active_suite" == "ext-task-center" || "$active_suite" == "ext-audit-diff" || "$active_suite" == "ext-sso-server" || "$active_suite" == "ext-workflow" || "$active_suite" == "ext-pay" || "$active_suite" == "ext-document" || "$active_suite" == "ext-i18n" || "$active_suite" == "ext-ai" || "$active_suite" == "ext-member" || "$active_suite" == "ext-mall" || "$active_suite" == "app-member" || "$active_suite" == "app-mall" || "$active_suite" == "ext-desktop" || "$active_suite" == "ext-workspace" || "$active_suite" == "desktop-core" || "$active_suite" == "desktop-collab" || "$active_suite" == "ext-portal" || "$active_suite" == "portal-core" || "$active_suite" == "portal-collab" ) ]]; then
     action="restart"
     restore_mode="restart"
     target_captcha="${desired_captcha:-${cur_captcha:-false}}"
@@ -4140,6 +4287,28 @@ prepare_test_server_flags() {
           "ext_sso_allowed_custom_schemes=${SOLID_EXT_SSO_SERVER_ALLOWED_CUSTOM_SCHEMES:-solid-desktop,tauri}"
           "cors_allowed_custom_schemes=${SOLID_CORS_ALLOWED_CUSTOM_SCHEMES:-solid-desktop,tauri}"
         )
+      elif [[ "$active_suite" == "ext-portal" || "$active_suite" == "portal-core" ]]; then
+        suite_kv_flags+=(
+          "ext_portal=${SOLID_EXT_PORTAL_ENABLED:-true}"
+          "ext_portal_site_code_fallback=${SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-true}"
+          "ext_portal_local_test_domains=${SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-true}"
+          "ext_portal_schedule_interval=PT2S"
+          "ext_portal_counter_flush_interval=PT2S"
+        )
+      elif [[ "$active_suite" == "portal-collab" ]]; then
+        suite_kv_flags+=(
+          "ext_portal=${SOLID_EXT_PORTAL_ENABLED:-true}"
+          "ext_portal_site_code_fallback=${SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-true}"
+          "ext_portal_local_test_domains=${SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-true}"
+          "ext_portal_schedule_interval=PT2S"
+          "ext_portal_counter_flush_interval=PT2S"
+          "ext_notice=${SOLID_EXT_NOTICE_ENABLED:-true}"
+          "ext_message=${SOLID_EXT_MESSAGE_ENABLED:-true}"
+          "ext_audit_diff=${SOLID_EXT_AUDIT_DIFF_ENABLED:-true}"
+          "ext_audit_diff_retention_days=${SOLID_EXT_AUDIT_DIFF_RETENTION_DAYS:-180}"
+          "ext_i18n=${SOLID_EXT_I18N_ENABLED:-true}"
+          "ext_i18n_default_locale=${SOLID_EXT_I18N_DEFAULT_LOCALE:-zh-CN}"
+        )
       fi
       log_info "检测到运行中后端开关为 (captcha=${cur_captcha:-未知}, tenant=${cur_tenant:-未知})，切换并重启至 (captcha=$target_captcha, tenant=$target_tenant)..."
       if [[ "${#suite_kv_flags[@]}" -gt 0 ]]; then
@@ -4225,12 +4394,72 @@ ensure_test_mp_running() {
   fi
 }
 
+print_portal_test_guidance() {
+  log_err "test 子命令不支持直接指定 portal-web，请按需执行门户离线门禁或全栈黑盒验收套件"
+  printf "  - 子仓离线四合一门禁 (typecheck + lint + test + build): bash scripts/solid.sh build portal-web --with-tests\n" >&2
+  printf "  - 后端与双管理端门户治理验收 (零启动 28004): bash scripts/solid.sh test all --suite ext-portal\n" >&2
+  printf "  - 全栈真 SSR/SEO 与四扩展联动验收 (按需托管 28004): bash scripts/solid.sh test all --suite portal\n" >&2
+  exit 1
+}
+
+ensure_test_portal_web_running() {
+  local portal_web_port="$1"
+  [[ "$OPT_TEST_ALLOW_REMOTE" == "true" ]] && return 0
+
+  if ! is_port_listening "$portal_web_port"; then
+    local run_mode="${E2E_PORTAL_RUN_MODE:-preview}"
+    local prev_preview="$OPT_PREVIEW"
+    local prev_cache_ttl_set="false"
+    local prev_cache_ttl=""
+    if [[ "${PORTAL_CACHE_TTL_MS+x}" == "x" ]]; then
+      prev_cache_ttl_set="true"
+      prev_cache_ttl="$PORTAL_CACHE_TTL_MS"
+    fi
+    local prev_api_upstream_set="false"
+    local prev_api_upstream=""
+    if [[ "${API_UPSTREAM+x}" == "x" ]]; then
+      prev_api_upstream_set="true"
+      prev_api_upstream="$API_UPSTREAM"
+    fi
+
+    if [[ "$run_mode" == "dev" ]]; then
+      OPT_PREVIEW=false
+    elif [[ "$run_mode" == "preview" ]]; then
+      OPT_PREVIEW=true
+    else
+      log_err "不支持的 E2E_PORTAL_RUN_MODE 值: $run_mode（仅支持 preview 或 dev）"
+      exit 1
+    fi
+
+    export PORTAL_CACHE_TTL_MS="${PORTAL_CACHE_TTL_MS:-0}"
+    export API_UPSTREAM="${API_UPSTREAM:-${E2E_API_BASE_URL:-http://127.0.0.1:28100}}"
+    register_test_cleanup_trap
+    TEST_STARTED_WEB_TARGETS+=("portal-web")
+    log_info "portal-web 端口 $portal_web_port 未运行，按需以 ${run_mode} 模式临时启动 (PORTAL_CACHE_TTL_MS=${PORTAL_CACHE_TTL_MS})..."
+    web_start "portal-web"
+    OPT_PREVIEW="$prev_preview"
+    if [[ "$prev_cache_ttl_set" == "true" ]]; then
+      export PORTAL_CACHE_TTL_MS="$prev_cache_ttl"
+    else
+      unset PORTAL_CACHE_TTL_MS || true
+    fi
+    if [[ "$prev_api_upstream_set" == "true" ]]; then
+      export API_UPSTREAM="$prev_api_upstream"
+    else
+      unset API_UPSTREAM || true
+    fi
+  fi
+}
+
 cmd_test() {
   if [[ "$TARGET" == "app" ]]; then
     print_app_native_guidance "test"
   fi
   if [[ "$TARGET" == "desktop" ]]; then
     print_desktop_test_guidance
+  fi
+  if [[ "$TARGET" == "portal-web" ]]; then
+    print_portal_test_guidance
   fi
   if [[ "$TARGET" == "server" ]]; then
     log_err "test 子命令需要面向前端结合测试，请指定 all、admin-web 或 admin-web-vben"
@@ -4262,16 +4491,18 @@ cmd_test() {
     e2e_web_target="$OPT_WEB_VARIANT"
   fi
 
-  local srv_port admin_web_port vben_web_port mp_web_port
+  local srv_port admin_web_port vben_web_port mp_web_port portal_web_port
   srv_port="$(resolve_server_port)"
   admin_web_port="$(resolve_web_port "admin-web")"
   vben_web_port="$(resolve_web_port "admin-web-vben")"
   mp_web_port="$(resolve_web_port "mp")"
+  portal_web_port="$(resolve_web_port "portal-web")"
 
   export E2E_WEB_TARGET="$e2e_web_target"
   export E2E_ADMIN_WEB_URL="${E2E_ADMIN_WEB_URL:-http://localhost:${admin_web_port}}"
   export E2E_VBEN_WEB_URL="${E2E_VBEN_WEB_URL:-http://localhost:${vben_web_port}}"
   export E2E_MP_WEB_URL="${E2E_MP_WEB_URL:-http://localhost:${mp_web_port}}"
+  export E2E_PORTAL_WEB_URL="${E2E_PORTAL_WEB_URL:-http://127.0.0.1:${portal_web_port}}"
   export E2E_API_BASE_URL="${E2E_API_BASE_URL:-http://127.0.0.1:${srv_port}}"
   export E2E_CLOUD_AUTH_URL="${E2E_CLOUD_AUTH_URL:-http://127.0.0.1:${SOLID_AUTH_PORT:-28101}}"
   export E2E_CLOUD_SYSTEM_URL="${E2E_CLOUD_SYSTEM_URL:-http://127.0.0.1:${SOLID_SYSTEM_PORT:-28102}}"
@@ -4287,16 +4518,19 @@ cmd_test() {
   if [[ "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" ]]; then
     ensure_test_mp_running "$mp_web_port"
   fi
+  if [[ "$OPT_TEST_SUITE" == "portal" ]]; then
+    ensure_test_portal_web_running "$portal_web_port"
+  fi
 
   local initial_desired_tenant="" initial_desired_captcha=""
   if [[ "$OPT_TEST_TENANT" == "true" || "$OPT_TEST_TENANT" == "false" ]]; then
     initial_desired_tenant="$OPT_TEST_TENANT"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-auth-otp" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" ]]; then
     initial_desired_tenant="true"
   fi
   if [[ "$OPT_TEST_CAPTCHA" == "true" || "$OPT_TEST_CAPTCHA" == "false" ]]; then
     initial_desired_captcha="$OPT_TEST_CAPTCHA"
-  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" ]]; then
+  elif [[ "$OPT_TEST_SUITE" == "ext-file" || "$OPT_TEST_SUITE" == "ext-notice" || "$OPT_TEST_SUITE" == "ext-openapi" || "$OPT_TEST_SUITE" == "ext-job-local" || "$OPT_TEST_SUITE" == "ext-auth-social" || "$OPT_TEST_SUITE" == "ext-auth-mfa" || "$OPT_TEST_SUITE" == "ext-open-platform" || "$OPT_TEST_SUITE" == "ext-screen" || "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "ext-task-center" || "$OPT_TEST_SUITE" == "ext-audit-diff" || "$OPT_TEST_SUITE" == "ext-sso-server" || "$OPT_TEST_SUITE" == "ext-workflow" || "$OPT_TEST_SUITE" == "ext-pay" || "$OPT_TEST_SUITE" == "ext-document" || "$OPT_TEST_SUITE" == "ext-i18n" || "$OPT_TEST_SUITE" == "ext-ai" || "$OPT_TEST_SUITE" == "ext-member" || "$OPT_TEST_SUITE" == "ext-mall" || "$OPT_TEST_SUITE" == "mp" || "$OPT_TEST_SUITE" == "app" || "$OPT_TEST_SUITE" == "ext-desktop" || "$OPT_TEST_SUITE" == "ext-workspace" || "$OPT_TEST_SUITE" == "desktop" || "$OPT_TEST_SUITE" == "ext-portal" || "$OPT_TEST_SUITE" == "portal" ]]; then
     initial_desired_captcha="false"
   elif [[ "$OPT_TEST_SUITE" == "ext-auth-otp" ]]; then
     initial_desired_captcha="true"
@@ -4308,7 +4542,7 @@ cmd_test() {
   if [[ "$OPT_TEST_SUITE" == "ext-open-platform" ]]; then
     start_webhook_mock_receiver "$e2e_dir"
   fi
-  if [[ "$OPT_TEST_SUITE" == "ext-message" ]]; then
+  if [[ "$OPT_TEST_SUITE" == "ext-message" || "$OPT_TEST_SUITE" == "portal" ]]; then
     start_message_webhook_mock_receiver "$e2e_dir"
   fi
   if [[ "$OPT_TEST_SUITE" == "ext-document" ]]; then
@@ -4330,6 +4564,8 @@ cmd_test() {
     TEST_ACTIVE_SLICE_SUITE="app-member"
   elif [[ "$OPT_TEST_SUITE" == "desktop" ]]; then
     TEST_ACTIVE_SLICE_SUITE="desktop-core"
+  elif [[ "$OPT_TEST_SUITE" == "portal" ]]; then
+    TEST_ACTIVE_SLICE_SUITE="portal-core"
   fi
 
   if [[ "$OPT_TEST_TENANT" != "matrix" && "$OPT_TEST_CAPTCHA" != "matrix" ]]; then
@@ -4381,6 +4617,11 @@ cmd_test() {
       log_info "正在切换后端至 desktop 聚合第二切片 (ext-workspace + ext-file/document/notice/task-center/workflow + ext-sso-server 自定义 Scheme/CORS，零启动 28003 与外部 Mock)..."
       prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "${step_captcha:-false}" "${step_tenant:-true}"
     fi
+    if [[ "$OPT_TEST_SUITE" == "portal" && "$grep_pattern" == "@portal-collab" && "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
+      TEST_ACTIVE_SLICE_SUITE="portal-collab"
+      log_info "正在切换后端至 portal 聚合第二切片 (ext-portal + ext-notice/message/audit-diff/i18n + PT2S 调度覆写，复用 28004 与回环 Webhook 监听器)..."
+      prepare_test_server_flags "$e2e_dir" "$srv_port" "$E2E_API_BASE_URL" "${step_captcha:-false}" "${step_tenant:-true}"
+    fi
     strict_flag="false"
     [[ "$OPT_TEST_SUITE" == "tenant" || "$OPT_TEST_TENANT" == "matrix" ]] && strict_flag="true"
     if [[ "$OPT_TEST_SUITE" == "ext-auth-mfa" && "$grep_pattern" == "@ext-auth-mfa-enforce" && "$OPT_TEST_ALLOW_REMOTE" != "true" ]]; then
@@ -4426,6 +4667,7 @@ normalize_target() {
     mp|mini-program) printf 'mp' ;;
     app|flutter) printf 'app' ;;
     desktop|tauri) printf 'desktop' ;;
+    portal-web|portal) printf 'portal-web' ;;
     *) return 1 ;;
   esac
 }
@@ -4481,7 +4723,7 @@ parse_args() {
           exit 1
         fi
         ;;
-      all|server|srv|backend|admin-web|web|admin|frontend|admin-web-vben|vben|web-vben|mp|mini-program|app|flutter|desktop|tauri)
+      all|server|srv|backend|admin-web|web|admin|frontend|admin-web-vben|vben|web-vben|mp|mini-program|app|flutter|desktop|tauri|portal-web|portal)
         if [[ -z "$TARGET" ]]; then
           TARGET="$(normalize_target "$1")"
           shift

@@ -61,13 +61,14 @@ show_help() {
   help                显示本帮助信息
 
 目标 (默认 all):
-  all                 当前模式全部服务（后端 + 双管理端）
+  all                 当前模式全部已激活服务（后端 + 双管理端；启用 COMPOSE_PROFILES=portal 时含门户）
   backend | server    后端服务（monolith -> server；cloud -> system auth gateway）
   system              仅 ateng-solid-cloud-system（仅 cloud 模式）
   auth                仅 ateng-solid-cloud-auth（仅 cloud 模式）
   gateway             仅 ateng-solid-cloud-gateway（仅 cloud 模式）
   admin-web           仅自研管理端容器
   admin-web-vben      仅 VBen 管理端容器
+  portal-web          仅对外企业官网门户容器（需在 .env 开启 COMPOSE_PROFILES=portal）
 
 常用选项:
   --mode <模式>       显式指定部署模式：monolith | cloud
@@ -84,6 +85,7 @@ show_help() {
   ./deploy.sh status
   ./deploy.sh start
   ./deploy.sh update backend
+  ./deploy.sh update portal-web
   ./deploy.sh switch cloud --pull
   ./deploy.sh switch monolith --persist
   ./deploy.sh logs -f -n 200 gateway
@@ -152,7 +154,7 @@ detect_active_mode() {
   fi
 
   local cid upstream=""
-  for cname in ateng-solid-admin-web ateng-solid-admin-web-vben; do
+  for cname in ateng-solid-admin-web ateng-solid-admin-web-vben ateng-solid-portal-web; do
     cid="$(docker ps -q --filter "name=^/${cname}$" --filter "status=running" 2>/dev/null || true)"
     if [[ -n "${cid}" ]]; then
       upstream="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${cid}" 2>/dev/null | grep -E '^API_UPSTREAM=' | head -n 1 || true)"
@@ -272,12 +274,74 @@ resolve_services() {
       fi
       SERVICES=("${TARGET}")
       ;;
-    admin-web|admin-web-vben)
+    admin-web|admin-web-vben|portal-web)
       SERVICES=("${TARGET}")
       ;;
     *)
       log_err "不支持的目标：${TARGET}"
       show_help >&2
+      exit 1
+      ;;
+  esac
+}
+
+# 合并解析当前环境与 .env 中的 COMPOSE_PROFILES，精确匹配 portal Profile（兼容逗号、空白与引号）
+is_portal_profile_active() {
+  local raw_profiles=""
+  if [[ -n "${COMPOSE_PROFILES:-}" ]]; then
+    raw_profiles="${COMPOSE_PROFILES}"
+  fi
+  if [[ -f "${SCRIPT_DIR}/.env" ]]; then
+    local env_profiles=""
+    env_profiles="$(read_env_value "COMPOSE_PROFILES" "${SCRIPT_DIR}/.env")"
+    if [[ -n "${env_profiles}" ]]; then
+      if [[ -n "${raw_profiles}" ]]; then
+        raw_profiles="${raw_profiles},${env_profiles}"
+      else
+        raw_profiles="${env_profiles}"
+      fi
+    fi
+  fi
+  [[ -n "${raw_profiles}" ]] || return 1
+
+  local item trimmed
+  local -a profile_items=()
+  IFS=',' read -r -a profile_items <<< "${raw_profiles}"
+  for item in "${profile_items[@]}"; do
+    trimmed="$(printf '%s' "${item}" | sed -E "s/^[[:space:]]+//; s/[[:space:]]+$//; s/^\"(.*)\"$/\1/; s/^'(.*)'$/\1/")"
+    if [[ "${trimmed}" == "portal" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+is_portal_container_running() {
+  local cid="" status=""
+  cid="$(docker ps -aq --filter "name=^/ateng-solid-portal-web$" 2>/dev/null | head -n 1 || true)"
+  [[ -n "${cid}" ]] || return 1
+  status="$(docker inspect --format '{{.State.Status}}' "${cid}" 2>/dev/null || true)"
+  [[ "${status}" == "running" || "${status}" == "restarting" ]]
+}
+
+# 分级门户 Profile 守卫：规避 docker compose up/pull <service> 绕过 profiles: ["portal"] 误拉起未启用容器
+enforce_portal_profile_guard() {
+  [[ "${TARGET}" == "portal-web" ]] || return 0
+  if is_portal_profile_active; then
+    return 0
+  fi
+
+  case "${ACTION}" in
+    update)
+      if ! is_portal_container_running; then
+        log_info "当前环境未启用 portal Profile (COMPOSE_PROFILES 不含 portal)，已静默跳过 portal-web 更新"
+        exit 0
+      fi
+      log_warn "检测到宿主机存在运行中的 ateng-solid-portal-web 容器，但 COMPOSE_PROFILES 未包含 portal；建议在 .env 补齐 COMPOSE_PROFILES=portal"
+      ;;
+    start|restart|pull)
+      log_err "当前环境未启用 portal Profile（COMPOSE_PROFILES 不含 portal），已拦截 ${ACTION} portal-web。"
+      log_err "如需启用门户容器，请在 ${SCRIPT_DIR}/.env 中配置：COMPOSE_PROFILES=portal 与 SOLID_EXT_PORTAL_ENABLED=true（多 Profile 用逗号分隔，如 COMPOSE_PROFILES=document-convert,portal）。"
       exit 1
       ;;
   esac
@@ -460,6 +524,7 @@ if [[ "${ACTION}" == "down" && "${TARGET_SET}" == true ]]; then
 fi
 
 resolve_services
+enforce_portal_profile_guard
 
 case "${ACTION}" in
   start)

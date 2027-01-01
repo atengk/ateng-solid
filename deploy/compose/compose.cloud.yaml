@@ -1,5 +1,5 @@
 # ==============================================================================
-# ateng-solid 全栈聚合 Docker Compose 编排（Cloud 微服务三壳 + 双前端管理台）
+# ateng-solid 全栈聚合 Docker Compose 编排（Cloud 微服务三壳 + 双前端管理台 + 按需门户 portal-web）
 # 按需备用形态：不捆绑 Nacos/数据库/Redis/S3，与单体 compose.yaml 二选一启动
 # 启动命令：docker compose -f compose.cloud.yaml up -d 或 bash deploy.sh switch cloud
 # ==============================================================================
@@ -169,6 +169,37 @@ services:
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       API_UPSTREAM: ${CLOUD_API_UPSTREAM:-http://gateway:28100}
+    depends_on:
+      gateway:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  portal-web:
+    image: ${PORTAL_WEB_IMAGE:-${IMAGE_REGISTRY:-registry.cn-chengdu.aliyuncs.com}/${IMAGE_NAMESPACE:-atengk}/ateng-solid-portal-web:${PORTAL_WEB_TAG:-latest}}
+    container_name: ateng-solid-portal-web
+    profiles: ["portal"]
+    init: true
+    ports:
+      - "${BIND_HOST:-0.0.0.0}:${PORTAL_WEB_PORT:-28004}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      NODE_ENV: production
+      PORT: "8080"
+      HOST: "0.0.0.0"
+      HOSTNAME: "0.0.0.0"
+      NODE_OPTIONS: ${PORTAL_NODE_OPTS:---max-old-space-size=256}
+      API_UPSTREAM: ${CLOUD_API_UPSTREAM:-http://gateway:28100}
+      PORTAL_TRUST_PROXY: ${PORTAL_TRUST_PROXY:-loopback}
+      PORTAL_CACHE_TTL_MS: ${PORTAL_CACHE_TTL_MS:-30000}
+      PORTAL_CACHE_MAX_ENTRIES: ${PORTAL_CACHE_MAX_ENTRIES:-1000}
+      PORTAL_UPSTREAM_TIMEOUT_MS: ${PORTAL_UPSTREAM_TIMEOUT_MS:-5000}
+      PORTAL_I18N_TIMEOUT_MS: ${PORTAL_I18N_TIMEOUT_MS:-1500}
+      PORTAL_PUBLIC_ORIGIN: ${PORTAL_PUBLIC_ORIGIN:-}
     depends_on:
       gateway:
         condition: service_healthy
