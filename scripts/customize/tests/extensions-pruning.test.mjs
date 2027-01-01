@@ -28,7 +28,7 @@ import {
 } from '../extensions-manifest.mjs';
 import { deriveIdentity } from '../derive.mjs';
 import { OpRecorder } from '../fs-ops.mjs';
-import { captureFoundationSnapshot, verifyFoundationIntegrity } from '../guards.mjs';
+import { captureFoundationSnapshot, scanResiduals, verifyFoundationIntegrity } from '../guards.mjs';
 import { promptInteractive, runCli } from '../index.mjs';
 import { validateAndNormalizeInput } from '../schema.mjs';
 import {
@@ -1420,6 +1420,7 @@ function copyRealWorkspaceWithoutHeavyDirs(srcRoot, dstRoot) {
     'tmp',
     '.dart_tool',
     'build',
+    '.react-router',
     'coverage',
     '.gradle',
     'Pods',
@@ -1432,6 +1433,8 @@ function copyRealWorkspaceWithoutHeavyDirs(srcRoot, dstRoot) {
     'application-local.yml',
     'application-cloud-local.yml',
     '.env.local',
+    '.env.development.local',
+    '.env.production.local',
     'dart_defines.local.json',
     'key.properties',
     'local.properties',
@@ -4779,15 +4782,15 @@ test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, 
   assert.equal(realtimeAsset.hostDependencies.length, 2);
   assert.equal(realtimeAsset.yamlMarkerBlocks.length, 6);
 
-  // notice × screen、auth-otp × message、auth-mfa × pay 与 ai × document 引用计数归零判定
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']), []);
+  // notice × screen、auth-otp × message、auth-mfa × pay、ai × document 与 ai × portal 引用计数归零判定
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document', 'portal']), []);
   assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message', 'pay', 'ai']), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'screen', 'auth-otp', 'message', 'auth-mfa', 'pay', 'document']),
+    resolvePrunedSharedAssets(['notice', 'screen', 'auth-otp', 'message', 'auth-mfa', 'pay', 'document', 'portal']),
     [],
   );
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'auth-mfa', 'document']).map(a => a.id),
+    resolvePrunedSharedAssets(['notice', 'auth-mfa', 'document', 'portal']).map(a => a.id),
     ['sms-mail'],
   );
   assert.deepEqual(
@@ -4796,11 +4799,11 @@ test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, 
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets([]).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(resolvePrunedSharedAssets(['alpha'], SHARED_FOUNDATION_ASSETS, { allExtensionIds: ['alpha', 'beta'] }), []);
 
@@ -4815,14 +4818,17 @@ test('REAL-EXT-17: SHARED_FOUNDATION_ASSETS refcount resolver, screen manifest, 
       yamlMarkerBlocks: [],
     },
   ];
-  assert.deepEqual(resolvePrunedSharedAssets(['auth-otp', 'screen', 'auth-mfa', 'document', 'file'], multiSharedAssets), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['auth-otp', 'screen', 'auth-mfa', 'document', 'portal', 'file'], multiSharedAssets),
+    [],
+  );
   assert.deepEqual(
     resolvePrunedSharedAssets(['screen', 'message', 'pay', 'ai'], multiSharedAssets).map(a => a.id),
     ['custom-shared'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['job-local'], multiSharedAssets).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'custom-shared'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize', 'custom-shared'],
   );
 
   // screen 扩展声明校验
@@ -5027,7 +5033,10 @@ test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pr
     assert.equal(resScreenOnlyRt.exitCode, 0);
     assert.equal(resScreenOnlyRt.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resScreenOnlyRt.report.guardReport.residualHits, []);
-    assert.deepEqual(resScreenOnlyRt.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resScreenOnlyRt.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvScreenOnly = path.join(dirScreenOnlyRt, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvScreenOnly, 'ateng-solid-ext-notice')), false);
@@ -5154,7 +5163,10 @@ test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pr
     assert.equal(resNoticeOnlyRt.exitCode, 0);
     assert.equal(resNoticeOnlyRt.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resNoticeOnlyRt.report.guardReport.residualHits, []);
-    assert.deepEqual(resNoticeOnlyRt.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resNoticeOnlyRt.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvNoticeOnly = path.join(dirNoticeOnlyRt, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvNoticeOnly, 'ateng-solid-ext-screen')), false);
@@ -5318,7 +5330,10 @@ test('REAL-EXT-18: real workspace 4-state notice × screen matrix passes full pr
     assert.equal(resZeroRt.exitCode, 0);
     assert.equal(resZeroRt.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resZeroRt.report.guardReport.residualHits, []);
-    assert.deepEqual([...resZeroRt.report.stackProfile.prunedSharedAssets].sort(), ['document', 'realtime']);
+    assert.deepEqual(
+      [...resZeroRt.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'realtime', 'vben-markdown-sanitize'],
+    );
 
     const srvZeroRt = path.join(dirZeroRt, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvZeroRt, 'acme-erp-ext-notice')), false);
@@ -5400,25 +5415,25 @@ test('REAL-EXT-19: SHARED_FOUNDATION_ASSETS sms-mail refcount, message manifest,
   assert.equal(smsMailAsset.yamlMarkerBlocks.length, 9);
   assert.deepEqual(smsMailAsset.javaMarkerBlocks, []);
 
-  // auth-otp × message 四态引用计数归零判定（结合 realtime、barcode-qrcode 与 document）
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']), []);
+  // auth-otp × message 四态引用计数归零判定（结合 realtime、barcode-qrcode、document 与 vben-markdown-sanitize）
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document', 'portal']), []);
   assert.deepEqual(resolvePrunedSharedAssets(['screen', 'message', 'pay', 'ai']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'message', 'auth-mfa', 'document']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'message', 'auth-mfa', 'document', 'portal']), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'screen', 'pay', 'document']).map(a => a.id),
+    resolvePrunedSharedAssets(['notice', 'screen', 'pay', 'document', 'portal']).map(a => a.id),
     ['sms-mail'],
   );
   assert.deepEqual(
-    resolvePrunedSharedAssets(['auth-otp', 'auth-mfa', 'document']).map(a => a.id),
+    resolvePrunedSharedAssets(['auth-otp', 'auth-mfa', 'document', 'portal']).map(a => a.id),
     ['realtime'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'openapi']).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets([]).map(a => a.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
 
   // auth-otp 独占 sms/mail 正则必须已清空
@@ -5613,7 +5628,10 @@ test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full
     assert.equal(resMessageOnlySms.exitCode, 0);
     assert.equal(resMessageOnlySms.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resMessageOnlySms.report.guardReport.residualHits, []);
-    assert.deepEqual(resMessageOnlySms.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resMessageOnlySms.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvMessageOnly = path.join(dirMessageOnlySms, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvMessageOnly, 'ateng-solid-ext-auth-otp')), false);
@@ -5748,7 +5766,10 @@ test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full
     assert.equal(resOtpOnlySms.exitCode, 0);
     assert.equal(resOtpOnlySms.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resOtpOnlySms.report.guardReport.residualHits, []);
-    assert.deepEqual(resOtpOnlySms.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resOtpOnlySms.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvOtpOnly = path.join(dirOtpOnlySms, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvOtpOnly, 'ateng-solid-ext-message')), false);
@@ -5884,7 +5905,10 @@ test('REAL-EXT-20: real workspace 4-state auth-otp × message matrix passes full
     assert.equal(resZeroSms.exitCode, 0);
     assert.equal(resZeroSms.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resZeroSms.report.guardReport.residualHits, []);
-    assert.deepEqual([...resZeroSms.report.stackProfile.prunedSharedAssets].sort(), ['document', 'sms-mail']);
+    assert.deepEqual(
+      [...resZeroSms.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'sms-mail', 'vben-markdown-sanitize'],
+    );
 
     const srvZeroSms = path.join(dirZeroSms, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvZeroSms, 'acme-erp-ext-auth-otp')), false);
@@ -5990,15 +6014,15 @@ test('REAL-EXT-21: OFFICIAL_EXTENSIONS registers task-center cleanly with zero n
   // 1. 严禁新增共享底座引用计数条目，与 file 100% 正交独立
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['task-center']).map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['file', 'task-center']).map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
 
   // 2. task-center 声明式清单字段完整性校验
@@ -6145,7 +6169,10 @@ test('REAL-EXT-22: real workspace 3-way file × task-center matrix passes full p
     assert.equal(resPrunedTc.exitCode, 0);
     assert.equal(resPrunedTc.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedTc.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedTc.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resPrunedTc.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvPrunedTc = path.join(dirFileOnlyPrunedTc, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvPrunedTc, 'ateng-solid-ext-task-center')), false);
@@ -6283,7 +6310,10 @@ test('REAL-EXT-22: real workspace 3-way file × task-center matrix passes full p
     assert.equal(resPrunedFileKeptTc.exitCode, 0);
     assert.equal(resPrunedFileKeptTc.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedFileKeptTc.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedFileKeptTc.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resPrunedFileKeptTc.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvKeptTc = path.join(dirTaskCenterOnlyPrunedFile, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvKeptTc, 'ateng-solid-ext-file')), false);
@@ -6460,16 +6490,19 @@ test('REAL-EXT-23: OFFICIAL_EXTENSIONS registers audit-diff cleanly with zero ne
   // 1. 共享底座断言：audit-diff 仅依赖 core SPI，不向 SHARED_FOUNDATION_ASSETS 新增任何条目
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(resolvePrunedSharedAssets(['audit-diff']).map(asset => asset.id), [
     'realtime',
     'sms-mail',
     'barcode-qrcode',
     'document',
+    'vben-markdown-sanitize',
   ]);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'audit-diff', 'document']).map(asset => asset.id),
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'audit-diff', 'document', 'portal']).map(
+      asset => asset.id,
+    ),
     [],
   );
 
@@ -6610,7 +6643,10 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
     assert.equal(resPrunedAuditDiff.exitCode, 0);
     assert.equal(resPrunedAuditDiff.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedAuditDiff.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedAuditDiff.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resPrunedAuditDiff.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvPrunedAd = path.join(dirPrunedAuditDiff, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvPrunedAd, 'ateng-solid-ext-audit-diff')), false);
@@ -6757,7 +6793,7 @@ test('REAL-EXT-24: real workspace 3-way audit-diff matrix passes full pruning, p
     assert.deepEqual(resAuditDiffOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resAuditDiffOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
 
     const srvOnlyAd = path.join(dirAuditDiffOnly, 'acme-erp-server');
@@ -6864,13 +6900,16 @@ test('REAL-EXT-25: OFFICIAL_EXTENSIONS registers sso-server cleanly with zero ne
   // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（AuthPostLogoutHook / getOidcUserClaims / allowZeroMenuAuth / /403 为常驻内核）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['sso-server']).map(asset => asset.id).sort(),
-    ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
   );
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']).map(asset => asset.id), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document', 'portal']).map(asset => asset.id),
+    [],
+  );
 
   // 2. sso-server 声明式清单字段完整性校验
   const ssoSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'sso-server');
@@ -7093,7 +7132,10 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     assert.equal(resPrunedSso.exitCode, 0);
     assert.equal(resPrunedSso.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedSso.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedSso.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resPrunedSso.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvPrunedSso = path.join(dirPrunedSso, 'acme-erp-server');
     for (const slice of ['api', 'auth', 'storage']) {
@@ -7247,7 +7289,10 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     assert.equal(resJointPruned.exitCode, 0);
     assert.equal(resJointPruned.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resJointPruned.report.guardReport.residualHits, []);
-    assert.deepEqual(resJointPruned.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resJointPruned.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvJoint = path.join(dirJointPruned, 'acme-erp-server');
     for (const prunedMod of [
@@ -7283,7 +7328,7 @@ test('REAL-EXT-26: real workspace 4-way sso-server matrix passes full pruning an
     assert.deepEqual(resSsoOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resSsoOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
 
     const srvOnlySso = path.join(dirSsoOnly, 'acme-erp-server');
@@ -7431,13 +7476,16 @@ test('REAL-EXT-27: OFFICIAL_EXTENSIONS registers workflow cleanly with zero new 
   // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（NoticeSendService Noop 与 RemoteRecipientService 为常驻共享内核接缝）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['workflow']).map(asset => asset.id).sort(),
-    ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
   );
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay', 'document']).map(asset => asset.id), []);
+  assert.deepEqual(
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay', 'document', 'portal']).map(asset => asset.id),
+    [],
+  );
 
   // 2. workflow 声明式清单字段完整性校验
   const workflowSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'workflow');
@@ -7634,7 +7682,10 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
     assert.equal(resPrunedWorkflow.exitCode, 0);
     assert.equal(resPrunedWorkflow.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPrunedWorkflow.report.guardReport.residualHits, []);
-    assert.deepEqual(resPrunedWorkflow.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resPrunedWorkflow.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvPrunedWf = path.join(dirPrunedWorkflow, 'acme-erp-server');
     for (const suffix of ['-api', '']) {
@@ -7764,7 +7815,7 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
     assert.deepEqual(resJointPruned.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resJointPruned.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
 
     const srvJoint = path.join(dirJointPruned, 'acme-erp-server');
@@ -7845,7 +7896,7 @@ test('REAL-EXT-28: real workspace 4-way workflow matrix passes full pruning, str
     assert.deepEqual(resWorkflowOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resWorkflowOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
 
     const srvOnlyWf = path.join(dirWorkflowOnly, 'acme-erp-server');
@@ -7971,7 +8022,7 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   // 1. 共享前端资产 barcode-qrcode 引用计数声明校验
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   const barcodeAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'barcode-qrcode');
   assert.ok(barcodeAsset);
@@ -7985,11 +8036,11 @@ test('REAL-EXT-29: SHARED_FOUNDATION_ASSETS upgrades barcode-qrcode refcount, OF
   assert.deepEqual(barcodeAsset.adminWebVbenPackageDependencies, []);
 
   // auth-mfa × pay 四态引用计数归零真值表
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'pay', 'document']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay', 'document']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'pay', 'document', 'portal']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document', 'portal']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'pay', 'document', 'portal']), []);
   assert.deepEqual(
-    resolvePrunedSharedAssets(['notice', 'auth-otp', 'document']).map(a => a.id),
+    resolvePrunedSharedAssets(['notice', 'auth-otp', 'document', 'portal']).map(a => a.id),
     ['barcode-qrcode'],
   );
 
@@ -8255,7 +8306,10 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     assert.equal(resPruneMfaKeepPay.exitCode, 0);
     assert.equal(resPruneMfaKeepPay.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPruneMfaKeepPay.report.guardReport.residualHits, []);
-    assert.deepEqual(resPruneMfaKeepPay.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resPruneMfaKeepPay.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvNoMfaKeepPay = path.join(dirPruneMfaKeepPay, 'acme-erp-server');
     for (const mfaMod of [
@@ -8318,7 +8372,10 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     assert.equal(resPruneSsoKeepPay.exitCode, 0);
     assert.equal(resPruneSsoKeepPay.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPruneSsoKeepPay.report.guardReport.residualHits, []);
-    assert.deepEqual(resPruneSsoKeepPay.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resPruneSsoKeepPay.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvNoSsoKeepPay = path.join(dirPruneSsoKeepPay, 'acme-erp-server');
     for (const slice of ['api', 'auth', 'storage']) {
@@ -8378,7 +8435,7 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     assert.deepEqual(resZeroBarcodeAndAll.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resZeroBarcodeAndAll.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
 
     const srvZeroAll = path.join(dirZeroBarcodeAndAll, 'acme-erp-server');
@@ -8471,7 +8528,10 @@ test('REAL-EXT-30: real workspace 5-way cross-pruning matrix verifies auth-mfa×
     assert.equal(resPayOnly.exitCode, 0);
     assert.equal(resPayOnly.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPayOnly.report.guardReport.residualHits, []);
-    assert.deepEqual([...resPayOnly.report.stackProfile.prunedSharedAssets].sort(), ['document', 'realtime', 'sms-mail']);
+    assert.deepEqual(
+      [...resPayOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
+    );
 
     const srvOnlyPay = path.join(dirPayOnly, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvOnlyPay, 'acme-erp-ext-pay')), true);
@@ -8584,7 +8644,7 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   // 1. 共享后端基础设施资产 document（owners: ['ai', 'document']）引用计数声明校验
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   const documentAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'document');
   assert.ok(documentAsset);
@@ -8601,16 +8661,16 @@ test('REAL-EXT-31: SHARED_FOUNDATION_ASSETS promotes document refcount, OFFICIAL
   const officialAllIds = OFFICIAL_EXTENSIONS.map(spec => spec.id);
   assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'ai', 'document']), []);
   assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'ai']), []);
-  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document']), []);
+  assert.deepEqual(resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document', 'portal']), []);
   assert.deepEqual(
     resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa']).map(a => a.id),
-    ['document'],
+    ['document', 'vben-markdown-sanitize'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa'], SHARED_FOUNDATION_ASSETS, {
       allExtensionIds: officialAllIds,
     }).map(a => a.id),
-    ['document'],
+    ['document', 'vben-markdown-sanitize'],
   );
 
   // 2. document 官方扩展清单完整性校验
@@ -8952,7 +9012,10 @@ test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, n
     assert.equal(resPruneDoc.exitCode, 0);
     assert.equal(resPruneDoc.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPruneDoc.report.guardReport.residualHits, []);
-    assert.deepEqual(resPruneDoc.report.stackProfile.prunedSharedAssets, ['document']);
+    assert.deepEqual(
+      [...resPruneDoc.report.stackProfile.prunedSharedAssets].sort(),
+      ['document', 'vben-markdown-sanitize'],
+    );
 
     const srvPruneDoc = path.join(dirPruneDoc, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvPruneDoc, 'ateng-solid-ext-document')), false);
@@ -9061,7 +9124,7 @@ test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, n
     assert.deepEqual(resNone.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resNone.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
 
     // 3. 组合 3：单留 document -> 完整保留模块、共享依赖、双端资产、加固 gotenberg 与 E2E Mock，并归零其余三项共享资产
@@ -9070,7 +9133,7 @@ test('REAL-EXT-32: real workspace 4-way document matrix verifies full pruning, n
     assert.deepEqual(resDocOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resDocOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
 
     const srvDocOnly = path.join(dirDocOnly, 'acme-erp-server');
@@ -9176,7 +9239,7 @@ test('REAL-EXT-33: OFFICIAL_EXTENSIONS registers i18n with zero new SHARED_FOUND
   // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（ateng-boot-i18n 为 ext-i18n 专属底座，SolidI18nTranslator 为常驻内核 SPI）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
 
   // 2. i18n 声明式清单完整性校验
@@ -9416,7 +9479,7 @@ test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none 
     assert.equal(resPruneI18n.exitCode, 0);
     assert.equal(resPruneI18n.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPruneI18n.report.guardReport.residualHits, []);
-    assert.deepEqual(resPruneI18n.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPruneI18n.report.stackProfile.prunedSharedAssets, ['vben-markdown-sanitize']);
 
     const srvPruneI18n = path.join(dirPruneI18n, 'acme-erp-server');
     for (const removedMod of [
@@ -9543,7 +9606,7 @@ test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none 
     assert.deepEqual(resNone.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resNone.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
     const srvNone = path.join(dirNone, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-i18n-runtime')), false);
@@ -9575,7 +9638,7 @@ test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none 
     assert.deepEqual(resI18nOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resI18nOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
 
     const srvI18nOnly = path.join(dirI18nOnly, 'acme-erp-server');
@@ -9767,10 +9830,10 @@ test('REAL-EXT-34: real workspace 4-way i18n matrix verifies full pruning, none 
 });
 
 test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcount, removePnpmCatalogDependencies cleans VBen catalog and Compose renders EXT:AI_COMPOSE across server and system only', () => {
-  // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（复用已登记的 document 共享底座引用计数）
+  // 1. 校验 SHARED_FOUNDATION_ASSETS（含 document 与 vben-markdown-sanitize 共享底座引用计数）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   const documentAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'document');
   assert.ok(documentAsset);
@@ -9795,14 +9858,14 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
   assert.deepEqual(
     resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa', 'document'], SHARED_FOUNDATION_ASSETS, {
       allExtensionIds: officialAllIds,
-    }),
-    [],
+    }).map(a => a.id),
+    ['vben-markdown-sanitize'],
   );
   assert.deepEqual(
     resolvePrunedSharedAssets(['notice', 'auth-otp', 'auth-mfa'], SHARED_FOUNDATION_ASSETS, {
       allExtensionIds: officialAllIds,
     }).map(a => a.id),
-    ['document'],
+    ['document', 'vben-markdown-sanitize'],
   );
 
   // 3. ai 官方扩展声明式清单完整性校验
@@ -9864,7 +9927,6 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
   ]);
   assert.deepEqual(aiSpec.adminWebVben.cspellWords, [
     'dashscope',
-    'dompurify',
     'extai',
     'linkify',
     'milvus',
@@ -9872,7 +9934,7 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
     'rerank',
     'vllm',
   ]);
-  assert.deepEqual(aiSpec.adminWebVben.packageDependencies, ['markdown-it', 'dompurify']);
+  assert.deepEqual(aiSpec.adminWebVben.packageDependencies, []);
   assert.deepEqual(aiSpec.adminWebVben.packageScripts, []);
   assert.deepEqual(aiSpec.e2e.extraPaths, [
     'e2e/src/mocks/openai-mock-server.ts',
@@ -10014,8 +10076,10 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
         '',
       ].join('\n'),
     );
-    const vbenOps = new OpRecorder(tmpVbenDir, false);
-    pruneFrontendExtensionAssets(tmpVbenDir, [aiSpec], 'adminWebVben', vbenOps, []);
+    const vbenMarkdownAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'vben-markdown-sanitize');
+    assert.ok(vbenMarkdownAsset);
+    const vbenOpsKeepShared = new OpRecorder(tmpVbenDir, false);
+    pruneFrontendExtensionAssets(tmpVbenDir, [aiSpec], 'adminWebVben', vbenOpsKeepShared, []);
     assert.equal(fs.existsSync(path.join(tmpVbenDir, 'apps/web-solid/src/modules/ext-ai')), false);
     assert.equal(
       fs.readFileSync(path.join(tmpVbenDir, 'apps/web-solid/vite.config.ts'), 'utf8').includes('EXT:AI_PROXY'),
@@ -10025,6 +10089,14 @@ test('REAL-EXT-35: OFFICIAL_EXTENSIONS registers ai with shared document refcoun
       fs.readFileSync(path.join(tmpVbenDir, 'deploy/docker/default.conf.template'), 'utf8').includes('EXT:AI_PROXY'),
       false,
     );
+    // 共享资产未归零时保留 markdown-it / dompurify，供 portal 扩展继续复用
+    const vbenPkgKeepShared = JSON.parse(fs.readFileSync(path.join(tmpVbenDir, 'apps/web-solid/package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(vbenPkgKeepShared.dependencies || {}, 'dompurify'), true);
+    assert.equal(Object.hasOwn(vbenPkgKeepShared.dependencies || {}, 'markdown-it'), true);
+
+    // 共享资产引用归零时同步清理依赖与顶层 catalog
+    const vbenOpsPruneShared = new OpRecorder(tmpVbenDir, false);
+    pruneFrontendExtensionAssets(tmpVbenDir, [aiSpec], 'adminWebVben', vbenOpsPruneShared, [vbenMarkdownAsset]);
     const vbenPkg = JSON.parse(fs.readFileSync(path.join(tmpVbenDir, 'apps/web-solid/package.json'), 'utf8'));
     assert.equal(Object.hasOwn(vbenPkg.dependencies || {}, 'dompurify'), false);
     assert.equal(Object.hasOwn(vbenPkg.dependencies || {}, 'markdown-it'), false);
@@ -10395,7 +10467,7 @@ test('REAL-EXT-36: real workspace 4-way ai × document cross-pruning matrix veri
     assert.equal(resPruneAiKeepDoc.exitCode, 0);
     assert.equal(resPruneAiKeepDoc.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(resPruneAiKeepDoc.report.guardReport.residualHits, []);
-    assert.deepEqual(resPruneAiKeepDoc.report.stackProfile.prunedSharedAssets, []);
+    assert.deepEqual(resPruneAiKeepDoc.report.stackProfile.prunedSharedAssets, ['vben-markdown-sanitize']);
 
     const srvPruneAi = path.join(dirPruneAiKeepDoc, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvPruneAi, 'ateng-solid-ext-ai')), false);
@@ -10500,7 +10572,7 @@ test('REAL-EXT-36: real workspace 4-way ai × document cross-pruning matrix veri
     assert.deepEqual(resNone.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resNone.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
     const srvNone = path.join(dirNone, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-ai')), false);
@@ -10590,10 +10662,10 @@ test('REAL-EXT-36: real workspace 4-way ai × document cross-pruning matrix veri
 });
 
 test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount, registers member manifest, and renders EXT:MEMBER_COMPOSE across server, system and auth only', () => {
-  // 1. 严禁向 SHARED_FOUNDATION_ASSETS 新增条目（复用既有 sms-mail 资产并升级为三方 owners）
+  // 1. 校验 SHARED_FOUNDATION_ASSETS（含三方 owners 的 sms-mail 资产与第 5 项 vben-markdown-sanitize）
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
   const smsMailAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'sms-mail');
   assert.ok(smsMailAsset);
@@ -10604,7 +10676,7 @@ test('REAL-EXT-37: SHARED_FOUNDATION_ASSETS upgrades sms-mail to 3-way refcount,
   assert.equal(officialAllIds.includes('auth-otp'), true);
   assert.equal(officialAllIds.includes('message'), true);
   assert.equal(officialAllIds.includes('member'), true);
-  const baseKeep = ['notice', 'auth-mfa', 'document'];
+  const baseKeep = ['notice', 'auth-mfa', 'document', 'ai'];
   for (const combo of [
     ['auth-otp', 'message', 'member'],
     ['auth-otp', 'message'],
@@ -10931,7 +11003,7 @@ test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-prun
     assert.deepEqual(resMemberOnly.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resMemberOnly.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime'],
+      ['barcode-qrcode', 'document', 'realtime', 'vben-markdown-sanitize'],
     );
 
     const srvMemberOnly = path.join(dirMemberOnly, 'acme-erp-server');
@@ -11117,7 +11189,7 @@ test('REAL-EXT-38: real workspace 4-way auth-otp × message × member cross-prun
     assert.deepEqual(resNone.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resNone.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
     const srvNone = path.join(dirNone, 'acme-erp-server');
     for (const pomRel of [
@@ -11596,7 +11668,7 @@ test('REAL-EXT-40: real workspace 5-way member × mall cross-pruning matrix veri
     assert.deepEqual(resNone.report.guardReport.residualHits, []);
     assert.deepEqual(
       [...resNone.report.stackProfile.prunedSharedAssets].sort(),
-      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
     );
     const srvNone = path.join(dirNone, 'acme-erp-server');
     assert.equal(fs.existsSync(path.join(srvNone, 'acme-erp-ext-mall')), false);
@@ -11860,6 +11932,50 @@ function runAdaptiveDesktopVerifyForTest(targetDir, realDesktopRoot) {
   }
 }
 
+/**
+ * 对脱壳后的对外企业官网门户真实副本执行离线四合一门禁校验：
+ * - 设置 SOLID_SKIP_PORTAL_VERIFY=1 时跳过以加速快速回归；
+ * - 当真实门户仓已安装 node_modules 时，以只读软链接挂入临时脱壳目录并实跑
+ *   typecheck / lint / test / build 四合一门禁，同时校验生产 SSR 入口语法与构建产物。
+ *
+ * @param {string} targetDir 脱壳后的临时门户仓根目录
+ * @param {string} realPortalWebRoot 真实工作区中的 ateng-solid-portal-web 目录
+ */
+function runAdaptivePortalWebVerifyForTest(targetDir, realPortalWebRoot) {
+  if (process.env.SOLID_SKIP_PORTAL_VERIFY === '1') {
+    return;
+  }
+  const realNodeModules = path.join(realPortalWebRoot, 'node_modules');
+  if (!fs.existsSync(realNodeModules)) {
+    return;
+  }
+  const tmpNodeModules = path.join(targetDir, 'node_modules');
+  let linkedNodeModules = false;
+
+  try {
+    fs.symlinkSync(realNodeModules, tmpNodeModules, process.platform === 'win32' ? 'junction' : 'dir');
+    linkedNodeModules = true;
+    for (const script of ['typecheck', 'lint', 'test', 'build']) {
+      execFileSync('pnpm', ['--config.verify-deps-before-run=false', 'run', script], {
+        cwd: targetDir,
+        stdio: 'pipe',
+        shell: process.platform === 'win32',
+      });
+    }
+    const serverEntryPath = path.join(targetDir, 'build', 'server-entry.mjs');
+    assert.equal(fs.existsSync(serverEntryPath), true, 'portal-web build 应产出 build/server-entry.mjs');
+    execFileSync(process.execPath, ['--check', serverEntryPath], { stdio: 'pipe' });
+  } finally {
+    if (linkedNodeModules) {
+      try {
+        fs.unlinkSync(tmpNodeModules);
+      } catch {
+        // 忽略解绑异常
+      }
+    }
+  }
+}
+
 function listDartFilesRecursive(rootDir) {
   const result = [];
   if (!fs.existsSync(rootDir)) {
@@ -12030,7 +12146,7 @@ test('REAL-EXT-41: real workspace v1.3 full matrix covers mp retention, legacy v
     // 1. 全端含 mp + member,mall + --keep-e2e + --mp-appid
     assert.equal(resFullMp.exitCode, 0);
     assert.equal(resFullMp.report.ok, true);
-    assert.equal(resFullMp.report.schemaVersion, '1.5');
+    assert.equal(resFullMp.report.schemaVersion, '1.6');
     assert.equal(resFullMp.report.stackProfile.mpVariant, 'mp');
     assert.equal(resFullMp.report.derivedIdentity.mpRepoName, 'acme-shop-mp');
     assert.equal(resFullMp.report.derivedIdentity.mpAppTitle, 'Acme Shop 商城');
@@ -12202,7 +12318,7 @@ test('REAL-EXT-42: real single-mp standalone repo rejects --extensions none, pru
     ]);
     assert.equal(okRes.exitCode, 0);
     assert.equal(okRes.report.ok, true);
-    assert.equal(okRes.report.schemaVersion, '1.5');
+    assert.equal(okRes.report.schemaVersion, '1.6');
     assert.equal(okRes.report.derivedIdentity.mpAppTitle, 'Nova');
     assert.equal(okRes.report.derivedIdentity.mpRepoName, 'nova-member-mp');
     assert.equal(okRes.report.guardReport.foundationIntegrityOk, true);
@@ -12478,7 +12594,7 @@ test('REAL-EXT-43: real workspace v1.4 full matrix covers dry-run e2e delete lis
     assert.equal(resDryRun.exitCode, 0);
     assert.equal(resDryRun.report.ok, true);
     assert.equal(resDryRun.report.dryRun, true);
-    assert.equal(resDryRun.report.schemaVersion, '1.5');
+    assert.equal(resDryRun.report.schemaVersion, '1.6');
     const dryFileDeletes = new Set(resDryRun.report.plannedOps.fileDeletes);
     for (const rel of [...MEMBER_E2E_EXTRA_PATHS, ...MALL_E2E_EXTRA_PATHS]) {
       assert.equal(dryFileDeletes.has(rel), true, `dry-run 删除清册应包含 ${rel}`);
@@ -12491,7 +12607,7 @@ test('REAL-EXT-43: real workspace v1.4 full matrix covers dry-run e2e delete lis
     // 断言 2：全端 polyrepo 保留原生 App
     assert.equal(resFullApp.exitCode, 0);
     assert.equal(resFullApp.report.ok, true);
-    assert.equal(resFullApp.report.schemaVersion, '1.5');
+    assert.equal(resFullApp.report.schemaVersion, '1.6');
     assert.equal(resFullApp.report.stackProfile.appVariant, 'app');
     assert.equal(resFullApp.report.derivedIdentity.appRepoName, 'acme-nova-app');
     assert.equal(resFullApp.report.derivedIdentity.appDartPackage, 'acme_nova_app');
@@ -12725,7 +12841,7 @@ test('REAL-EXT-44: real single-app standalone repo supports --logo custom assets
     ]);
     assert.equal(logoRes.exitCode, 0);
     assert.equal(logoRes.report.ok, true);
-    assert.equal(logoRes.report.schemaVersion, '1.5');
+    assert.equal(logoRes.report.schemaVersion, '1.6');
     assert.equal(logoRes.report.guardReport.foundationIntegrityOk, true);
     assert.deepEqual(logoRes.report.guardReport.residualHits, []);
     assert.equal(fs.existsSync(path.join(tmpAppFullLogo, 'assets', 'brand', 'logo.png')), true);
@@ -13093,11 +13209,11 @@ test('REAL-EXT-45: enforces three-domain App ID validation, dual-platform overri
 });
 
 test('REAL-EXT-46: OFFICIAL_EXTENSIONS registers desktop and workspace (22 total, zero new shared assets) and renders EXT:DESKTOP_COMPOSE / EXT:WORKSPACE_COMPOSE fences symmetrically', () => {
-  // 1. 全量清册增至 22 项，SHARED_FOUNDATION_ASSETS 维持 4 项零膨胀
-  assert.equal(OFFICIAL_EXTENSIONS.length, 22);
+  // 1. 全量清册已含 23 项扩展（含第 23 项 portal）与 5 项共享底座资产
+  assert.equal(OFFICIAL_EXTENSIONS.length, 23);
   assert.deepEqual(
     SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
-    ['realtime', 'sms-mail', 'barcode-qrcode', 'document'],
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
   );
 
   // 2. desktop 扩展声明完整性校验
@@ -13835,7 +13951,7 @@ test('REAL-EXT-48: real workspace v1.5 5-state desktop matrix covers dry-run e2e
     assert.equal(resDryRun.exitCode, 0);
     assert.equal(resDryRun.report.ok, true);
     assert.equal(resDryRun.report.dryRun, true);
-    assert.equal(resDryRun.report.schemaVersion, '1.5');
+    assert.equal(resDryRun.report.schemaVersion, '1.6');
     assert.equal(resDryRun.report.stackProfile.desktopVariant, 'desktop');
     const dryFileDeletes = new Set(resDryRun.report.plannedOps.fileDeletes);
     for (const rel of desktopRelatedE2ePaths) {
@@ -13847,7 +13963,7 @@ test('REAL-EXT-48: real workspace v1.5 5-state desktop matrix covers dry-run e2e
     // 断言 2：Polyrepo 保留桌面端与四域同步、主色围栏换色、Cargo.lock 清理、Updater 公钥清洗及零残留
     assert.equal(resFullDesktop.exitCode, 0);
     assert.equal(resFullDesktop.report.ok, true);
-    assert.equal(resFullDesktop.report.schemaVersion, '1.5');
+    assert.equal(resFullDesktop.report.schemaVersion, '1.6');
     assert.equal(resFullDesktop.report.stackProfile.desktopVariant, 'desktop');
     assert.equal(resFullDesktop.report.derivedIdentity.desktopRepoName, 'acme-desk-desktop');
     assert.equal(resFullDesktop.report.derivedIdentity.desktopProductName, 'Acme Desk 桌面端');
@@ -14079,7 +14195,7 @@ test('REAL-EXT-49: real single-desktop standalone repo supports --logo custom as
     ]);
     assert.equal(logoRes.exitCode, 0);
     assert.equal(logoRes.report.ok, true);
-    assert.equal(logoRes.report.schemaVersion, '1.5');
+    assert.equal(logoRes.report.schemaVersion, '1.6');
     assert.equal(logoRes.report.stackProfile.desktopVariant, 'desktop');
     assert.equal(logoRes.report.stackProfile.serverMode, 'none');
     assert.equal(logoRes.report.stackProfile.adminWebVariant, 'none');
@@ -14423,6 +14539,1153 @@ test('REAL-EXT-50: enforces four-domain Desktop ID validation, Cargo.toml local 
     }
   } finally {
     fs.rmSync(tmpDesktopGuard, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpFilterSrc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpFilterDst, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-51: registers 23rd extension portal and 5th shared asset vben-markdown-sanitize with 4-way ai × portal cross-pruning matrix on real workspace', async () => {
+  // 1. 声明完整性校验：23 项官方扩展 + 5 项共享底座资产
+  assert.equal(OFFICIAL_EXTENSIONS.length, 23);
+  assert.deepEqual(
+    SHARED_FOUNDATION_ASSETS.map(asset => asset.id),
+    ['realtime', 'sms-mail', 'barcode-qrcode', 'document', 'vben-markdown-sanitize'],
+  );
+
+  const vbenMarkdownAsset = SHARED_FOUNDATION_ASSETS.find(asset => asset.id === 'vben-markdown-sanitize');
+  assert.ok(vbenMarkdownAsset);
+  assert.deepEqual(vbenMarkdownAsset.owners, ['ai', 'portal']);
+  assert.deepEqual(vbenMarkdownAsset.adminWebVbenPackageDependencies, ['markdown-it', 'dompurify']);
+  assert.deepEqual(vbenMarkdownAsset.adminWebVbenCspellWords, ['dompurify']);
+
+  const portalSpec = OFFICIAL_EXTENSIONS.find(spec => spec.id === 'portal');
+  assert.ok(portalSpec);
+  assert.deepEqual(portalSpec.requiresExtensions, []);
+  assert.equal(portalSpec.requiresServer, true);
+  assert.equal(portalSpec.skipProdFiles, false);
+  assert.deepEqual(portalSpec.anchorsExclusionMarkerIds, ['PORTAL_DEP', 'PORTAL_CFG', 'PORTAL_COMPOSE']);
+  assert.equal(portalSpec.anchorsExclusionPatterns.length, 1);
+  assert.deepEqual(portalSpec.runtimeToggleConfigKeys, ['ateng.solid.ext.portal.enabled']);
+  assert.deepEqual(portalSpec.runtimeToggleEnvVars, ['SOLID_EXT_PORTAL_ENABLED']);
+  assert.deepEqual(portalSpec.server.mavenModules, ['ateng-solid-ext-portal']);
+  assert.equal(portalSpec.server.hostDependencies.length, 2);
+  assert.equal(portalSpec.server.extraPaths.length, 7);
+  assert.deepEqual(portalSpec.server.classSuffixes, ['ExtPortalProperties']);
+  assert.equal(portalSpec.server.yamlMarkerBlocks.length, 12);
+  assert.equal(portalSpec.server.javaMarkerBlocks.length, 2);
+  assert.deepEqual(portalSpec.server.gatewayRouteIds, [
+    'solid-ext-portal-public-write',
+    'solid-ext-portal-public-read',
+    'solid-ext-portal-admin',
+  ]);
+  assert.deepEqual(portalSpec.server.gatewayExcludePaths, ['/portal/**']);
+  assert.deepEqual(portalSpec.adminWeb.moduleDirs, ['src/modules/ext-portal']);
+  assert.deepEqual(portalSpec.adminWeb.extraPaths, ['tests/extensions/extPortalViews.spec.ts']);
+  assert.deepEqual(portalSpec.adminWeb.jsMarkerBlocks, [
+    { fileRelPath: 'tests/extensions/extensionArchitecture.spec.ts', markerId: 'PORTAL_CFG' },
+  ]);
+  assert.deepEqual(portalSpec.adminWeb.packageDependencies, ['@atengk/editor-vue']);
+  assert.deepEqual(portalSpec.adminWebVben.moduleDirs, ['apps/web-solid/src/modules/ext-portal']);
+  assert.deepEqual(portalSpec.adminWebVben.packageDependencies, []);
+  assert.deepEqual(portalSpec.adminWebVben.cspellWords, []);
+  assert.equal(portalSpec.e2e.extraPaths.length, 7);
+  assert.deepEqual(portalSpec.compose.markerIds, ['PORTAL_COMPOSE']);
+  assert.equal(portalSpec.compose.envVars.length, 10);
+
+  // 2. ai × portal 四态引用计数真值表
+  const officialAllIds = OFFICIAL_EXTENSIONS.map(spec => spec.id);
+  const baseKeep = ['notice', 'auth-otp', 'auth-mfa', 'document'];
+  assert.deepEqual(
+    resolvePrunedSharedAssets([...baseKeep, 'ai', 'portal'], SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }),
+    [],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets([...baseKeep, 'ai'], SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }),
+    [],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets([...baseKeep, 'portal'], SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }),
+    [],
+  );
+  assert.deepEqual(
+    resolvePrunedSharedAssets(baseKeep, SHARED_FOUNDATION_ASSETS, {
+      allExtensionIds: officialAllIds,
+    }).map(a => a.id),
+    ['vben-markdown-sanitize'],
+  );
+
+  // 3. 真实工作区副本四态交叉裁剪（ai+portal / 单留 portal 裁 ai / 单留 ai 裁 portal / 双裁归零）
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (
+    !fs.existsSync(path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-portal')) ||
+    !fs.existsSync(path.join(realRoot, 'ateng-solid-admin-web-vben'))
+  ) {
+    return;
+  }
+
+  const dirBoth = makeTempDir('solid-real-portal-both-');
+  const dirPortalOnly = makeTempDir('solid-real-portal-only-');
+  const dirAiOnly = makeTempDir('solid-real-portal-ai-only-');
+  const dirNeither = makeTempDir('solid-real-portal-neither-');
+
+  try {
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirBoth);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirPortalOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirAiOnly);
+    copyRealWorkspaceWithoutHeavyDirs(realRoot, dirNeither);
+
+    const prevCwd = process.cwd();
+    let resBoth;
+    let resPortalOnly;
+    let resAiOnly;
+    let resNeither;
+    try {
+      process.chdir(dirBoth);
+      resBoth = await runCli(
+        commonCliArgs(['--portal-web', 'portal', '--extensions', 'ai,portal', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirPortalOnly);
+      resPortalOnly = await runCli(
+        commonCliArgs(['--portal-web', 'portal', '--extensions', 'portal', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirAiOnly);
+      resAiOnly = await runCli(
+        commonCliArgs(['--portal-web', 'none', '--extensions', 'ai', '--keep-e2e', '--allow-prerelease']),
+      );
+      process.chdir(dirNeither);
+      resNeither = await runCli(
+        commonCliArgs(['--portal-web', 'none', '--extensions', 'none', '--keep-e2e', '--allow-prerelease']),
+      );
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 3a. ai + portal 双留：双端模块、共享依赖与全部路由均保留
+    assert.equal(resBoth.exitCode, 0);
+    assert.equal(resBoth.report.ok, true);
+    assert.equal(resBoth.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBoth.report.guardReport.residualHits, []);
+    assert.equal(resBoth.report.stackProfile.prunedSharedAssets.includes('vben-markdown-sanitize'), false);
+    const vbenBothPkg = JSON.parse(
+      fs.readFileSync(path.join(dirBoth, 'acme-erp-admin-web-vben', 'apps', 'web-admin', 'package.json'), 'utf8'),
+    );
+    assert.equal(Object.hasOwn(vbenBothPkg.dependencies || {}, 'markdown-it'), true);
+    assert.equal(Object.hasOwn(vbenBothPkg.dependencies || {}, 'dompurify'), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(
+          dirBoth,
+          'acme-erp-server',
+          'acme-erp-ext-portal/src/main/java/com/acme/erp/ext/portal/properties/AcmeErpExtPortalProperties.java',
+        ),
+      ),
+      true,
+    );
+
+    // 3b. 单裁 ai 保留 portal：vben-markdown-sanitize 必须保留（markdown-it/dompurify/catalog/cspell 完好），ext-ai 净除
+    assert.equal(resPortalOnly.exitCode, 0);
+    assert.equal(resPortalOnly.report.ok, true);
+    assert.equal(resPortalOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resPortalOnly.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resPortalOnly.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail'],
+    );
+    const srvPortalOnly = path.join(dirPortalOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvPortalOnly, 'acme-erp-ext-portal')), true);
+    assert.equal(fs.existsSync(path.join(srvPortalOnly, 'acme-erp-ext-ai')), false);
+    const portalOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvPortalOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(portalOnlyRoutes.some(r => r.id === 'acme-erp-ext-portal-public-write'), true);
+    assert.equal(portalOnlyRoutes.some(r => r.id === 'acme-erp-ext-portal-public-read'), true);
+    assert.equal(portalOnlyRoutes.some(r => r.id === 'acme-erp-ext-portal-admin'), true);
+
+    const webPortalOnly = path.join(dirPortalOnly, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webPortalOnly, 'src', 'modules', 'ext-portal')), true);
+    assert.equal(fs.existsSync(path.join(webPortalOnly, 'tests', 'extensions', 'extPortalViews.spec.ts')), true);
+    const webPortalOnlyPkg = JSON.parse(fs.readFileSync(path.join(webPortalOnly, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(webPortalOnlyPkg.dependencies || {}, '@atengk/editor-vue'), true);
+
+    const vbenPortalOnly = path.join(dirPortalOnly, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenPortalOnly, 'apps', 'web-admin', 'src', 'modules', 'ext-portal')), true);
+    assert.equal(fs.existsSync(path.join(vbenPortalOnly, 'apps', 'web-admin', 'src', 'modules', 'ext-ai')), false);
+    const vbenPortalOnlyPkg = JSON.parse(
+      fs.readFileSync(path.join(vbenPortalOnly, 'apps', 'web-admin', 'package.json'), 'utf8'),
+    );
+    assert.equal(Object.hasOwn(vbenPortalOnlyPkg.dependencies || {}, 'markdown-it'), true);
+    assert.equal(Object.hasOwn(vbenPortalOnlyPkg.dependencies || {}, 'dompurify'), true);
+    const vbenPortalOnlyWs = fs.readFileSync(path.join(vbenPortalOnly, 'pnpm-workspace.yaml'), 'utf8');
+    assert.match(vbenPortalOnlyWs, /^  markdown-it:/m);
+    assert.match(vbenPortalOnlyWs, /^  dompurify:/m);
+    const vbenPortalOnlyCspell = JSON.parse(fs.readFileSync(path.join(vbenPortalOnly, 'cspell.json'), 'utf8'));
+    assert.equal(vbenPortalOnlyCspell.words.includes('dompurify'), true);
+    assert.equal(vbenPortalOnlyCspell.words.includes('dashscope'), false);
+
+    // 3c. 单裁 portal 保留 ai：保留共享 markdown-it/dompurify/dompurify 词条，净除 ext-portal、@atengk/editor-vue 与 EXT:PORTAL_CFG 围栏
+    assert.equal(resAiOnly.exitCode, 0);
+    assert.equal(resAiOnly.report.ok, true);
+    assert.equal(resAiOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAiOnly.report.guardReport.residualHits, []);
+    assert.equal(resAiOnly.report.stackProfile.prunedSharedAssets.includes('vben-markdown-sanitize'), false);
+
+    const srvAiOnly = path.join(dirAiOnly, 'acme-erp-server');
+    assert.equal(fs.existsSync(path.join(srvAiOnly, 'acme-erp-ext-portal')), false);
+    assert.equal(fs.existsSync(path.join(srvAiOnly, 'acme-erp-ext-ai')), true);
+    for (const pomRel of ['pom.xml', 'acme-erp-bootstrap/pom.xml', 'acme-erp-cloud/acme-erp-cloud-system/pom.xml']) {
+      const pomText = fs.readFileSync(path.join(srvAiOnly, pomRel), 'utf8');
+      assert.equal(pomText.includes('ext-portal'), false);
+      assert.equal(pomText.includes('EXT:PORTAL_DEP'), false);
+    }
+    const aiOnlyRoutes = JSON.parse(
+      fs.readFileSync(path.join(srvAiOnly, 'deploy', 'nacos', 'gateway-routes.json'), 'utf8'),
+    );
+    assert.equal(aiOnlyRoutes.some(r => String(r.id).includes('ext-portal')), false);
+
+    const webAiOnly = path.join(dirAiOnly, 'acme-erp-admin-web');
+    assert.equal(fs.existsSync(path.join(webAiOnly, 'src', 'modules', 'ext-portal')), false);
+    assert.equal(fs.existsSync(path.join(webAiOnly, 'tests', 'extensions', 'extPortalViews.spec.ts')), false);
+    const webAiOnlyPkg = JSON.parse(fs.readFileSync(path.join(webAiOnly, 'package.json'), 'utf8'));
+    assert.equal(Object.hasOwn(webAiOnlyPkg.dependencies || {}, '@atengk/editor-vue'), false);
+    const webAiOnlyArchTest = fs.readFileSync(
+      path.join(webAiOnly, 'tests', 'extensions', 'extensionArchitecture.spec.ts'),
+      'utf8',
+    );
+    assert.equal(webAiOnlyArchTest.includes('EXT:PORTAL_CFG'), false);
+    assert.equal(webAiOnlyArchTest.includes('ext-portal'), false);
+    assert.equal(webAiOnlyArchTest.includes('@atengk/editor-vue'), false);
+
+    const vbenAiOnly = path.join(dirAiOnly, 'acme-erp-admin-web-vben');
+    assert.equal(fs.existsSync(path.join(vbenAiOnly, 'apps', 'web-admin', 'src', 'modules', 'ext-portal')), false);
+    const vbenAiOnlyPkg = JSON.parse(
+      fs.readFileSync(path.join(vbenAiOnly, 'apps', 'web-admin', 'package.json'), 'utf8'),
+    );
+    assert.equal(Object.hasOwn(vbenAiOnlyPkg.dependencies || {}, 'markdown-it'), true);
+    assert.equal(Object.hasOwn(vbenAiOnlyPkg.dependencies || {}, 'dompurify'), true);
+    const vbenAiOnlyCspell = JSON.parse(fs.readFileSync(path.join(vbenAiOnly, 'cspell.json'), 'utf8'));
+    assert.equal(vbenAiOnlyCspell.words.includes('dompurify'), true);
+
+    // 3d. 双裁 ai 与 portal（--extensions none）：引用计数归零，净除全部共享依赖、catalog 与 dompurify 词条
+    assert.equal(resNeither.exitCode, 0);
+    assert.equal(resNeither.report.ok, true);
+    assert.equal(resNeither.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resNeither.report.guardReport.residualHits, []);
+    assert.deepEqual(
+      [...resNeither.report.stackProfile.prunedSharedAssets].sort(),
+      ['barcode-qrcode', 'document', 'realtime', 'sms-mail', 'vben-markdown-sanitize'],
+    );
+    const vbenNeither = path.join(dirNeither, 'acme-erp-admin-web-vben');
+    const vbenNeitherPkg = JSON.parse(
+      fs.readFileSync(path.join(vbenNeither, 'apps', 'web-admin', 'package.json'), 'utf8'),
+    );
+    assert.equal(Object.hasOwn(vbenNeitherPkg.dependencies || {}, 'markdown-it'), false);
+    assert.equal(Object.hasOwn(vbenNeitherPkg.dependencies || {}, 'dompurify'), false);
+    const vbenNeitherWs = fs.readFileSync(path.join(vbenNeither, 'pnpm-workspace.yaml'), 'utf8');
+    assert.equal(/^  markdown-it:/m.test(vbenNeitherWs), false);
+    assert.equal(/^  dompurify:/m.test(vbenNeitherWs), false);
+    const vbenNeitherCspell = JSON.parse(fs.readFileSync(path.join(vbenNeither, 'cspell.json'), 'utf8'));
+    assert.equal(vbenNeitherCspell.words.includes('dompurify'), false);
+    for (const rel of portalSpec.e2e.extraPaths) {
+      assert.equal(fs.existsSync(path.join(dirNeither, rel)), false, `双裁时应清理门户 E2E 资产 ${rel}`);
+    }
+  } finally {
+    fs.rmSync(dirBoth, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirPortalOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirAiOnly, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(dirNeither, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-52: real workspace v1.6 multi-profile portal matrix covers dry-run, polyrepo, server+portal profileless compose, dual legacy convergence, monorepo CI, brand dual states and selective E2E pruning', async () => {
+  const realRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (!fs.existsSync(path.join(realRoot, 'ateng-solid-portal-web'))) {
+    return;
+  }
+
+  const bashBin = resolveBashForTest();
+  const dirDryRun = makeTempDir('solid-real-v16-dry-');
+  const dirFullPoly = makeTempDir('solid-real-v16-poly-');
+  const dirSrvPortalOnly = makeTempDir('solid-real-v16-srv-portal-');
+  const dirLegacyV15 = makeTempDir('solid-real-v16-legacy-v15-');
+  const dirAutoNoPortal = makeTempDir('solid-real-v16-auto-no-portal-');
+  const dirMonoPortal = makeTempDir('solid-real-v16-mono-');
+  const dirBrandKeep = makeTempDir('solid-real-v16-brand-keep-');
+  const dirBrandPrune = makeTempDir('solid-real-v16-brand-prune-');
+  const dirE2eBackendPortal = makeTempDir('solid-real-v16-e2e-backend-portal-');
+  const legacyV15ManifestPath = path.join(os.tmpdir(), `solid-legacy-v15-${Date.now()}.json`);
+
+  const allDirs = [
+    dirDryRun,
+    dirFullPoly,
+    dirSrvPortalOnly,
+    dirLegacyV15,
+    dirAutoNoPortal,
+    dirMonoPortal,
+    dirBrandKeep,
+    dirBrandPrune,
+    dirE2eBackendPortal,
+  ];
+
+  try {
+    for (const d of allDirs) {
+      copyRealWorkspaceWithoutHeavyDirs(realRoot, d);
+    }
+
+    fs.writeFileSync(
+      legacyV15ManifestPath,
+      JSON.stringify({
+        schemaVersion: '1.5',
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'admin-web',
+        desktopVariant: 'none',
+        extensions: 'all',
+        projectSlug: 'acme-v15',
+        javaPackage: 'com.acme.v15',
+        brandShortName: 'Acme V15',
+        appTitle: 'Acme V15 后台',
+      }),
+      'utf8',
+    );
+
+    const prevCwd = process.cwd();
+    let resDryRun;
+    let resFullPoly;
+    let resSrvPortalOnly;
+    let resLegacyV15;
+    let resAutoNoPortal;
+    let resMonoPortal;
+    let resBrandKeep;
+    let resBrandPrune;
+    let resE2eBackendPortal;
+
+    try {
+      // 1. --dry-run --json（v1.6 演练零落盘）
+      process.chdir(dirDryRun);
+      resDryRun = await runCli([
+        '--dry-run',
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'none',
+        '--portal-web',
+        'portal',
+        '--extensions',
+        'portal',
+        '--keep-e2e',
+        '--slug',
+        'acme-dry-portal',
+        '--package',
+        'com.acme.dryportal',
+        '--brand',
+        'Acme Dry',
+        '--title',
+        'Acme 控制台',
+        '--portal-title',
+        'Acme 企业官网',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 2. Polyrepo 全量保留双后端 + 双管理端 + 门户
+      process.chdir(dirFullPoly);
+      resFullPoly = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'none',
+        '--portal-web',
+        'portal',
+        '--extensions',
+        'all',
+        '--slug',
+        'acme-site',
+        '--package',
+        'com.acme.site',
+        '--brand',
+        'Acme Site',
+        '--title',
+        'Acme 控制台',
+        '--portal-title',
+        'Acme 集团官网',
+        '--primary-color',
+        '#0f766e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 3. 纯后端 + 门户独留（adminWebVariant=none）：根 Compose 留存且自动移除 profiles: ["portal"] 与守卫
+      process.chdir(dirSrvPortalOnly);
+      resSrvPortalOnly = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'none',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'none',
+        '--portal-web',
+        'portal',
+        '--extensions',
+        'portal',
+        '--slug',
+        'acme-only-portal',
+        '--package',
+        'com.acme.onlyportal',
+        '--brand',
+        'Acme Portal',
+        '--title',
+        'Acme 平台',
+        '--portal-title',
+        'Acme 独立官网',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 4a. 历史 v1.5 清单（未显式传 portalWebVariant，即便 extensions=all）自动收敛移除门户仓
+      process.chdir(dirLegacyV15);
+      resLegacyV15 = await runCli([
+        '--config',
+        legacyV15ManifestPath,
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 4b. 无版本 CLI + --extensions none（不传 --portal-web）自动收敛移除门户仓
+      process.chdir(dirAutoNoPortal);
+      resAutoNoPortal = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'none',
+        '--extensions',
+        'none',
+        '--slug',
+        'acme-no-portal',
+        '--package',
+        'com.acme.noportal',
+        '--brand',
+        'Acme Core',
+        '--title',
+        'Acme 核心后台',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 5. Monorepo 聚合保留门户：生成 portal-web-ci 与 .gitignore .react-router/
+      process.chdir(dirMonoPortal);
+      resMonoPortal = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'monorepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'none',
+        '--portal-web',
+        'portal',
+        '--extensions',
+        'portal',
+        '--slug',
+        'acme-mono-site',
+        '--package',
+        'com.acme.monosite',
+        '--brand',
+        'Acme Mono',
+        '--title',
+        'Acme 单仓后台',
+        '--portal-title',
+        'Acme 单仓官网',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 6a. brand 轻度换标保留门户
+      process.chdir(dirBrandKeep);
+      resBrandKeep = await runCli([
+        '--mode',
+        'brand',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'none',
+        '--portal-web',
+        'portal',
+        '--extensions',
+        'portal',
+        '--slug',
+        'acme-brand-keep',
+        '--brand',
+        'Acme Brand',
+        '--title',
+        'Acme 换标后台',
+        '--portal-title',
+        'Acme 换标官网',
+        '--portal-origin',
+        'https://brand.acme.com/',
+        '--primary-color',
+        '#0f766e',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 6b. brand 轻度换标单裁门户（server=both + admin-web=both + portal-web=none）触发 Compose 重写净除 portal-web
+      process.chdir(dirBrandPrune);
+      resBrandPrune = await runCli([
+        '--mode',
+        'brand',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'both',
+        '--admin-web',
+        'both',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'none',
+        '--portal-web',
+        'none',
+        '--slug',
+        'acme-brand-prune',
+        '--brand',
+        'Acme Prune',
+        '--title',
+        'Acme 无门户后台',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+
+      // 7. --keep-e2e 且保留后端 portal 扩展但裁剪 portal-web：保留 ext-portal.spec.ts，精准删 portal-{core,collab}.spec.ts
+      process.chdir(dirE2eBackendPortal);
+      resE2eBackendPortal = await runCli([
+        '--mode',
+        'full',
+        '--topology',
+        'polyrepo',
+        '--server-mode',
+        'monolith',
+        '--admin-web',
+        'admin-web',
+        '--mp',
+        'none',
+        '--app',
+        'none',
+        '--desktop',
+        'none',
+        '--portal-web',
+        'none',
+        '--extensions',
+        'portal',
+        '--keep-e2e',
+        '--slug',
+        'acme-cms-only',
+        '--package',
+        'com.acme.cmsonly',
+        '--brand',
+        'Acme CMS',
+        '--title',
+        'Acme CMS 后台',
+        '--allow-prerelease',
+        '--force',
+        '--no-verify',
+        '--json',
+      ]);
+    } finally {
+      process.chdir(prevCwd);
+    }
+
+    // 断言 1：dry-run 报告 v1.6 且零落盘
+    assert.equal(resDryRun.exitCode, 0);
+    assert.equal(resDryRun.report.ok, true);
+    assert.equal(resDryRun.report.dryRun, true);
+    assert.equal(resDryRun.report.schemaVersion, '1.6');
+    assert.equal(resDryRun.report.stackProfile.portalWebVariant, 'portal');
+    assert.equal(resDryRun.report.derivedIdentity.portalWebRepoName, 'acme-dry-portal-portal-web');
+    assert.equal(resDryRun.report.derivedIdentity.portalPublicOrigin, '');
+    assert.equal(fs.existsSync(path.join(dirDryRun, 'ateng-solid-portal-web')), true);
+    assert.equal(fs.existsSync(path.join(dirDryRun, 'acme-dry-portal-portal-web')), false);
+
+    // 断言 2：Polyrepo 全量保留门户（带 Profile 与守卫、双态主色与零残留）
+    assert.equal(resFullPoly.exitCode, 0);
+    assert.equal(resFullPoly.report.ok, true);
+    assert.equal(resFullPoly.report.schemaVersion, '1.6');
+    assert.equal(resFullPoly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resFullPoly.report.guardReport.residualHits, []);
+    const polyPortalDir = path.join(dirFullPoly, 'acme-site-portal-web');
+    assert.equal(fs.existsSync(polyPortalDir), true);
+    assert.equal(fs.existsSync(path.join(dirFullPoly, 'ateng-solid-portal-web')), false);
+    assert.equal(fs.existsSync(path.join(polyPortalDir, 'pnpm-lock.yaml')), true);
+    assert.equal(fs.existsSync(path.join(polyPortalDir, 'scripts', 'customize')), false);
+    assert.equal(fs.existsSync(path.join(polyPortalDir, 'docs', 'adr')), false);
+    assert.equal(fs.existsSync(path.join(polyPortalDir, 'AGENTS.md')), true);
+    const polyTokens = fs.readFileSync(path.join(polyPortalDir, 'app', 'styles', 'tokens.css'), 'utf8');
+    assert.equal(polyTokens.includes('--solid-portal-primary-light: #0f766e;'), true);
+    const polyMonoCompose = fs.readFileSync(path.join(dirFullPoly, 'deploy', 'compose', 'compose.yaml'), 'utf8');
+    const polyCloudCompose = fs.readFileSync(path.join(dirFullPoly, 'deploy', 'compose', 'compose.cloud.yaml'), 'utf8');
+    assert.equal(polyMonoCompose.includes('  portal-web:'), true);
+    assert.equal(polyMonoCompose.includes('profiles: ["portal"]'), true);
+    assert.equal(polyCloudCompose.includes('  portal-web:'), true);
+    assert.equal(polyCloudCompose.includes('profiles: ["portal"]'), true);
+    const polyDeploySh = path.join(dirFullPoly, 'deploy', 'compose', 'deploy.sh');
+    assert.equal(fs.readFileSync(polyDeploySh, 'utf8').includes('enforce_portal_profile_guard'), true);
+    execFileSync(bashBin, ['-n', path.basename(polyDeploySh)], { cwd: path.dirname(polyDeploySh), stdio: 'pipe' });
+    const polyRuntimeSh = path.join(dirFullPoly, 'scripts', 'acme-site.sh');
+    const polyRuntimeText = fs.readFileSync(polyRuntimeSh, 'utf8');
+    assert.equal(polyRuntimeText.includes('PORTAL_WEB_DIR='), true);
+    assert.equal(polyRuntimeText.includes('is_http_healthz_ok'), true);
+    execFileSync(bashBin, ['-n', path.basename(polyRuntimeSh)], { cwd: path.dirname(polyRuntimeSh), stdio: 'pipe' });
+
+    // 断言 3：纯后端 + 门户独留（无管理端）-> 根 Compose 留存且自动去 Profile 与守卫
+    assert.equal(resSrvPortalOnly.exitCode, 0);
+    assert.equal(resSrvPortalOnly.report.ok, true);
+    assert.equal(resSrvPortalOnly.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resSrvPortalOnly.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(dirSrvPortalOnly, 'ateng-solid-admin-web')), false);
+    assert.equal(fs.existsSync(path.join(dirSrvPortalOnly, 'ateng-solid-admin-web-vben')), false);
+    const onlyPortalCompose = fs.readFileSync(path.join(dirSrvPortalOnly, 'deploy', 'compose', 'compose.yaml'), 'utf8');
+    assert.equal(onlyPortalCompose.includes('  portal-web:'), true);
+    assert.equal(onlyPortalCompose.includes('profiles: ["portal"]'), false);
+    const onlyPortalDeploySh = path.join(dirSrvPortalOnly, 'deploy', 'compose', 'deploy.sh');
+    const onlyPortalDeployText = fs.readFileSync(onlyPortalDeploySh, 'utf8');
+    assert.equal(onlyPortalDeployText.includes('portal-web'), true);
+    assert.equal(onlyPortalDeployText.includes('enforce_portal_profile_guard'), false);
+    execFileSync(bashBin, ['-n', path.basename(onlyPortalDeploySh)], {
+      cwd: path.dirname(onlyPortalDeploySh),
+      stdio: 'pipe',
+    });
+    const onlyPortalRuntimeSh = path.join(dirSrvPortalOnly, 'scripts', 'acme-only-portal.sh');
+    execFileSync(bashBin, ['-n', path.basename(onlyPortalRuntimeSh)], {
+      cwd: path.dirname(onlyPortalRuntimeSh),
+      stdio: 'pipe',
+    });
+    assert.equal(
+      fs.readFileSync(path.join(dirSrvPortalOnly, '.gitignore'), 'utf8').includes('/acme-only-portal-portal-web/'),
+      true,
+    );
+
+    // 断言 4：v1.5 历史清单与无版本 --extensions none 双重隐式收敛
+    assert.equal(resLegacyV15.exitCode, 0);
+    assert.equal(resLegacyV15.report.stackProfile.portalWebVariant, 'none');
+    assert.equal(
+      resLegacyV15.report.warnings.some(w => w.startsWith('PORTAL_WEB_PRUNED_FOR_LEGACY_SCHEMA')),
+      true,
+    );
+    assert.equal(resLegacyV15.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resLegacyV15.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(dirLegacyV15, 'ateng-solid-portal-web')), false);
+    assert.equal(fs.existsSync(path.join(dirLegacyV15, 'acme-v15-portal-web')), false);
+
+    assert.equal(resAutoNoPortal.exitCode, 0);
+    assert.equal(resAutoNoPortal.report.stackProfile.portalWebVariant, 'none');
+    assert.equal(
+      resAutoNoPortal.report.warnings.some(w => w.startsWith('PORTAL_WEB_AUTO_PRUNED_WITHOUT_PORTAL')),
+      true,
+    );
+    assert.equal(resAutoNoPortal.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resAutoNoPortal.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(dirAutoNoPortal, 'ateng-solid-portal-web')), false);
+    assert.equal(fs.existsSync(path.join(dirAutoNoPortal, 'acme-no-portal-portal-web')), false);
+
+    // 断言 5：Monorepo 生成 portal-web-ci 与 .gitignore 门户构建忽略项
+    assert.equal(resMonoPortal.exitCode, 0);
+    assert.equal(resMonoPortal.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resMonoPortal.report.guardReport.residualHits, []);
+    const monoPortalDir = path.join(dirMonoPortal, 'acme-mono-site-portal-web');
+    assert.equal(fs.existsSync(monoPortalDir), true);
+    assert.equal(fs.existsSync(path.join(monoPortalDir, '.git')), false);
+    assert.equal(fs.existsSync(path.join(monoPortalDir, '.github')), false);
+    assert.equal(fs.existsSync(path.join(monoPortalDir, '.githooks')), false);
+    const monoCi = fs.readFileSync(path.join(dirMonoPortal, '.github', 'workflows', 'ci.yml'), 'utf8');
+    assert.equal(monoCi.includes('portal_web_changed:'), true);
+    assert.equal(monoCi.includes('portal-web-ci:'), true);
+    assert.equal(monoCi.includes('acme-mono-site-portal-web/**'), true);
+    assert.equal(monoCi.includes('node --check build/server-entry.mjs'), true);
+    const monoGi = fs.readFileSync(path.join(dirMonoPortal, '.gitignore'), 'utf8');
+    assert.equal(monoGi.includes('.react-router/'), true);
+    assert.equal(monoGi.includes('build/'), true);
+    assert.equal(monoGi.includes('/ateng-solid-portal-web/'), false);
+
+    // 断言 6：brand 保留门户 vs 单裁门户同步重写编排
+    assert.equal(resBrandKeep.exitCode, 0);
+    assert.equal(resBrandKeep.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandKeep.report.guardReport.residualHits, []);
+    const brandKeepPortalDir = path.join(dirBrandKeep, 'ateng-solid-portal-web');
+    assert.equal(fs.existsSync(brandKeepPortalDir), true);
+    const brandKeepBrandTs = fs.readFileSync(path.join(brandKeepPortalDir, 'app', 'config', 'brand.ts'), 'utf8');
+    assert.equal(brandKeepBrandTs.includes("shortName: 'Acme Brand'"), true);
+    assert.equal(brandKeepBrandTs.includes("storagePrefix: 'solid-portal'"), true);
+    assert.equal(brandKeepBrandTs.includes("markMode: 'monogram'"), true);
+    const brandKeepEnv = fs.readFileSync(path.join(brandKeepPortalDir, '.env.example'), 'utf8');
+    assert.equal(brandKeepEnv.includes('VITE_APP_TITLE=Acme 换标官网'), true);
+    assert.equal(brandKeepEnv.includes('PORTAL_PUBLIC_ORIGIN=https://brand.acme.com'), true);
+    assert.equal(
+      fs
+        .readFileSync(path.join(dirBrandKeep, 'deploy', 'compose', '.env.example'), 'utf8')
+        .includes('PORTAL_PUBLIC_ORIGIN=https://brand.acme.com'),
+      true,
+    );
+
+    assert.equal(resBrandPrune.exitCode, 0);
+    assert.equal(resBrandPrune.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resBrandPrune.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(dirBrandPrune, 'ateng-solid-portal-web')), false);
+    const brandPruneMono = fs.readFileSync(path.join(dirBrandPrune, 'deploy', 'compose', 'compose.yaml'), 'utf8');
+    const brandPruneCloud = fs.readFileSync(path.join(dirBrandPrune, 'deploy', 'compose', 'compose.cloud.yaml'), 'utf8');
+    assert.equal(brandPruneMono.includes('portal-web'), false);
+    assert.equal(brandPruneCloud.includes('portal-web'), false);
+    const brandPruneDeploySh = path.join(dirBrandPrune, 'deploy', 'compose', 'deploy.sh');
+    assert.equal(fs.readFileSync(brandPruneDeploySh, 'utf8').includes('enforce_portal_profile_guard'), false);
+    execFileSync(bashBin, ['-n', path.basename(brandPruneDeploySh)], {
+      cwd: path.dirname(brandPruneDeploySh),
+      stdio: 'pipe',
+    });
+
+    // 断言 7：--keep-e2e 仅留后端 portal 扩展且裁门户前端 -> 保留 ext-portal.spec.ts，精准删 portal-{core,collab}.spec.ts
+    assert.equal(resE2eBackendPortal.exitCode, 0);
+    assert.equal(resE2eBackendPortal.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(resE2eBackendPortal.report.guardReport.residualHits, []);
+    assert.equal(fs.existsSync(path.join(dirE2eBackendPortal, 'ateng-solid-portal-web')), false);
+    assert.equal(fs.existsSync(path.join(dirE2eBackendPortal, 'e2e', 'tests', 'e2e', 'ext-portal.spec.ts')), true);
+    assert.equal(fs.existsSync(path.join(dirE2eBackendPortal, 'e2e', 'tests', 'e2e', 'portal-core.spec.ts')), false);
+    assert.equal(fs.existsSync(path.join(dirE2eBackendPortal, 'e2e', 'tests', 'e2e', 'portal-collab.spec.ts')), false);
+  } finally {
+    fs.rmSync(legacyV15ManifestPath, { force: true });
+    for (const d of allDirs) {
+      fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  }
+});
+
+test('REAL-EXT-53: real single-portal-web standalone repo passes orthogonal detection, custom assets, env protection, double redlines and offline 4-in-1 verify', async () => {
+  const realPortalWebRoot = path.resolve(import.meta.dirname, '..', '..', '..', 'ateng-solid-portal-web');
+  if (!fs.existsSync(realPortalWebRoot)) {
+    return;
+  }
+
+  const tmpPortalFull = makeTempDir('solid-real-single-portal-full-');
+  const tmpPortalBrand = makeTempDir('solid-real-single-portal-brand-');
+  const tmpLogoPng = path.join(os.tmpdir(), `solid-portal-logo-1x1-${Date.now()}.png`);
+  const tmpFavPng = path.join(os.tmpdir(), `solid-portal-fav-1x1-${Date.now()}.png`);
+  const tinyPngBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+  try {
+    fs.writeFileSync(tmpLogoPng, Buffer.from(tinyPngBase64, 'base64'));
+    fs.writeFileSync(tmpFavPng, Buffer.from(tinyPngBase64, 'base64'));
+    copyRealSingleRepoWithoutHeavyDirs(realPortalWebRoot, tmpPortalFull);
+    copyRealSingleRepoWithoutHeavyDirs(realPortalWebRoot, tmpPortalBrand);
+
+    // 预置分环境本地忽略配置，校验脱壳严禁修改且不触发残留误报
+    const localEnvContent = 'API_UPSTREAM=http://127.0.0.1:29888\n';
+    const localProdEnvContent = 'PORTAL_PUBLIC_ORIGIN=https://local-prod.internal\n';
+    writeFile(path.join(tmpPortalFull, '.env.local'), localEnvContent);
+    writeFile(path.join(tmpPortalFull, '.env.production.local'), localProdEnvContent);
+
+    // 1. full 模式：自定义 Logo/Favicon（非 .svg 清理旧 .svg）、不传 --portal-origin 显式置空、保留 pnpm-lock.yaml
+    const fullRes = await runCli([
+      '--cwd',
+      tmpPortalFull,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--slug',
+      'helios-site',
+      '--brand',
+      'Helios Portal',
+      '--portal-title',
+      '旭日企业官网',
+      '--primary-color',
+      '#0f766e',
+      '--logo',
+      tmpLogoPng,
+      '--favicon',
+      tmpFavPng,
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(fullRes.exitCode, 0);
+    assert.equal(fullRes.report.ok, true);
+    assert.equal(fullRes.report.schemaVersion, '1.6');
+    assert.equal(fullRes.report.stackProfile.portalWebVariant, 'portal');
+    assert.equal(fullRes.report.stackProfile.serverMode, 'none');
+    assert.equal(fullRes.report.stackProfile.adminWebVariant, 'none');
+    assert.equal(fullRes.report.stackProfile.mpVariant, 'none');
+    assert.equal(fullRes.report.stackProfile.appVariant, 'none');
+    assert.equal(fullRes.report.stackProfile.desktopVariant, 'none');
+    assert.equal(fullRes.report.derivedIdentity.portalWebRepoName, 'helios-site-portal-web');
+    assert.equal(fullRes.report.derivedIdentity.portalPublicOrigin, '');
+    assert.equal(fullRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(fullRes.report.guardReport.residualHits, []);
+
+    assert.equal(fs.existsSync(path.join(tmpPortalFull, 'pnpm-lock.yaml')), true);
+    assert.equal(fs.existsSync(path.join(tmpPortalFull, 'scripts', 'customize')), false);
+    assert.equal(fs.existsSync(path.join(tmpPortalFull, 'LICENSE')), true);
+    assert.equal(fs.existsSync(path.join(tmpPortalFull, 'public', 'brand-logo.png')), true);
+    assert.equal(fs.existsSync(path.join(tmpPortalFull, 'public', 'favicon.png')), true);
+    assert.equal(fs.existsSync(path.join(tmpPortalFull, 'public', 'favicon.svg')), false);
+    assert.equal(fs.readFileSync(path.join(tmpPortalFull, '.env.local'), 'utf8'), localEnvContent);
+    assert.equal(fs.readFileSync(path.join(tmpPortalFull, '.env.production.local'), 'utf8'), localProdEnvContent);
+    assert.equal(
+      fullRes.report.warnings.some(w => w.includes('.env.local')),
+      true,
+    );
+    assert.equal(
+      fullRes.report.warnings.some(w => w.includes('.env.production.local')),
+      true,
+    );
+
+    const fullBrandTs = fs.readFileSync(path.join(tmpPortalFull, 'app', 'config', 'brand.ts'), 'utf8');
+    assert.equal(fullBrandTs.includes("shortName: 'Helios Portal'"), true);
+    assert.equal(fullBrandTs.includes("storagePrefix: 'helios-site-portal'"), true);
+    assert.equal(fullBrandTs.includes("markMode: 'custom'"), true);
+    assert.equal(fullBrandTs.includes("customLogoSrc: '/brand-logo.png'"), true);
+    assert.equal(fullBrandTs.includes("faviconSrc: '/favicon.png'"), true);
+    assert.equal(fullBrandTs.includes("primaryColorLight: '#0F766E'"), true);
+    const fullTokensCss = fs.readFileSync(path.join(tmpPortalFull, 'app', 'styles', 'tokens.css'), 'utf8');
+    assert.equal(fullTokensCss.includes('--solid-portal-primary-light: #0f766e;'), true);
+    const fullEnvExample = fs.readFileSync(path.join(tmpPortalFull, '.env.example'), 'utf8');
+    assert.equal(fullEnvExample.includes('VITE_APP_TITLE=旭日企业官网'), true);
+    assert.match(fullEnvExample, /^PORTAL_PUBLIC_ORIGIN=$/m);
+    assert.equal(
+      JSON.parse(fs.readFileSync(path.join(tmpPortalFull, 'package.json'), 'utf8')).name,
+      'helios-site-portal-web',
+    );
+
+    // 2. brand 模式：显式传 --portal-origin，保留原厂仓名与 storagePrefix，未传 --favicon 重绘透明暗黑 SVG
+    const brandRes = await runCli([
+      '--cwd',
+      tmpPortalBrand,
+      '--mode',
+      'brand',
+      '--topology',
+      'single',
+      '--slug',
+      'helios-brand',
+      '--brand',
+      'Helios Brand',
+      '--portal-title',
+      '旭日品牌官网',
+      '--portal-origin',
+      'https://portal.helios.com/',
+      '--force',
+      '--no-verify',
+      '--json',
+    ]);
+    assert.equal(brandRes.exitCode, 0);
+    assert.equal(brandRes.report.ok, true);
+    assert.equal(brandRes.report.guardReport.foundationIntegrityOk, true);
+    assert.deepEqual(brandRes.report.guardReport.residualHits, []);
+    assert.equal(
+      JSON.parse(fs.readFileSync(path.join(tmpPortalBrand, 'package.json'), 'utf8')).name,
+      'ateng-solid-portal-web',
+    );
+    const brandBrandTs = fs.readFileSync(path.join(tmpPortalBrand, 'app', 'config', 'brand.ts'), 'utf8');
+    assert.equal(brandBrandTs.includes("storagePrefix: 'solid-portal'"), true);
+    assert.equal(brandBrandTs.includes("markMode: 'monogram'"), true);
+    assert.equal(brandBrandTs.includes("faviconSrc: '/favicon.svg'"), true);
+    const brandEnv = fs.readFileSync(path.join(tmpPortalBrand, '.env.example'), 'utf8');
+    assert.equal(brandEnv.includes('PORTAL_PUBLIC_ORIGIN=https://portal.helios.com'), true);
+    const brandFavSvg = fs.readFileSync(path.join(tmpPortalBrand, 'public', 'favicon.svg'), 'utf8');
+    assert.equal(brandFavSvg.includes('<rect'), false);
+    assert.equal(brandFavSvg.includes('prefers-color-scheme: dark'), true);
+
+    // 3. 对真实脱壳后的独立门户副本默认实跑离线四合一门禁（支持 SOLID_SKIP_PORTAL_VERIFY=1 按需跳过）
+    runAdaptivePortalWebVerifyForTest(tmpPortalFull, realPortalWebRoot);
+    if (process.env.SOLID_SKIP_PORTAL_VERIFY !== '1' && fs.existsSync(path.join(realPortalWebRoot, 'node_modules'))) {
+      assert.equal(fs.existsSync(path.join(tmpPortalFull, 'build', 'client', 'favicon.png')), true);
+      assert.equal(fs.existsSync(path.join(tmpPortalFull, 'build', 'client', 'brand-logo.png')), true);
+    }
+  } finally {
+    fs.rmSync(tmpLogoPng, { force: true });
+    fs.rmSync(tmpFavPng, { force: true });
+    fs.rmSync(tmpPortalFull, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpPortalBrand, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('REAL-EXT-54: enforces v1.6 negative validation, portal prerelease block, solid-portal residual precision and portal copy filter hygiene', async () => {
+  const realPortalWebRoot = path.resolve(import.meta.dirname, '..', '..', '..', 'ateng-solid-portal-web');
+  if (!fs.existsSync(realPortalWebRoot)) {
+    return;
+  }
+
+  const tmpPortalGuard = makeTempDir('solid-real-portal-guard-');
+  const tmpResidualDir = makeTempDir('solid-portal-residual-scan-');
+  const tmpFilterSrc = makeTempDir('solid-portal-copy-filter-src-');
+  const tmpFilterDst = makeTempDir('solid-portal-copy-filter-dst-');
+
+  try {
+    copyRealSingleRepoWithoutHeavyDirs(realPortalWebRoot, tmpPortalGuard);
+
+    // 1. 六端全 none 被强校验拦截
+    const sixNone = validateAndNormalizeInput(
+      {
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'none',
+        adminWebVariant: 'none',
+        mpVariant: 'none',
+        appVariant: 'none',
+        desktopVariant: 'none',
+        portalWebVariant: 'none',
+        projectSlug: 'acme-err',
+        brandShortName: 'Acme Err',
+        appTitle: 'Acme Err',
+      },
+      { contextMode: 'workspace', hasPortalWeb: true },
+    );
+    assert.equal(sixNone.valid, false);
+    assert.equal(sixNone.errors.some(err => err.includes('六端不能同时为 none')), true);
+
+    // 2. 既有 6 类单仓误传 portalWebVariant=portal 全部被拦截
+    for (const singleCtx of [
+      'single-server',
+      'single-admin-web',
+      'single-admin-web-vben',
+      'single-mp',
+      'single-app',
+      'single-desktop',
+    ]) {
+      const badSingle = validateAndNormalizeInput(
+        {
+          mode: 'full',
+          topology: 'single',
+          portalWebVariant: 'portal',
+          projectSlug: 'acme-err',
+          javaPackage: 'com.acme.err',
+          brandShortName: 'Acme Err',
+          appTitle: 'Acme Err',
+          overrides: {
+            appId: 'com.acme.err',
+            desktopIdentifier: 'com.acme.err.desk',
+          },
+        },
+        { contextMode: singleCtx },
+      );
+      assert.equal(badSingle.valid, false, `${singleCtx} 应拦截 portalWebVariant=portal`);
+    }
+
+    // 3. 显式保留门户且开启后端但缺少 portal 扩展被强校验拦截
+    const missingPortalExt = validateAndNormalizeInput(
+      {
+        mode: 'full',
+        topology: 'polyrepo',
+        serverMode: 'monolith',
+        adminWebVariant: 'none',
+        mpVariant: 'none',
+        appVariant: 'none',
+        desktopVariant: 'none',
+        portalWebVariant: 'portal',
+        extensions: 'none',
+        projectSlug: 'acme-portal',
+        javaPackage: 'com.acme.portal',
+        brandShortName: 'Acme Portal',
+        appTitle: 'Acme Portal',
+      },
+      { contextMode: 'workspace', hasServer: true, hasPortalWeb: true, extensionsManifest: OFFICIAL_EXTENSIONS },
+    );
+    assert.equal(missingPortalExt.valid, false);
+    assert.equal(missingPortalExt.errors.some(err => err.includes('extensions 必须包含 portal')), true);
+
+    // 4. 非法 --portal-origin 被拦截（路径、查询串、片段、非法协议）
+    const basePortalArgs = extra => [
+      '--cwd',
+      tmpPortalGuard,
+      '--mode',
+      'full',
+      '--topology',
+      'single',
+      '--slug',
+      'acme-site',
+      '--brand',
+      'Acme Site',
+      '--portal-title',
+      'Acme 官网',
+      '--force',
+      '--no-verify',
+      '--dry-run',
+      '--json',
+      ...extra,
+    ];
+    for (const badOrigin of [
+      'https://portal.acme.com/subpath',
+      'https://portal.acme.com?foo=1',
+      'https://portal.acme.com#section',
+      'ftp://portal.acme.com',
+      'not-a-url',
+    ]) {
+      const badOriginRes = await runCli(basePortalArgs(['--portal-origin', badOrigin]));
+      assert.equal(badOriginRes.exitCode, 1, `应拦截非法 --portal-origin: ${badOrigin}`);
+    }
+
+    // 5. 门户 package.json 注入 file:.yalc/ 触发退出码 3 阻断，追加 --allow-prerelease 放行
+    const portalPkgPath = path.join(tmpPortalGuard, 'package.json');
+    const portalPkg = JSON.parse(fs.readFileSync(portalPkgPath, 'utf8'));
+    portalPkg.dependencies['@acme/local-preview'] = 'file:.yalc/@acme/local-preview';
+    fs.writeFileSync(portalPkgPath, `${JSON.stringify(portalPkg, null, 2)}\n`, 'utf8');
+
+    const blockedRes = await runCli(basePortalArgs([]));
+    assert.equal(blockedRes.exitCode, 3);
+    assert.equal(blockedRes.report.guardReport.prereleaseBlocked, true);
+    assert.equal(
+      blockedRes.report.guardReport.prereleaseHits.some(hit => hit.file.endsWith('package.json')),
+      true,
+    );
+
+    const allowedRes = await runCli(basePortalArgs(['--allow-prerelease']));
+    assert.equal(allowedRes.exitCode, 0);
+    assert.equal(
+      allowedRes.report.warnings.some(w => w.startsWith('PRERELEASE_FOUNDATION_ALLOWED')),
+      true,
+    );
+
+    // 6. scanResiduals 精准拦截独立 solid-portal / ateng-solid-portal-web，同时放行 --solid-portal-* 与 .solid-portal-*
+    writeFile(
+      path.join(tmpResidualDir, 'app', 'styles', 'tokens.css'),
+      ':root { --solid-portal-primary-light: #0f766e; }\n.solid-portal-surface { color: var(--solid-portal-primary-light); }\n',
+    );
+    writeFile(
+      path.join(tmpResidualDir, 'app', 'config', 'leak.ts'),
+      "export const BAD_PREFIX = 'solid-portal';\nexport const BAD_REPO = 'ateng-solid-portal-web';\n",
+    );
+    const idForScan = deriveIdentity(
+      validateAndNormalizeInput(
+        {
+          mode: 'full',
+          topology: 'single',
+          portalWebVariant: 'portal',
+          projectSlug: 'acme-site',
+          brandShortName: 'Acme Site',
+          overrides: { portalSiteTitle: 'Acme 官网' },
+        },
+        { contextMode: 'single-portal-web', hasPortalWeb: true },
+      ).config,
+    );
+    const scanHits = scanResiduals([tmpResidualDir], idForScan);
+    assert.equal(
+      scanHits.some(h => h.file.endsWith('tokens.css')),
+      false,
+      'CSS 变量 --solid-portal-* 与 .solid-portal-* 不得触发残留误报',
+    );
+    assert.equal(
+      scanHits.some(h => h.file.endsWith('leak.ts') && h.match === 'solid-portal'),
+      true,
+      '独立 solid-portal 标识应被精准拦截',
+    );
+    assert.equal(
+      scanHits.some(h => h.file.endsWith('leak.ts') && h.match === 'ateng-solid-portal-web'),
+      true,
+      '原厂仓名 ateng-solid-portal-web 应被精准拦截',
+    );
+
+    // 7. 拷贝过滤器自测：精准跳过 .react-router / build / .env*.local，完整保留源码与环境模板
+    writeFile(path.join(tmpFilterSrc, 'app', 'root.tsx'), 'export default function Root() { return null; }\n');
+    writeFile(path.join(tmpFilterSrc, 'public', 'favicon.svg'), '<svg/>\n');
+    writeFile(path.join(tmpFilterSrc, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+    writeFile(path.join(tmpFilterSrc, '.env.example'), 'VITE_APP_TITLE=Ateng Solid\n');
+    writeFile(path.join(tmpFilterSrc, '.env.development'), 'VITE_APP_TITLE=Ateng Solid\n');
+    writeFile(path.join(tmpFilterSrc, '.env.production'), 'VITE_APP_TITLE=Ateng Solid\n');
+    writeFile(path.join(tmpFilterSrc, '.env.local'), 'API_UPSTREAM=http://127.0.0.1:29999\n');
+    writeFile(path.join(tmpFilterSrc, '.env.development.local'), 'PORT=28999\n');
+    writeFile(path.join(tmpFilterSrc, '.env.production.local'), 'PORTAL_PUBLIC_ORIGIN=https://secret.local\n');
+    writeFile(path.join(tmpFilterSrc, '.react-router', 'types', '+routes.ts'), 'export {};\n');
+    writeFile(path.join(tmpFilterSrc, 'build', 'server-entry.mjs'), 'export {};\n');
+
+    copyRealSingleRepoWithoutHeavyDirs(tmpFilterSrc, tmpFilterDst);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'app', 'root.tsx')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'public', 'favicon.svg')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'pnpm-lock.yaml')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, '.env.example')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, '.env.development')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, '.env.production')), true);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, '.env.local')), false);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, '.env.development.local')), false);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, '.env.production.local')), false);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, '.react-router')), false);
+    assert.equal(fs.existsSync(path.join(tmpFilterDst, 'build')), false);
+  } finally {
+    fs.rmSync(tmpPortalGuard, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(tmpResidualDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(tmpFilterSrc, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     fs.rmSync(tmpFilterDst, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
