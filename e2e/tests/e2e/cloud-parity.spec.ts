@@ -72,6 +72,10 @@ import {
 } from '../../src/pages/ext-member-actions';
 import { verifyWorkspaceExtOffEndpointsRejected } from '../../src/pages/ext-workspace-actions';
 import {
+  verifyPortalExtOffEndpointsRejected,
+  verifyPortalExtOffPagesNotFound,
+} from '../../src/pages/ext-portal-actions';
+import {
   collectAuditOperatorMenuIds,
   initSuperAdminOrgContext,
 } from '../../src/pages/org-ui-shared';
@@ -459,6 +463,13 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
       { checkGatewayAnonymous: true },
     );
 
+    await verifyPortalExtOffEndpointsRejected(
+      gwAnonPhase5Api,
+      probeAdminApi,
+      `Cloud 网关 ${targetVariant}`,
+      { checkGatewayAnonymous: true },
+    );
+
     await verifyCoreSystemPagesThroughUi(page, {
       deptName,
       roleName,
@@ -477,6 +488,8 @@ test.describe('Cloud 微服务网关双态等效、Same-Token 零信任与 Dubbo
     await verifyMallExtOffPagesNotFound(page);
 
     await verifyDesktopExtOffPagesNotFound(page);
+
+    await verifyPortalExtOffPagesNotFound(page);
 
     // 2. 绕过网关直击 cloud-auth (28101) 与 cloud-system (28102)，校验缺 SA-SAME-TOKEN 返 403 零信任拦截
     await verifyDirectShellSameTokenZeroTrust(directCtx, {

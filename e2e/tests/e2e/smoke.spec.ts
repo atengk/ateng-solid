@@ -44,6 +44,10 @@ import {
   verifyMemberExtOffPagesNotFound,
 } from '../../src/pages/ext-member-actions';
 import { verifyWorkspaceExtOffEndpointsRejected } from '../../src/pages/ext-workspace-actions';
+import {
+  verifyPortalExtOffEndpointsRejected,
+  verifyPortalExtOffPagesNotFound,
+} from '../../src/pages/ext-portal-actions';
 import { verifyWorkflowExtOffPagesNotFound } from '../../src/pages/ext-workflow-actions';
 import type { DbProbe } from '../../src/probes/db-probe';
 
@@ -268,6 +272,7 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
       () => verifyMallExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
       () => verifyDesktopExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
       () => verifyWorkspaceExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
+      () => verifyPortalExtOffEndpointsRejected(anonOtpApi, adminApi, extOffProbeLabel),
     ];
     for (let i = 0; i < extOffProbeTasks.length; i += 4) {
       await Promise.all(extOffProbeTasks.slice(i, i + 4).map((task) => task()));
@@ -405,6 +410,8 @@ test.describe('双管理端核心冒烟双驱动闭环 @smoke', () => {
     await verifyMallExtOffPagesNotFound(page);
 
     await verifyDesktopExtOffPagesNotFound(page);
+
+    await verifyPortalExtOffPagesNotFound(page);
     expect(
       observedExtOffI18nRequests,
       `${targetVariant} smoke 在 ext=off 下访问常规及扩展兜底路由期间不应发起 ext-i18n 浏览器请求`,

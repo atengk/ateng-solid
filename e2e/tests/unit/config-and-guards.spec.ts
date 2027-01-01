@@ -195,4 +195,32 @@ describe('e2e config loader and safety guards', () => {
       }),
     ).toThrow(/E2E_ALLOW_REMOTE/);
   });
+
+  it('loads portalWebUrl default, override with trailing slash trimmed, and enforces local safety guard', () => {
+    const defaults = loadE2eConfig({
+      env: {},
+      dotEnvContent: '',
+      localYamlContent: '',
+    });
+    expect(defaults.portalWebUrl).toBe('http://localhost:28004');
+
+    const overridden = loadE2eConfig({
+      env: {
+        E2E_PORTAL_WEB_URL: 'http://127.0.0.1:28404///',
+      },
+      dotEnvContent: '',
+      localYamlContent: '',
+    });
+    expect(overridden.portalWebUrl).toBe('http://127.0.0.1:28404');
+
+    expect(() =>
+      loadE2eConfig({
+        env: {
+          E2E_PORTAL_WEB_URL: 'https://portal.prod.example.com',
+        },
+        dotEnvContent: '',
+        localYamlContent: '',
+      }),
+    ).toThrow(/E2E_ALLOW_REMOTE/);
+  });
 });
