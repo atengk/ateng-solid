@@ -368,6 +368,7 @@ export function customizePortalWeb(portalWebDir, id, ops, warnings = []) {
     [/ateng-solid-server/g, id.serverRepoName],
     [/\/data\/ateng-solid\b/g, `/data/${id.projectSlug}`],
     [/\bAteng Solid\b/g, id.brandShortName],
+    [/ateng\.solid/g, id.configPrefix],
     [/\bSOLID_([A-Z0-9_]+)\b/g, `${id.envPrefix}_$1`],
     [/(?<![-.a-zA-Z0-9_])solid[-_]portal(?![a-zA-Z0-9_])/g, id.portalStoragePrefix],
     [/\bateng-solid\b/g, id.projectSlug],

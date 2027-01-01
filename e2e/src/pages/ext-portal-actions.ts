@@ -356,10 +356,15 @@ export async function verifyPortalLeadThroughUi(
   await expect(detailBtn).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('portal-leads-export-btn')).toBeVisible();
 
-  const tableArea = page
-    .getByTestId('ext-portal-leads-page')
-    .locator('table, .el-table__body, .ant-table-tbody')
-    .first();
+  // Element Plus 将表头与表体拆分为独立 <table>，优先定位表体节点避免 .first() 误命中纯表头
+  const leadsRoot = page.getByTestId('ext-portal-leads-page');
+  const elBody = leadsRoot.locator('.el-table__body');
+  const antBody = leadsRoot.locator('.ant-table-tbody');
+  const tableArea = (await elBody.count()) > 0
+    ? elBody.first()
+    : (await antBody.count()) > 0
+      ? antBody.first()
+      : leadsRoot.locator('table').first();
   const tableText = await tableArea.innerText();
   expect(tableText, `${variant} 留资列表应包含目标联系人`).toContain(input.contactName);
   expect(tableText, `${variant} 留资列表应展示脱敏掩码 *`).toContain('*');

@@ -415,7 +415,14 @@ test.describe('ext-portal 企业官网与多租户 CMS 治理面双态闭环 @ex
 
     const roSite = await roPortalApi.getSite();
     expect(roSite.id).toBe(initialSite.id);
-    await roPortalApi.updateSiteExpectError({ status: 1 }, [403]);
+    await roPortalApi.updateSiteExpectError(
+      {
+        defaultLocale: roSite.defaultLocale,
+        enabledLocales: roSite.enabledLocales,
+        status: 1,
+      },
+      [403],
+    );
     await roPortalApi.createBlockExpectError(
       {
         blockType: 'hero',
@@ -450,6 +457,23 @@ test.describe('ext-portal 企业官网与多租户 CMS 治理面双态闭环 @ex
         id: pkgWithPortalId,
         packageName: `e2e_pt_pkg_${suffix}`,
         menuIds: menuIdsWithPortal,
+      });
+      // 套餐缩减会自动级联裁剪 sys_role_menu，恢复套餐后需按既有约定重新授回租户管理员菜单权限
+      const scopedTenantBApi = adminApi.withTenant(tenantB.tenantId);
+      const tenantBRbac = new RbacApiClient(scopedTenantBApi);
+      const tenantBRolePage = await tenantBRbac.pageRoles({ roleKey: 'tenant_admin' });
+      const tenantBAdminRole = tenantBRolePage.records.find((r) => r.roleKey === 'tenant_admin');
+      expect(tenantBAdminRole, `租户 ${tenantB.tenantId} 缺少 tenant_admin 角色`).toBeDefined();
+      await scopedTenantBApi.call<void>('PUT', '/admin/system/role', {
+        data: {
+          id: tenantBAdminRole!.id,
+          roleName: tenantBAdminRole!.roleName,
+          roleKey: tenantBAdminRole!.roleKey,
+          sort: tenantBAdminRole!.sort ?? 1,
+          status: tenantBAdminRole!.status ?? 0,
+          menuCheckStrictly: true,
+          menuIds: menuIdsWithPortal,
+        },
       });
     }
 
@@ -495,7 +519,7 @@ test.describe('ext-portal 企业官网与多租户 CMS 治理面双态闭环 @ex
     );
     expect(uploadedPdf.objectKey).toBeTruthy();
     expect(uploadedPdf.fileExt.toLowerCase()).toBe('pdf');
-    expect(uploadedPdf.fileSize).toBeGreaterThan(0);
+    expect(Number(uploadedPdf.fileSize)).toBeGreaterThan(0);
 
     const createdDownload = await tenantBPortalApi.createDownload({
       titleI18n: { 'zh-CN': `e2e_架构白皮书_${timeTag}` },
@@ -503,7 +527,7 @@ test.describe('ext-portal 企业官网与多租户 CMS 治理面双态闭环 @ex
       fileKey: uploadedPdf.objectKey,
       fileName: uploadedPdf.fileName,
       fileExt: uploadedPdf.fileExt,
-      fileSize: uploadedPdf.fileSize,
+      fileSize: Number(uploadedPdf.fileSize),
       versionLabel: 'v1.0',
       status: 1,
     });
@@ -553,9 +577,9 @@ test.describe('ext-portal 企业官网与多租户 CMS 治理面双态闭环 @ex
 
     const siteAfterSchedule = await tenantBPortalApi.getSite();
     expect(
-      siteAfterSchedule.siteVersion,
+      Number(siteAfterSchedule.siteVersion),
       '定时发布自动生效后站点 siteVersion 应严格递增以刷新公开缓存 ETag',
-    ).toBeGreaterThan(siteBeforeSchedule.siteVersion);
+    ).toBeGreaterThan(Number(siteBeforeSchedule.siteVersion));
 
     // 4.4 匿名公开访问文章详情与下载链接，等待 PT2S 异步批刷核验 DB view_count / download_count 累加落库
     const publicDetail = await anonPortalApi.getPublicEntryDetail('NEWS', entrySlug, {
@@ -604,8 +628,8 @@ test.describe('ext-portal 企业官网与多租户 CMS 治理面双态闭环 @ex
       .toBeGreaterThanOrEqual(1);
 
     // ==================== 阶段 5：五层留资防刷（零后门）+ 双轨 UI 脱敏/明文/跟进 + Excel 导出 ====================
-    const leadRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal:lead*`;
-    const captchaRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal:captcha*`;
+    const leadRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal_lead*`;
+    const captchaRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal_captcha*`;
     const clearPortalLeadRateLimits = async (): Promise<void> => {
       await redis.deleteRateLimitKeys(leadRatePattern, false).catch(() => 0);
       await redis.deleteRateLimitKeys(captchaRatePattern, false).catch(() => 0);

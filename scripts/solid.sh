@@ -1082,17 +1082,17 @@ web_build() {
   if [[ "$OPT_WITH_TESTS" == "true" ]]; then
     if [[ "$variant" == "mp" ]]; then
       log_info "正在执行 $variant 五步质量门禁、双端构建与主包体积校验 (typecheck + lint + test + build)..."
-      pnpm typecheck && pnpm lint && pnpm test && pnpm build
+      (pnpm typecheck && pnpm lint && pnpm test && pnpm build) || return $?
     elif [[ "$variant" == "desktop" ]]; then
       log_info "正在执行 $variant 前端五步质量门禁与构建 (typecheck + lint + test + build + check:ext-prune)..."
-      pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune
+      (pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:ext-prune) || return $?
     else
       log_info "正在执行 $variant 四合一质量门禁与构建 (typecheck + lint + test + build)..."
-      pnpm typecheck && pnpm lint && pnpm test && pnpm build
+      (pnpm typecheck && pnpm lint && pnpm test && pnpm build) || return $?
     fi
   else
     log_info "正在构建 $variant 生产产物 (pnpm build)..."
-    pnpm build
+    pnpm build || return $?
   fi
   log_ok "$variant 构建完成: $dist_dir"
 }
@@ -3410,8 +3410,8 @@ invoke_server_for_mode_with_flags() {
   local ext_portal_val="${ext_portal_arg:-${SOLID_EXT_PORTAL_ENABLED:-false}}"
   local ext_portal_site_code_fallback_val="${ext_portal_site_code_fallback_arg:-${SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-false}}"
   local ext_portal_local_test_domains_val="${ext_portal_local_test_domains_arg:-${SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-false}}"
-  local ext_portal_schedule_interval_val="${ext_portal_schedule_interval_arg:-60s}"
-  local ext_portal_counter_flush_interval_val="${ext_portal_counter_flush_interval_arg:-60s}"
+  local ext_portal_schedule_interval_val="${ext_portal_schedule_interval_arg:-PT60S}"
+  local ext_portal_counter_flush_interval_val="${ext_portal_counter_flush_interval_arg:-PT60S}"
   if [[ "$active_suite" == "ext-portal" || "$active_suite" == "portal-core" || "$active_suite" == "portal-collab" ]]; then
     [[ -z "$ext_portal_arg" && -z "${SOLID_EXT_PORTAL_ENABLED:-}" ]] && ext_portal_val="true"
     [[ -z "$ext_portal_site_code_fallback_arg" && -z "${SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-}" ]] && ext_portal_site_code_fallback_val="true"
@@ -3661,6 +3661,10 @@ invoke_server_for_mode_with_flags() {
     fi
     if [[ "$TEST_BASE_SERVER_ARGS" != *"ateng.solid.ext.portal.counter-flush-interval="* ]]; then
       flag_args="${flag_args} --ateng.solid.ext.portal.counter-flush-interval=${ext_portal_counter_flush_interval_val}"
+    fi
+    # Cloud 模式下网关经 Nacos 注册的局域网 IP 回源 cloud-system，显式授信内网代理网段以便提取 X-Portal-Host（不削弱 prod 零信任默认）
+    if [[ "$target_mode" == "cloud" && "$TEST_BASE_SERVER_ARGS" != *"ateng.boot.web.trusted-proxies="* ]]; then
+      flag_args="${flag_args} --ateng.boot.web.trusted-proxies=${SOLID_TRUSTED_PROXIES:-127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"
     fi
   fi
   if [[ "$target_mode" == "cloud" ]]; then
@@ -3939,8 +3943,8 @@ build_default_restore_kv_flags() {
     "ext_portal=${SOLID_EXT_PORTAL_ENABLED:-false}"
     "ext_portal_site_code_fallback=${SOLID_EXT_PORTAL_ALLOW_SITE_CODE_FALLBACK:-false}"
     "ext_portal_local_test_domains=${SOLID_EXT_PORTAL_ALLOW_LOCAL_TEST_DOMAINS:-false}"
-    "ext_portal_schedule_interval=60s"
-    "ext_portal_counter_flush_interval=60s"
+    "ext_portal_schedule_interval=PT60S"
+    "ext_portal_counter_flush_interval=PT60S"
   )
 }
 

@@ -331,7 +331,7 @@ test.describe('portal 聚合切片一：真 SSR/SEO、草稿预览、浏览器�
       fileKey: uploadedPdf.objectKey,
       fileName: uploadedPdf.fileName,
       fileExt: uploadedPdf.fileExt,
-      fileSize: uploadedPdf.fileSize,
+      fileSize: Number(uploadedPdf.fileSize),
       versionLabel: 'v2.0',
       status: 1,
     });
@@ -531,8 +531,8 @@ test.describe('portal 聚合切片一：真 SSR/SEO、草稿预览、浏览器�
     expect(await offlinedLiveResp.text()).toContain('data-portal-error="site-404"');
 
     // ==================== 阶段 3：浏览器端真实留资防刷交互与资料同源代理下载 ====================
-    const leadRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal:lead*`;
-    const captchaRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal:captcha*`;
+    const leadRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal_lead*`;
+    const captchaRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal_captcha*`;
     const clearLeadRateLimits = async (): Promise<void> => {
       await redis.deleteRateLimitKeys(leadRatePattern, false).catch(() => 0);
       await redis.deleteRateLimitKeys(captchaRatePattern, false).catch(() => 0);

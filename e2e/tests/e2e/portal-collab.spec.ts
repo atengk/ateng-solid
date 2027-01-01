@@ -266,8 +266,8 @@ test.describe('portal 聚合切片二：Notice / Message / AuditDiff / i18n 四�
       ],
     });
 
-    const leadRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal:lead*`;
-    const captchaRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal:captcha*`;
+    const leadRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal_lead*`;
+    const captchaRatePattern = `*${e2eConfig.redis.keyPrefix}rate_limit:*portal_captcha*`;
     const clearLeadRateLimits = async (): Promise<void> => {
       await redis.deleteRateLimitKeys(leadRatePattern, false).catch(() => 0);
       await redis.deleteRateLimitKeys(captchaRatePattern, false).catch(() => 0);

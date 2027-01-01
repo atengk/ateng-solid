@@ -640,12 +640,16 @@ function adaptSelectedExtensionResources(modDir, oldModName, id, ops, javaAndCon
         let sql = ops.readText(file);
         if (path.basename(file).includes('_init')) {
           sql = sql.replace(/'Ateng@2026'/g, `'${escapeSqlLiteral(id.initPassword)}'`);
+          if (id.brandShortName && id.brandShortName !== 'Ateng Solid') {
+            sql = sql.replace(/\bAteng Solid\b/g, escapeSqlLiteral(id.brandShortName));
+          }
         }
         if (isFull) {
           sql = safeReplaceWithProtection(
             sql,
             [
               [new RegExp(escapeRegExp(oldModName), 'g'), id.extensionModuleMap?.[oldModName] || oldModName],
+              [/\bAteng Solid\b/g, escapeSqlLiteral(id.brandShortName)],
               [/\bateng-solid\b/g, id.projectSlug],
             ],
             { replaceAuthor },

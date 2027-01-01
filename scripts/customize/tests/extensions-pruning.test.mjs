@@ -1210,11 +1210,19 @@ test('E2E-EXT-7: promptInteractive defaults extensions selection to none when us
     { mode: 'workspace' },
     { input, output, extensionsManifest: SYNTHETIC_EXTENSIONS },
   );
-  for (let i = 0; i < 15; i += 1) {
+  let settled = false;
+  promptPromise.finally(() => {
+    settled = true;
+  });
+  for (let i = 0; i < 25 && !settled; i += 1) {
     await new Promise(resolve => setImmediate(resolve));
-    input.write('\n');
+    if (!settled) {
+      input.write('\n');
+    }
   }
-  input.end();
+  if (!input.writableEnded) {
+    input.end();
+  }
 
   const collected = await promptPromise;
   assert.equal(collected.extensions, 'none');
