@@ -28,7 +28,7 @@ TARGET="all"
 TARGET_SET=false
 MODE=""
 MODE_SET=false
-WAIT_TIMEOUT=180
+WAIT_TIMEOUT="${DEPLOY_WAIT_TIMEOUT:-240}"
 NO_PRUNE=false
 PERSIST=false
 SWITCH_PULL=false
@@ -72,7 +72,7 @@ show_help() {
 
 常用选项:
   --mode <模式>       显式指定部署模式：monolith | cloud
-  --wait-timeout <秒> 等待容器健康就绪超时秒数（默认 180）
+  --wait-timeout <秒> 等待容器健康就绪超时秒数（默认 240，可用 DEPLOY_WAIT_TIMEOUT 覆写）
   --no-prune          update 时跳过悬空镜像清理
   --pull              switch 时先拉取目标模式最新镜像
   --persist           switch 时同步将 DEPLOY_MODE 写回 .env
