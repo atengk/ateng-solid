@@ -802,13 +802,14 @@ test('declares 24th job extension, dual-web proxy/chunk boundaries, compose rend
   for (const rel of jobSpec.e2e.extraPaths) {
     assert.equal(fs.existsSync(path.join(realRoot, rel)), true, `job.e2e.extraPaths 路径不存在: ${rel}`);
   }
-  const extJobPom = fs.readFileSync(
-    path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-job', 'pom.xml'),
-    'utf8',
-  );
-  assert.ok(extJobPom.includes('<artifactId>ateng-job-spring-boot-starter</artifactId>'));
-  assert.ok(extJobPom.includes('<artifactId>ateng-job-ui</artifactId>'));
-  assert.ok(extJobPom.includes('<artifactId>ateng-job-worker-spring-boot-starter</artifactId>'));
+  // 聚合工作区存在子仓时，核验 ext-job 模块双 Starter 依赖真实声明（根仓独立 CI 无子仓目录时跳过）
+  const extJobPomPath = path.join(realRoot, 'ateng-solid-server', 'ateng-solid-ext-job', 'pom.xml');
+  if (fs.existsSync(extJobPomPath)) {
+    const extJobPom = fs.readFileSync(extJobPomPath, 'utf8');
+    assert.ok(extJobPom.includes('<artifactId>ateng-job-spring-boot-starter</artifactId>'));
+    assert.ok(extJobPom.includes('<artifactId>ateng-job-ui</artifactId>'));
+    assert.ok(extJobPom.includes('<artifactId>ateng-job-worker-spring-boot-starter</artifactId>'));
+  }
 
   // 核验 Compose 模板渲染与无扩展裁剪对称性
   const fullWithJobId = deriveIdentity(
