@@ -357,5 +357,34 @@ bash scripts/release.sh v1.4.0 -y
   3. **远端同步校验（5s 超时防挂起）**：若本地落后于 `origin/<branch>` 则禁止发版；若本地有已提交但未推送的超前提交，会在打标签后随标签一并原子推送；
   4. **严格 SemVer 校验**：正则校验 `^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`；
   5. **Tag 唯一性校验**：本地与 `origin` 远端均不得存在同名 Tag。
-- **版本号更新插槽 (`custom_bump_version`)**：脚本顶部预留多语言版本更新钩子（支持取消注释 Maven `versions:set` / `npm version` / Cargo / Poetry）；若钩子改写了工程文件，会自动生成 `chore(release): bump version to vX.Y.Z` 提交。
+- **版本号更新插槽 (`custom_bump_version`)**：脚本顶部预留多语言版本更新钩子（各仓按生态同步更新：`server` 全部 45 份 `pom.xml`、`admin-web` / `portal-web` `package.json`、`admin-web-vben` 根与 `apps/web-solid/package.json`、`mp` `package.json` + `manifest.config.ts`、`app` `pubspec.yaml` 版本及自增 `+build`、`desktop` `package.json` + `src-tauri/tauri.conf.json` + `src-tauri/Cargo.toml`、`root` `e2e/package.json`）；若钩子改写了工程文件，会自动生成 `chore(release): bump version to vX.Y.Z` 提交。
 - **推送失败原子回滚**：若 `git push` 失败，会自动执行 `git tag -d <version>` 清理本地标签，避免残留脏 Tag 阻塞重试。
+
+### 6.2 八仓协同统一发版 Runbook（全工作区同版本发布）
+
+当执行全工作区统一语义化版本（8 仓齐步发布同一 `vX.Y.Z`）并联动云端服务器自动部署时，按以下四阶段顺序推进：
+
+1. **前置门禁与基础设施就绪（Stage 0）**：
+   - 核验全部上游底座已锁定正式版（`ateng-boot` / `ateng-cloud` / `ateng-job` 零 `-SNAPSHOT`，`ateng-ui` 零 `.yalc` / `file:../`）；
+   - 执行 `bash scripts/workspace.sh check-rules && bash scripts/workspace.sh check-tools` 确保 7 子仓规约与定制工具零漂移；
+   - 将根仓最新 `deploy/compose/{compose.yaml,compose.cloud.yaml,deploy.sh,deploy-mp-h5.sh}` 同步至服务器部署目录，按需开启云端扩展开关并在存在新 Flyway 迁移的发版窗口临时设置 `SOLID_FLYWAY_ENABLED=true`；
+   - 确认各仓 GitHub Actions 凭据与运行/构建期注入变量齐全（开源源码模板始终保持本地回环或留空中立，严禁把私有域名/IP 写入受跟踪源码）：
+
+| 仓库 | 所需 GitHub Secrets | 所需 GitHub Variables | 发版产物与自动部署动作 |
+| :--- | :--- | :--- | :--- |
+| `ateng-solid-server` | `ACR_USERNAME`、`ACR_PASSWORD`、`SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY` | `ACR_REGISTRY`、`ACR_NAMESPACE`、可选 `DEPLOY_DIR` | 4 枚 Fat JAR + 4 套双架构镜像（GHCR ➔ ACR）➔ `deploy.sh update backend` |
+| `ateng-solid-admin-web` | 同上 | 同上 | 静态归档 + 双架构镜像（GHCR ➔ ACR）➔ `deploy.sh update admin-web` |
+| `ateng-solid-admin-web-vben` | 同上 | 同上 | 静态归档 + 双架构镜像（GHCR ➔ ACR）➔ `deploy.sh update admin-web-vben` |
+| `ateng-solid-portal-web` | 同上 | 同上 | SSR 独立部署包 + 双架构镜像（GHCR ➔ ACR）➔ `deploy.sh update portal-web`（受 `COMPOSE_PROFILES=portal` 守卫） |
+| `ateng-solid-mp` | `SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_PRIVATE_KEY` | 可选 `MP_API_BASE_URL`（注入微信小程序产物）、可选 `DEPLOY_DIR` | H5 & 微信静态归档 ➔ SSH 流式调用 `deploy-mp-h5.sh <tag>` 原子切换宿主机 Nginx 站点 |
+| `ateng-solid-app` | 可选 Android / iOS 正式签名 Secrets（缺省自动降级 debug-signed APK / unsigned IPA） | 可选 `APP_API_BASE_URL`、`APP_CLIENT_APP_ID`、`APP_CLIENT_CHANNEL` 等 | 双端 APK / AAB / IPA + `checksums.txt` 发布至 GitHub Release |
+| `ateng-solid-desktop` | 可选 `TAURI_SIGNING_PRIVATE_KEY`、`SOLID_DESKTOP_UPDATER_PUBKEY`（二档热更新）及 OS 代码签名 Secrets（三档） | 可选 `DESKTOP_DEFAULT_API_BASE_URL`、`DESKTOP_DEFAULT_WEB_ADMIN_URL` | 四平台安装包（配置二档密钥时自动开启 `createUpdaterArtifacts` 产出 `.sig`）+ `checksums.txt` 正式发布至 GitHub Release |
+| `ateng-solid`（根仓） | 无（复用默认 `GITHUB_TOKEN`） | 无 | 静态脚本/Hooks 门禁 + `git-cliff` 变更日志发布至 GitHub Release |
+
+2. **第一批核心服务与双管理端（Stage 1）**：
+   - 先发布 `ateng-solid-server`（合并 `dev` ➔ `main` ➔ `bash scripts/release.sh vX.Y.Z -y`）并持续盯至 GitHub Actions 全绿、云端容器健康与 Flyway 迁移完成，随后将服务器 `SOLID_FLYWAY_ENABLED` 改回 `false`；
+   - 并行发布 `ateng-solid-admin-web` 与 `ateng-solid-admin-web-vben`，验证双管理端登录与新增扩展治理页可用。
+3. **第二批外围四端（Stage 2）**：
+   - 并行合并 `main` 并打同版本 Tag 发布 `ateng-solid-portal-web`、`ateng-solid-mp`、`ateng-solid-app`、`ateng-solid-desktop`，盯至 4 条流水线全绿并核验云端门户（`:28004`）与 H5（`:28002`）实访正常、Release 制品与 `checksums.txt` 完整。
+4. **根仓收口（Stage 3）**：
+   - 待 7 个业务子仓全部绿灯后，合并根仓 `dev` ➔ `main` 并执行 `bash scripts/release.sh vX.Y.Z -y` 完成全仓版本对齐收口。

@@ -2,8 +2,8 @@
 
 本文档基于对同级目录 `ateng-boot`、`ateng-cloud`、`ateng-ui` 源码、Git 提交记录及 GitHub Issues 状态核查整理，受 [底层零补丁与跨仓联调规范](../agents/foundation-first-gate.md) 约束：**上层严禁编写临时降级/绕过补丁；经本地 `-SNAPSHOT` / `yalc` 调通且底座改动已提交至底座 `dev` 后，上层可在 `dev` 正常提交并关闭对应业务/缺陷 Issue，合入 `main` 与发版前须待底座发布递进正式版并锁回正式版本号**。
 
-> **最新修订（2026-12-31 · 三大底座 `v1.3.0` 正式发版上线 & 上层正式锁版收口）**：
-> `ateng-boot v1.3.0`（`3388cbdf`）、`ateng-cloud v1.3.0`（`4f4d5f6`，对齐 `ateng-boot:1.3.0`）与 `ateng-ui v1.3.0`（`9b6d42f`，全部 11 个消费的 `@atengk/*@1.3.0` npm 包）均已正式发布至 Maven Central / npmjs，且三大底座仓库当前均无 Open Issue。上层 [`ateng-solid-server`](../../ateng-solid-server/pom.xml) 已正式锁定 `<ateng-boot.version>1.3.0</ateng-boot.version>` 与 `<ateng-cloud.version>1.3.0</ateng-cloud.version>`，[`ateng-solid-admin-web`](../../ateng-solid-admin-web/package.json) 已正式锁定全部 11 个 `@atengk/*@^1.3.0` 并清理本地 `.yalc` / `yalc.lock` 与 `overrides` 联调依赖。本清单第三/四/五阶段新增底座项（`B90~B98`、`C26~C27`）及前两阶段全部增强项均已正式锁版闭环，待推送前执行全量验证门禁并按需合入 `main`。
+> **最新修订（2027-01-02 · `ateng-job v1.0.0` + 三大底座 `v1.3.0` 全量正式锁版收口，准备 `v1.2.0` 全仓统一发版）**：
+> `ateng-boot v1.3.0`（`3388cbdf`）、`ateng-cloud v1.3.0`（`4f4d5f6`，对齐 `ateng-boot:1.3.0`）、`ateng-ui v1.3.0`（`9b6d42f`，全部 12 个消费的 `@atengk/*@1.3.0` npm 包）以及 `ateng-job v1.0.0`（含 [`#165 ~ #175`](../../ateng-solid-server/docs/adr/0033-ext-job-external-server-bff-proxy-and-worker-architecture.md) 全部 8 项协同增强，Maven Central `io.github.atengk:ateng-job-bom:1.0.0` 与 npm `@atengk/job-embed@1.0.0`）均已正式发布。上层 [`ateng-solid-server`](../../ateng-solid-server/pom.xml) 已正式锁定 `<ateng-boot.version>1.3.0</ateng-boot.version>`、`<ateng-cloud.version>1.3.0</ateng-cloud.version>` 与 `<ateng-job.version>1.0.0</ateng-job.version>`（并已同步纳入 `.githooks`、`ci.yml` 与 `release.yml` 锁版守卫），[`ateng-solid-admin-web`](../../ateng-solid-admin-web/package.json) 已正式锁定全部 12 个 `@atengk/*@^1.3.0` 与 `@atengk/job-embed@^1.0.0` 并清理全部本地 `.yalc` / `yalc.lock` 与 `overrides` 联调依赖。全工作区 8 仓零未锁版依赖，满足合入 `main` 与统一发版 `v1.2.0` 全部四项双轴准入门禁。
 >
 > <details>
 > <summary>历史阶段推进记录（2026-11-23 ~ 2026-12-20 底座迭代与前两阶段正式锁版归档）</summary>

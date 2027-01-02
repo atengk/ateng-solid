@@ -22,19 +22,17 @@ custom_bump_version() {
   local FULL_VERSION="v$1" # 带 v 前缀的完整标签，如 "v1.2.0"
   : "${RAW_VERSION}" "${FULL_VERSION}"
 
-  # --- [选项 1] Java (Maven) ---
-  # mvn versions:set -DnewVersion="$RAW_VERSION" -DgenerateBackupPoms=false
+  # 同步更新根仓 e2e 子工程版本号（与根仓发布标签保持一致）
+  if [ -f "e2e/package.json" ] && command -v node >/dev/null 2>&1; then
+    node -e '
+      const fs = require("node:fs");
+      const pkgPath = "e2e/package.json";
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+      pkg.version = process.argv[1];
+      fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
+    ' "$RAW_VERSION"
+  fi
 
-  # --- [选项 2] Node.js (npm / pnpm) ---
-  # npm version "$RAW_VERSION" --no-git-tag-version
-
-  # --- [选项 3] Rust (Cargo) ---
-  # cargo set-version "$RAW_VERSION"
-
-  # --- [选项 4] Python (Poetry) ---
-  # poetry version "$RAW_VERSION"
-
-  # 若本项目无需更新任何文件（如 Go 项目或纯通用底座），保持此处为空即可。
   return 0
 }
 
